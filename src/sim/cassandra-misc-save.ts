@@ -5,7 +5,7 @@ import {validVolcanicWinter310} from './volcanic-winter-state-310.ts';
 import {validPsychic350} from './psychic-state-350.ts';
 import {isMoodPool350} from './mood-pool-memories-350.ts';
 import {tempMapModern261,tempMapAdoptedAtCore261} from './temp-map-incidents-261.ts';
-import { MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_HEAT_COOLDOWN,MISC_INTRO_TICK } from './cassandra-misc.ts';
+import { MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_HEAT_COOLDOWN,MISC_INTRO_TICK,miscFirstCheck629,miscIntroTick629 } from './cassandra-misc.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 import {miscEclipseCount,validWeatherIncidents} from './weather-incident-save.ts';
 import {validShortCircuits} from './short-circuit-save.ts';
@@ -40,6 +40,8 @@ const keys=(value:Record<string,unknown>,allowed:readonly string[])=>Object.keys
 export function validMiscIncidents(value:unknown,version:number,world:Pick<World,'tick'|'gameProfile'|'heatwaves'>&Partial<World>):boolean {
   const scheduleTick=tempMapModern261(world as World)?tempMapAdoptedAtCore261(world as World)!/10:world.tick;
   if(value===undefined)return true;
+  // Schema 629: Randy's RandomMain has neither the day 5 first check nor the day 4.4 introduction.
+  const first=miscFirstCheck629(world),intro=miscIntroTick629(world);
   // A future field is forbidden even when hidden, undefined or an accessor.
   // Never read it before its own data descriptor has been admitted.
   const toxic=object(value)?Object.getOwnPropertyDescriptor(value,'toxicFallout'):undefined;
@@ -54,8 +56,8 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
     !integer(value.nextCheck,MISC_FIRST_CHECK)||value.nextCheck%MISC_CHECK_INTERVAL!==0||
     value.nextCheck!==Math.max(MISC_FIRST_CHECK,(Math.floor(scheduleTick/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL)||
     typeof value.introDone!=='boolean'||!integer(value.checks)||!integer(value.opportunities)||!integer(value.heatwaves)||
-    value.checks>Math.max(0,Math.floor((scheduleTick-Math.max(MISC_FIRST_CHECK,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))/MISC_CHECK_INTERVAL)+1)||
-    value.opportunities>value.checks+(value.introDone&&value.adoptedAt<MISC_INTRO_TICK?1:0)||
+    value.checks>Math.max(0,Math.floor((scheduleTick-Math.max(first,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))/MISC_CHECK_INTERVAL)+1)||
+    value.opportunities>value.checks+(value.introDone&&value.adoptedAt<intro?1:0)||
     value.heatwaves>value.opportunities||
     value.introDone!==(scheduleTick>=MISC_INTRO_TICK)||
     Object.hasOwn(value,'lastAlphabeaversAt423')&&(version<423||!integer(value.lastAlphabeaversAt423,0,world.tick))||
@@ -63,12 +65,12 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
     world.heatwaves!==undefined)return false;
   if(value.lastHeatwaveStart!==undefined&&(!integer(value.lastHeatwaveStart,value.adoptedAt,world.tick)||
     value.heatwaves===0||
-    value.lastHeatwaveStart!==MISC_INTRO_TICK&&
-      (value.lastHeatwaveStart<MISC_FIRST_CHECK||value.lastHeatwaveStart%MISC_CHECK_INTERVAL!==0)||
-    value.lastHeatwaveStart===MISC_INTRO_TICK&&value.adoptedAt>=MISC_INTRO_TICK||
+    value.lastHeatwaveStart!==intro&&
+      (value.lastHeatwaveStart<first||value.lastHeatwaveStart%MISC_CHECK_INTERVAL!==0)||
+    value.lastHeatwaveStart===intro&&value.adoptedAt>=intro||
     value.lastHeatwaveStart<
-      (value.adoptedAt<MISC_INTRO_TICK?MISC_INTRO_TICK:
-        Math.max(MISC_FIRST_CHECK,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
+      (value.adoptedAt<intro?intro:
+        Math.max(first,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
       (value.heatwaves-1)*MISC_HEAT_COOLDOWN))return false;
   if(value.heatwaves>0&&value.lastHeatwaveStart===undefined)return false;
   if(value.active!==undefined){

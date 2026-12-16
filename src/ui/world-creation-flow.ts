@@ -65,14 +65,14 @@ export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
    if(next.generation!==request.generation||next.key!==request.key||next.tile!==tile||next.size!==request.size||next.season!==request.season||typeof next.ticket!=='string'||!next.ticket.length||!samePlayer(next.player,before.request.player))throw Error('Le lieu confirmé ne correspond pas au monde présenté.');
    ticket={...next,player:{...next.player}};return ticket;
   },
-  async start(startingParty:StartingOriginalRequest256,onProgress:(progress:WorldCreationProgress256)=>void=()=>{}):Promise<void>{
+  async start(startingParty:StartingOriginalRequest256,onProgress:(progress:WorldCreationProgress256)=>void=()=>{},storyteller?:'randy'):Promise<void>{
    const confirmed=ticket,before=preview,mine=serial;if(!confirmed||!before)throw Error('Confirmez le lieu de départ avant de démarrer.');
    // The worker consumes this exact ticket, and rejects a lost cache. There is
    // no seed fallback or second hidden geography generation in this layer.
    if(!validStartingOriginalRequest256(startingParty))throw Error('Les huit personnages confirmés sont requis.');
    const abort=controller;if(!abort||abort.signal.aborted)throw aborted();
    const party=structuredClone(startingParty);
-   await callbacks.start({...confirmed,player:{...confirmed.player}},party,{signal:abort.signal,onProgress:p=>{if(mine===serial&&!abort.signal.aborted)onProgress({...p});}});
+   await callbacks.start({...confirmed,player:{...confirmed.player}},party,{signal:abort.signal,onProgress:p=>{if(mine===serial&&!abort.signal.aborted)onProgress({...p});},...storyteller?{storyteller}:{}});
    if(mine===serial&&preview===before){ticket=undefined;preview=undefined;controller=undefined;}
   },
  };

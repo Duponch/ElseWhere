@@ -3,7 +3,7 @@ import {acquireOrganDecay457,eligibleOrganDecayParts457} from './organ-decay-457
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import { isPenoxycyline337,penoxycylineImmuneTo337 } from './penoxycyline-337.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
-import {storytellerIncidents347,isPhoebe382,diseaseIntervalFactor382} from './game-profile.ts';
+import {storytellerIncidents347,isPhoebe382,isRandy629,diseaseIntervalFactor382} from './game-profile.ts';
 import {BIOME_DISEASE_FACTS_256,biomeDiseaseChoice256} from './biome-disease-facts-256.ts';
 import { isPlayerPatient } from './affiliation.ts';
 import { acquireFlu } from './flu-state.ts';
@@ -24,8 +24,15 @@ import { TICKS_PER_DAY,type Pawn,type World } from './types.ts';
  * selected opportunities instead of making the one implemented disease more
  * frequent. Adventure Story multiplies the biome MTB by 1.5. */
 export const FLU_CHECK_INTERVAL=100;
-export const FLU_FIRST_CHECK=9*TICKS_PER_DAY;
-export const fluFirstCheck382=(world:Pick<World,'gameProfile'>):number=>isPhoebe382(world)?12*TICKS_PER_DAY+FLU_CHECK_INTERVAL:FLU_FIRST_CHECK;
+/** Core skips a comp while DaysPassedSinceSettleFloat <= minDaysPassed: the first
+ * check is one interval after day 9 (Cassandra), day 12 (Phoebe), and one
+ * interval after the start for Randy (minDaysPassed 0). Before schema 629 the
+ * Cassandra first check wrongly fell on day 9 itself. */
+export const FLU_FIRST_CHECK=9*TICKS_PER_DAY+FLU_CHECK_INTERVAL;
+export const fluFirstCheck382=(world:Pick<World,'gameProfile'>):number=>isPhoebe382(world)?12*TICKS_PER_DAY+FLU_CHECK_INTERVAL:isRandy629(world)?FLU_CHECK_INTERVAL:FLU_FIRST_CHECK;
+/** The first check of a Cassandra save made before schema 629, which fell on day 9 itself; its calendar stays valid. */
+export const FLU_LEGACY_FIRST_CHECK=9*TICKS_PER_DAY;
+export const fluLegacyFirstCheck629=(world:Pick<World,'gameProfile'>):number=>fluFirstCheck382(world)===FLU_FIRST_CHECK?FLU_LEGACY_FIRST_CHECK:fluFirstCheck382(world);
 const BIOMES={
   'temperate-forest':{mtbDays:50,humanWeight:470},
   'boreal-forest':{mtbDays:60,humanWeight:370},
@@ -293,6 +300,9 @@ export function resolveOrganDecayIncident457(world:World,state=world.fluIncident
 export function advanceFluIncidents(world:World):void {
   adoptImmuneDiseaseIncidents(world);
   const state=world.fluIncidents;if(!state||world.tick<state.nextCheck)return;
+  // A calendar adopted before schema 629 may still wait for day 9 itself, which Core skips (DaysPassed <= 9).
+  const first=fluFirstCheck382(world);
+  if(world.tick<first){state.nextCheck=Math.max(state.nextCheck,first);return;}
   state.nextCheck=world.tick+FLU_CHECK_INTERVAL;
   state.checks++;
   const site=world.site;

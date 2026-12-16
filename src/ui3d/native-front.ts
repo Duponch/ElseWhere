@@ -81,6 +81,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let origin:FrontMenuOrigin='home';
   let externalPage=false;
   let error = '', status = '', generation = 0, difficultyChosen = false, reloadChosen = false;
+  /** Schema 629: Cassandra by default, Randy Random on request (never for the tutorial). */
+  let narratorChoice:'cassandra'|'randy'='cassandra';
   /** Core "Learn to play" (MainMenuDrawer.InitLearnToPlay): scenario Tutorial,
    * storyteller Tutor at Easy; the scenario and storyteller pages are skipped. */
   let tutorial = false;
@@ -264,7 +266,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   async function start(): Promise<void> {
     if (!flow?.preview || !flow.ticket) throw Error('Confirmez le lieu de départ avant de démarrer.');
     const request = startingOriginalRequestFromRoster256(teamSeed, roster, classicScenario);
-    const accepted = await run(() => flow.start(request, progress), 'Génération de la carte et préparation de la colonie…');
+    const accepted = await run(() => flow.start(request, progress, tutorial || narratorChoice === 'cassandra' ? undefined : 'randy'), 'Génération de la carte et préparation de la colonie…');
     if (accepted) hide();
     else if (open) { const reason = error; invalidateDraft(); navigate('world'); error = reason; paint(); }
   }
@@ -977,7 +979,9 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       return {id:'',title:'Scénario',rows:[...choices,...details],actions:navigation(control('scenario-next','Suivant',()=>navigate('story')))};
     }
     if (page === 'story') return { id: '', title: 'Narrateur et aventure', rows: [
-      { id: 'narrator', label: 'Cassandra Classique', detail: 'Introduction partielle : installation, rencontres et menaces. La variété des événements reste incomplète.' },
+      narratorChoice==='randy'
+        ? { id: 'narrator', label: 'Randy Aléatoire', detail: 'Les événements arrivent sans courbe de tension : tantôt rien pendant des jours, tantôt une grande menace dès le deuxième jour. Aucune introduction ; au moins une grande menace tous les 13 jours.', controls: [control('narrator-current', 'Cassandra Classique', () => { narratorChoice = 'cassandra'; }), control('narrator-randy', 'Randy Aléatoire', () => {}, false, true)] }
+        : { id: 'narrator', label: 'Cassandra Classique', detail: 'Introduction partielle : installation, rencontres et menaces. La variété des événements reste incomplète.', controls: [control('narrator-current', 'Cassandra Classique', () => {}, false, true), control('narrator-randy', 'Randy Aléatoire', () => { narratorChoice = 'randy'; })] },
       { id: 'difficulty', label: 'Niveau d’aventure', controls: ['Pacifique', 'Bâtisseur de communauté', 'Récit d’aventure', 'Lutte pour la survie', 'De sang et de poussière', 'Perdre est amusant', 'Personnalisation en détail'].map(label => control(`difficulty-${label}`, label, () => { difficultyChosen = true; }, label !== 'Récit d’aventure', difficultyChosen && label === 'Récit d’aventure')) },
       { id: 'saving', label: 'Mode de sauvegarde', controls: [control('reloadable', 'Rechargeable à tout moment', () => { reloadChosen = true; }, false, reloadChosen), control('commitment', 'Engagement', () => {}, true)] },
     ], actions: navigation(control('story-next', 'Suivant', () => { if (!difficultyChosen || !reloadChosen) throw Error('Choisissez Récit d’aventure et le mode de sauvegarde pour continuer.'); navigate('world'); })) };
@@ -1005,7 +1009,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (busy || pending) return;
     origin='home';
     if(learn)options.tutorialLessons?.begin();else if(tutorial)options.tutorialLessons?.end();
-    tutorial = learn; classicScenario='crashlanded';difficultyChosen = reloadChosen = learn; invalidateDraft();
+    tutorial = learn; classicScenario='crashlanded';narratorChoice='cassandra';difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
     startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();

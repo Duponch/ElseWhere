@@ -1,4 +1,4 @@
-import { MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,type CassandraMiscCalendar } from './cassandra-misc.ts';
+import { MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629,type CassandraMiscCalendar } from './cassandra-misc.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 import type { CropBlightState } from './plant-blight.ts';
 
@@ -31,10 +31,11 @@ export function validCropBlightCalendar(value:unknown,version:number,world:Pick<
     ||!integer(calendar.adoptedAt,0,world.tick)||!integer(calendar.opportunities)
     ||!integer(value.adoptedAt,calendar.adoptedAt,world.tick)||!integer(value.count,0,calendar.opportunities))return false;
   if(value.count===0)return value.lastStart===undefined;
-  const first=value.adoptedAt<MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK?MISC_INTRO_TICK
-    :Math.max(MISC_FIRST_CHECK,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
+  const firstCheck=miscFirstCheck629(world),intro=miscIntroTick629(world);
+  const first=value.adoptedAt<intro&&calendar.adoptedAt<intro?intro
+    :Math.max(firstCheck,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
   const earliest=first+(value.count-1)*30*TICKS_PER_DAY;
   return integer(earliest)&&integer(value.lastStart,first,world.tick)&&value.lastStart>=earliest
-    &&(value.lastStart===MISC_INTRO_TICK&&value.adoptedAt<MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK
-      ||value.lastStart>=MISC_FIRST_CHECK&&value.lastStart%MISC_CHECK_INTERVAL===0);
+    &&(value.lastStart===intro&&value.adoptedAt<intro&&calendar.adoptedAt<intro
+      ||value.lastStart>=firstCheck&&value.lastStart%MISC_CHECK_INTERVAL===0);
 }

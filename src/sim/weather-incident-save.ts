@@ -1,5 +1,5 @@
-import {MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
-import {WORLD_CHECK_INTERVAL,WORLD_FIRST_CHECK} from './cassandra-world.ts';
+import {MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
+import {WORLD_CHECK_INTERVAL,worldFirstCheck629} from './cassandra-world.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -14,7 +14,7 @@ export function miscEclipseCount(weather:WeatherIncidentState|undefined):number 
   return weather?weather.eclipses-(weather.worldEclipses451??0):0;
 }
 
-export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,'tick'|'worldIncidents'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'heatwaves'|'opportunities'|'active'>):boolean {
+export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,'tick'|'worldIncidents'|'gameProfile'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'heatwaves'|'opportunities'|'active'>):boolean {
   if(value===undefined)return true;
   if(version<200||!object(value)||!keys(value,weatherFields,version>=451?worldEclipseWeatherFields:legacyWeatherFields)
     ||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.coldSnaps)||!int(value.eclipses))return false;
@@ -25,12 +25,13 @@ export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,
     if(version<451||!provenance?.enumerable||!Object.hasOwn(provenance,'value')||!int(provenance.value,1,value.eclipses)
       ||!agenda||!int(agenda.adoptedAt)||!int(agenda.opportunities)||!int(agenda.flares)||!int(agenda.auroras??0))return false;
     worldEclipses=provenance.value;
-    const firstWorldCheck=Math.max(WORLD_FIRST_CHECK,(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
+    const firstWorldCheck=Math.max(worldFirstCheck629(w),(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
     if(worldEclipses>agenda.opportunities-agenda.flares-(agenda.auroras??0)
       ||!int(value.lastEclipseStart,firstWorldCheck+(worldEclipses-1)*MISC_ECLIPSE_COOLDOWN,w.tick)
       ||value.lastEclipseStart%WORLD_CHECK_INTERVAL!==0)return false;
   }
   if(value.coldSnaps+value.eclipses-worldEclipses+calendar.heatwaves>calendar.opportunities)return false;
+  const first=miscFirstCheck629(w),intro=miscIntroTick629(w);
   const checks:[string,string,string,number,number,number][]=[
     ['coldSnaps','lastColdSnapStart','coldSnap',MISC_COLD_COOLDOWN,1.5*TICKS_PER_DAY,3.5*TICKS_PER_DAY],
     ['eclipses','lastEclipseStart','eclipse',MISC_ECLIPSE_COOLDOWN,.75*TICKS_PER_DAY,1.25*TICKS_PER_DAY],
@@ -39,7 +40,7 @@ export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,
     const count=Number(value[countKey]),last=value[lastKey],active=value[activeKey];
     if(count===0){if(last!==undefined||active!==undefined)return false;continue;}
     if(!int(last,value.adoptedAt,w.tick)
-      ||!(last===MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK||last>=MISC_FIRST_CHECK&&last%MISC_CHECK_INTERVAL===0)
+      ||!(last===intro&&calendar.adoptedAt<intro||last>=first&&last%MISC_CHECK_INTERVAL===0)
       ||last-value.adoptedAt<(count-1)*cooldown)return false;
     if(active!==undefined){
       if(!object(active)||!keys(active,['start','end'])||active.start!==last||!int(active.end,w.tick+1)

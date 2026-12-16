@@ -41,7 +41,7 @@ import type {WorldLandBiome} from '../../src/sim/world-biome-selection.ts';
 
 export const MALARIA_GEOGRAPHY_SOURCE454='public/test-saves/v419/les-eclaircies.json';
 export const MALARIA_GEOGRAPHY_SOURCE_SHA454='49e5d50abfac5a2ac0e609378877bb645da3e4559286cff706a33dc00f0df19f';
-export const MALARIA_GEOGRAPHY_PREPARATION454='Declared geographic control settlement200², constructed directly at tick53999, not nine days played. Only immutable acquired Planet3 geography is reused; factions/leaders, map/climate/deterioration/breakdown/apparel clocks, empty flora/snow/fog and original healthy disease candidates come from the real producers. Cleared soil, two normal wooden medical beds, three industrial medicines, six simple meals, full needs, Medicine8 and medical work priorities are finite declared preparation, not naturally acquired. Any generated noninfectious age ailments are preserved. The prepared camp is converted by the real Settle operation before the Cassandra profile and disease calendars are adopted prospectively. No pre-existing disease, forced disease RNG, reactor, retrospective episode or played voyage is supplied.';
+export const MALARIA_GEOGRAPHY_PREPARATION454='Declared geographic control settlement200², constructed directly one tick before the first disease check (day 9 plus one storyteller interval, schema 629), not nine days played. Only immutable acquired Planet3 geography is reused; factions/leaders, map/climate/deterioration/breakdown/apparel clocks, empty flora/snow/fog and original healthy disease candidates come from the real producers. Cleared soil, two normal wooden medical beds, three industrial medicines, six simple meals, full needs, Medicine8 and medical work priorities are finite declared preparation, not naturally acquired. Any generated noninfectious age ailments are preserved. The prepared camp is converted by the real Settle operation before the Cassandra profile and disease calendars are adopted prospectively. No pre-existing disease, forced disease RNG, reactor, retrospective episode or played voyage is supplied.';
 
 let geography454:CampaignGeography256|undefined;
 let factions454:WorldFactionRegistry256|undefined;
@@ -114,7 +114,7 @@ export function malariaGeographicCamp454(biome:WorldLandBiome,count=2):{w:World;
  adoptFluIncidents(w);adoptImmuneDiseaseIncidents(w);
  adoptMiscIncidents(w);adoptWeatherIncidents(w);adoptShortCircuits(w);adoptCropBlights(w);
  adoptSmallIncidents(w);adoptWorldIncidents(w);enableVisitors(w,false,true);
- if(w.tick!==53999||w.fluIncidents?.nextCheck!==54000||w.fluIncidents.checks!==0||w.fluIncidents.immuneDiseases?.adoptedAt!==53999||w.fluIncidents.immuneDiseases.draws!==0||w.pawns.some(p=>p.health?.immuneDiseases!==undefined||p.health?.flu!==undefined))throw Error('V454 preparation crossed its unplayed disease frontier');
+ if(w.tick!==FLU_FIRST_CHECK-1||w.fluIncidents?.nextCheck!==FLU_FIRST_CHECK||w.fluIncidents.checks!==0||w.fluIncidents.immuneDiseases?.adoptedAt!==FLU_FIRST_CHECK-1||w.fluIncidents.immuneDiseases.draws!==0||w.pawns.some(p=>p.health?.immuneDiseases!==undefined||p.health?.flu!==undefined))throw Error('V454 preparation crossed its unplayed disease frontier');
  valid454(w,'settlement before the first real disease opportunity');
  baselines454.set(key,{...structuredClone(w),planet:w.planet});
  return result454(w);

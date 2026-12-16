@@ -1,8 +1,8 @@
-import {MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK,type CassandraMiscCalendar} from './cassandra-misc.ts';
+import {MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629,type CassandraMiscCalendar} from './cassandra-misc.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 import {miscEclipseCount} from './weather-incident-save.ts';
 
-type Context=Pick<World,'tick'>&Partial<Pick<World,'width'|'height'|'nextId'>>;
+type Context=Pick<World,'tick'>&Partial<Pick<World,'width'|'height'|'nextId'|'gameProfile'>>;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const keys=(v:Record<string,unknown>,required:string[],optional:string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
@@ -15,10 +15,11 @@ export function validShortCircuits(value:unknown,version:number,w:Context,calend
     ||value.count+calendar.heatwaves+(calendar.weather?.coldSnaps??0)+miscEclipseCount(calendar.weather)>calendar.opportunities)return false;
   if(value.count===0)return value.last===undefined&&value.lastStart===undefined;
   const last=value.last,start=value.lastStart;
-  const first=value.adoptedAt<MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK?MISC_INTRO_TICK
-    :Math.max(MISC_FIRST_CHECK,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
+  const firstCheck=miscFirstCheck629(w),intro=miscIntroTick629(w);
+  const first=value.adoptedAt<intro&&calendar.adoptedAt<intro?intro
+    :Math.max(firstCheck,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
   if(!int(start,value.adoptedAt,w.tick)
-    ||!(start===MISC_INTRO_TICK&&calendar.adoptedAt<MISC_INTRO_TICK||start>=MISC_FIRST_CHECK&&start%MISC_CHECK_INTERVAL===0)
+    ||!(start===intro&&calendar.adoptedAt<intro||start>=firstCheck&&start%MISC_CHECK_INTERVAL===0)
     ||start<first+(value.count-1)*8*TICKS_PER_DAY
     ||!object(last)||!keys(last,['at','conduitId','center','energyWd','flameRadius','outcome'],['bombRadius','ignited'])
     ||last.at!==start||!int(w.nextId,2)||!int(last.conduitId,1,w.nextId-1)

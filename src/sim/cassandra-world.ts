@@ -1,12 +1,14 @@
 import {resolveSelectedEclipse} from './cassandra-misc.ts';
 import {journalLetter352} from './letter-producers-352.ts';
-import {storytellerIncidents347} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import {isMiscIncidents305,resolveSelectedAurora305,advanceAurora305} from './misc-incidents-305.ts';
 import {recordWorldIncident341,worldRecentFactor341,type WorldRecentIncident341} from './recent-incidents-341.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 
 export const WORLD_CHECK_INTERVAL=100;
 export const WORLD_FIRST_CHECK=15*TICKS_PER_DAY+WORLD_CHECK_INTERVAL;
+/** Schema 629: Randy's World Misc comp waits one day (minDaysPassed 1), Cassandra and Phoebe fifteen. */
+export const worldFirstCheck629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:WORLD_FIRST_CHECK;
 export const WORLD_CATEGORY_CHANCE=1/900;
 export const SOLAR_FLARE_COOLDOWN=15*TICKS_PER_DAY;
 export interface CassandraWorldCalendar {
@@ -29,7 +31,7 @@ function emit(world:World,message:string):void {
 }
 export function adoptWorldIncidents(world:World):void {
   if(!storytellerIncidents347(world)||world.worldIncidents)return;
-  const nextCheck=Math.max(WORLD_FIRST_CHECK,(Math.floor(world.tick/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
+  const nextCheck=Math.max(worldFirstCheck629(world),(Math.floor(world.tick/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
   if(!Number.isSafeInteger(nextCheck))return;
   world.worldIncidents={profile:'cassandra-world-v1',adoptedAt:world.tick,
     rng:((world.seed^0x5c202a13)>>>0)||1,nextCheck,checks:0,opportunities:0,flares:0};
@@ -70,7 +72,7 @@ export function advanceWorldIncidents(world:World):void {
     delete state.active;emit(world,'L’éruption solaire se termine. Les appareils redémarrent selon leur alimentation et leurs interrupteurs réels.');
   }
   if(world.tick<state.nextCheck)return;
-  state.nextCheck=Math.max(WORLD_FIRST_CHECK,(Math.floor(world.tick/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
+  state.nextCheck=Math.max(worldFirstCheck629(world),(Math.floor(world.tick/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
   if(world.tick%WORLD_CHECK_INTERVAL!==0)return;
   state.checks++;
   if(random(state)>=WORLD_CATEGORY_CHANCE)return;

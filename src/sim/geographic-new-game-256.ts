@@ -70,6 +70,8 @@ export interface GeographicNewGameInput256 {draft:GeographicWorldDraft256;geogra
  /** Confirmed native colony creation. Terrain reconstruction for an import
   * supplies its own historical incident state. */
  startQuests?:true;
+ /** Schema 629: the storyteller chosen at creation (absent is Cassandra). It is born with the profile, so every calendar adopted afterwards is Randy's. */
+ storyteller?:'randy';
  /** Schema 347: Core "Learn to play" (scenario Tutorial, child of Crashlanded;
   * storyteller Tutor at Easy). */
  tutorial?:true}
@@ -89,6 +91,7 @@ export function requireGeographicNewGameInputs256(input:GeographicNewGameInput25
  const selection='scenario436'in input.startingParty?input.startingParty.scenario436:'crashlanded';
  if(selection!==input.scenario)throw Error('The starting roster belongs to another scenario');
  if(input.startQuests!==undefined&&(input.startQuests!==true||input.tutorial))throw Error('Invalid original colony quest calendar request');
+ if(input.storyteller!==undefined&&(input.storyteller!=='randy'||input.tutorial))throw Error('Invalid storyteller request');
  if(input.tutorial!==undefined&&(input.tutorial!==true||input.scenario!=='crashlanded'||!isSchema347OrLater(SCHEMA_VERSION)))throw Error('Unknown tutorial request');
  const {draft,geography,tile}=input;
  if(!draft||draft.revision!==1||!isCampaignGeography256(geography)||geography.surface!==draft.surface||geography.roads!==draft.roads||draft.factions.generatedAt!==0||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1||!Number.isSafeInteger(tile)||tile<0||tile>=geography.surface.tiles.length)throw Error('Actual confirmed geographic draft/owner/frontier required');
@@ -125,7 +128,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  // This factory exposes only the same supported Crashlanded preset. Establish
  // it here before750 difficulty consumers; never infer it in a reader/load.
  // Schema 349: the tutorial's lessons record (Tutor and TutorialState) is born with it.
- w.gameProfile=input.tutorial?tutorialProfile347(isSchema349OrLater(Number(w.schemaVersion))?createTutorialLessons349():undefined):crashlandedProfile();
+ w.gameProfile=input.tutorial?tutorialProfile347(isSchema349OrLater(Number(w.schemaVersion))?createTutorialLessons349():undefined):{...crashlandedProfile(),...input.storyteller==='randy'?{storyteller:'randy-partial' as const}:{}};
  // Core PlaySettings is born with the game too: the simple Work tab (344).
  if(isSchema344OrLater(w.schemaVersion))w.simpleWorkTab344=true;
  attachStartingOriginalRoster256(w,roster);

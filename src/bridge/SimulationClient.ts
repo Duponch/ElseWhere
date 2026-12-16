@@ -478,7 +478,7 @@ export class SimulationClient {
     return preview;
   }
   hasConfirmedWorldDraft256(ticket:WorldCreationTicket256):boolean {const d=this.worldDraft,t=d?.ticket;return !this.stopped&&!this.fault&&!d?.starting&&!!t&&validDraftTicket256(ticket)&&t.ticket===ticket.ticket&&t.generation===ticket.generation&&t.key===ticket.key&&t.tile===ticket.tile&&t.size===ticket.size&&t.season===ticket.season&&sameDraftPlayer256(t.player,ticket.player);}
-  async startWorldDraft256(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<void> {
+  async startWorldDraft256(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void;storyteller?:'randy'}):Promise<void> {
     if(context.signal.aborted)throw new DOMException('Préparation annulée.','AbortError');
     if(this.hasCampPreparation||!this.hasConfirmedWorldDraft256(ticket))throw Error('La préparation est perdue. Générez le monde à nouveau.');
     if(!validStartingOriginalRequest256(startingParty))throw Error('Les huit personnages confirmés sont requis.');
@@ -489,7 +489,7 @@ export class SimulationClient {
     const cancel=()=>{if(start.cancelRequested)return;start.cancelRequested=true;if(start.operationId!==undefined)void this.request({type:'world-draft-cancel',generation:start.generation,operationId:start.operationId}).catch(error=>this.onError(error instanceof Error?error.message:String(error)));};
     try{
       this.snapshots.authorizeDraftPreview(before.geography);
-      const pending=this.request({type:'world-draft-start',ticket:{...ticket,player:{...ticket.player}},startingParty,maxSettlements:this.settlementMaximum,threatPauseMode:this.threatPauseMode},undefined,start);
+      const pending=this.request({type:'world-draft-start',ticket:{...ticket,player:{...ticket.player}},startingParty,maxSettlements:this.settlementMaximum,threatPauseMode:this.threatPauseMode,...context.storyteller?{storyteller:context.storyteller}:{}},undefined,start);
       context.signal.addEventListener('abort',cancel,{once:true});if(context.signal.aborted)cancel();
       await pending;
     }finally{context.signal.removeEventListener('abort',cancel);if(this.worldDraft===before)this.clearWorldDraft256();}

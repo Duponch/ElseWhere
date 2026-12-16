@@ -1,6 +1,6 @@
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
-import {storytellerIncidents347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {homeIncidentsBlocked261} from './temp-map-incidents-261.ts';
 import { isColonist } from './affiliation.ts';
@@ -83,11 +83,19 @@ export function smallAnimalCandidates(world:World):WildAnimal[] {
 export function resolveSelectedSmallAnimal(world:World,state:CassandraSmallCalendar=world.smallIncidents!):boolean {
   if(!state||!world.gameProfile||world.schemaVersion<183||
     state.lastIncidentTick!==undefined&&world.tick-state.lastIncidentTick<SMALL_REFIRE_TICKS)return false;
+  if(!startSmallAnimal629(world,()=>random(state)))return false;
+  state.incidents++;state.lastIncidentTick=world.tick;
+  return true;
+}
+/** IncidentWorker_AnimalInsanitySingle itself, shared by Cassandra's small
+ * threat cycle and (schema 629) the ThreatSmall category of Randy's RandomMain,
+ * which keeps the refire delay in his own state. */
+export function startSmallAnimal629(world:World,draw:()=>number):boolean {
   const candidates=smallAnimalCandidates(world);
   if(!candidates.length)return false;
-  const animal=candidates[Math.floor(random(state)*candidates.length)]!;
+  const animal=candidates[Math.floor(draw()*candidates.length)]!;
   if(!startAnimalManhunter(world,animal))return false;
-  state.incidents++;state.lastIncidentTick=world.tick;recordHomeIncident341(world,'animal-insanity-single');
+  recordHomeIncident341(world,'animal-insanity-single');
   world.events.push({tick:world.tick,type:'need',message:`Un ${ANIMAL_SPECIES[animal.species].label} sauvage est en rage : fuyez, abritez-vous derrière une porte fermée ou défendez les personnes exposées.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
   journalLetter352(world,'threat-small','Animal enragé',actors352([animal.id]));
@@ -95,6 +103,8 @@ export function resolveSelectedSmallAnimal(world:World,state:CassandraSmallCalen
 }
 
 function consumeOpportunity(world:World,state:CassandraSmallCalendar):void {
+  // Schema 629: Randy has no small threat cycle; his RandomMain draws ThreatSmall.
+  if(isRandy629(world))return;
   state.opportunities++;
   // The only Core home-map ticket has positive effective weight even after
   // recent-incident factors (schema 341 records it when it fires, but a lone

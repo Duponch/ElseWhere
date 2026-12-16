@@ -8,7 +8,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {registeredMap,flushRegisteredMap} from './world-map-context.ts';
 import {isColonist} from './affiliation.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
-import {storytellerIncidents347,threatModifiers382} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347,threatModifiers382} from './game-profile.ts';
 import {newQuestCalendar263,advanceQuestPopulation263,advanceWorldQuestCalendar263,notifyItemStashBorn263,notifyTradeRequestBorn284,notifyPeaceTalksBorn293} from './world-quest-calendar-263.ts';
 import {preparePeaceTalksBirth293,testPeaceTalks447} from './peace-talks-producer-293.ts';
 import {prepareTradeRequestBirth284} from './trade-request-producer-284.ts';
@@ -48,7 +48,7 @@ export function advanceWorldSites263(root:CampaignState):void {
  // A previously recorded opportunity is resolved on its original calendar.
  // The prospective Core comp takes ownership only at the next cycle boundary.
  if(root.schemaVersion>=446&&canAdoptNaturalQuest446(calendar,core)){
-  if(!naturalQuestOpportunity446(calendar,core))return;
+  if(!naturalQuestOpportunity446(calendar,core,isRandy629(root)))return;
   if(!home||!people.length)return;
   const random=VerseRand.fromState(calendar.natural446!);
   let siteEligible:boolean|undefined;

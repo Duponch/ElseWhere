@@ -47,14 +47,15 @@ import { computeThreatPoints,summaryHealthPercent } from './threat-points.ts';
 import { cancelShooting } from './shooting-state.ts';
 import { cancelMelee,dropTrashJob581 } from './melee-state.ts';
 import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
-import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
+import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,isRandy629,threatModifiers382} from './game-profile.ts';
 import {threatsBlocked627} from './game-ender-state-627.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 /** Incident admission and resolution occur only at the consumed big-threat
  * slot. The mass rage checks its actual group when executing, as in Core. */
-function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number):BigThreat328 {
- const recent=homeRecentFactor341(w),wholeDays=Math.floor(w.tick/TICKS_PER_DAY);
+function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number,wholeDaysForced?:number):BigThreat328 {
+ // Schema 629: Randy has no forceRaidEnemyBeforeDaysPassed (an OnOffCycle property of Cassandra and Phoebe).
+ const recent=homeRecentFactor341(w),wholeDays=wholeDaysForced??Math.floor(w.tick/TICKS_PER_DAY);
  if(w.schemaVersion<HOME_PACK_SCHEMA){
   const threat=drawBigThreat328(wholeDays,points,draw,recent);
   if(threat!=='raid'&&recent)recordHomeIncident341(w,threat);
@@ -171,7 +172,8 @@ export function advanceRaids(w:World):void {
   if(s.profile==='camp-pressure-v1'&&!s.active){if(!multi&&s.mechActive)advanceMechanoidRaid(w);return;}
   // Schema 347: while the Tutor tells the story (no storyteller comps) the
   // agenda still runs, so a due opportunity is consumed and never fires.
-  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!tutorialMode347(w);
+  // Schema 629: the agenda still consumes its opportunities for Randy, whose RandomMain sends his raids.
+  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!tutorialMode347(w)&&!isRandy629(w);
   // Schema 341: an ongoing raid no longer swallows Cassandra's opportunity.
   const concurrent=cassandra&&isConcurrentRaids341(w.schemaVersion);
   restoreShipFreeAgenda275(w);
@@ -207,6 +209,12 @@ export function advanceRaids(w:World):void {
     if(w.tick===homeThreatCycle382(w).start)return;
     if(chooseHomeBigThreat(w,points,()=>raidRandom(s))!=='raid')return;
   }
+  launchHomeRaid(w,s,points,cassandra);
+}
+/** The raid itself, once its opportunity is consumed and its points known:
+ * the faction draw, the composition and the arrival. Shared by Cassandra's
+ * agenda and, from schema 629, Randy's RandomMain. */
+function launchHomeRaid(w:World,s:NonNullable<World['raids']>,points:number|undefined,cassandra:boolean):void {
   const random={rng:s.rng};
   const mechRandom=s.mechanoid?{rng:s.mechanoid.rng}:undefined;
   // Schema 331: Cassandra draws the raiding faction among every hostile world
@@ -225,6 +233,31 @@ export function advanceRaids(w:World):void {
     if(!cassandra)s.nextCheck=w.tick+TICKS_PER_DAY/4;
     return;
   }else if(mechRandom){s.mechanoid!.rng=mechRandom.rng;s.mechanoid!.lastFaction='outlaws';}
+}
+/** The home threat points of the moment (StorytellerUtility.DefaultThreatPointsNow
+ * for the colony): the wealth budget, the colonists' health, the adaptation and
+ * the difficulty, as the raids of Cassandra draw them. Undefined while the
+ * colony has no wealth record. */
+export function homeThreatPoints629(w:World):number|undefined {
+  if(!w.economy)return undefined;
+  const free=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner&&!p.visitor);
+  return computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,animalPoints:homeAnimalThreatPoints329(w),
+    knownWealth:w.economy.wealth.knownStorytellerWealth,freeColonists:free.length,
+    colonistHealthSum:free.reduce((sum,p)=>sum+(p.health?summaryHealthPercent(p.health):1),0),
+    elapsedDays:w.tick/TICKS_PER_DAY,adaptationDays:w.economy.adaptationDays,
+    seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points;
+}
+/** Schema 629: the ThreatBig category of Randy's RandomMain (randy-main-629.ts).
+ * The incident is drawn by its Core weight among those that can fire (the
+ * recent-incident factors apply, the raid ignores them), with no forced raid
+ * before day 20, and fired at once: the raid by a faction drawn like
+ * Cassandra's, the others by their own resolvers. False when no big threat
+ * can come now (a ship reactor beacon, no colonist, the end of the game). */
+export function fireRandyThreatBig629(w:World,points:number|undefined,draw:()=>number):boolean {
+  const s=w.raids;
+  if(!s||s.profile!=='cassandra-raids-v1'||tempMapModern261(w)||shipReactorBeacon275(w)||threatsBlocked627(w,true)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'))return false;
+  if(chooseHomeBigThreat(w,points,draw,Number.MAX_SAFE_INTEGER)==='raid')launchHomeRaid(w,s,points,true);
+  return true;
 }
 /** One Cassandra home raid by a faction drawn with the Core weights. The
  * draw uses the mechanical policy RNG when the colony admitted mechanoids,

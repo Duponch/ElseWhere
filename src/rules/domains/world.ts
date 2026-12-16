@@ -21,6 +21,9 @@ import { SOLD_PRISONERS_MAX_631 } from '../../sim/sold-prisoner-group-631.ts';
 import { COMMERCIAL_RESTOCK_TICKS } from '../../sim/commercial-state.ts';
 import { WORLD_ROADS } from '../../sim/world-roads.ts';
 import { BIG_THREATS_328, FORCE_RAID_DAYS_328 } from '../../sim/big-threats-328.ts';
+import { RANDY_CATEGORIES, RANDY_CHECK_INTERVAL, RANDY_FIRST_CHECK, RANDY_MAX_THREAT_BIG_TICKS, RANDY_MIN_POPULATION_FACTOR, RANDY_MTB_DAYS, RANDY_POINTS_FACTOR_MAX, RANDY_POINTS_FACTOR_MIN, RANDY_SMALL_REFIRE_TICKS } from '../../sim/randy-main-629.ts';
+import { RANDY_ASSIST_COUNT_629 } from '../../sim/assist-incidents-482.ts';
+import { QUEST_SPACING_446, RANDY_QUEST_SPACING_629 } from '../../sim/natural-quests-446.ts';
 import { CASSANDRA_ACTIVE_TICKS, CASSANDRA_CYCLE_START, CASSANDRA_CYCLE_TICKS, CASSANDRA_MIN_SPACING, INTRO_RAID_TICK } from '../../sim/cassandra-raids.ts';
 import { MISC_CATEGORY_CHANCE, MISC_CHECK_INTERVAL } from '../../sim/cassandra-misc.ts';
 import { computeThreatPoints } from '../../sim/threat-points.ts';
@@ -328,7 +331,7 @@ const threat = (wealth: number): number => computeThreatPoints({ knownWealth: we
 export const STORYTELLER_DOMAIN: RuleDomain = {
   id: S, label: 'Conteur et incidents', coverage: 'partial',
   missing: ['Loterie des incidents divers ligne par ligne', 'Quêtes autres que le gisement minéral, la cache d’objets et le camp de bandits', 'Petites menaces en détail', 'Incidents de la planète', 'Compositions des raids tribaux et étrangers'],
-  summary: 'Cassandra choisit menaces et événements selon un cycle et la richesse de la colonie ou de la caravane visée.',
+  summary: 'Cassandra et Phoebe choisissent menaces et événements selon des cycles, Randy par un tirage au hasard ; tous suivent la richesse de la colonie ou de la caravane visée.',
   rules: [
     rule(S, {
       id: 'cycle', title: 'Cycle des grosses menaces',
@@ -416,6 +419,25 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         code('respite', 'Répit sans menace majeure', days(NEW_WANDERERS_RESPITE_TICKS), sim('game-ender-state-627.ts', 'NEW_WANDERERS_RESPITE_TICKS'), 'jours'),
       ],
       fidelity: 'adaptation', fidelityNote: 'Elsewhere constate la chute toutes les dix ticks au lieu de réagir à chaque événement ; les vagabonds sont trois personnes tirées comme les colons de départ, sans fenêtre pour en changer le nombre ou les relancer, sans liens de parenté entre eux, et entrent par une case du bord sans test d’accès à la colonie ; les raids déjà en cours se retirent par leur règle propre (colonie à terre).', notes: ['docs/development/incidents-audit-627-20261215.md'], related: ['homme-en-noir', 'divers'],
+    }),
+    rule(S, {
+      id: 'randy', title: 'Randy Aléatoire',
+      text: 'Randy n’a ni cycle de grosses menaces ni introduction. À partir du jour {first}, toutes les {check} ticks, un tirage décide si un incident arrive (un tous les {mtb} jours en moyenne). Sa catégorie est tirée au poids (table ci-dessous). Une grosse menace est imposée quand plus de {max} jours se sont écoulés depuis la dernière : {max} jours est un plafond, pas un minimum, et deux grosses menaces peuvent se suivre. La force d’une menace est la force habituelle multipliée par un facteur tiré de {fmin} à {fmax}. Une catégorie qui ne peut rien lancer est écartée et le tirage reprend parmi les autres. Les incidents qui dépendent de la population gardent au moins {population} de chance relative, et les animaux enragés isolés attendent {refire} jours entre deux. Les maladies et les incidents de la planète commencent dès le premier intervalle, les aides alliées arrivent {assist} fois par an (quinze avec Cassandra et Phoebe) et les quêtes naturelles sont espacées de {quest} jour au lieu de {questOther}. Les visiteurs, les caravanes marchandes, les voyageurs, les marchands orbitaux et les chutes de débris viennent de ce tirage, jamais d’un calendrier propre. Il se choisit à la création de la partie, ou se retrouve dans une sauvegarde RimWorld jouée avec lui.',
+      values: [
+        code('first', 'Premier intervalle (jour)', days(RANDY_FIRST_CHECK - RANDY_CHECK_INTERVAL), sim('randy-main-629.ts', 'RANDY_FIRST_CHECK'), 'jours'),
+        code('check', 'Intervalle de tirage', RANDY_CHECK_INTERVAL, sim('randy-main-629.ts', 'RANDY_CHECK_INTERVAL'), 'ticks'),
+        code('mtb', 'Délai moyen entre deux incidents', RANDY_MTB_DAYS, sim('randy-main-629.ts', 'RANDY_MTB_DAYS'), 'jours'),
+        code('max', 'Plafond entre deux grosses menaces', days(RANDY_MAX_THREAT_BIG_TICKS), sim('randy-main-629.ts', 'RANDY_MAX_THREAT_BIG_TICKS'), 'jours'),
+        code('fmin', 'Facteur de force minimal', RANDY_POINTS_FACTOR_MIN, sim('randy-main-629.ts', 'RANDY_POINTS_FACTOR_MIN')),
+        code('fmax', 'Facteur de force maximal', RANDY_POINTS_FACTOR_MAX, sim('randy-main-629.ts', 'RANDY_POINTS_FACTOR_MAX')),
+        code('population', 'Chance relative minimale selon la population', RANDY_MIN_POPULATION_FACTOR, sim('randy-main-629.ts', 'RANDY_MIN_POPULATION_FACTOR')),
+        code('refire', 'Écart entre deux animaux enragés isolés', days(RANDY_SMALL_REFIRE_TICKS), sim('randy-main-629.ts', 'RANDY_SMALL_REFIRE_TICKS'), 'jours'),
+        code('assist', 'Aides alliées par an', RANDY_ASSIST_COUNT_629, sim('assist-incidents-482.ts', 'RANDY_ASSIST_COUNT_629')),
+        code('quest', 'Écart entre deux quêtes naturelles (jours)', RANDY_QUEST_SPACING_629 / 60, sim('natural-quests-446.ts', 'RANDY_QUEST_SPACING_629'), 'jours'),
+        code('questOther', 'Écart avec Cassandra (jours)', QUEST_SPACING_446 / 60, sim('natural-quests-446.ts', 'QUEST_SPACING_446'), 'jours'),
+      ],
+      tables: [table('randy-categories', 'Catégories de Randy', ['Catégorie', 'Poids'], RANDY_CATEGORIES.map(c => [c.id, c.weight]), sim('randy-main-629.ts', 'RANDY_CATEGORIES'))],
+      fidelity: 'core', fidelityNote: 'Une grosse menace tirée sans faction ennemie disponible, ou dont le raid ne trouve pas d’entrée, consomme l’intervalle au lieu de passer à une autre catégorie ; le choix de Randy après le tutoriel est encore absent.', notes: ['docs/development/conteur-randy-629-20261215.md'], related: ['cycle', 'points', 'divers'],
     }),
     rule(S, {
       id: 'demande-rancon', title: 'Demande de rançon',

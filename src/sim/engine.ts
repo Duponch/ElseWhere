@@ -275,6 +275,7 @@ import { enableHeatwaves,advanceHeatwaves } from './heatwave.ts';
 import { adoptMiscIncidents,adoptWeatherIncidents,advanceMiscIncidents } from './cassandra-misc.ts';
 import {adoptShipChunkDrop,advanceShipChunkDrop,advanceShipChunkImpacts} from './ship-chunk-drop.ts';
 import {adoptStrangerInBlack,advanceStrangerInBlack,noticeStrangerInBlack} from './stranger-in-black.ts';
+import {adoptRandyMain629,advanceRandyMain629} from './randy-main-629.ts';
 import {applyGameEnderWanderers627,noticeGameEnder627} from './game-ender-627.ts';
 import { adoptShortCircuits } from './short-circuit.ts';
 import { adoptCropBlights } from './crop-blight-incident.ts';
@@ -1562,7 +1563,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
   adoptTempMapIncidents261(world);adoptSecondaryIncidents(world);
   // Old profiles start this new stream prospectively, when play resumes.
   // Loading or pausing never invents a past opportunity or heat exposure.
-  if(!tempMapModern261(world)){adoptMiscIncidents(world);adoptWeatherIncidents(world);adoptShortCircuits(world);adoptCropBlights(world);adoptToxicFallout294(world);adoptShipChunkDrop(world);adoptStrangerInBlack(world);}
+  if(!tempMapModern261(world)){adoptMiscIncidents(world);adoptWeatherIncidents(world);adoptShortCircuits(world);adoptCropBlights(world);adoptToxicFallout294(world);adoptShipChunkDrop(world);adoptStrangerInBlack(world);adoptRandyMain629(world);}
   adoptDeepResources(world);adoptOrbital(world);
   if(!isSecondaryContext(world))adoptWorldIncidents(world);
   adoptSmallIncidents(world);
@@ -1584,7 +1585,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);

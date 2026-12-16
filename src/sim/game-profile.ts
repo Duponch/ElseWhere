@@ -47,7 +47,7 @@ export interface TutorialLessons349 {
  * Cassandra profile and keeps its ended tutorial record. */
 export interface GameProfile {
   revision:1;
-  storyteller:'cassandra-partial'|'phoebe-partial'|'tutor';
+  storyteller:'cassandra-partial'|'phoebe-partial'|'randy-partial'|'tutor';
   difficulty:'adventure-story'|'community-builder'|'strive-to-survive';
   saveMode:'reloadable';
   tutorial347?:TutorialState347;
@@ -75,7 +75,7 @@ export const alertsDisabled347=(world:ProfileWorld):boolean=>tutorialMode347(wor
 export const tutorialOrigin347=(world:ProfileWorld):boolean=>!!world.gameProfile?.tutorial347;
 /** The currently admitted ordinary profiles plus the tutorial's fixed profile. */
 export function supportedCoreProfile347(p:GameProfile|undefined):boolean {
-  return !!p&&p.revision===1&&p.saveMode==='reloadable'&&((p.storyteller==='cassandra-partial'||p.storyteller==='phoebe-partial')&&(p.difficulty==='adventure-story'||p.difficulty==='community-builder'||p.difficulty==='strive-to-survive')||p.storyteller==='tutor'&&p.difficulty==='community-builder');
+  return !!p&&p.revision===1&&p.saveMode==='reloadable'&&((p.storyteller==='cassandra-partial'||p.storyteller==='phoebe-partial'||p.storyteller==='randy-partial')&&(p.difficulty==='adventure-story'||p.difficulty==='community-builder'||p.difficulty==='strive-to-survive')||p.storyteller==='tutor'&&p.difficulty==='community-builder');
 }
 
 /** Core's explicit shared cycle parameters (ThreatBig and ThreatSmall).
@@ -84,7 +84,13 @@ export interface HomeThreatCycle382 {start:number;active:number;cycle:number;spa
 const CLASSIC_THREATS:Readonly<HomeThreatCycle382>=Object.freeze({start:66000,active:27600,cycle:63600,spacing:11400,bigCount:2});
 const PHOEBE_THREATS:Readonly<HomeThreatCycle382>=Object.freeze({start:78000,active:48000,cycle:96000,spacing:0,bigCount:1});
 export const isPhoebe382=(world:ProfileWorld):boolean=>world.gameProfile?.storyteller==='phoebe-partial';
+/** Schema 629: Randy Random (StorytellerDef Randy), who draws every incident of his home
+ * from one StorytellerComp_RandomMain instead of Cassandra's cycles (randy-main-629.ts). */
+export const isRandy629=(world:ProfileWorld):boolean=>world.gameProfile?.storyteller==='randy-partial';
 export const homeThreatCycle382=(world:ProfileWorld):Readonly<HomeThreatCycle382>=>isPhoebe382(world)?PHOEBE_THREATS:CLASSIC_THREATS;
+/** The earliest tick a home raid can have started: Cassandra's and Phoebe's
+ * first threat cycle, or day 1 (minDaysPassed of RandomMain) for Randy. A save-time lower bound. */
+export const homeRaidFloor629=(world:ProfileWorld):number=>isRandy629(world)?6000:homeThreatCycle382(world).start;
 
 /** Core DifficultyDef values the simulation reads (Medium "adventure
  * story" and Easy "community builder", Difficulties.xml). Medium keeps the

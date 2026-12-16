@@ -2,7 +2,7 @@ import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts'
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import {journalLetter352} from './letter-producers-352.ts';
 import {useInspiration360} from './inspirations-360.ts';
-import {storytellerIncidents347} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import { isColonist } from './affiliation.ts';
 import { isPowerActive } from './power-rules.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
@@ -82,11 +82,23 @@ export function advanceOrbital(w:World):void {
   state.nextCheckAt=(Math.floor(w.tick/ORBITAL_CHECK)+1)*ORBITAL_CHECK;
   while(w.tick>=state.cycleStart+ORBITAL_CYCLE){state.cycleStart+=ORBITAL_CYCLE;state.scheduledAt=state.cycleStart+Math.floor(orbitalRandom(state)*ORBITAL_ACTIVE_CHECKS)*ORBITAL_CHECK;}
   // Schema 347: no orbital trader is sent while the Tutor tells the story.
-  if(w.tick!==state.scheduledAt||!storytellerIncidents347(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return;
+  // Schema 629: Randy has no orbital trader cycle; his RandomMain draws OrbitalVisitor (fireRandyOrbital629).
+  if(w.tick!==state.scheduledAt||!storytellerIncidents347(w)||isRandy629(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return;
   // Schema 341: an orbital trader that arrives joins the home record (Core OrbitalVisitor).
   // Schema 626: Core picks among the four orbital trader kinds by commonality (one draw, as before).
   const kind:OrbitalKind=w.schemaVersion>=626?drawOrbitalKind626(populationIntent320(w),()=>orbitalRandom(state)):orbitalRandom(state)<.5?'bulk':'exotic';
   if(createOrbitalShip(w,kind))recordHomeIncident341(w,'orbital-trader');
+}
+/** Schema 629: IncidentWorker_OrbitalTraderArrival fired by the OrbitalVisitor
+ * category of Randy's RandomMain: the same kind draw, ship and record as the
+ * cycle of Cassandra, without its schedule. */
+export function fireRandyOrbital629(w:World):boolean {
+  adoptOrbital(w);const state=w.orbital;
+  if(!state||!storytellerIncidents347(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return false;
+  const kind:OrbitalKind=drawOrbitalKind626(populationIntent320(w),()=>orbitalRandom(state));
+  if(!createOrbitalShip(w,kind))return false;
+  recordHomeIncident341(w,'orbital-trader');
+  return true;
 }
 const emptyLedger=():TradeLedger=>({count:0,silverPaid:0,silverReceived:0,forgone:0,bought:{},sold:{},recent:[]});
 export function applyOrbitalTrade(w:World,c:OrbitalCommand):CommandResult {

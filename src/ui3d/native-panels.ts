@@ -1186,8 +1186,8 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
  if(world&&tutorialMode347(world))rows.push(compact('menu-storyteller','Narrateur : Tuteur (tutoriel)',[
   menuAction('menu-choose-storyteller','Choisir Cassandra Classique · Récit d’aventure',fresh=>{if(fresh.world&&tutorialMode347(fresh.world))return send({type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'adventure-story'});},state.busy),
  ],'Pendant le tutoriel, aucun incident ni alerte, difficulté Bâtisseur de communauté. Choisir le narrateur termine le tutoriel : raids, visiteurs, maladies et autres événements commencent à partir de maintenant.'));
- else if(world?.gameProfile&&(world.gameProfile.storyteller==='phoebe-partial'||world.gameProfile.difficulty!=='adventure-story')){
-  const narrator=world.gameProfile.storyteller==='phoebe-partial'?'Phoebe la relax':'Cassandra Classique',difficulty=world.gameProfile.difficulty==='community-builder'?'Bâtisseur de communauté':world.gameProfile.difficulty==='strive-to-survive'?'Lutte pour la survie':'Récit d’aventure';
+ else if(world?.gameProfile&&(world.gameProfile.storyteller==='phoebe-partial'||world.gameProfile.storyteller==='randy-partial'||world.gameProfile.difficulty!=='adventure-story')){
+  const narrator=world.gameProfile.storyteller==='phoebe-partial'?'Phoebe la relax':world.gameProfile.storyteller==='randy-partial'?'Randy Aléatoire':'Cassandra Classique',difficulty=world.gameProfile.difficulty==='community-builder'?'Bâtisseur de communauté':world.gameProfile.difficulty==='strive-to-survive'?'Lutte pour la survie':'Récit d’aventure';
   rows.push(compact('menu-storyteller',`Narrateur : ${narrator}`,[],`${difficulty} · Paramètres actifs de la partie.`));
  }
  const saved=state.saves,named=saved.filter(save=>save.kind==='named').length,automatic=saved.filter(save=>save.kind==='auto').length;

@@ -12,6 +12,7 @@ import {enableCassandraRaids,INTRO_RAID_TICK} from '../../sim/cassandra-raids.ts
 import {validNativePhoebeCycle382} from '../../sim/phoebe-native-cycle-382.ts';
 import {enableVisitors} from '../../sim/visitors.ts';
 import {adoptFluIncidents,adoptImmuneDiseaseIncidents} from '../../sim/flu-incidents.ts';
+import {adoptRandyMain629} from '../../sim/randy-main-629.ts';
 import {adoptMiscIncidents,adoptWeatherIncidents} from '../../sim/cassandra-misc.ts';
 import {adoptShortCircuits} from '../../sim/short-circuit.ts';
 import {adoptCropBlights} from '../../sim/crop-blight-incident.ts';
@@ -27,6 +28,21 @@ import {items,num,text} from './xml.ts';
 import {importWildFloraSnapshot} from './convert-environment.ts';
 import {nativeHumanBiologicalCore256} from '../../sim/native-human-identity-256.ts';
 
+/** Schema 629: a game played with Randy keeps his RandomMain comp. The calendar
+ * begins at the import frontier (no interval is replayed), and
+ * StoryState.lastThreatBigTick, saved by the map, is read as the Core tick of
+ * the last big threat so the forced one after 13 days is not lost. */
+export function importRandyMain629({w,map,notes}:ImportContext,core:number):void {
+ if(w.gameProfile?.storyteller!=='randy-partial')return;
+ delete w.randyMain629;
+ const state=adoptRandyMain629(w);if(!state)return;
+ const raw=text(map.node,'storyState/lastThreatBigTick'),last=raw===undefined?undefined:num(map.node,'storyState/lastThreatBigTick');
+ if(last!==undefined&&Number.isSafeInteger(last)&&last>=0&&last<=core){
+  state.lastThreatBigTick=Math.floor(last/10);
+  notes.def('world','Dernière grande menace','exact','Horloge Core de la carte');
+ }else if(last===-1||raw===undefined)notes.def('world','Dernière grande menace','exact','Aucune grande menace encore');
+ else notes.def('world','Dernière grande menace','dropped',undefined,'Horloge Core de la carte incohérente.',1,'source');
+}
 function importMassAnimalInsanityClock({w,map,notes}:ImportContext,core:number):void {
  const misc=w.miscIncidents;if(!misc)return;
  const source='storyState/lastFireTicks';
@@ -47,7 +63,7 @@ export function adoptRwsProfile382({w,save,notes}:Pick<ImportContext,'w'|'save'|
   if(save.difficulty)notes.def('world',`Difficulté : ${save.difficulty}`,'dropped',undefined,'La carte locale de repli n’a pas de propriétaire de difficulté Core.',1,'model');
   return;
  }
- const narrator=save.storyteller==='Cassandra'?'cassandra-partial':save.storyteller==='Phoebe'?'phoebe-partial':undefined;
+ const narrator=save.storyteller==='Cassandra'?'cassandra-partial':save.storyteller==='Phoebe'?'phoebe-partial':save.storyteller==='Randy'&&w.schemaVersion>=629?'randy-partial':undefined;
  const difficulty=save.difficulty==='Medium'?'adventure-story':save.difficulty==='Easy'?'community-builder':save.difficulty==='Rough'?'strive-to-survive':undefined;
  if(w.schemaVersion>=382&&narrator)w.gameProfile.storyteller=narrator;
  if(w.schemaVersion>=382&&difficulty)w.gameProfile.difficulty=difficulty;
@@ -104,6 +120,7 @@ export function adoptRwsClock(ctx:ImportContext):void {
   if(native)notes.def('world','Phoebe : graines des cycles Core','exact','Valeur persistante du monde et uniqueID de la carte');
  }
  if(w.visitors){delete w.visitors;enableVisitors(w,false,true);}
+ importRandyMain629(ctx,core);
  if(w.fluIncidents){delete w.fluIncidents;adoptFluIncidents(w);adoptImmuneDiseaseIncidents(w);}
  if(w.miscIncidents){delete w.miscIncidents;adoptMiscIncidents(w);if(tick>0){adoptWeatherIncidents(w);adoptShortCircuits(w);adoptCropBlights(w);adoptToxicFallout294(w);}}
  importMassAnimalInsanityClock(ctx,core);

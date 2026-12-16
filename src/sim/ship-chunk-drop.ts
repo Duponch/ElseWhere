@@ -16,7 +16,7 @@ import {removeFilth} from './filth.ts';
 import {createShipChunk256} from './ship-chunk-256.ts';
 import {mtbEventOccurs360} from './inspirations-360.ts';
 import {homeIncidentsBlocked261,tempMapModern261} from './temp-map-incidents-261.ts';
-import {storytellerIncidents347} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import type {MiniTurretBombWave} from './bomb-state.ts';
 import {SHIP_CHUNK_CHECK_INTERVAL,SHIP_CHUNK_EXPLOSION_RADIUS,SHIP_CHUNK_INCOMING_LIMIT,isShipChunkDropSchema,type ShipChunkDropState} from './ship-chunk-drop-state.ts';
@@ -142,7 +142,8 @@ export function fireShipChunkDrop(world:World,state:ShipChunkDropState,draw:()=>
  * (DaysPassedSinceSettleFloat <= minDaysPassed 0). */
 export function advanceShipChunkDrop(world:World):void {
   const state=world.shipChunkDrop;
-  if(!state||!world.gameProfile||world.tick<=0||world.tick%SHIP_CHUNK_CHECK_INTERVAL!==0||homeIncidentsBlocked261(world)||!storytellerIncidents347(world))return;
+  // Schema 629: Randy has no ShipChunkDrop comp; his RandomMain draws the category.
+  if(!state||!world.gameProfile||world.tick<=0||world.tick%SHIP_CHUNK_CHECK_INTERVAL!==0||homeIncidentsBlocked261(world)||!storytellerIncidents347(world)||isRandy629(world))return;
   const years=world.tick*10/3_600_000;
   if(!mtbEventOccurs360(shipChunkDropMtbDays(years),60000,1000,()=>random(state)))return;
   fireShipChunkDrop(world,state);

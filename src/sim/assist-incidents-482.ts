@@ -7,7 +7,7 @@ import {RAID_ROLE_COST,raidRandom} from './raid-state.ts';
 import {RAID_KINDS_331,RAID_FAMILY_BY_DEF_331} from './raid-factions-331.ts';
 import {WORLD_FACTION_DEFINITIONS_256} from './world-faction-catalog.ts';
 import {registeredCampaign,registeredMapId} from './world-map-context.ts';
-import {storytellerIncidents347} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import {tempMapThreatPoints261,homeIncidentsBlocked261,tempMapTarget261} from './temp-map-incidents-261.ts';
 import {outdoorTemperature} from './temperature.ts';
 import {climateTick,siteClimateDefinition,seasonTemperature,geographicSeasonTemperature256,geographicLongitudeOffsetCore256} from './site-climate.ts';
@@ -19,24 +19,28 @@ const F=Math.fround, YEAR=3600, SPACING=24, COUNT=15;
 /** Core-only BaseStoryteller contributes five enabled components. Both home
  * storytellers put RaidFriendly at their own index eight, hence salt13. */
 const COMPONENT=13;
+/** Schema 629: Randy's RaidFriendly comp is his fifth (index 4, so 9 with the
+ * five base comps) and comes ten times a year, not fifteen. */
+const RANDY_COMPONENT=9;
+export const RANDY_ASSIST_COUNT_629=10;
 interface CalendarSource482 {worldRandom:number;mapId:number}
 const mix=(n:number,v:number)=>((n<<5)+n+(n>>27))^v;
-function seed(source:CalendarSource482,cycle:number):number {
- const a=mix(mix(352654597,source.worldRandom),COMPONENT),b=mix(mix(352654597,source.mapId^0xfda252),cycle);
+function seed(source:CalendarSource482,cycle:number,component=COMPONENT):number {
+ const a=mix(mix(352654597,source.worldRandom),component),b=mix(mix(352654597,source.mapId^0xfda252),cycle);
  return (a+Math.imul(b,1566083941))|0;
 }
 /** IncidentCycleUtility, including its forward relaxation, final inclusive
  * endpoint, annual carry and list-level acceptance. Pure, no World RNG. */
-export function assistIncidentHits482(source:CalendarSource482,cycle:number,fraction:number):number[] {
+export function assistIncidentHits482(source:CalendarSource482,cycle:number,fraction:number,randy=false):number[] {
  let hits:number[]=[],fixed=-9999999;
  for(let year=0;year<=cycle;year++){
   if(hits.length)fixed=hits[hits.length-1]!;
-  const random=new VerseRand(seed(source,year)),start=year*YEAR;
+  const random=new VerseRand(seed(source,year,randy?RANDY_COMPONENT:COMPONENT)),start=year*YEAR;
   void random.value; // RoundRandom(Rand.Range(15f,15f)): Range consumes nothing.
   for(let attempt=0;;attempt++){
    hits=[];
    if(attempt>100)break;
-   for(let i=0;i<COUNT;i++)hits.push(start+random.range(0,YEAR));
+   for(let i=0;i<(randy?RANDY_ASSIST_COUNT_629:COUNT);i++)hits.push(start+random.range(0,YEAR));
    hits.sort((a,b)=>a-b);
    for(let i=0;i<hits.length;i++){
     const difference=Math.abs(hits[i]!-(i?hits[i-1]!:fixed));
@@ -139,9 +143,9 @@ export function advanceAssistIncidents482(w:World):void {
  const source={worldRandom:native?.worldRandom??w.seed,mapId:native?.mapUniqueId??mapId};
  // Existing campaign tick is the settlement-clock projection. Relocated and
  // imported settlements without Core TicksSinceSettle retain that adaptation.
- const interval=Math.floor(w.tick/100),cycle=Math.floor(interval/YEAR),key=`${source.worldRandom}:${source.mapId}:${cycle}:${share}`;
+ const randy=isRandy629(w),interval=Math.floor(w.tick/100),cycle=Math.floor(interval/YEAR),key=`${source.worldRandom}:${source.mapId}:${cycle}:${share}:${randy}`;
  let calendar=calendars.get(w);
- if(calendar?.key!==key){calendar={key,hits:new Set(assistIncidentHits482(source,cycle,share))};calendars.set(w,calendar);}
+ if(calendar?.key!==key){calendar={key,hits:new Set(assistIncidentHits482(source,cycle,share,randy))};calendars.set(w,calendar);}
  if(!calendar.hits.has(interval)||t.power<=120)return;
  const choices=candidates(w,t);if(!choices.length)return;
  const points=tempMapThreatPoints261(w);if(points===undefined)return;

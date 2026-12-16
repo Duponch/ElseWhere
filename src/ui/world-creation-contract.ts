@@ -21,5 +21,6 @@ export interface WorldCreationCallbacks256 {
  generate(request:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<WorldCreationPreview256>;
  confirmSite(request:WorldCreationSiteRequest256):Promise<WorldCreationTicket256>;
  /** Resolves after the actual new colony snapshot is accepted, not merely a command sent. */
- start(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<void>;
+ /** Schema 629: `storyteller` is Randy Random when chosen; absent is Cassandra. */
+ start(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void;storyteller?:'randy'}):Promise<void>;
 }

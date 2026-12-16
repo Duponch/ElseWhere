@@ -18,11 +18,16 @@ export function validCoreQuestCycle446(value:unknown,core:number):value is CoreQ
  * Cassandra/Phoebe own RandomQuest is index 15, hence resolved index 20.
  * A gated incident field becoming null does not disable its containing comp. */
 export const CORE_RANDOM_QUEST_COMPONENT_446=20;
+/** Schema 629: Randy's own RandomQuest is his index 8 (after RandomMain, two
+ * Disease comps, ThreatsGenerator, RaidFriendly and three CategoryIndividualMTBByBiome),
+ * hence 13, and spaces its hits by 0.2 day (12 intervals) instead of three days (180). */
+export const RANDY_RANDOM_QUEST_COMPONENT_629=13;
+export const RANDY_QUEST_SPACING_629=12,QUEST_SPACING_446=180;
 /** Gen.HashCombineInt's FOUR-argument overload uses two alternating lanes;
  * chaining its two-argument overload produces a different seed. */
-export function coreQuestCycleSeed446(worldRandom:number,cycle:number):number {
+export function coreQuestCycleSeed446(worldRandom:number,cycle:number,component=CORE_RANDOM_QUEST_COMPONENT_446):number {
  const mix=(n:number,v:number)=>((n<<5)+n+(n>>27))^v;
- const a=mix(mix(352654597,worldRandom),CORE_RANDOM_QUEST_COMPONENT_446),b=mix(mix(352654597,worldRandom),cycle);
+ const a=mix(mix(352654597,worldRandom),component),b=mix(mix(352654597,worldRandom),cycle);
  return (a+Math.imul(b,1566083941))|0;
 }
 export function questCycleAt446(core:number,source?:CoreQuestCycle446):number {return Math.floor((core-(source?.settledAtCore??0))/600000);}
@@ -100,13 +105,13 @@ export function chooseNaturalQuest446(random:VerseRand,input:NaturalQuestInput44
  * hits at the CURRENT acceptance fraction, and restores the global stream.
  * With an imported source, only the calendar seed is Core's. Root selection
  * remains on the distinct, explicitly private saved VerseRand frontier. */
-export function naturalQuestHit446(seed:number,cycle:number,acceptance:number,source?:CoreQuestCycle446):number|null {
+export function naturalQuestHit446(seed:number,cycle:number,acceptance:number,source?:CoreQuestCycle446,randy=false):number|null {
  let previous=-9999999,hit:number|null=null;
  for(let index=0;index<=cycle;index++){
-  const random=new VerseRand(source?coreQuestCycleSeed446(source.worldRandom,index):hashCombineInt(seed,index));
+  const random=new VerseRand(source?coreQuestCycleSeed446(source.worldRandom,index,randy?RANDY_RANDOM_QUEST_COMPONENT_629:CORE_RANDOM_QUEST_COMPONENT_446):hashCombineInt(seed,index));
   // GenMath.RoundRandom(1) consumes Value even with an integral input.
   void random.value;
-  const candidate=Math.max(index*600+random.range(0,600),previous+180);
+  const candidate=Math.max(index*600+random.range(0,600),previous+(randy?RANDY_QUEST_SPACING_629:QUEST_SPACING_446));
   // A single hit never needs a shuffle swap. RoundRandom also draws at 0.
   const accepted=acceptance>=1||random.value<Math.fround(acceptance);
   hit=accepted?candidate:null;
@@ -119,7 +124,7 @@ export function naturalQuestHit446(seed:number,cycle:number,acceptance:number,so
 
 /** Called only at the campaign's real SIM frontier, at a future cycle boundary
  * for a pre-existing calendar. Loading and migration never call it. */
-export function naturalQuestOpportunity446(calendar:WorldQuestCalendar263,core:number):boolean {
+export function naturalQuestOpportunity446(calendar:WorldQuestCalendar263,core:number,randy=false):boolean {
  if(!calendar.natural446){
   if(!canAdoptNaturalQuest446(calendar,core))return false;
   calendar.natural446={adoptedAtCore:core,seed:calendar.rng,iterations:0,firstCycle:firstNaturalQuestCycle446(core,calendar.coreCycle446)};
@@ -132,7 +137,7 @@ export function naturalQuestOpportunity446(calendar:WorldQuestCalendar263,core:n
  const cycle=questCycleAt446(core,calendar.coreCycle446);
  if(cycle<calendar.natural446.firstCycle)return false;
  const acceptance=simpleCurveEvaluate([[8,0],[15,1]],Math.fround((core-(calendar.coreCycle446?.settledAtCore??0))/60000));
- if(naturalQuestHit446(calendar.natural446.seed,cycle,acceptance,calendar.coreCycle446)!==core)return false;
+ if(naturalQuestHit446(calendar.natural446.seed,cycle,acceptance,calendar.coreCycle446,randy)!==core)return false;
  calendar.previousHitInterval=core/1000;calendar.opportunities++;
  return true;
 }

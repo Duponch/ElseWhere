@@ -34,7 +34,11 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
     const rows:NativeRow[]=[...notices];
     if(narrator){
       const choice=(id:string,label:string,disabled:boolean,active=false):NativeRow=>({id,region:'catalogue',label:'',controlStyle:'button',controls:[{...context.button(id==='narrator-choice'?'narrator-current':id,label,()=>undefined,disabled,active),icon:'people',caption:disabled?'Indisponible':'Disponible'}]});
-      rows.push(choice('narrator-choice',narrator.label,false,true),choice('narrator-phoebe','Phoebe Amicale',true),choice('narrator-randy','Randy Aléatoire',true));rows.push({...narrator,region:'details'});
+      // Schema 629: Cassandra and Randy are chosen here, Phoebe stays unavailable.
+      const pick=(id:string,row:string)=>{const found=narrator.controls?.find(control=>control.id===id);return {id:row,region:'catalogue' as const,label:'',controlStyle:'button' as const,controls:[{...found!,icon:'people' as const,caption:'Disponible'}]} satisfies NativeRow;};
+      if(narrator.controls?.length)rows.push(pick('narrator-current','narrator-choice'),choice('narrator-phoebe','Phoebe Amicale',true),pick('narrator-randy','narrator-randy'));
+      else rows.push(choice('narrator-choice',narrator.label,false,true),choice('narrator-phoebe','Phoebe Amicale',true),choice('narrator-randy','Randy Aléatoire',true));
+      const {controls:_controls,...description}=narrator;rows.push({...description,region:'details'});
     }
     for(const [row,column]of [[difficulty,0],[saving,1]] as const){
       if(!row)continue;rows.push({id:row.id+'-heading',label:row.label,region:'details',setupColumn:column,emphasis:'heading'});

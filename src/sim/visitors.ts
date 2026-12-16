@@ -2,7 +2,8 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import { SCHEMA_594 } from './schema-594.ts';
 import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
-import {recordHomeIncident341} from './recent-incidents-341.ts';
+import {homeRecentFactor341,recordHomeIncident341} from './recent-incidents-341.ts';
+import {isRandy629} from './game-profile.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {isBlowbackSchema340,isGunKind340} from './blowback-340.ts';
@@ -361,13 +362,38 @@ export function advanceVisitors(w:World):void {
   if(s.profile==='temp-travelers261-v1'||tempMapModern261(w))return;
   // Schema 341: each arrival that really happens joins the home record of
   // recent incidents (Core VisitorGroup and TravelerGroup, FactionArrival).
-  if(s.introAt!==null&&w.tick>=s.introAt){const due=w.tick===s.introAt;s.introAt=null;if(due&&arrive(w,'visitor',true))recordHomeIncident341(w,'visitor-group');}
-  if(consumeVisitorOpportunity(s.traveler,'traveler',w.tick)&&allyAccepts335(w,'traveler')&&arrive(w,'traveler'))recordHomeIncident341(w,'traveler-group');
-  if(consumeVisitorOpportunity(s.visitor,'visitor',w.tick)&&allyAccepts335(w,'visitor')&&arrive(w,'visitor'))recordHomeIncident341(w,'visitor-group');
+  // Schema 629: Randy has no ClassicIntro nor FactionInteraction comps. The
+  // agendas keep their clocks and consume their opportunities, admitting no one;
+  // the FactionArrival category of his RandomMain sends the groups (fireRandyArrival629).
+  const randy=isRandy629(w);
+  if(s.introAt!==null&&w.tick>=s.introAt){const due=w.tick===s.introAt;s.introAt=null;if(due&&!randy&&arrive(w,'visitor',true))recordHomeIncident341(w,'visitor-group');}
+  if(consumeVisitorOpportunity(s.traveler,'traveler',w.tick)&&!randy&&allyAccepts335(w,'traveler')&&arrive(w,'traveler'))recordHomeIncident341(w,'traveler-group');
+  if(consumeVisitorOpportunity(s.visitor,'visitor',w.tick)&&!randy&&allyAccepts335(w,'visitor')&&arrive(w,'visitor'))recordHomeIncident341(w,'visitor-group');
   // From schema 332 Core's exotic caravan kind replaces this home-grown
   // merchant: its agenda keeps its clock but no longer admits anyone.
   if(s.exotic&&consumeVisitorOpportunity(s.exotic,'exotic',w.tick)&&w.schemaVersion<332)arrive(w,'visitor',false,true);
-  if(s.caravan332&&consumeVisitorOpportunity(s.caravan332,'caravan',w.tick)&&w.schemaVersion>=332&&arriveTraderCaravan332(w))recordHomeIncident341(w,'trader-caravan');
+  if(s.caravan332&&consumeVisitorOpportunity(s.caravan332,'caravan',w.tick)&&w.schemaVersion>=332&&!randy&&arriveTraderCaravan332(w))recordHomeIncident341(w,'trader-caravan');
+}
+/** Schema 629: the FactionArrival category of Randy's RandomMain: the trader
+ * caravan, the visitor group and the traveler group (weight 4 each in
+ * Incidents_Map_Special), weighed by the recent-incident factors. A group that
+ * cannot arrive (no allied faction, raiders about, no room) leaves the pool
+ * before the draw, as Core's CanFireNow does: the draw runs without
+ * replacement until one arrives. No FactionInteraction ally fraction applies. */
+export function fireRandyArrival629(w:World,draw:()=>number):boolean {
+  const s=w.visitors;if(!s||s.profile!=='cassandra-visitors-v1'||homeIncidentsBlocked261(w))return false;
+  const recent=homeRecentFactor341(w);
+  const rows:{id:'trader-caravan'|'visitor-group'|'traveler-group';fire:()=>boolean}[]=[
+    {id:'trader-caravan',fire:()=>arriveTraderCaravan332(w,false)},{id:'visitor-group',fire:()=>arrive(w,'visitor')},{id:'traveler-group',fire:()=>arrive(w,'traveler')},
+  ];
+  while(rows.length){
+    const weight=(id:string)=>4*(recent?recent(id):1),total=rows.reduce((sum,row)=>sum+weight(row.id),0);
+    let roll=draw()*total,index=rows.length-1;
+    for(let i=0;i<rows.length;i++){roll-=weight(rows[i]!.id);if(roll<0){index=i;break;}}
+    const row=rows.splice(index,1)[0]!;
+    if(row.fire()){recordHomeIncident341(w,row.id);return true;}
+  }
+  return false;
 }
 /** Schema 335 StorytellerComp_FactionInteraction: travelers and visitors,
  * like trader caravans, come only for the share of the hits that the ally
@@ -383,13 +409,14 @@ export function allyAccepts335(w:World,kind:'traveler'|'visitor'):boolean {
  * refused. Faction, trader kind, guards and wares are drawn from a private
  * stream of this opportunity, then committed together with a real entry;
  * a refusal creates no person, animal, pile or identity. */
-export function arriveTraderCaravan332(w:World):boolean {
+export function arriveTraderCaravan332(w:World,factionInteraction=true):boolean {
   const s=w.visitors as HomeVisitorCalendar;
   if(homeIncidentsBlocked261(w)||!w.foodPolicies[0]||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||w.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner&&activeThreat(p))
     ||s.serial>=Number.MAX_SAFE_INTEGER||s.departed.length+w.pawns.length+civilianAwayCounts(w).people>=w.width*w.height)return false;
   const random={rng:caravanSeed332(w.seed,w.tick,s.serial)},draw=()=>visitorRandom(random);
   // StorytellerComp_FactionInteraction: the ally fraction accepts the hit.
-  const accept=allyIncidentFraction332(w);if(accept<=0||draw()>=accept)return false;
+  // Schema 629: Randy's RandomMain has no FactionInteraction comp, so no ally acceptance draw (a friendly faction must still exist).
+  const accept=allyIncidentFraction332(w);if(accept<=0||factionInteraction&&draw()>=accept)return false;
   const intent=populationIntent320(w),source=drawCaravanSource332(w,intent,draw);if(!source)return false;
   const kind=drawCaravanTraderKind332(source.family,intent,draw);if(!kind)return false;
   const trader=CARAVAN_TRADERS_332[source.family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,source.family,draw);

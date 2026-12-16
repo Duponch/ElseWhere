@@ -6,7 +6,7 @@ import {eligibleWildMan470,resolveWildMan470} from './wild-man-470.ts';
 import {VerseRand} from './verse-rand.ts';
 import {drawIntroMiscIncident329,drawMiscIncident329,type MiscRow329} from './misc-lottery-329.ts';
 import {journalLetter352} from './letter-producers-352.ts';
-import {storytellerIncidents347} from './game-profile.ts';
+import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import {resolveSelectedResourcePod305,advanceResourcePod305} from './resource-pods-305.ts';
 import {advanceVolcanicWinter310,eligibleVolcanicWinter310,resolveSelectedVolcanicWinter310} from './volcanic-winter-310.ts';
 import {isVolcanicWinter310} from './volcanic-winter-state-310.ts';
@@ -35,6 +35,14 @@ import {prepareAmbrosiaSprout383,resolveSelectedAmbrosiaSprout383} from './ambro
 export const MISC_FIRST_CHECK=5*TICKS_PER_DAY+100;
 export const MISC_INTRO_TICK=Math.round(4.4*TICKS_PER_DAY);
 export const MISC_CHECK_INTERVAL=100;
+/** Schema 629: Randy draws his Misc incidents from the RandomMain comp, which
+ * Core skips while DaysPassedSinceSettle <= 1: no check before day 1 plus an
+ * interval, and no ClassicIntro incident at day 4.4. Every validator of an
+ * incident fed by this calendar reads its earliest start through these. */
+export const RANDY_MISC_FIRST_CHECK=TICKS_PER_DAY+MISC_CHECK_INTERVAL;
+export const miscFirstCheck629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?RANDY_MISC_FIRST_CHECK:MISC_FIRST_CHECK;
+/** The introductory opportunity tick; -1 (never) for Randy, who has no ClassicIntro. */
+export const miscIntroTick629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?-1:MISC_INTRO_TICK;
 export const MISC_CATEGORY_CHANCE=MISC_CHECK_INTERVAL/(4.8*TICKS_PER_DAY);
 export const MISC_RAW_WEIGHT=16.9;
 export const MISC_HEAT_WEIGHT=1;
@@ -195,14 +203,27 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
 /** One Misc opportunity from schema 329. From schema 341 the draw carries the
  * recent-incident weights and a fired incident joins the home record; an
  * absent ticket counts as fired when it could fire (recent-incidents-341.ts). */
-export function consumeMiscOpportunity329(world:World,state:CassandraMiscCalendar,intro:boolean):void {
+export function consumeMiscOpportunity329(world:World,state:CassandraMiscCalendar,intro:boolean,minFactor?:number):boolean {
   const draw=()=>random(state),rows=miscLotteryRows329(world,state),recent=homeRecentFactor341(world);
   // Core ClassicIntro (day 4.4): one weighted draw over every home Misc
   // incident, without the CanFireNow filter or the population group draw.
-  const row=intro?drawIntroMiscIncident329(world,rows,draw,recent):drawMiscIncident329(world,rows,draw,recent);
-  if(!row)return;
-  if(!recent){row.resolve?.();return;}
+  const row=intro?drawIntroMiscIncident329(world,rows,draw,recent):drawMiscIncident329(world,rows,draw,recent,minFactor);
+  if(!row)return false;
+  if(!recent){row.resolve?.();return true;}
   if(row.resolve?row.resolve():!row.eligible||row.eligible())recordHomeIncident341(world,row.id as HomeRecentIncident341);
+  return true;
+}
+/** Schema 629: the Misc category of Randy's RandomMain (randy-main-629.ts),
+ * whose minIncChancePopulationIntentFactor is .2. The draw counts as one
+ * check and one opportunity of the calendar, whose validators bound every
+ * Misc incident count by them. False when no Misc incident could be drawn,
+ * which makes the RandomMain try another category. */
+export function fireRandyMisc629(world:World,minFactor:number):boolean {
+  const state=world.miscIncidents;
+  if(!state||homeIncidentsBlocked261(world)||!isRandy629(world))return false;
+  if(!consumeMiscOpportunity329(world,state,false,minFactor))return false;
+  state.checks++;state.opportunities++;
+  return true;
 }
 function consumeOpportunity(world:World,state:CassandraMiscCalendar,intro=false):void {
   state.opportunities++;
@@ -262,14 +283,17 @@ export function advanceMiscIncidents(world:World):void {
   advanceVolcanicWinter310(world);
   advancePsychic350(world);
   if(homeIncidentsBlocked261(world))return;
+  // Schema 629: Randy's calendar keeps running (the conditions it holds still
+  // end on their own) but rolls nothing: his RandomMain draws the Misc category.
+  const randy=isRandy629(world);
   if(!state.introDone&&world.tick>=MISC_INTRO_TICK){
     state.introDone=true;
-    if(world.tick===MISC_INTRO_TICK)consumeOpportunity(world,state,true);
+    if(world.tick===MISC_INTRO_TICK&&!randy)consumeOpportunity(world,state,true);
   }
   if(world.tick<state.nextCheck)return;
   // A skipped time span never replays old rolls at the current tick.
   state.nextCheck=Math.max(MISC_FIRST_CHECK,(Math.floor(world.tick/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
-  if(world.tick%MISC_CHECK_INTERVAL!==0)return;
+  if(world.tick%MISC_CHECK_INTERVAL!==0||randy)return;
   state.checks++;
   if(random(state)<MISC_CATEGORY_CHANCE)consumeOpportunity(world,state);
 }

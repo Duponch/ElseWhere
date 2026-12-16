@@ -66,7 +66,11 @@ test('Home and Scenario keep distinct navigation, four available starts and the 
 test('Story keeps the supported difficulty and save-mode guards before World, including retained callbacks during busy',async()=>{
   const f=fixture();f.menu.showCreation();await f.click('scenario-next');
   expect(f.page).toMatchObject({id:'front-story',layout:'setup',setupProfile:'story',width:1020,height:764,setupCatalogueWidth:NATIVE_CREATION.storytellerWidth});expect(f.page.rows.find(row=>row.id==='narrator-choice')?.region).toBe('catalogue');
-  expect(f.control('narrator-current').active).toBe(true);for(const id of ['narrator-phoebe','narrator-randy']){expect(f.control(id).disabled).toBe(true);await f.control(id).onActivate();}
+  expect(f.control('narrator-current').active).toBe(true);expect(f.control('narrator-phoebe').disabled).toBe(true);await f.control('narrator-phoebe').onActivate();
+  // Schema 629: Randy Aléatoire is a real choice; Cassandra stays the default and either can be picked again.
+  expect(f.control('narrator-randy').disabled).toBe(false);expect(f.control('narrator-randy').active).toBe(false);
+  await f.control('narrator-randy').onActivate();expect(f.control('narrator-randy').active).toBe(true);expect(f.control('narrator-current').active).toBe(false);
+  await f.control('narrator-current').onActivate();expect(f.control('narrator-current').active).toBe(true);expect(f.control('narrator-randy').active).toBe(false);
   const story=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53);
   expect(story.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual([130,130,130]);
   expect(story.rows.filter(row=>row.row.id.startsWith('difficulty-choice-')||row.row.id.startsWith('saving-choice-')).every(row=>row.controls[0]!.style==='radio'&&row.height===NATIVE_FRONT_SPACING.storyRadioHeight)).toBe(true);

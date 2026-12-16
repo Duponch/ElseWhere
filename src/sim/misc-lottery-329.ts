@@ -36,11 +36,13 @@ export function drawIntroMiscIncident329(world:World,rows:readonly MiscRow329[],
   let roll=random()*total;for(const row of rows){roll-=weight(row);if(roll<0)return row;}
   return rows.at(-1);
 }
-export function drawMiscIncident329(world:World,rows:readonly MiscRow329[],random:()=>number,recent?:(id:string)=>number):MiscRow329|undefined {
+/** Schema 629: `minFactor` is the storyteller's minIncChancePopulationIntentFactor
+ * (StorytellerCompProperties default .05; Randy's RandomMain sets .2). */
+export function drawMiscIncident329(world:World,rows:readonly MiscRow329[],random:()=>number,recent?:(id:string)=>number,minFactor=MISC_MIN_POPULATION_FACTOR_329):MiscRow329|undefined {
   const pool=rows.filter(row=>!row.eligible||row.eligible());
   const intent=populationIntent320(world);
   const population=random()<curve320(intent,MISC_POPULATION_CHANCE_329);
-  const base=(row:MiscRow329)=>row.weight*(row.population===null?1:Math.max(intent+row.population,MISC_MIN_POPULATION_FACTOR_329));
+  const base=(row:MiscRow329)=>row.weight*(row.population===null?1:Math.max(intent+row.population,minFactor));
   const weight=recent?(row:MiscRow329)=>base(row)*recent(row.id):base;
   const pick=(list:readonly MiscRow329[]):MiscRow329|undefined=>{
     const total=list.reduce((sum,row)=>sum+weight(row),0);if(!(total>0))return undefined;

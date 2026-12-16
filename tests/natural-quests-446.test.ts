@@ -72,7 +72,9 @@ test('cycle source import reads only actual Core-only identity and validates sig
  const save={game:parseXml('<game><tickManager><lastSettleTicks>1234</lastSettleTicks></tickManager></game>'),world:{node:parseXml('<world><info><persistentRandomValue>-123456789</persistentRandomValue></info></world>'),grid:null},meta:{gameVersion:'1.6.4871',modIds:['ludeon.rimworld'],modNames:['Core']},storyteller:'Cassandra'};
  expect(readCoreQuestCycle446(save,360000)).toEqual({worldRandom:-123456789,settledAtCore:1234});
  expect(readCoreQuestCycle446({...save,storyteller:'Phoebe'},360000)).toEqual({worldRandom:-123456789,settledAtCore:1234});
- expect(readCoreQuestCycle446({...save,storyteller:'Randy'},360000)).toBeUndefined();
+ // Schema 629: Randy's RandomQuest comp index is known (13), so his saves are read like the others'.
+ expect(readCoreQuestCycle446({...save,storyteller:'Randy'},360000)).toEqual({worldRandom:-123456789,settledAtCore:1234});
+ expect(readCoreQuestCycle446({...save,storyteller:'Tutor'},360000)).toBeUndefined();
  expect(readCoreQuestCycle446({...save,meta:{...save.meta,modIds:['ludeon.rimworld','ludeon.rimworld.royalty']}},360000)).toBeUndefined();
  expect(readCoreQuestCycle446({...save,world:{node:parseXml('<world><info/></world>'),grid:null}},360000)).toBeUndefined();
  expect(validCoreQuestCycle446({worldRandom:-2147483648,settledAtCore:0},360000)).toBe(true);

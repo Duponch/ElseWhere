@@ -1,4 +1,4 @@
-import { FLU_CHECK_INTERVAL,fluFirstCheck382 } from './flu-incidents.ts';
+import { FLU_CHECK_INTERVAL,fluFirstCheck382,fluLegacyFirstCheck629 } from './flu-incidents.ts';
 import type { World } from './types.ts';
 
 const object=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -11,7 +11,7 @@ export function validFluIncidents(world:World,version:number):boolean {
   const raw:unknown=world.fluIncidents;
   // Schema 347: the Tutor has no disease comp; the clock is born at its handover.
   if(version<127||!world.gameProfile||world.gameProfile.storyteller==='tutor')return raw===undefined;
-  const first=fluFirstCheck382(world);
+  const strict=fluFirstCheck382(world),first=fluLegacyFirstCheck629(world);
   if(!object(raw)||Object.keys(raw).length!==(7+Number(Object.hasOwn(raw,'immuneDiseases'))+Number(Object.hasOwn(raw,'animalRng420')))||!Object.keys(raw).every(key=>
     ['profile','rng','nextCheck','checks','fluDraws','episodes','cases',...(version>=207?['immuneDiseases']:[]),...(version>=420?['animalRng420']:[])].includes(key)))return false;
   if(Object.hasOwn(raw,'animalRng420')&&!integer(raw.animalRng420,1,0xffffffff))return false;
@@ -26,9 +26,9 @@ export function validFluIncidents(world:World,version:number):boolean {
       ||!integer(extension.episodes,0,extension.draws)||!integer(extension.cases,extension.episodes)
       ||extension.episodes===0&&extension.cases!==0)return false;
   }
-  const next=Math.max(first,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL);
+  const next=Math.max(first,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL),nextStrict=Math.max(strict,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL);
   return raw.profile==='cassandra-flu-v1'&&integer(raw.rng,1,0xffffffff)
-    &&integer(raw.nextCheck,next,next)&&integer(raw.checks,0,Math.max(0,Math.floor((world.tick-first)/FLU_CHECK_INTERVAL)+1))
+    &&(raw.nextCheck===next||raw.nextCheck===nextStrict)&&integer(raw.checks,0,Math.max(0,Math.floor((world.tick-first)/FLU_CHECK_INTERVAL)+1))
     &&integer(raw.fluDraws,0,Number(raw.checks))&&integer(raw.episodes,0,Number(raw.fluDraws))
     &&integer(raw.cases,Number(raw.episodes));
 }

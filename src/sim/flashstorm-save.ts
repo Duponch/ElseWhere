@@ -1,4 +1,4 @@
-import { MISC_CHECK_INTERVAL,MISC_FIRST_CHECK,MISC_INTRO_TICK } from './cassandra-misc.ts';
+import { MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629 } from './cassandra-misc.ts';
 import { validMiscIncidents } from './cassandra-misc-save.ts';
 import { FLASHSTORM_COOLDOWN } from './flashstorm.ts';
 import type { World } from './types.ts';
@@ -9,9 +9,9 @@ const integer=(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):value is number=
   typeof value==='number'&&Number.isSafeInteger(value)&&value>=min&&value<=max;
 const exactKeys=(value:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>
   required.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>required.includes(key)||optional.includes(key));
-const opportunity=(tick:number,adoptedAt:number)=>
-  tick===MISC_INTRO_TICK&&adoptedAt<MISC_INTRO_TICK||
-  tick>=MISC_FIRST_CHECK&&tick%MISC_CHECK_INTERVAL===0&&tick>adoptedAt;
+const opportunity=(tick:number,adoptedAt:number,world:Pick<World,'gameProfile'>)=>
+  tick===miscIntroTick629(world)&&adoptedAt<miscIntroTick629(world)||
+  tick>=miscFirstCheck629(world)&&tick%MISC_CHECK_INTERVAL===0&&tick>adoptedAt;
 
 /** Strict serialized and transported shape. No coercion, unknown properties,
  * retrospective start, or inferred strike is accepted. */
@@ -25,14 +25,14 @@ export function validFlashstorm(value:unknown,version:number,
     !exactKeys(value,['revision','rng','storms','totalStrikes','lastStart','lastEnd'],['active'])||
     value.revision!==1||!integer(value.rng,1,0xffffffff)||!integer(value.storms,1)||
     !integer(value.totalStrikes)||!integer(value.lastStart,world.miscIncidents.adoptedAt,world.tick)||
-    !integer(value.lastEnd)||!opportunity(value.lastStart,world.miscIncidents.adoptedAt)||
+    !integer(value.lastEnd)||!opportunity(value.lastStart,world.miscIncidents.adoptedAt,world)||
     value.lastEnd-value.lastStart<451||value.lastEnd-value.lastStart>601||
     value.storms>world.miscIncidents.opportunities-world.miscIncidents.heatwaves||
     value.totalStrikes>Math.min(Number.MAX_SAFE_INTEGER,value.storms*20)||
     value.totalStrikes>world.weather.lightningCount||
     value.lastStart<Math.min(Number.MAX_SAFE_INTEGER,
-      (world.miscIncidents.adoptedAt<MISC_INTRO_TICK?MISC_INTRO_TICK:
-        Math.max(MISC_FIRST_CHECK,(Math.floor(world.miscIncidents.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
+      (world.miscIncidents.adoptedAt<miscIntroTick629(world)?miscIntroTick629(world):
+        Math.max(miscFirstCheck629(world),(Math.floor(world.miscIncidents.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
       (value.storms-1)*FLASHSTORM_COOLDOWN))return false;
   if(value.active===undefined)return world.tick>=value.lastEnd;
   const active=value.active;

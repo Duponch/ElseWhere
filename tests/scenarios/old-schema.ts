@@ -528,6 +528,8 @@ function strip(value:unknown,version:number):void {
   if(version<598)delete o.strangerInBlack;
   // Schema 627: Core's GameEnder, born with the first fall of the colony.
   if(version<627)delete o.gameEnder627;
+  // Schema 629: Randy Random's RandomMain comp (the Randy profile itself is refused below 629 by the validator).
+  if(version<629)delete o.randyMain629;
   // Schema 597: Core's ship chunk drop: its calendar and chunks in flight, a
   // chunk's explosion wave and the recent incident it records.
   if(version<597){
