@@ -2,6 +2,8 @@
 
 15 décembre 2026, agent du monde. Référence : RimWorld 1.6.4871 (code décompilé de `tmp/reference-core-1.6-decompiled/`, `Data/Core/Defs/ThingDefs_Buildings/Buildings_Ancient_Active.xml`, `MapGeneration/CommonMapGenerator.xml`). Le lot suit le [lot 628](ruines-anciennes-decor-628-20261215.md) : il ajoute les deux bâtiments anciens « actifs » de Core, la caisse hermétique (le seul vrai conteneur du jeu de base) et le nœud de carburant explosif, et établit, preuves à l’appui, ce que les autres passes de décor ancien donnent sans extension. Le schéma passe de 629 à 630 (un champ de sauvegarde par bâtiment, une variante d’onde de souffle, une salissure) ; la numérotation du jeu en cours est plus haute, d’autres lots ayant réservé 629 et 631.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Constat de départ : où Core place la caisse et le nœud (étape 0)
 
 Le jeu de base sans extension ne place ni l’une ni l’autre, sur aucune carte. Preuves lues dans le code et les XML :

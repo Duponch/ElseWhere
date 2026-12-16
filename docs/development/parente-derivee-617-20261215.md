@@ -4,6 +4,8 @@ Lot du 15 décembre 2026, par l’agent des relations. Suite du [lot 580](lot-58
 
 Le schéma 617 reste un **passage neutre** : rien n’est enregistré, les relations sont calculées à la lecture comme celles du lot 580. Aucun champ nouveau, aucune migration, aucune garde `schemaVersion >= 617`. Le changement s’applique à toutes les parties à partir de la porte déjà posée au 580 pour les relations déduites (méthode rapide du 13 décembre).
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Quatre relations apparaissent** dans la fiche Bio, la carte sociale, la liste des opinions et l’aperçu de création de partie, selon les liens déjà là :

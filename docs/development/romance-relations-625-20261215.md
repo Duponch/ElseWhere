@@ -2,6 +2,8 @@
 
 Lot confié le 15 décembre à l’agent des relations. Il reprend les restes des lots 617 et 620 : souvenirs de mariage retirés à la vente ou à l’enlèvement d’un époux, pondérations romantiques de Core (`SecondaryRomanceChanceFactor`, réussite d’une demande, tirage des tentatives), infidélité, parenté du réfugié d’un site de secours (« a secouru », « n’a pas pu secourir »).
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Époux vendu ou enlevé.** Quand un prisonnier est vendu à une caravane marchande ou qu’un colon est emmené par des pillards qui sortent de la carte, le conjoint vivant perd tous ses souvenirs de noces (« jeune marié ») et de lune de miel, comme à la mort de l’époux (`Notify_PawnSold` et `Notify_PawnKidnapped` appellent `RemoveMySpouseMarriageRelatedThoughts`, comme `Notify_PawnKilled`).

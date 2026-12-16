@@ -2,6 +2,8 @@
 
 Lot du 15 décembre, livré par l’agent des incidents. Il vérifie, un par un, les incidents (`IncidentDef`), conditions de jeu (`GameConditionDef`), objets du monde (`WorldObjectDef`) et paramètres de conteur du jeu de base que le relevé de couverture cite comme absents, cherche sous quel identifiant ils existent déjà dans Elsewhere, corrige les écarts de valeurs et écrit ce qui manque vraiment.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Résultat
 
 Sur les 57 incidents du jeu de base, les 13 conditions de jeu et les 15 objets du monde, **tout ce que le relevé de couverture citait comme absent existait déjà sous un autre identifiant avec les valeurs de Core**, sauf cinq choses (le détail est dans le tableau plus bas) :

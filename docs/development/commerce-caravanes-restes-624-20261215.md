@@ -4,6 +4,8 @@
 
 Le schéma 624 reçoit **un seul champ persistant** : `sold624` dans l’état de prisonnier (voir plus bas). Il est refusé strictement sous 624 et `asOldSchema` le retire. Tout le reste du lot est un changement de comportement qui s’applique aussi aux anciennes parties, sauf le tirage des barils renforcés d’un marchand en visite, versionné à 624 parce qu’il ajoute une pile au stock.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Un prisonnier vendu ne disparaît plus d’un coup.** Après la vente, il reste sur la carte (il n’est plus à vendre, il n’est plus un prisonnier de la colonie pour personne), garde ses vêtements et marche jusqu’à la sortie de la carte la plus proche ; il la quitte de là avec eux. Sa fiche de départ garde la raison « vendu ». Personne ne le prend pour un évadé (pas de pensée « un prisonnier s’est évadé ») ni pour un libéré. Les souvenirs de la vente (prisonnier vendu, proche vendu) restent donnés au moment de la vente.

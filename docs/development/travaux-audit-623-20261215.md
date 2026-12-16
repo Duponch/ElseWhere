@@ -4,6 +4,8 @@
 
 Le script `core-coverage.py` compte les noms cités dans le code : comme Elsewhere ne nomme presque aucun `JobDef`, sa liste d’absents surestime fortement ce qui manque. Le tableau ci-dessous est le vrai relevé.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Bonhomme de neige (`BuildSnowman`), jouable comme Core.** Un colon qui s’ennuie, a ses mains, ne refuse pas la construction et trouve l’extérieur agréable (pas de pluie ni de froid ou de chaleur extrêmes), peut partir faire un bonhomme de neige quand la neige couvre assez de terrain (profondeur totale de 200 sur la carte, au moins 0,5 sur la case) : il marche jusqu’à une case voisine d’un emplacement libre de 3 × 3 cases dégagées, sans autre bonhomme à moins de 12 cases, puis travaille jusqu’à ce que les 2 300 points de travail soient épuisés (vitesse de construction × 1,7, comme le jeu de base), gagnant du loisir méditatif à chaque tic et la passion de construction. Le bonhomme (50 points de vie, beauté 4, traversable lentement, fond au dégel) apparaît ; le récit « a construit un bonhomme de neige » est écrit (y compris si le colon a fini son loisir avant, comme Core). Le colon s’arrête si le temps devient désagréable, si l’emplacement est pris ou si l’ordre ou le besoin change ; le travail restant est perdu, comme Core.

@@ -4,6 +4,8 @@
 
 Le numéro de schéma 626 était déjà réservé (passage neutre dans `serialization.ts`), `bump-schema.mjs` n’a pas été lancé. Le lot ajoute **quatre éléments persistants**, tous refusés strictement sous 626 et retirés par `asOldSchema` (voir « Champs et sauvegarde »).
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Les caravanes d’esclavagistes vendent des esclaves.** La caravane tribale et la caravane étrangère d’esclavagistes arrivent avec 2 à 4 personnes en plus de leur groupe. Elles suivent le marchand de près, ne combattent jamais et repartent avec la caravane. Dans la fenêtre de commerce, chacune est une ligne « Nom · esclave » que l’on achète pour sa valeur marchande × 1,4 × (1 − amélioration du négociateur), sans condition de bonne volonté. L’achat leur fait lâcher, interdits, leur arme et ce qu’elles portent, puis les fait rejoindre la colonie comme colons libres avec leurs vêtements, leurs compétences et leurs traits, et la pensée « libéré de l’esclavage » (+15 d’humeur, 20 jours).

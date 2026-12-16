@@ -2,6 +2,8 @@
 
 Lot du 15 décembre, confié à l’agent des quêtes. Il reprend les restes du [lot 611](quetes-proposees-611-20261214.md) : le chef de faction qui signale une cache (jamais sauvegardé), les récompenses de la demande commerciale (une adaptation à la place de `RewardsGenerator`), les personnes en capsule (le constructeur de personnes d’Elsewhere à la place de `PawnGenerator`), et vérifie dans le code ce qui manque vraiment parmi les scripts de quête que `python scripts/core-coverage.py --missing QuestScriptDef` donne pour absents.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce que fait Core (1.6.4871)
 
 Classes et définitions lues : `Script_DownedRefugee.xml` et `Script_PrisonerWillingToJoin.xml` (`OpportunitySite_DownedRefugee`, `OpportunitySite_PrisonerWillingToJoin`), `Scripts_JoinerThreatCore.xml` (`Util_JoinerThreat_Joiner`, `ThreatReward_Raid_Joiner`), `QuestNode_Root_ItemStash` et ses règles de nom, `QuestNode_GiveRewards`, `QuestGen_Rewards`, `RewardsGenerator`, `Reward_Pawn.InitFromValue`, `ThingSetMaker_RefugeePod`, la définition `SpaceRefugee` de `PawnKinds`, `QuestNode_End`, `QuestUtility.SendLetterQuestAvailable`, `MainTabWindow_Quests`.

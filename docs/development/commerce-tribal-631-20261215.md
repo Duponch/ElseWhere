@@ -4,6 +4,8 @@
 
 Le numéro de schéma 631 était déjà réservé (passage neutre dans `serialization.ts`), `bump-schema.mjs` n’a pas été lancé. Les champs ajoutés sont refusés strictement sous 631 et retirés par `asOldSchema` (voir « Sauvegarde »).
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Les comptoirs vendent bien plus que des composants et des médicaments.** Un comptoir civil propose des matériaux (acier, bois, plastacier, uranium, or, tissu), des composants avancés, du neutroamine, du carburant chimique, du chocolat, de la bière, des barils renforcés, des obus, des textiles, des aliments crus, des repas, des drogues et ses médicaments habituels. Le stock est refait tous les trente jours.

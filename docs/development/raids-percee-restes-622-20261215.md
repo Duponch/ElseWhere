@@ -2,6 +2,8 @@
 
 Lot du 15 décembre, confié à l’agent des raids. Il reprend les restes des lots [612](mecanoides-defenseurs-612-20261214.md) et [614](raids-percee-614-20261214.md) : les armes à feu ordinaires tirent sur les murs, le briseur tribal à hache de percée et sa composition, le grenadier destructeur des civilisations extérieures, le rôle « tireur seul » et le tir sans fratricide. Ce qui reste est dans la dernière section.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce que le joueur voit changer
 
 - **Tout tireur peut ouvrir un mur.** Un raid de percée sans grenadier (armes à feu ordinaires, fusil à verrou, lance-roquettes) ne passe plus à l’assaut ordinaire : chaque tireur vise le bâtiment à abattre depuis une position sûre, une rafale à la fois, et les balles abîment le mur comme les grenades. Un porteur d’arme qui ne blesse pas (brouillage, fumée) reste en escorte ; une arme à flamme n’attaque qu’une cible inflammable.

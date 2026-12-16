@@ -4,6 +4,8 @@ Lot de l’agent des pensées. Il compare les pensées de Core 1.6 (`ThoughtDef`
 
 Les définitions de Core ont été extraites de `Data/Core/Defs/ThoughtDefs/*.xml` (286 lignes, dont les familles abstraites), les travailleurs et classes lus dans la décompilation de Core 1.6 (`tmp/reference-core-1.6-decompiled/`). Les indices de position de chaque pensée dans la base de Core (pour l’oubli dû à la maladie d’Alzheimer) viennent du tri des fichiers XML plus 15 pensées de drogue chargées avant ; la méthode a été revérifiée sur la table existante.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce que fait Core (1.6.4871)
 
 Pensées de situation (calculées à chaque lecture, jamais enregistrées) :

@@ -2,6 +2,8 @@
 
 Lot du 15 décembre, livré par l’agent des incidents. Il ajoute Randy Aléatoire (`Randy` dans `Storytellers.xml`) : profil de partie, calendrier d’incidents de `StorytellerComp_RandomMain` et des autres composants de son `StorytellerDef`, choix au menu de création de partie, import des parties RimWorld jouées avec lui, règles. Il compare aussi le calendrier de Cassandra et de Phoebe aux XML de Core et corrige l’écart trouvé.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Choix au menu de création** (page « Narrateur et aventure ») : « Cassandra Classique » reste le choix par défaut, « Randy Aléatoire » est un vrai bouton, avec sa description. Phoebe reste grisée (elle n’existe encore que par l’import). Les difficultés proposées sont celles de Cassandra : seul « Récit d’aventure » est jouable à la création, Randy n’en impose aucune autre. Le tutoriel garde son conteur ; son choix de fin de tutoriel ne propose encore que Cassandra.

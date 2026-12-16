@@ -4,6 +4,8 @@
 
 Le schéma 619 reste un **passage neutre** : aucun champ persistant n’est ajouté. Tout est un changement de comportement (méthode rapide du 13 décembre) qui s’applique aussi aux anciennes parties, sans garde sur le numéro de schéma. Le champ `carried595` d’un cadavre emporté existe depuis le schéma 595 ; seule sa validation dans une demande en attente change de portée.
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Un cadavre humain se propose au regroupement depuis un camp.** Dans la fenêtre de regroupement d’une caravane (un camp qui repart), le corps d’un colon mort sur place apparaît comme à la formation initiale (lot 595), avec sa masse de Core (60 kg × taille × part des parties naturelles restantes, plus ce que portait le mort). Si le joueur le charge, le défunt quitte le camp avec la caravane : lui, ses vêtements, son équipement et son inventaire. Le camp qui se retire ne le garde pas, la tombe qui lui était assignée est libérée, et la personne est rendue au sol à la première arrivée de la caravane. Un corps réservé pour une inhumation, ou dont le défunt porte encore un chargement de travail, n’est pas proposé ; si une commande le nomme quand même, l’aperçu le refuse avec la raison de la formation initiale.

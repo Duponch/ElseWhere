@@ -2,6 +2,8 @@
 
 15 décembre 2026, agent des loisirs. Référence : RimWorld 1.6.4871 (code décompilé de `tmp/reference-core-1.6-decompiled/`, `Data/Core/Defs/Joy/JoyGivers.xml`, `JobDefs/Jobs_Joy.xml`, `MentalStateDefs`). Le lot vérifie dans le code ce qui manque vraiment parmi les `JoyGiverDef` et les états mentaux de Core, puis ajoute la promenade, le recueillement sur une tombe et la correction du regard vers le ciel. Le bonhomme de neige reste absent (voir « Restes »).
 
+Publié le 16 décembre 2026 avec les lots 617 à 631 : commit `324c59a77`, déploiement Cloudflare `715b7f82`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit : ×1 −0,1 %, ×6 +1,2 %, verdict « ok » aux deux vitesses avec deux paires.
+
 ## Ce qui change pour le joueur
 
 - **Promenade (`GoForWalk`).** Un colon qui s’ennuie, dehors par beau temps, peut partir se promener. Il tire un point de départ à découvert, puis fait le tour de huit points reliés par des pas de 2 à 14 cases, sans demi-tour brutal, et revient à son point de départ. Il gagne du loisir à chaque tic de marche (genre méditatif, avec tolérance), sans que la jauge baisse en chemin. La promenade dure au plus 8 000 tics du jeu de base (800 tics locaux) et s’arrête plus tôt si la jauge est pleine ou si l’extérieur cesse d’être agréable (pluie, retombées toxiques, hiver volcanique, température hors de la plage de confort). Elle n’est jamais proposée à un colon qui va bientôt avoir sommeil ou faim. La fiche du colon et le journal disent « se promener ». La promenade respecte la zone autorisée du colon et évite toits, eau, boue, marais et pièges.
