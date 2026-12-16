@@ -7,6 +7,7 @@ import {advanceOrbital,applyOrbitalTrade,createOrbitalShip,orderOrbitalTrade,pro
 import {orbitalAtContact,orbitalConsoleSpot,orbitalTradeGoods,quoteOrbitalTrade} from '../src/sim/orbital-rules.ts';
 import {ORBITAL_STOCK} from '../src/sim/orbital-stock.ts';
 import {drawOrbitalKind626,orbitalBeerCount626,orbitalKindName626,orbitalKinds626} from '../src/sim/orbital-arms-626.ts';
+import {isOrbitalMelee631} from '../src/sim/orbital-melee-631.ts';
 import {blockedCells,reachableCells,routeToCell} from '../src/sim/pathfinding.ts';
 import {releaseWork} from '../src/sim/work-release.ts';
 import {addGroundMaterial} from '../src/sim/materials.ts';
@@ -44,7 +45,8 @@ test('the combat supplier brings Core stock: table, barrels, guns, shells and ar
   const stock=stockOf(w,a.ship.id);
   for(const [item,min,max] of ORBITAL_STOCK.combat){const n=total(stock,item);expect(n,item).toBeGreaterThanOrEqual(min);expect(n,item).toBeLessThanOrEqual(max);}
   const barrels=total(stock,'reinforced-barrel');expect(barrels).toBeGreaterThanOrEqual(5);expect(barrels).toBeLessThanOrEqual(10);
-  const guns=stock.filter(p=>p.kind==='weapon'),armor=stock.filter(p=>p.kind==='apparel');
+  // The melee weapons of the combat supplier come at schema 631 (orbital-melee-631.test.ts).
+  const guns=stock.filter(p=>p.kind==='weapon'&&!isOrbitalMelee631(p.item)),armor=stock.filter(p=>p.kind==='apparel');
   // 10~14 draws of the ranged pool, each represented def yielding one gun; 8~10 of the armor pool.
   expect(guns.length).toBeLessThanOrEqual(14);expect(armor.length).toBeLessThanOrEqual(10);
   for(const g of guns){expect(g.weapon?.quality).toBeDefined();expect(g.weapon!.hitPoints).toBeGreaterThan(0);expect(g.quantity).toBe(1);}
@@ -65,7 +67,7 @@ test('across seeds the combat supplier always carries weapons and armor, and nev
     const f=orbitalCamp('combat'),w=f.world;w.seed+=seed;w.orbital!.rng=((w.orbital!.rng^(seed*2654435761))>>>0)||1;
     w.orbital!.ships=[];w.piles=w.piles.filter(p=>p.owner.type!=='orbital-ship');
     const ship=createOrbitalShip(w,'combat')!,stock=stockOf(w,ship.id);
-    const guns=stock.filter(p=>p.kind==='weapon').length,armor=stock.filter(p=>p.kind==='apparel').length;
+    const guns=stock.filter(p=>p.kind==='weapon'&&!isOrbitalMelee631(p.item)).length,armor=stock.filter(p=>p.kind==='apparel').length;
     expect(guns).toBeLessThanOrEqual(14);expect(armor).toBeLessThanOrEqual(10);
     if(guns)withGuns++;if(armor)withArmor++;if(stock.some(p=>p.kind==='shell'))withShells++;
     expect(validateWorld(w)).toEqual([]);

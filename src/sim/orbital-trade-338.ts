@@ -8,7 +8,7 @@ import {isSmithingApparel267} from './smithing-apparel-267.ts';
 import {ticksUntilRot} from './food-preservation.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
-import {isOrbitalArmor626,isOrbitalArmsKind626,isOrbitalRanged626,orbitalArmsHandles626} from './orbital-arms-626.ts';
+import {isOrbitalArmor626,isOrbitalArmsKind626,isOrbitalRanged626,orbitalArmsHandles626,orbitalMeleeHandles631} from './orbital-arms-626.ts';
 import {ALL_CLOTHING,BASIC_CLOTHING} from './trader-caravans-332.ts';
 import {integer,random,select,traderQuality,visitorClothingStuff314,visitorClothingFamily,VISITOR_CLOTHING_POOL} from './trade-stock.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
@@ -58,7 +58,7 @@ export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sel
  if(item==='elephant-tusk')return version>=412&&kind==='exotic';
  // Schema 626: the combat supplier and the slave ship (Orbital_CombatSupplier, Orbital_PirateMerchant).
  if(version>=626&&isOrbitalArmsKind626(kind)){
-  if(orbitalArmsHandles626(kind,item)||item==='silver'||item==='component'||item==='medicine')return true;
+  if(orbitalArmsHandles626(kind,item)||orbitalMeleeHandles631(kind,item,version)||item==='silver'||item==='component'||item==='medicine')return true;
   if(kind==='pirate'&&(PIRATE_626.has(item)||isPsychicPulser405(item)||version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&isPsychicLanceStock450(item)||isMedicalPart405(item)&&medicalPartAvailable405(item,version)))return true;
  }
  if(version>=398&&drugStockCategory398(item))return item!=='ambrosia'||side==='sell';
@@ -113,7 +113,7 @@ export function orbitalTechHediff338(state:{rng:number},version=338,range:readon
 export function orbitalItemRefusal338(pile:MaterialPile,side:'buy'|'sell',tick:number,kind:OrbitalKind,version=Number.MAX_SAFE_INTEGER):string|undefined {
  const e=tradeCatalogueEntry(pile.item,version),arms=version>=626&&isOrbitalArmsKind626(kind);
  if(!e||pile.quantity<=0||ticksUntilRot(pile,tick)<=0)return 'Objet indisponible ou sans profil commercial.';
- if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'&&!(arms&&isOrbitalRanged626(pile.item))||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse
+ if(pile.kind==='weapon'&&pile.item!=='elephant-tusk'&&!(arms&&isOrbitalRanged626(pile.item))&&!orbitalMeleeHandles631(kind,pile.item,version)||pile.unfinished||pile.corpse||pile.humanCorpse||pile.mechCorpse
    ||pile.kind==='apparel'&&!clothing338(pile.item)&&!(version>=EXOTIC_STOCK_CARGO_SCHEMA_450&&(kind==='exotic'||kind==='pirate'&&arms)&&isPsychicLanceStock450(pile.item))&&!(arms&&isOrbitalArmor626(pile.item)))return 'Ce profil orbital ne commerce pas cet objet.';
  const opened=OPENED_338.has(pile.item);
  if(side==='sell'&&!e.playerCanSell&&!opened||side==='buy'&&!e.playerCanBuy&&!opened)return 'Cet objet ne peut pas être échangé dans ce sens.';

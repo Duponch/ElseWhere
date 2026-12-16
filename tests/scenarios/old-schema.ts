@@ -1,4 +1,5 @@
 import {orbitalMayHold338} from '../../src/sim/orbital-trade-338.ts';
+import {isOrbitalMelee631} from '../../src/sim/orbital-melee-631.ts';
 import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
@@ -1167,6 +1168,16 @@ export function stripFutureContent(value:unknown,version:number):void {
         world.pawns=world.pawns.filter(p=>!sold.has(p.id));
         world.piles=world.piles.filter(i=>!('pawnId' in i.owner&&sold.has(i.owner.pawnId)));
       }
+    }
+  }
+  // Schema 631: a combat supplier carries no melee weapon (orbital-melee-631), in its stock or in a delivery.
+  if(version<631&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World,state=world.orbital;
+    if(state&&Array.isArray(world.piles)){
+      const badDeliveries=new Set<number>();
+      for(const p of world.piles)if(p.owner.type==='orbital-cargo'&&isOrbitalMelee631(p.item))badDeliveries.add(p.owner.deliveryId);
+      state.pending=(state.pending??[]).filter(d=>!badDeliveries.has(d.id));
+      world.piles=world.piles.filter(p=>!(p.owner.type==='orbital-ship'&&isOrbitalMelee631(p.item))&&!(p.owner.type==='orbital-cargo'&&badDeliveries.has(p.owner.deliveryId)));
     }
   }
   // Schema 626: the orbital combat suppliers and slave ships do not exist, nor do their guns, armour, shells and barrels in a delivery.

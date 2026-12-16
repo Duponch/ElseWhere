@@ -16,6 +16,9 @@ import { ORBITAL_SHIP_LIMIT } from '../../sim/orbital-state.ts';
 import { CARAVAN_SLAVES_MAX_626, CARAVAN_SLAVES_MIN_626 } from '../../sim/slave-trade-626.ts';
 import { ORBITAL_STOCK } from '../../sim/orbital-stock.ts';
 import { orbitalKindName626 } from '../../sim/orbital-arms-626.ts';
+import { ORBITAL_MELEE_COUNT_RANGE_631, ORBITAL_MELEE_DEF_RANGE_631 } from '../../sim/orbital-melee-631.ts';
+import { SOLD_PRISONERS_MAX_631 } from '../../sim/sold-prisoner-group-631.ts';
+import { COMMERCIAL_RESTOCK_TICKS } from '../../sim/commercial-state.ts';
 import { WORLD_ROADS } from '../../sim/world-roads.ts';
 import { BIG_THREATS_328, FORCE_RAID_DAYS_328 } from '../../sim/big-threats-328.ts';
 import { CASSANDRA_ACTIVE_TICKS, CASSANDRA_CYCLE_START, CASSANDRA_CYCLE_TICKS, CASSANDRA_MIN_SPACING, INTRO_RAID_TICK } from '../../sim/cassandra-raids.ts';
@@ -119,7 +122,7 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 const T = 'commerce';
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand (armes de mêlée et plans du fournisseur militaire orbital)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Vente de personnes et d’animaux aux vaisseaux en orbite et aux comptoirs ; esclaves et animaux d’un vaisseau d’esclavagistes ; fourrage des marchands de passage tribaux et comptoirs tribaux'],
+  missing: ['Stocks de chaque marchand (plans du fournisseur militaire orbital ; armes, vêtements et armures des comptoirs ; armes de mêlée et vêtements des visiteurs tribaux)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Vente de personnes et d’animaux aux vaisseaux en orbite et aux comptoirs ; esclaves et animaux d’un vaisseau d’esclavagistes'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -181,18 +184,33 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'marchands', title: 'Marchands en visite et en orbite',
-      text: 'Une caravane marchande reste entre {stayMin} et {stayMax} heures. Au plus {orbital} vaisseaux marchands peuvent être en orbite en même temps. Un marchand ordinaire en visite porte aussi de un à quatre barils renforcés, qu’il achète et vend comme le reste de son stock.',
+      text: 'Une caravane marchande reste entre {stayMin} et {stayMax} heures. Au plus {orbital} vaisseaux marchands peuvent être en orbite en même temps. Un marchand ordinaire en visite porte aussi de un à quatre barils renforcés, qu’il achète et vend comme le reste de son stock. La faction d’une visite est tirée au hasard, à chances égales, parmi les factions amies qui peuvent en envoyer : les tribus envoient donc elles aussi des visiteurs. Le marchand d’une tribu porte de l’argent, du pemmican, des plantes médicinales, parfois une drogue néolithique et une arme à distance néolithique ; il n’a ni ne reprend composants, médicaments industriels, repas de survie ou barils.',
       values: [
         code('stayMin', 'Séjour minimal', CARAVAN_STAY_MIN_CORE_332 / CORE_HOUR, sim('trader-caravans-332.ts', 'CARAVAN_STAY_MIN_CORE_332'), 'heures'),
         code('stayMax', 'Séjour maximal', CARAVAN_STAY_MAX_CORE_332 / CORE_HOUR, sim('trader-caravans-332.ts', 'CARAVAN_STAY_MAX_CORE_332'), 'heures'),
         code('orbital', 'Vaisseaux en orbite', ORBITAL_SHIP_LIMIT, sim('orbital-state.ts', 'ORBITAL_SHIP_LIMIT')),
       ],
       tables: [table('caravanes', 'Caravanes marchandes', ['Caravane', 'Famille'], Object.values(CARAVAN_TRADER_KINDS_332).map(k => [k.label, k.family]), sim('trader-caravans-332.ts', 'CARAVAN_TRADER_KINDS_332'))],
-      fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md'], related: ['prix'],
+      fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane. Visiteurs tribaux depuis le schéma 631 ; leurs armes de mêlée et leurs vêtements (au plus un de chaque dans le jeu de base) ne sont pas encore proposés.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md', 'docs/development/commerce-tribal-631-20261215.md'], related: ['prix', 'comptoirs'],
+    }),
+    rule(T, {
+      id: 'comptoirs', title: 'Comptoirs des colonies étrangères',
+      text: 'Une caravane du joueur arrivée dans une colonie étrangère amie commerce avec son comptoir, dont le stock est refait tous les {restock} jours. Il tient {silver} d’argent et des composants ({components}). Un comptoir civil vend des médicaments industriels ({medicine}), du luciférium, puis des matériaux (acier : {steel} ; bois, plastacier, uranium, or, tissu), des composants avancés, du neutroamine, du carburant chimique, du chocolat, de la bière, des barils renforcés, des obus, des textiles, des aliments crus, des repas et des drogues. Un comptoir tribal ne vend ni médicaments industriels ni luciférium ; il propose acier, bois, tissu, or, pemmican ({pemmican}), plantes médicinales, textiles, matières brutes, aliments crus et drogues néolithiques. La caravane paie en argent et charge les achats dans la limite de ce que porte son voyageur ; elle y revend son tissu et sa laine de muffalo.',
+      values: [
+        code('restock', 'Renouvellement du stock', days(COMMERCIAL_RESTOCK_TICKS), sim('commercial-state.ts', 'COMMERCIAL_RESTOCK_TICKS'), 'jours'),
+        pinned('silver', 'Argent du comptoir', '800 à 3000', sim('commercial-post-stock.ts', 'draftCommercialPostStock'), "add('silver',amount(800,3000))"),
+        pinned('components', 'Composants (civil ; tribal)', 'civil 20 à 70, tribal 3 à 10', sim('commercial-post-stock.ts', 'draftCommercialPostStock'), 'neolithic?amount(3,10):amount(20,70)'),
+        pinned('medicine', 'Médicaments industriels (civil)', '25 à 50', sim('commercial-post-stock.ts', 'draftCommercialPostStock'), "add('medicine',amount(25,50))"),
+        pinned('steel', 'Acier (civil)', '500 à 800', sim('commercial-stock-631.ts', 'drawPostGoods631'), "single(draw,'steel',500,800)"),
+        pinned('pemmican', 'Pemmican (tribal)', '500 à 1000', sim('commercial-stock-631.ts', 'drawPostGoods631'), "single(draw,'pemmican',500,1000)"),
+      ],
+      sources: [sim('commercial-goods-631.ts', 'POST_GOODS_631'), sim('commercial-stock-631.ts', 'postKindOfDef631')],
+      fidelity: 'adaptation', fidelityNote: 'Biens de Core sans état propre (qualité, points de vie d’arme ou de vêtement) depuis le schéma 631 ; les armes, vêtements, armures, implants, artefacts, meubles, esclaves et animaux des comptoirs ne sont pas encore vendus, et un comptoir ne rachète que le tissu et la laine de muffalo.',
+      notes: ['docs/development/commerce-tribal-631-20261215.md'], related: ['marchands', 'caravanes'],
     }),
     rule(T, {
       id: 'vente-personnes', title: 'Vendre un prisonnier ou un animal',
-      text: 'Une caravane marchande en visite propose de racheter les prisonniers de la colonie si c’est une caravane d’esclavagistes, et les animaux de la colonie dont elle fait commerce. Un colon libre ne se vend jamais. Un prisonnier se vend s’il est tenu : ni libéré, ni en fuite, ni en évasion, ni en état mental violent, debout et atteignable par le marchand. Un animal se vend s’il n’est ni à terre ni en état mental, si le marchand peut l’atteindre et si la saison et la température lui conviennent. Le prix est la valeur marchande × {sell} × (un + amélioration), sans dépasser le prix d’achat. À la vente, la personne laisse tomber, interdits, son arme et ce qu’elle porte en poche ; elle garde ses vêtements. Elle reste ensuite sur la carte, vendue, et marche jusqu’à la sortie la plus proche pour la quitter avec eux, sans que personne ne la prenne pour une évadée. Un animal vendu perd son maître et son lien, entre dans les bêtes à vendre de la caravane et peut être racheté. Chaque colon apprend la vente d’un prisonnier ({known}, {knownDays} jours, psychopathe épargné, sauf si le prisonnier est de la faction du marchand) ; un proche du prisonnier perd {loved} d’humeur et en veut au négociateur ({lovedOpinion}, {lovedDays} jours) ; le colon lié à l’animal vendu perd {bonded} d’humeur et en veut au négociateur ({bondedOpinion}, {bondedDays} jours).',
+      text: 'Une caravane marchande en visite propose de racheter les prisonniers de la colonie si c’est une caravane d’esclavagistes, et les animaux de la colonie dont elle fait commerce. Un colon libre ne se vend jamais. Un prisonnier se vend s’il est tenu : ni libéré, ni en fuite, ni en évasion, ni en état mental violent, debout et atteignable par le marchand. Un animal se vend s’il n’est ni à terre ni en état mental, si le marchand peut l’atteindre et si la saison et la température lui conviennent. Le prix est la valeur marchande × {sell} × (un + amélioration), sans dépasser le prix d’achat. À la vente, la personne laisse tomber, interdits, son arme et ce qu’elle porte en poche ; elle garde ses vêtements. Elle rejoint ensuite le groupe de la caravane (au plus {groupMax} vendus par caravane), reste près du marchand et quitte la carte avec lui. Un animal vendu perd son maître et son lien, entre dans les bêtes à vendre de la caravane et peut être racheté. Chaque colon apprend la vente d’un prisonnier ({known}, {knownDays} jours, psychopathe épargné, sauf si le prisonnier est de la faction du marchand) ; un proche du prisonnier perd {loved} d’humeur et en veut au négociateur ({lovedOpinion}, {lovedDays} jours) ; le colon lié à l’animal vendu perd {bonded} d’humeur et en veut au négociateur ({bondedOpinion}, {bondedDays} jours).',
       formula: 'vente = min(valeur × {buy} × (un − amélioration), valeur × {sell} × (un + amélioration))',
       values: [
         pinned('buy', 'Facteur d’achat', 1.4, sim('pawn-trade-615.ts', 'pawnSellPrice615'), 'value*1.4*(1-improvement)'),
@@ -205,17 +223,18 @@ export const TRADE_DOMAIN: RuleDomain = {
         code('bonded', 'Compagnon lié cédé (humeur)', MOOD_POOL_MEMORIES_350['sold-my-bonded-animal'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
         code('bondedOpinion', 'Compagnon lié cédé (opinion)', GRUDGE_RULES['sold-my-bonded-animal'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
         code('bondedDays', 'Compagnon lié cédé (durée)', GRUDGE_RULES['sold-my-bonded-animal'].days, sim('grudge-rules.ts', 'GRUDGE_RULES'), 'jours'),
+        code('groupMax', 'Vendus emmenés par caravane', SOLD_PRISONERS_MAX_631, sim('sold-prisoner-group-631.ts', 'SOLD_PRISONERS_MAX_631')),
       ],
       tables: [table('acheteurs', 'Ce que rachète chaque caravane', ['Caravane', 'Prisonniers', 'Animaux'],
         (Object.keys(CARAVAN_TRADER_KINDS_332) as (keyof typeof CARAVAN_TRADER_KINDS_332)[]).map(kind => [CARAVAN_TRADER_KINDS_332[kind].label, caravanWillTradeHuman615(kind) ? 'oui' : 'non',
           (Object.keys(TRADER_ANIMAL_RACES_407) as (keyof typeof TRADER_ANIMAL_RACES_407)[]).filter(id => caravanWillTradeAnimal615(kind, id)).map(id => animalSpecies(id).label).join(', ') || 'aucun']),
         sim('pawn-trade-615.ts', 'caravanWillTradeAnimal615'))],
-      fidelity: 'adaptation', fidelityNote: 'Règles du jeu de base pour les caravanes en visite depuis le schéma 615. Un prisonnier vendu marche seul jusqu’à la sortie la plus proche (depuis le lot 624) au lieu de devenir un membre du groupe de la caravane et de repartir avec elle ; un colon arrêté, un prisonnier dont le raid n’est pas fini ou qui appartient à une évasion, et une personne qui porte un meuble ne se vendent pas encore. Les vaisseaux en orbite et les comptoirs ne rachètent encore ni personnes ni animaux.',
+      fidelity: 'adaptation', fidelityNote: 'Règles du jeu de base pour les caravanes en visite depuis le schéma 615 ; un prisonnier vendu rejoint le groupe de la caravane depuis le schéma 631 (au-delà de la limite, il sort seul à pied). Un colon arrêté, un prisonnier dont le raid n’est pas fini ou qui appartient à une évasion, et une personne qui porte un meuble ne se vendent pas encore. Les vaisseaux en orbite et les comptoirs ne rachètent encore ni personnes ni animaux.',
       notes: ['docs/development/vente-personnes-animaux-615-20261214.md', 'docs/development/commerce-caravanes-restes-624-20261215.md'], related: ['prix', 'marchands', 'valeur-personnes'],
     }),
     rule(T, {
       id: 'achat-esclaves', title: 'Acheter un esclave',
-      text: 'Une caravane d’esclavagistes (tribale ou étrangère) arrive avec de {slavesMin} à {slavesMax} esclaves en plus de son groupe : des personnes d’une faction au hasard, sans arme, vêtues et nourries comme un esclave de Core, avec leurs compétences et leurs traits. Ils suivent le marchand de près, ne défendent jamais la caravane et repartent avec elle. Dans la fenêtre de commerce, chacun est une ligne « esclave » que l’on achète pour sa valeur marchande × {buy} × (un − amélioration), sans seuil de bonne volonté ; l’achat lâche, interdits, son arme et ses poches puis fait de lui un colon libre, ses vêtements sur le dos, avec la pensée « libéré de l’esclavage » ({freed} d’humeur pendant {freedDays} jours). Un esclave occupé (repas, sommeil, crise) ou porté se refuse un instant. Acheter ne change pas la bonne volonté de la faction.',
+      text: 'Une caravane d’esclavagistes (tribale ou étrangère) arrive avec de {slavesMin} à {slavesMax} esclaves en plus de son groupe : des personnes d’une faction au hasard, sans arme, vêtues et nourries comme un esclave de Core, avec leurs compétences et leurs traits ; certaines naissent dépendantes à une drogue ({addiction} de chances), avec leurs doses en poche. Ils suivent le marchand de près, ne défendent jamais la caravane et repartent avec elle. Dans la fenêtre de commerce, chacun est une ligne « esclave » que l’on achète pour sa valeur marchande × {buy} × (un − amélioration), sans seuil de bonne volonté ; l’achat lâche, interdits, son arme et ses poches puis fait de lui un colon libre, ses vêtements sur le dos, avec la pensée « libéré de l’esclavage » ({freed} d’humeur pendant {freedDays} jours). Un esclave occupé (repas, sommeil, crise) ou porté se refuse un instant. Acheter ne change pas la bonne volonté de la faction.',
       formula: 'achat = valeur × {buy} × (un − amélioration)',
       values: [
         code('slavesMin', 'Esclaves par caravane (minimum)', CARAVAN_SLAVES_MIN_626, sim('slave-trade-626.ts', 'CARAVAN_SLAVES_MIN_626')),
@@ -223,18 +242,25 @@ export const TRADE_DOMAIN: RuleDomain = {
         pinned('buy', 'Facteur d’achat d’une personne', 1.4, sim('slave-trade-626.ts', 'slaveBuyPrice626'), 'value*1.4*(1-improvement)'),
         code('freed', 'Libéré de l’esclavage (humeur)', MOOD_POOL_MEMORIES_350['freed-from-slavery'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
         code('freedDays', 'Libéré de l’esclavage (durée)', MOOD_POOL_MEMORIES_350['freed-from-slavery'].duration / DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350'), 'jours'),
+        pinned('addiction', 'Chance d’une dépendance chimique', 0.05, sim('starting-addictions-447.ts', 'generateStartingAddictions447'), "pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05"),
       ],
-      fidelity: 'core', fidelityNote: 'Le jeu de base sans extension génère déjà ces esclaves (toutes les factions humaines y approuvent l’esclavage). Elsewhere ne leur donne encore ni dépendance chimique ni doses (5 % dans Core), et un prisonnier vendu n’est pas ajouté à la file des esclaves à vendre. Le vaisseau d’esclavagistes orbital n’envoie ni esclaves ni animaux : une capsule ne transporte que des objets.',
-      notes: ['docs/development/commerce-esclaves-orbital-626-20261215.md', 'docs/development/vente-personnes-animaux-615-20261214.md'], related: ['vente-personnes', 'prix', 'marchands'],
+      fidelity: 'core', fidelityNote: 'Le jeu de base sans extension génère déjà ces esclaves (toutes les factions humaines y approuvent l’esclavage) ; dépendances et doses depuis le schéma 631. Comme dans le jeu de base, un prisonnier vendu à la caravane n’est pas reproposé à la vente. Le vaisseau d’esclavagistes orbital n’envoie ni esclaves ni animaux : une capsule ne transporte que des objets.',
+      notes: ['docs/development/commerce-esclaves-orbital-626-20261215.md', 'docs/development/vente-personnes-animaux-615-20261214.md', 'docs/development/commerce-tribal-631-20261215.md'], related: ['vente-personnes', 'prix', 'marchands'],
     }),
     rule(T, {
       id: 'vaisseaux-orbitaux', title: 'Les quatre marchands orbitaux',
-      text: 'Un vaisseau marchand qui arrive en orbite est tiré, d’un seul jet, parmi quatre types de même poids : gros, fournisseur militaire, exotique et vaisseau d’esclavagistes, ce dernier pesant selon la courbe d’intention de population de Core (aucun tant que la colonie est trop peuplée ou trop récente, autant que les autres puis trois fois plus à mesure que l’intention grandit). Le fournisseur militaire vend et rachète armes à distance, armures, obus de mortier et barils renforcés ; le vaisseau d’esclavagistes vend quelques armes et armures, des prothèses, des artefacts, des drogues, de la bière et du chocolat. Les armes de mêlée, les plans et les esclaves ne sont pas proposés.',
+      text: 'Un vaisseau marchand qui arrive en orbite est tiré, d’un seul jet, parmi quatre types de même poids : gros, fournisseur militaire, exotique et vaisseau d’esclavagistes, ce dernier pesant selon la courbe d’intention de population de Core (aucun tant que la colonie est trop peuplée ou trop récente, autant que les autres puis trois fois plus à mesure que l’intention grandit). Le fournisseur militaire vend et rachète armes à distance et de mêlée, armures, obus de mortier et barils renforcés ; il apporte de {meleeDefsMin} à {meleeDefsMax} modèles d’armes de mêlée, {meleeMin} à {meleeMax} de chaque, en matières tirées selon leur fréquence (jamais de lame en bois ou en pierre) ; le vaisseau d’esclavagistes vend quelques armes et armures, des prothèses, des artefacts, des drogues, de la bière et du chocolat. Les plans et les esclaves ne sont pas proposés.',
+      values: [
+        code('meleeDefsMin', 'Modèles de mêlée (minimum)', ORBITAL_MELEE_DEF_RANGE_631[0], sim('orbital-melee-631.ts', 'ORBITAL_MELEE_DEF_RANGE_631')),
+        code('meleeDefsMax', 'Modèles de mêlée (maximum)', ORBITAL_MELEE_DEF_RANGE_631[1], sim('orbital-melee-631.ts', 'ORBITAL_MELEE_DEF_RANGE_631')),
+        code('meleeMin', 'Armes par modèle (minimum)', ORBITAL_MELEE_COUNT_RANGE_631[0], sim('orbital-melee-631.ts', 'ORBITAL_MELEE_COUNT_RANGE_631')),
+        code('meleeMax', 'Armes par modèle (maximum)', ORBITAL_MELEE_COUNT_RANGE_631[1], sim('orbital-melee-631.ts', 'ORBITAL_MELEE_COUNT_RANGE_631')),
+      ],
       tables: [table('stock-orbital', 'Lignes de stock fixes des deux nouveaux vaisseaux', ['Vaisseau', 'Objet', 'Minimum', 'Maximum'],
         (['combat', 'pirate'] as const).flatMap(kind => ORBITAL_STOCK[kind].map(([item, min, max]) => [orbitalKindName626(kind), ITEM_DEFINITIONS[item].label, min, max])),
         sim('orbital-stock.ts', 'ORBITAL_STOCK'))],
-      fidelity: 'adaptation', fidelityNote: 'Les tirages d’armes, d’armures, d’obus et d’implants suivent les courbes de valeur de Core ; les armes de mêlée, les plaques et casques simples (matière à tirer) et les plans technologiques gardent leur poids sans rien produire.',
-      notes: ['docs/development/commerce-esclaves-orbital-626-20261215.md', 'docs/gameplay/orbital-trade-v281.md'], related: ['marchands'],
+      fidelity: 'adaptation', fidelityNote: 'Les tirages d’armes, d’armures, d’obus et d’implants suivent les courbes de valeur de Core ; les plaques et casques simples (matière à tirer) et les plans technologiques gardent leur poids sans rien produire.',
+      notes: ['docs/development/commerce-esclaves-orbital-626-20261215.md', 'docs/gameplay/orbital-trade-v281.md', 'docs/development/commerce-tribal-631-20261215.md'], related: ['marchands'],
     }),
     rule(T, {
       id: 'caravanes', title: 'Caravanes du joueur',

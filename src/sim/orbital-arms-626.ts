@@ -12,6 +12,7 @@ import {isIedSchema357,mortarShellStock357,SHELL_ITEMS_357} from './ied-traps-35
 import {MORTAR_BARREL_404} from './mortar-shells-404.ts';
 import {integer,random,select,traderQuality,VISITOR_RANGED_POOL,type StockCandidate} from './trade-stock.ts';
 import {rangedItem332} from './trader-caravans-332.ts';
+import {drawOrbitalMelee631,isOrbitalMelee631,SCHEMA_ORBITAL_MELEE_631} from './orbital-melee-631.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
 import type {OrbitalKind,OrbitalShip} from './orbital-state.ts';
@@ -36,14 +37,16 @@ import type {MaterialPile,World} from './types.ts';
  * neutroamine 100~400, chemfuel 50~200, chocolate 50~200, three to six drugs
  * for 2000~3000 silver, ranged -1~2, armor -2~2, TechHediff -4~5 defs, Artifact
  * -5~1 defs (a negative range draws nothing, as RandomInRange does). Both
- * buy what they sell plus BuyExpensiveSimple items.
+ * buy what they sell plus BuyExpensiveSimple items. At schema 631 the combat
+ * supplier also sells 5 or 6 melee defs of 2 or 3 items (orbital-melee-631.ts).
  *
- * Not represented, so left out with their Core weight kept: the melee weapons
- * (WeaponsMelee, 5~6 defs of 2~3) and techprints of the combat supplier; the
- * slaves (2~4) and animals of the slave ship, which a capsule cannot carry;
+ * Not represented, so left out with their Core weight kept: the techprints of the
+ * combat supplier; the slaves (2~4) and animals of the slave ship, which a capsule cannot carry;
  * the plate armour, simple helmet and war-mask stuff draw (those three
  * keep their weight and yield nothing). */
 export const SCHEMA_ORBITAL_ARMS_626=626;
+/** Schema 631: the combat supplier handles the WeaponsMelee category (what it sells it also buys). */
+export const orbitalMeleeHandles631=(kind:OrbitalKind,item:ItemId,version:number):boolean=>version>=SCHEMA_ORBITAL_MELEE_631&&kind==='combat'&&isOrbitalMelee631(item);
 export const isOrbitalArmsSchema626=(version:number):boolean=>version>=SCHEMA_ORBITAL_ARMS_626;
 export const isOrbitalArmsKind626=(kind:OrbitalKind):boolean=>kind==='combat'||kind==='pirate';
 /** Every kind a schema allows, in Core file order. */
@@ -127,6 +130,11 @@ export function orbitalArmsStock626(w:World,ship:OrbitalShip,state:{rng:number})
     guns(10,14);
     if(isIedSchema357(version))for(const s of mortarShellStock357({integer:(a,b)=>integer(state,a,b),random:()=>random(state)},[1,2],[20,40],SHELLS_626))push(s.item,s.quantity);
     armors(8,10);
+    // Schema 631: StockGenerator_Category WeaponsMelee, last in the stream so no earlier value moves.
+    if(version>=SCHEMA_ORBITAL_MELEE_631)drawOrbitalMelee631((a,b)=>integer(state,a,b),()=>random(state),(item,hasQuality)=>{
+      const quality=hasQuality?traderQuality(state):'normal';
+      if(tradeCatalogueEntry(item as ItemId,version))weapon(item as ItemId,quality);
+    });
   }else{
     guns(-1,2);
     armors(-2,2);
