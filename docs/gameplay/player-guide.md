@@ -151,6 +151,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Arrivants et quêtes (schéma 637).** Un naufragé de capsule, un réfugié, une personne poursuivie ou une récompense de quête peut être le parent, l’enfant, le frère ou la sœur d’un colon, même mort. Le naufragé arrive grièvement blessé. Dans l’onglet Quêtes, on peut masquer une quête en cours et la rétablir, et refuser la bonne volonté d’une faction en récompense. [Règles et limites](../development/refugies-quetes-637-20261219.md).
 
+**Raids contre une colonie creusée (schéma 638).** Une base enfermée dans la montagne, sans issue, reçoit désormais ses raids : ils arrivent à pied au bord de la carte, puis creusent la roche pour atteindre les colons s’il n’existe aucun autre chemin, même à travers murs et portes. Dans un raid de percée mécanoïde, les machines tirent sur le mur si la termite est tombée. [Règles et limites](../development/raids-arrivee-638-20261219.md).
+
+**Animaux et esclaves en orbite (schéma 639).** Les vaisseaux marchands en orbite vendent des animaux, et le vaisseau d’esclavagistes des esclaves ; ils arrivent en capsule près de la balise. L’esclave acheté rejoint la colonie comme colon libre. Les comptoirs et visiteurs tribaux proposent aussi la coiffe tribale, le masque et le voile de guerre, la capuche et la robe. [Règles et limites](../development/commerce-fin-639-20261219.md).
+
+**Faire prendre une drogue (schéma 640).** Un colon qui fait le travail Médecin peut faire prendre une drogue à une personne couchée, colon ou prisonnier (clic droit sur elle). Un abstinent forcé à boire ou à se droguer en veut longtemps au médecin et en souffre quelques jours ; un puriste du corps réagit de même au luciférium. [Règles et limites](../development/drogues-forcees-640-20261219.md).
+
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
 
 
