@@ -12,7 +12,9 @@ export type FactionCommsCommand298=
  |{type:'order-faction-comms';pawnId:number;factionId:number;consoleId:number}
  |{type:'cancel-faction-comms';pawnId:number}
  |{type:'request-ai-core-information';pawnId:number;factionId:number;consoleId:number;quote:string}
- |{type:'request-military-aid';pawnId:number;factionId:number;consoleId:number;quote:string};
+ |{type:'request-military-aid';pawnId:number;factionId:number;consoleId:number;quote:string}
+ /** Schema 645: RequestTraderOption, the chosen requestable caravan kind. */
+ |{type:'request-trader-caravan';pawnId:number;factionId:number;consoleId:number;traderKind:import('./trader-caravans-332.ts').CaravanTraderKind332;quote:string};
 /** Scalar history only. The actual Site/map/actor/job remains the sole Thing owner. */
 export interface AiCoreInformationReceipt298 {
  revision:1;atCore:number;mapId:number;pawnId:number;factionId:number;consoleId:number;

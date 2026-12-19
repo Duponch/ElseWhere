@@ -530,6 +530,9 @@ function strip(value:unknown,version:number):void {
     delete o.customDifficulty646;if(o.saveMode==='commitment')o.saveMode='reloadable';
     if(!['community-builder','adventure-story','strive-to-survive'].includes(String(o.difficulty)))o.difficulty='adventure-story';
   }
+  // Schema 645 (diplomatie-645): a faction's natural goodwill timer and trader
+  // requests, a guest's tend counter; none existed before.
+  if(version<645){delete o.diplomacy645;delete o.tended645;}
   // Schema 640 (administer-drug-640): a drug administration task, the forced-drug
   // opinions of the doctor and their moods; none existed before.
   if(version<640){

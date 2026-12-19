@@ -26,7 +26,7 @@ const visible=(w:World,p:{x:number;z:number})=>!w.tiles[p.z*w.width+p.x]?.fogged
 
 /** Core MapTemperature.SeasonalTemp excludes weather and the daily cycle.
  * Historical nongeographic maps keep their existing local climate model. */
-function seasonalTemperature(w:World):number {
+export function seasonalTemperature(w:World):number {
  if(!w.climate)return 21;
  const definition=siteClimateDefinition(w),civil=climateTick(w);
  return w.climate.revision===4?geographicSeasonTemperature256(definition,civil*10-geographicLongitudeOffsetCore256(definition.longitude)+effectiveCore297(w)-w.tick*10):seasonTemperature(definition.latitude,definition.meanTemperature,civil);

@@ -14,7 +14,8 @@ import {bindBornHumanFaction259,bornFactionForDef259} from './world-affiliation-
 import {tempMapModern261,tempMapAdoptedAtCore261,tempMapTarget261,homeIncidentsBlocked261} from './temp-map-incidents-261.ts';
 import {populationIntent320} from './population-intent-320.ts';
 import {allyIncidentFraction332,caravanApparel332,caravanGuardPoints332,caravanLabel332,caravanSeed332,caravanStayCore332,chooseCaravanGuards332,drawCaravanSource332,drawCaravanTraderKind332,generateCaravanStock332,
-  CARAVAN_GUARDS_332,CARAVAN_MAX_MEMBERS_332,CARAVAN_TRADER_KINDS_332,CARAVAN_TRADERS_332} from './trader-caravans-332.ts';
+  CARAVAN_FAMILY_BY_DEF_332,CARAVAN_GUARDS_332,CARAVAN_MAX_MEMBERS_332,CARAVAN_TRADER_KINDS_332,CARAVAN_TRADERS_332,type CaravanTraderKind332} from './trader-caravans-332.ts';
+import {notifyMemberExitedMap645,playerRelation645} from './diplomacy-645.ts';
 import {newWeaponState} from './equipment-rules.ts';
 import {caravanKindSellsSlaves626,drawSlaveCount626,isSlaveTrade626,makeCaravanSlave626,slaveName626,slaveStream626} from './slave-trade-626.ts';
 import { releaseAllowedAreaReturn } from './allowed-area-state.ts';
@@ -409,16 +410,20 @@ export function allyAccepts335(w:World,kind:'traveler'|'visitor'):boolean {
  * refused. Faction, trader kind, guards and wares are drawn from a private
  * stream of this opportunity, then committed together with a real entry;
  * a refusal creates no person, animal, pile or identity. */
-export function arriveTraderCaravan332(w:World,factionInteraction=true):boolean {
+export function arriveTraderCaravan332(w:World,factionInteraction=true,requested645?:{factionId:number;kind:CaravanTraderKind332}):boolean {
   const s=w.visitors as HomeVisitorCalendar;
   if(homeIncidentsBlocked261(w)||!w.foodPolicies[0]||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||w.pawns.some(p=>p.faction==='outlaws'&&!p.prisoner&&activeThreat(p))
     ||s.serial>=Number.MAX_SAFE_INTEGER||s.departed.length+w.pawns.length+civilianAwayCounts(w).people>=w.width*w.height)return false;
   const random={rng:caravanSeed332(w.seed,w.tick,s.serial)},draw=()=>visitorRandom(random);
   // StorytellerComp_FactionInteraction: the ally fraction accepts the hit.
   // Schema 629: Randy's RandomMain has no FactionInteraction comp, so no ally acceptance draw (a friendly faction must still exist).
-  const accept=allyIncidentFraction332(w);if(accept<=0||factionInteraction&&draw()>=accept)return false;
-  const intent=populationIntent320(w),source=drawCaravanSource332(w,intent,draw);if(!source)return false;
-  const kind=drawCaravanTraderKind332(source.family,intent,draw);if(!kind)return false;
+  // Schema 645: a caravan requested by radio (RequestTraderOption) comes from
+  // its faction with its kind, forced: no ally fraction nor faction draw.
+  const requestedFaction=requested645&&w.worldFactions?.factions.find(f=>f.id===requested645.factionId),requestedFamily=requestedFaction&&CARAVAN_FAMILY_BY_DEF_332[requestedFaction.def];
+  if(requested645&&(!requestedFamily||requestedFaction!.lifecycle259?.defeated||playerRelation645(w.worldFactions!,requested645.factionId)?.kind==='hostile'))return false;
+  if(!requested645){const accept=allyIncidentFraction332(w);if(accept<=0||factionInteraction&&draw()>=accept)return false;}
+  const intent=populationIntent320(w),source=requested645?{factionId:requested645.factionId,family:requestedFamily!}:drawCaravanSource332(w,intent,draw);if(!source)return false;
+  const kind=requested645?requested645.kind:drawCaravanTraderKind332(source.family,intent,draw);if(!kind)return false;
   const trader=CARAVAN_TRADERS_332[source.family],guards=chooseCaravanGuards332(caravanGuardPoints332(draw)-trader.cost,source.family,draw);
   const count=1+guards.length;if(count>CARAVAN_MAX_MEMBERS_332)return false;
   // Schema 626: a slaver caravan brings its slaves (StockGenerator_Slaves, 2 to 4), drawn on a stream of their own.
@@ -634,7 +639,7 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   const items=w.piles.filter(i=>('pawnId' in i.owner)&&i.owner.pawnId===p.id);
   if(items.some(i=>i.owner.type==='pawn')||w.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))return false;
   const packed=w.packed.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id);
-  delete v.defenseRetryCore389;delete v.dig390;delete p.combatDrugIngest574;
+  const exitGain645=v.tended645;delete v.tended645;delete v.defenseRetryCore389;delete v.dig390;delete p.combatDrugIngest574;
   // Schema 577: the weapon a downed visitor dropped stays on the map when it
   // is carried away (armed visitors since 575); the archive keeps no link to it.
   delete p.droppedWeaponId;
@@ -646,6 +651,10 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.packed=w.packed.filter(i=>!packed.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
   if(![...w.pawns,...shipCasketHumanReferences277(w)].some(q=>q.visitor?.group===v.group))w.visitors!.groups=w.visitors!.groups.filter(g=>g.id!==v.group||g.carrierIds390?.length);
   for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
-  log(w,`${p.name} quitte la carte avec ses possessions restantes.`);return true;
+  log(w,`${p.name} quitte la carte avec ses possessions restantes.`);
+  // Schema 645: Faction.Notify_MemberExitedMap of a guest (a tended guest's goodwill).
+  if(exitGain645!==undefined)p.visitor!.tended645=exitGain645;
+  notifyMemberExitedMap645(w,p,false);
+  return true;
 }
 import { civilianAdmissionFits,civilianAwayCounts } from './civilian-away.ts';

@@ -15,6 +15,8 @@ import { orderTrade } from './trade-contact.ts';
 import { quoteTrade } from './trade-goods.ts';
 import { enableVisitors } from './visitors.ts';
 import { applyTradeGoodwill338,planTradeGoodwill338,soldSilver338 } from './trade-goodwill-338.ts';
+import { quoteTradeGift645 } from './trade-gift-645.ts';
+import { tryAffectGoodwill645 } from './diplomacy-645.ts';
 import type { TradeCommand,TradeLedger,TradeReceipt } from './trade-state.ts';
 import type { CommandResult,MaterialOwner,MaterialPile,World } from './types.ts';
 
@@ -49,6 +51,7 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
   if(c.type==='enable-visitors'){enableVisitors(w);return {ok:true};}
   if(c.type==='order-trade')return orderTrade(w,c.pawnId,c.traderId);
+  if(c.type==='trade-gift')return applyTradeGift645(w,c);
   if(c.type==='cancel-trade'){
     const p=w.pawns.find(p=>p.id===c.pawnId);if(!p)return fail('Négociateur introuvable.');
     if(p.trade){delete p.trade;p.path=[];p.state='idle';p.planCooldown=0;}return {ok:true};
@@ -133,5 +136,46 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   if(goodwill){w.events.push({tick:w.tick,type:'command',message:applyTradeGoodwill338(goodwill)});if(w.events.length>80)w.events.shift();}
   // Schema 360: TradeDeal.TryExecute ends an Inspired_Trade once a deal is done.
   useInspiration360(w,q.p,'trade');
+  return {ok:true};
+}
+
+/** Schema 645: TradeDeal.TryExecute in gift mode, then FactionGiftUtility.GiveGift.
+ * The given lots reach the trader as sold goods do (a prisoner joins the
+ * merchant's group); no silver is paid, the given silver is handed over too.
+ * The ledger records trades only: a gift adds no receipt. */
+function applyTradeGift645(w:World,c:Extract<TradeCommand,{type:'trade-gift'}>):CommandResult {
+  const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
+  if(typeof c.quote!=='string'||!Array.isArray(c.lines)||c.lines.length>128)return fail('Cadeau invalide.');
+  const q=quoteTradeGift645(w,c.pawnId,c.traderId,c.lines,c.silver);if(!q.ok)return fail(q.reason);
+  if(q.signature!==c.quote)return fail('Le cadeau a changé. Vérifiez de nouveau les biens et la bonne volonté.');
+  const draft:World={...w,piles:w.piles.map(p=>({...p,owner:{...p.owner},...copyPileCondition(p)})),packed:q.selectedArt.length?structuredClone(w.packed):w.packed,jobs:w.jobs.map(j=>({...j,escrow:{...j.escrow}}))};
+  const carriers=[...(q.stock.carriers??[])],count=w.trade?.count??0;
+  const receive=(id:number):Extract<MaterialOwner,{type:'inventory'}>=>{
+    const roll=(w.seed^Math.imul(count+1,0x9e3779b1)^Math.imul(id,0x85ebca6b))>>>0;
+    return {type:'inventory',pawnId:carriers.length?carriers[roll%carriers.length]!:q.t.id};
+  };
+  for(const {good,quantity} of q.selected)if(!move(draft,good.pile.id,-quantity,receive(good.pile.id)))return fail('Bien offert indisponible.');
+  for(const {good} of q.selectedArt){
+    const pack=draft.packed.find(x=>x.building.id===good.packed.building.id);
+    if(!pack||pack.owner.type!=='ground')return fail('Sculpture offerte indisponible.');
+    assignPileOwner(pack,receive(pack.building.id));
+  }
+  for(const g of q.selectedPawns){const given=g.kind==='prisoner'?g.pawn:g.animal;
+    if(!dropSoldPawnGoods615(draft,given.id,{x:given.x,z:given.z},(id,n,origin)=>purchase(draft,id,n,origin)))return fail('Sol encombré : aucun cadeau n’a été remis.');}
+  let money=q.silver;
+  for(const s of q.stock.silver){const n=Math.min(money,s.quantity);if(!n)continue;if(!move(draft,s.id,n,receive(s.id)))return fail('Impossible de remettre physiquement l’argent.');money-=n;if(!money)break;}
+  if(money)return fail('L’argent n’est plus disponible.');
+  if(draft.piles.length>32768||draft.piles.some(p=>p.quantity>ITEM_DEFINITIONS[p.item].stackLimit))return fail('Capacité physique dépassée.');
+  w.piles=draft.piles;w.packed=draft.packed;w.nextId=draft.nextId;refreshStock(w);
+  const group=w.visitors?.groups.find(g=>g.id===q.t.visitor?.group);
+  for(const g of q.selectedPawns){
+    if(g.kind==='prisoner')completePrisonerSale615(w,q.p,g.pawn,q.faction.factionId,group);
+    else if(group)completeAnimalSale615(w,q.p,g.animal,group,q.t);
+  }
+  delete q.p.trade;q.p.path=[];q.p.state='idle';q.p.planCooldown=0;
+  w.events.push({tick:w.tick,type:'command',message:`${q.p.name} a offert des cadeaux à ${q.t.name} au nom de la colonie (${q.faction.name}).`});if(w.events.length>80)w.events.shift();
+  // SendGiftNotAppreciatedMessage: at 100 the gift changes nothing.
+  if(q.faction.goodwill===100){w.events.push({tick:w.tick,type:'command',message:`${q.faction.name} accepte le cadeau, mais vos relations sont déjà au plus haut.`});if(w.events.length>80)w.events.shift();}
+  tryAffectGoodwill645(w,q.faction.factionId,q.gain,'cadeau',{actors:[q.t.id]});
   return {ok:true};
 }

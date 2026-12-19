@@ -7,6 +7,8 @@ import {personalOrderCommands378} from '../ui/order-queue-378';
 import {readAiCoreInformation298} from '../sim/ai-core-information-298';
 import {settledConsoleContact298} from '../sim/console-service-298';
 import {readMilitaryAid482} from '../sim/faction-aid-482';
+import {readTraderRequest645} from '../sim/trader-request-645';
+import type {CaravanTraderKind332} from '../sim/trader-caravans-332';
 
 export interface NativeFactionCommsOptions298 {
  readState:()=>NativeUiState;command:(command:Command)=>Promise<unknown>;
@@ -24,13 +26,13 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
  let active=false,disposed=false,pending=false,generation=0,scope:Scope298|undefined;
  let pawnId:number|undefined,factionId:number|undefined,consoleId:number|undefined;
  let error='',notice='',readyKey='',pauseAttempt='',confirmation:string|undefined;
- let aidConfirmation:string|undefined,noticeTitle='Cache signalée';
+ let aidConfirmation:string|undefined,noticeTitle='Cache signalée',traderChoice:string|undefined;
  const ownsPage=(id:string|undefined)=>!!id?.startsWith(prefix);
  const sameScope=(state:NativeUiState)=>!!scope&&!!state.world&&state.epoch===scope.epoch&&state.world.seed===scope.seed&&mapScope(state.world)===scope.mapId;
  function worldFrom(state:NativeUiState):World {if(!sameScope(state))throw Error('La carte ou la colonie a changé. Rouvrez les communications.');return state.world!;}
  const selectedPawn=(world:World)=>world.pawns.find(pawn=>pawn.id===pawnId);
  function factions(world:World){const registry=world.worldFactions;return (registry?.factions??[]).filter(f=>f.id!==registry?.playerFactionId&&!f.hidden&&!f.lifecycle259?.temporary&&!f.lifecycle259?.defeated);}
- function resetConsent(){confirmation=aidConfirmation=undefined;notice='';readyKey='';}
+ function resetConsent(){confirmation=aidConfirmation=traderChoice=undefined;notice='';readyKey='';}
  function sync(world:World):void {
   const people=world.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.health?.death),peers=factions(world);
   const before=`${pawnId}:${factionId}:${consoleId}`;
@@ -68,12 +70,12 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   // Resume is the existing Main guard, so a newer explicit pause/load/fault wins.
   if(token===generation&&active&&options.isCurrent())await options.resume();
  }
- async function cancel(world:World):Promise<void>{const token=generation,p=selectedPawn(world);if(p&&factionCommsTask298(p))await send({type:'cancel-faction-comms',pawnId:p.id});if(token!==generation||!active)return;confirmation=aidConfirmation=undefined;readyKey='';}
+ async function cancel(world:World):Promise<void>{const token=generation,p=selectedPawn(world);if(p&&factionCommsTask298(p))await send({type:'cancel-faction-comms',pawnId:p.id});if(token!==generation||!active)return;confirmation=aidConfirmation=traderChoice=undefined;readyKey='';}
  async function finishClose():Promise<void>{
   const token=generation,state=options.readState(),current=options.isCurrent();if(!active||pending||disposed)return;
   if(current&&sameScope(state)&&!state.fault&&!state.busy){const ok=await run(cancel,token,state);if(!ok)return;}
   else if(current&&state.busy)return;
-  if(token!==generation)return;active=false;generation++;confirmation=aidConfirmation=undefined;pauseAttempt='';
+  if(token!==generation)return;active=false;generation++;confirmation=aidConfirmation=traderChoice=undefined;pauseAttempt='';
   // Closing never changes speed. It cannot revive a stale menu/HUD lock.
   if(current&&options.isCurrent())options.close();
  }
@@ -88,6 +90,17 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   aidConfirmation=undefined;noticeTitle='Renforts demandés';
   notice=result&&typeof result==='object'&&'affected'in result&&result.affected===0?'L’arrivée n’a pas abouti. Le coût diplomatique et le délai d’une journée sont conservés.':'Les renforts sont en route. Le coût diplomatique est appliqué et une nouvelle demande sera possible dans une journée.';
  }
+ function chooseTrader(world:World):void {
+  const p=selectedPawn(world);if(!p||factionId===undefined||consoleId===undefined||!contact(world,p))throw Error('Le négociateur doit d’abord rejoindre la console.');
+  const offer=readTraderRequest645(world,p.id,factionId,consoleId);if(!offer.quote)throw Error(offer.reason??'Le contact doit être vérifié de nouveau.');traderChoice=offer.quote;
+ }
+ async function executeTrader(world:World,kind:CaravanTraderKind332):Promise<void>{
+  const token=generation,p=selectedPawn(world),quote=traderChoice;if(!p||!quote||factionId===undefined||consoleId===undefined)throw Error('Vérifiez de nouveau la demande de caravane.');
+  const offer=readTraderRequest645(world,p.id,factionId,consoleId);if(offer.quote!==quote)throw Error(offer.reason??'Le contact ou les relations ont changé. Vérifiez de nouveau la demande.');
+  await send({type:'request-trader-caravan',pawnId:p.id,factionId,consoleId,traderKind:kind,quote});
+  if(token!==generation||!active||!options.isCurrent())return;
+  traderChoice=undefined;noticeTitle='Caravane demandée';notice=`La caravane (${offer.kinds.find(k=>k.kind===kind)?.label??'marchand'}) arrivera dans deux jours environ. Une nouvelle demande sera possible dans quatre jours.`;
+ }
  async function requestAid(world:World):Promise<void>{
   const p=selectedPawn(world);if(!p||factionId===undefined||consoleId===undefined||!contact(world,p))throw Error('Le négociateur doit d’abord rejoindre la console.');
   const offer=readMilitaryAid482(world,p.id,factionId,consoleId);
@@ -97,7 +110,7 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   await executeAid(world,offer.quote);
  }
  function paint():void{
-  if(!active||disposed||!options.isCurrent())return;const state=options.readState();if(!sameScope(state)){active=false;pending=false;generation++;confirmation=aidConfirmation=undefined;readyKey=pauseAttempt='';options.close();return;}
+  if(!active||disposed||!options.isCurrent())return;const state=options.readState();if(!sameScope(state)){active=false;pending=false;generation++;confirmation=aidConfirmation=traderChoice=undefined;readyKey=pauseAttempt='';options.close();return;}
   const world=worldFrom(state);sync(world);const p=selectedPawn(world),task=p&&factionCommsTask298(p),at=contact(world,p),blocked=pending||state.busy||!!state.fault;
   const registry=world.worldFactions,peer=factions(world).find(f=>f.id===factionId),goodwill=peer&&registry?.relations.find(r=>r.aId===Math.min(peer.id,registry.playerFactionId)&&r.bId===Math.max(peer.id,registry.playerFactionId))?.goodwill;
   const rows:NativeRow[]=[];if(error||state.fault)rows.push({id:prefix+'error',label:'Communication interrompue',value:error||state.fault});
@@ -107,6 +120,13 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
    rows.push({id:prefix+'aid-confirmation',label:'Ces renforts ne combattront pas toutes les menaces',value:`−${live?.cost??25} relations`,detail:`${peer?.name??'Cette faction'} n’est pas hostile à : ${live?.mutualEnemies.map(f=>f.name).join(', ')||'situation à vérifier'}. Confirmez l’appel malgré ces menaces.`});
    if(stale)rows.push({id:prefix+'aid-stale',label:'La situation a changé.',detail:live?.reason??'Revenez à la communication et vérifiez les nouvelles menaces.'});
    options.show({id:prefix+'aid-confirm',title:'Confirmer les renforts',modal:true,closable:!pending,width:6.8,rows,actions:[button('aid-back','Annuler',()=>{aidConfirmation=undefined;},blocked),button('aid-call','Appeler les renforts',world=>executeAid(world),blocked,stale)],onClose:()=>{if(!pending){aidConfirmation=undefined;paint();}}});return;
+  }
+  if(traderChoice){
+   const live=p&&factionId!==undefined&&consoleId!==undefined?readTraderRequest645(world,p.id,factionId,consoleId):undefined,stale=live?.quote!==traderChoice;
+   rows.push({id:prefix+'trader-cost',label:'Quel marchand demander ?',value:`−${live?.cost??15} relations`,detail:`${peer?.name??'Cette faction'} enverra la caravane choisie dans deux jours environ.`});
+   if(stale)rows.push({id:prefix+'trader-stale',label:'La situation a changé.',detail:live?.reason??'Revenez à la communication et vérifiez la demande.'});
+   for(const k of live?.kinds??[])rows.push({id:prefix+'trader-kind-'+k.kind,label:k.label.charAt(0).toUpperCase()+k.label.slice(1),controls:[button('trader-'+k.kind,'Demander',world=>executeTrader(world,k.kind),blocked,stale)]});
+   options.show({id:prefix+'trader-choice',title:'Demander une caravane commerciale',modal:true,closable:!pending,width:6.8,rows,actions:[button('trader-back','Retour',()=>{traderChoice=undefined;},blocked)],onClose:()=>{if(!pending){traderChoice=undefined;paint();}}});return;
   }
   if(confirmation){
    const live=p&&factionId!==undefined&&consoleId!==undefined?readAiCoreInformation298(world,p.id,factionId,consoleId):undefined,stale=live?.quote!==confirmation;
@@ -128,6 +148,10 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
    const aid=at&&p&&factionId!==undefined&&consoleId!==undefined?readMilitaryAid482(world,p.id,factionId,consoleId):undefined;
    rows.push({id:prefix+'military-aid',label:'Renforts militaires',value:aid?`−${aid.cost} relations`:'Alliance requise',detail:'Les alliés envoient des combattants par capsules. Le coût diplomatique et le délai d’une journée restent acquis si l’arrivée échoue.',controls:[button('request-aid','Demander des renforts',requestAid,blocked,!at||!aid?.quote&&!aid?.cannotArrive,aid?.reason)]});
   }
+  if(world.schemaVersion>=645){
+   const trader=at&&p&&factionId!==undefined&&consoleId!==undefined?readTraderRequest645(world,p.id,factionId,consoleId):undefined;
+   rows.push({id:prefix+'trader-request',label:'Caravane commerciale',value:trader?`−${trader.cost} relations`:'Alliance requise',detail:'Un allié envoie le marchand choisi dans deux jours environ. Une demande par faction tous les quatre jours.',controls:[button('request-trader','Demander une caravane commerciale…',chooseTrader,blocked,!at||!trader?.quote,trader?.reason)]});
+  }
   options.show({id:prefix+'contact-page',title:'Communications de faction',modal:false,closable:!pending,width:6.8,rows,actions:[{id:prefix+'close',label:'Fermer',disabled:pending||state.busy,onActivate:finishClose}],onClose:()=>{void finishClose();}});
  }
  function pauseAtContact():void{
@@ -139,8 +163,8 @@ export function createNativeFactionComms298(options:NativeFactionCommsOptions298
   if(disposed||pending)return;if(active&&options.isCurrent()){await finishClose();if(active)return;}
   const state=options.readState(),world=state.world;if(!world)throw Error('Affichez une carte foyer pour communiquer.');if(state.busy||state.fault)throw Error(state.fault??'Une opération est en cours.');
   const mapId=mapScope(world);if(mapId===undefined||mapId===null)throw Error('Aucune carte réelle à utiliser.');
-  active=true;generation++;scope={epoch:state.epoch,seed:world.seed,mapId};pawnId=state.selectedPawnIds.find(id=>world.pawns.some(p=>p.id===id&&isColonist(p)));factionId=undefined;consoleId=preferredConsole;error=notice=readyKey=pauseAttempt='';confirmation=aidConfirmation=undefined;sync(world);
+  active=true;generation++;scope={epoch:state.epoch,seed:world.seed,mapId};pawnId=state.selectedPawnIds.find(id=>world.pawns.some(p=>p.id===id&&isColonist(p)));factionId=undefined;consoleId=preferredConsole;error=notice=readyKey=pauseAttempt='';confirmation=aidConfirmation=traderChoice=undefined;sync(world);
   options.show({id:prefix+'contact-page',title:'Communications de faction',modal:false,rows:[]});paint();pauseAtContact();
  }
- return {open,ownsPage,update(){if(!active||disposed||!options.isCurrent())return;paint();pauseAtContact();},dispose(){disposed=true;active=false;pending=false;generation++;confirmation=aidConfirmation=undefined;pauseAttempt='';}};
+ return {open,ownsPage,update(){if(!active||disposed||!options.isCurrent())return;paint();pauseAtContact();},dispose(){disposed=true;active=false;pending=false;generation++;confirmation=aidConfirmation=traderChoice=undefined;pauseAttempt='';}};
 }

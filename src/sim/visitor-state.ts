@@ -3,7 +3,7 @@ import { TICKS_PER_DAY,type Cell,type MaterialPile,type Pawn } from './types.ts'
 export type VisitorPhase='arriving'|'staying'|'leaving';
 export type VisitorKind='traveler'|'visitor';
 export type VisitorAgendaKind=VisitorKind|'exotic'|'caravan';
-export interface VisitorState {dig390?:import('./visitor-digging-390.ts').VisitorDig390;group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number;wanderUntilCore389?:number;defenseRetryCore389?:number}
+export interface VisitorState {dig390?:import('./visitor-digging-390.ts').VisitorDig390;group:number;role:'traveler'|'visitor'|'trader';merchantKind?:'exotic';phase:VisitorPhase;goal:Cell|null;personalFoodIds:number[];medicalGuestAt?:number;wanderUntilCore389?:number;defenseRetryCore389?:number;/** Schema 645: tends by the player (Core timesGuestTendedToByPlayer), reset on exit. */tended645?:number}
 export interface VisitorLord389 {
   exit?:Cell;
   duty?:'defend-arrival'|'take-wounded'|'exit-fighting';

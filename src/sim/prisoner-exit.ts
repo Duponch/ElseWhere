@@ -10,6 +10,7 @@ import {prisonBreakLordFor538,removePrisonBreakMember538} from './prison-break-l
 import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
 import {notifyPrisonerEscaped610} from './prison-thoughts-610.ts';
+import {notifyMemberExitedMap645} from './diplomacy-645.ts';
 
 export interface PrisonDeparture { pawnId:number;name:string;capturedAt:number;tick:number;cell:Cell;items:MaterialPile[];/** Schema 615: 'sold' to a merchant, from the prisoner's cell. */ reason?:'released'|'sold';releasedAt?:number;rwsCapture547?:true }
 
@@ -25,7 +26,7 @@ export function exitPrisoner(world:World,pawn:Pawn):boolean {
   // pass of the campaign. Do not spend the old local departure receipt.
   if(world.schemaVersion>=PRISON_BREAK_RWS_SCHEMA_547&&pawn.prisoner.rwsCapture547&&prisonBreakLordFor538(world,pawn)?.rwsSource547)return false;
   // Schema 610: Pawn.ExitMap's Notify_PrisonerEscaped, unless released.
-  if(pawn.raid){const escaped=pawn.prisoner.releasedAt===undefined;pawn.raid.exiting=true;const exited=exitRaider(world,pawn);if(exited){removePrisonBreakMember538(world,pawn);if(escaped)notifyPrisonerEscaped610(world,pawn.id);}return exited;}
+  if(pawn.raid){const escaped=pawn.prisoner.releasedAt===undefined;pawn.raid.exiting=true;const exited=exitRaider(world,pawn);if(exited){removePrisonBreakMember538(world,pawn);if(escaped)notifyPrisonerEscaped610(world,pawn.id);else notifyMemberExitedMap645(world,pawn,true);}return exited;}
   if((world.prisonDepartures?.length??0)>=world.width*world.height)return false;
   const items=world.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment')&&i.owner.pawnId===pawn.id);
   // Schema 624: a sold prisoner leaves the map the way a released one does, his departure recorded as a sale.
@@ -41,5 +42,7 @@ export function exitPrisoner(world:World,pawn:Pawn):boolean {
   world.events.push({tick:world.tick,type:'command',message:sold?`${pawn.name}, vendu, quitte la carte avec la caravane de son acheteur.`:released?`${pawn.name} a été libéré et quitte la carte avec ses objets portés.`:`${pawn.name} s'est échappé au bord de la carte avec ses objets portés.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
   if(!released&&!sold)notifyPrisonerEscaped610(world,pawn.id);
+  // Schema 645: Faction.Notify_MemberExitedMap of a released prisoner.
+  if(released)notifyMemberExitedMap645(world,pawn,true);
   return true;
 }

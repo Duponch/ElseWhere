@@ -9,6 +9,7 @@ import { registeredMapId } from '../sim/world-map-context';
 import { visitorMayTrade, visitorMerchantLabel } from '../sim/visitors';
 import { negotiatorRefusal, tradingAtContact } from '../sim/trade-contact';
 import { tradeGoods, quoteTrade } from '../sim/trade-goods';
+import { giftFaction645, quoteTradeGift645 } from '../sim/trade-gift-645';
 import { orbitalAtContact, orbitalTradeGoods, orbitalTradeReason, quoteOrbitalTrade } from '../sim/orbital-rules';
 import { tradeImprovement } from '../sim/trade-negotiator';
 import { tradePriceInspirationOffset360 } from '../sim/inspirations-360';
@@ -39,8 +40,8 @@ interface Good {
   key: string; id: number; packed: boolean; side: 'buy' | 'sell'; available: number;
   unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string;
 }
-type Quote = { ok: false; reason: string } | { ok: true; signature: string; net: number; paid: number; forgone: number };
-interface Confirmation { lines: TradeLine[]; signature: string; net: number; paid: number; forgone: number; acceptShortfall: boolean;stamp:string|undefined }
+type Quote = { ok: false; reason: string } | { ok: true; signature: string; net: number; paid: number; forgone: number; gain?: number };
+interface Confirmation { lines: TradeLine[]; signature: string; net: number; paid: number; forgone: number; acceptShortfall: boolean;stamp:string|undefined;gift?:{silver:number;gain:number} }
 const prefix = 'native-local-trade-';
 const message = (cause: unknown) => cause instanceof Error ? cause.message : String(cause);
 const formatter=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
@@ -60,7 +61,7 @@ function pileLabel(pile: MaterialPile): string {
 export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   let mode: 'visitors' | 'orbital' = 'visitors', active = false, disposed = false, pending = false;
   let scope: Scope | undefined, generation = 0, pawnId: number | undefined, peerId: number | undefined, consoleId: number | undefined;
-  let error = '', acceptShortfall = false, confirmation: Confirmation | undefined;
+  let error = '', acceptShortfall = false, confirmation: Confirmation | undefined, gift = false;
   let search='',sort:TradeSort='catalogue',filter:TradeFilter='all',observedStamp:string|undefined;
   const quantities = new Map<string, number>();
   const ownsPage = (id: string | undefined) => !!id?.startsWith(prefix);
@@ -165,10 +166,13 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       ?{key:`prisoner:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,label:`${good.pawn.name} · prisonnier`,...good.refusal?{refusal:good.refusal}:{}}
       :{key:`sell-animal:${good.animal.id}`,id:good.animal.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,
         label:`${actualAnimalName256(good.animal)??animalSpecies(good.animal.species).label} · ${animalSpecies(good.animal.species).label} · ${good.animal.sex==='female'?'Femelle':'Mâle'}`,...good.refusal?{refusal:good.refusal}:{}});
-    return { goods: result, silver: stock.silver.reduce((sum, pile) => sum + pile.quantity, 0), merchantSilver: stock.merchantSilver.reduce((sum, pile) => sum + pile.quantity, 0) };
+    const silver = stock.silver.reduce((sum, pile) => sum + pile.quantity, 0);
+    // Schema 645: in gift mode only the colony's goods and its silver are shown.
+    if (gift && mode === 'visitors') return { goods: [...result.filter(good => good.side === 'sell'), ...silver ? [{ key: 'gift-silver', id: 0, packed: false, side: 'sell' as const, available: silver, unitPrice: 1, label: 'Argent', icon: 'item-silver' }] : []], silver, merchantSilver: 0 };
+    return { goods: result, silver, merchantSilver: stock.merchantSilver.reduce((sum, pile) => sum + pile.quantity, 0) };
   }
   function lines(): TradeLine[] {
-    return [...quantities].filter(([, quantity]) => quantity !== 0).map(([key, quantity]):TradeLine => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
+    return [...quantities].filter(([key, quantity]) => quantity !== 0 && key !== 'gift-silver').map(([key, quantity]):TradeLine => key.startsWith('animal:') ? {animalId:Number(key.slice(7)),quantity:1 as const}
       : key.startsWith('slave:') ? {slaveId:Number(key.slice(6)),quantity:1 as const}
       : key.startsWith('prisoner:') ? {prisonerId:Number(key.slice(9)),quantity:-1 as const}
       : key.startsWith('sell-animal:') ? {animalId:Number(key.slice(12)),quantity:-1 as const}
@@ -176,8 +180,12 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   }
   function quote(world: World, basket: TradeLine[]): Quote {
     if (pawnId === undefined || peerId === undefined) return { ok: false, reason: 'Choisissez un négociateur et un partenaire commercial.' };
+    if (gift && mode === 'visitors') { const q = quoteTradeGift645(world, pawnId, peerId, basket, giftSilver()); return q.ok ? { ok: true, signature: q.signature, net: 0, paid: 0, forgone: 0, gain: q.gain } : q; }
     return mode === 'visitors' ? quoteTrade(world, pawnId, peerId, basket) : quoteOrbitalTrade(world, pawnId, peerId, basket);
   }
+  function giftSilver(): number { return -(quantities.get('gift-silver') ?? 0); }
+  function giftTarget(world: World) { const trader = mode === 'visitors' ? world.pawns.find(person => person.id === peerId) : undefined; return trader ? giftFaction645(world, trader) : undefined; }
+  function toggleGift(): void { gift = !gift; resetBasket(); }
   async function editQuantity(key: string, text: string, token: number,stamp:string|undefined): Promise<boolean> {
     if(confirmation)return false;
     return run(async () => {
@@ -191,7 +199,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   }
   function goodRow(good: Good,index:number,stamp:string|undefined): NativeRow {
     const quantity=quantities.get(good.key)??0,count = Math.abs(quantity), token = generation;
-    const value=`${good.side === 'buy' ? 'Acheter' : 'Vendre'} · stock ${good.available} · ${money(good.unitPrice)} argent/unité`;
+    const value=`${good.side === 'buy' ? 'Acheter' : gift ? 'Offrir' : 'Vendre'} · stock ${good.available} · ${money(good.unitPrice)} argent/unité`;
     return { id: `${prefix}good-${good.key}`, label: good.label, value,region:'catalogue',
       tradeEntry:{side:good.side,available:good.available,unitPrice:good.unitPrice,quantity,refused:!!good.refusal,index,icon:good.icon},
       hint:[good.label,value,good.packed?`Objet n° ${good.id}`:`Lot n° ${good.id}`,good.detail,good.refusal].filter(Boolean).join('\n'),
@@ -279,15 +287,16 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     const world=current(),basket = lines(), checked = quote(world, basket);
     if (!checked.ok) throw Error(checked.reason);
     if (checked.forgone && !acceptShortfall) throw Error('Le partenaire manque d’argent. Acceptez explicitement la perte indiquée ou réduisez les ventes.');
-    confirmation = { lines: structuredClone(basket), signature: checked.signature, net: checked.net, paid: checked.paid, forgone: checked.forgone, acceptShortfall,stamp:taskStamp(world) };
+    confirmation = { lines: structuredClone(basket), signature: checked.signature, net: checked.net, paid: checked.paid, forgone: checked.forgone, acceptShortfall,stamp:taskStamp(world),...gift&&mode==='visitors'?{gift:{silver:giftSilver(),gain:checked.gain??0}}:{} };
   }
   async function execute(captured:Confirmation): Promise<void> {
     if (confirmation!==captured) throw Error('Vérifiez à nouveau le panier.');
     const world=current();if(taskStamp(world)!==captured.stamp)throw Error('Le contact commercial a changé. Revenez au panier.');
-    const checked = quote(world, captured.lines);
+    const checked = captured.gift ? (()=>{const q=quoteTradeGift645(world, pawnId!, peerId!, captured.lines, captured.gift!.silver);return q.ok?{ok:true as const,signature:q.signature,net:0,paid:0,forgone:0}:q;})() : quote(world, captured.lines);
     if (!checked.ok || checked.signature !== captured.signature) throw Error(checked.ok ? 'Le panier, ses prix ou ses propriétaires ont changé. Revenez au panier et vérifiez les nouvelles valeurs.' : checked.reason);
     if (checked.forgone && !captured.acceptShortfall) throw Error('La perte d’argent exige une acceptation explicite.');
-    const command: Command = mode === 'visitors'
+    const command: Command = captured.gift ? { type: 'trade-gift', pawnId: pawnId!, traderId: peerId!, lines: captured.lines, silver: captured.gift.silver, quote: captured.signature }
+      : mode === 'visitors'
       ? { type: 'trade-execute', pawnId: pawnId!, traderId: peerId!, lines: captured.lines, quote: captured.signature, acceptShortfall: captured.acceptShortfall }
       : { type: 'orbital-trade-execute', pawnId: pawnId!, shipId: peerId!, lines: captured.lines, quote: captured.signature, acceptShortfall: captured.acceptShortfall };
     const token = generation;
@@ -310,13 +319,13 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     if (error) rows.push({ id: `${prefix}error`, label: error,region:atContact?'navigation':undefined });
     if (confirmation) {
       const q = confirmation;
-      rows.push({ id: `${prefix}confirmed-total`, label: q.net >= 0 ? 'À payer' : 'À recevoir', value: `${money(q.net >= 0 ? q.net : -q.paid)} argent`, detail: q.forgone ? `${money(q.forgone)} argent abandonné explicitement.` : 'Le prix et les mêmes stocks seront vérifiés avant la commande.' });
+      rows.push(q.gift ? { id: `${prefix}confirmed-total`, label: 'Bonne volonté', value: `${q.gift.gain >= 0 ? '+' : ''}${q.gift.gain}`, detail: `${q.gift.silver ? `${money(q.gift.silver)} argent offert. ` : ''}Rien n’est payé en retour ; les mêmes biens seront vérifiés avant la remise.` } : { id: `${prefix}confirmed-total`, label: q.net >= 0 ? 'À payer' : 'À recevoir', value: `${money(q.net >= 0 ? q.net : -q.paid)} argent`, detail: q.forgone ? `${money(q.forgone)} argent abandonné explicitement.` : 'Le prix et les mêmes stocks seront vérifiés avant la commande.' });
       const stock = new Map(goods(world).goods.map(good=>[good.key,good]));
-      for (const line of q.lines) { const key = 'slaveId' in line ? `slave:${line.slaveId}` : 'prisonerId' in line && line.prisonerId !== undefined ? `prisoner:${line.prisonerId}` : 'animalId' in line && line.animalId !== undefined ? `${line.quantity > 0 ? 'animal' : 'sell-animal'}:${line.animalId}` : 'packedId' in line && line.packedId !== undefined ? `packed:${line.packedId}` : `pile:${line.pileId}`; rows.push({ id: `${prefix}confirmed-${key}`, label: stock.get(key)?.label ?? `Objet ${key}`, value: `${line.quantity > 0 ? 'Acheter' : 'Vendre'} × ${Math.abs(line.quantity)}` }); }
-      const checked = quote(world, q.lines), stale = !checked.ok || checked.signature !== q.signature||q.stamp!==stamp;
+      for (const line of q.lines) { const key = 'slaveId' in line ? `slave:${line.slaveId}` : 'prisonerId' in line && line.prisonerId !== undefined ? `prisoner:${line.prisonerId}` : 'animalId' in line && line.animalId !== undefined ? `${line.quantity > 0 ? 'animal' : 'sell-animal'}:${line.animalId}` : 'packedId' in line && line.packedId !== undefined ? `packed:${line.packedId}` : `pile:${line.pileId}`; rows.push({ id: `${prefix}confirmed-${key}`, label: stock.get(key)?.label ?? `Objet ${key}`, value: `${q.gift ? 'Offrir' : line.quantity > 0 ? 'Acheter' : 'Vendre'} × ${Math.abs(line.quantity)}` }); }
+      const checked = q.gift ? (()=>{const g=quoteTradeGift645(world, pawnId!, peerId!, q.lines, q.gift!.silver);return g.ok?{ok:true as const,signature:g.signature}:g;})() : quote(world, q.lines), stale = !checked.ok || checked.signature !== q.signature||q.stamp!==stamp;
       if (stale) rows.push({ id: `${prefix}quote-changed`, label: checked.ok ? 'Le devis a changé.' : checked.reason, detail: 'Revenez au panier et vérifiez les nouvelles valeurs.' });
-      const accept=button('confirm-apply','Conclure l’échange',()=>execute(q),stale);
-      options.show({ id: `${prefix}confirm`, title: 'Confirmer l’échange', modal: true, forcePause:true, closable: !pending, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
+      const accept=button('confirm-apply',q.gift?'Offrir les cadeaux':'Conclure l’échange',()=>execute(q),stale);
+      options.show({ id: `${prefix}confirm`, title: q.gift ? 'Confirmer les cadeaux' : 'Confirmer l’échange', modal: true, forcePause:true, closable: !pending, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
         actions: [button('confirm-back', 'Revoir le panier', () => { confirmation = undefined; }),accept], onAccept:()=>accept.onActivate(),onClose: () => { if (token===generation&&confirmation===q&&!pending) { confirmation = undefined; paint(); } },closeOwnsNavigation:true }); return;
     }
     const closePage=()=>{if(token===generation&&!confirmation)return finishClose();},close:NativeControl={id:`${prefix}close`,label:'Fermer',disabled:pending||options.readState().busy,onActivate:closePage};
@@ -345,10 +354,11 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       if (!visible.length) rows.push({id:`${prefix}no-goods`,region:'catalogue',label:stock.goods.length?'Aucun bien ne correspond aux filtres.':'Aucun bien négociable disponible au contact.'});
       const basket = lines(), checked = quote(world, basket);
       const visibleKeys=new Set(visible.map(good=>good.key)),hidden=[...quantities].filter(([key,value])=>value!==0&&!visibleKeys.has(key)).length;
-      rows.push({id:`${prefix}total`,label:'Panier',region:'details',value:checked.ok?`${checked.net>=0?'À payer':'À recevoir'} : ${money(checked.net>=0?checked.net:-checked.paid)} argent`:checked.reason,detail:`${basket.length} lot(s) dans le panier · ${visible.length} / ${stock.goods.length} affichés${hidden?` · ${hidden} lot(s) du panier masqués par les filtres`:''}.`});
+      const target=giftTarget(world);if(gift&&!target)gift=false;
+      rows.push({id:`${prefix}total`,label:gift?'Cadeaux':'Panier',region:'details',value:checked.ok?gift?`Bonne volonté : ${(checked.gain??0)>=0?'+':''}${checked.gain??0}`:`${checked.net>=0?'À payer':'À recevoir'} : ${money(checked.net>=0?checked.net:-checked.paid)} argent`:checked.reason,detail:`${basket.length} lot(s) dans le panier · ${visible.length} / ${stock.goods.length} affichés${hidden?` · ${hidden} lot(s) du panier masqués par les filtres`:''}.`});
       if (checked.ok && checked.forgone) rows.push({ id: `${prefix}shortfall`, label: `${money(checked.forgone)} argent sans contrepartie`,region:'details', value: acceptShortfall ? 'Perte acceptée explicitement' : 'Acceptation requise', controls: [button('accept-shortfall', acceptShortfall ? 'Refuser cette perte' : 'Accepter cette perte', () => { acceptShortfall = !acceptShortfall; }, false, acceptShortfall)] });
       options.show({id:`${prefix}${mode}`,title,modal:true,forcePause:true,closable:!pending,width:NATIVE_TRADE.width,layout:'trade',contentKey:`${search}:${sort}:${filter}`,rows,
-        actions:[button('clear-basket','Vider le panier',resetBasket,!basket.length),button('check-quote','Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
+        actions:[...target?[button('gift-mode',gift?'Revenir au commerce':'Offrir des cadeaux',toggleGift,false,gift,gift?'Revenir aux achats et aux ventes.':`Offrir des biens à ${target.name} pour gagner sa bonne volonté. Rien n’est payé en retour.`)]:[],button('clear-basket','Vider le panier',resetBasket,!basket.length&&!giftSilver()),button('check-quote',gift?'Vérifier les cadeaux':'Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
     }
   }
   async function open(next: 'visitors' | 'orbital', preferredConsole?: number): Promise<void> {
@@ -358,7 +368,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     if (!world) throw Error('Affichez une carte locale pour commercer avec ses habitants.');
     if (state.busy || state.fault) throw Error(state.fault ?? 'Une opération est encore en cours.');
     mode = next; active = true; generation++; scope = { epoch: state.epoch, seed: world.seed, mapId: registeredMapId(world) };
-    pawnId = peerId = undefined; consoleId = preferredConsole; error = ''; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
+    pawnId = peerId = undefined; consoleId = preferredConsole; error = ''; gift = false; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
     options.opened?.();
     // Establish the owned page before normal guarded renders may inspect it.
     options.show({ id: `${prefix}${mode}`, title: mode === 'visitors' ? 'Visiteurs et commerce' : 'Commerce orbital', modal: true, rows: [] });

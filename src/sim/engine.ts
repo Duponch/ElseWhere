@@ -59,6 +59,8 @@ import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {expirePhysicalActorTimers297} from './core-timers-297.ts';
 import {invalidateHumanMoveSpeed297} from './human-move-speed-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
+import {advanceDiplomacy645} from './diplomacy-645.ts';
+import {applyTraderRequest645} from './trader-request-645.ts';
 import {syncWorldPawnsPhysicalCore297} from './world-pawn-physical-clock-297.ts';
 import {createCorePhysics297,type CoreStepResult297} from './core-physics-297.ts';
 import {createCoreMovement297} from './core-movement-297.ts';
@@ -1083,7 +1085,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     return refusal('invalid-command','Ce régime est engagé pour le voyage : conservez les repas de survie jusqu’au retour ou à l’annulation.');
   // Core's Vomit job is not player-interruptible. Reject the entire group
   // before any early command handler can replace a task or mutate a stance.
-  if((typeof command.type==='string'&&command.type.startsWith('order-')||['clean-room','draft','draft-move','draft-stop','fire-at-will','clear-orders','shoot','melee','cancel-trade','trade-execute','cancel-orbital-trade','orbital-trade-execute','cancel-faction-comms','request-ai-core-information','request-military-aid'].includes(command.type))
+  if((typeof command.type==='string'&&command.type.startsWith('order-')||['clean-room','draft','draft-move','draft-stop','fire-at-will','clear-orders','shoot','melee','cancel-trade','trade-execute','cancel-orbital-trade','orbital-trade-execute','cancel-faction-comms','request-ai-core-information','request-military-aid','request-trader-caravan','trade-gift'].includes(command.type))
     &&actors.some(id=>{const h=world.pawns.find(p=>p.id===id)?.health;return (h?.foodPoisoning?.vomit||(h?.cryptosleepSickness?.vomit||h?.toxicBuildup?.vomit||h?.toxicBuildup?.vomitRequestedAt!==undefined))||h?.flu?.vomit||h?.immuneDiseases?.malaria?.vomit;}))return refusal('invalid-command','Ce colon vomit et ne peut pas interrompre cet épisode.');
   if(command.type==='ship-reactor-start')return applyShipReactorCommand275(world,command);
   if(command.type==='order-enter-ship-casket'||command.type==='order-carry-ship-casket'||command.type==='eject-ship-casket')return applyShipCasket277(world,command);
@@ -1115,15 +1117,16 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='cancel-unfinished')return world.piles.some(p=>p.id===command.itemId&&p.prostheticWork273)?cancelProstheticWork273(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.smithingWork)?cancelSmithingWork267(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.componentWork)?cancelComponentWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.flakWork)?cancelFlakWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.artWork)?cancelArtWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.gunWork)?cancelGunWork(world,command.itemId):cancelUnfinished(world,command.itemId);
   if(command.type==='enable-wildlife'){enableWildlife(world);return {ok:true};}
   if(command.type==='enable-heatwaves'){if(world.gameProfile)return {ok:false,code:'invalid-command',reason:'Le calendrier de canicule historique n’est pas disponible avec ce narrateur.'};enableHeatwaves(world);return {ok:true};}
-  if(command.type==='order-faction-comms'||command.type==='cancel-faction-comms'||command.type==='request-ai-core-information'||command.type==='request-military-aid'){
+  if(command.type==='order-faction-comms'||command.type==='cancel-faction-comms'||command.type==='request-ai-core-information'||command.type==='request-military-aid'||command.type==='request-trader-caravan'){
     if(!validFactionCommsCommand298(command,Number(world.schemaVersion),world.nextId))return refusal('invalid-command','Communication de faction invalide.');
     if(command.type==='order-faction-comms')return orderFactionComms298(world,command.pawnId,command.factionId,command.consoleId);
     if(command.type==='request-ai-core-information')return applyAiCoreInformation298(world,command.pawnId,command.factionId,command.consoleId,command.quote);
     if(command.type==='request-military-aid')return applyMilitaryAid482(world,command);
+    if(command.type==='request-trader-caravan')return applyTraderRequest645(world,command);
     const pawn=world.pawns.find(p=>p.id===command.pawnId);if(!pawn)return refusal('missing-target','Négociateur introuvable.');if(factionCommsTask298(pawn))stopFactionComms298(world,pawn);return {ok:true};
   }
   if(command.type==='order-orbital-trade'||command.type==='cancel-orbital-trade'||command.type==='orbital-trade-execute')return applyOrbitalTrade(world,command);
-  if(command.type==='enable-visitors'||command.type==='order-trade'||command.type==='cancel-trade'||command.type==='trade-execute')return applyTrade(world,command);
+  if(command.type==='enable-visitors'||command.type==='order-trade'||command.type==='cancel-trade'||command.type==='trade-execute'||command.type==='trade-gift')return applyTrade(world,command);
   if(command.type==='dev-action')return applyDevAction(world,command);
   if(command.type==='enable-mech-raids')return enableMechanoidRaids(world)?{ok:true}:{ok:false,code:'invalid-command',reason:'Le calendrier Cassandra est requis pour les menaces mécaniques.'};
   if(command.type==='claim-road-prop')return claimRoadProp256(world,command);
@@ -1609,7 +1612,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advanceDiplomacy645(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);

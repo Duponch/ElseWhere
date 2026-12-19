@@ -22,4 +22,6 @@ export interface TradeReceipt { tick:number; negotiatorId:number; traderId:numbe
 export interface TradeLedger { count:number; silverPaid:number; silverReceived:number; forgone:number; bought:Partial<Record<ItemId,number>>; sold:Partial<Record<ItemId,number>>; artBought?:Partial<Record<PackedTradeKind,number>>; artSold?:Partial<Record<PackedTradeKind,number>>; recent:TradeReceipt[] }
 /** Positive quantities buy from the visitor; negative quantities sell to them. */
 export type TradeCommand={type:'enable-visitors'}|{type:'order-trade';pawnId:number;traderId:number}|{type:'cancel-trade';pawnId:number}
-  |{type:'trade-execute';pawnId:number;traderId:number;lines:TradeLine[];quote:string;acceptShortfall:boolean};
+  |{type:'trade-execute';pawnId:number;traderId:number;lines:TradeLine[];quote:string;acceptShortfall:boolean}
+  /** Schema 645: Dialog_Trade's gift mode; lines only give (negative), silver is given too. */
+  |{type:'trade-gift';pawnId:number;traderId:number;lines:TradeLine[];silver:number;quote:string};

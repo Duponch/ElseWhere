@@ -1,4 +1,5 @@
 import {validGuiltField613} from './guilt-613.ts';
+import {isDiplomacy645} from './diplomacy-state-645.ts';
 import {SOLD_PRISONERS_MAX_631} from './sold-prisoner-group-631.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {sleepClamorKeys545,validSleepClamor545} from './sleep-clamor-state-545.ts';
@@ -113,9 +114,10 @@ export function validVisitorShape(p:Record<string,unknown>,version:number,w:Worl
       ||Reflect.ownKeys(v).some(k=>typeof k!=='string'||!Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'))
       ||p.faction!=='outlanders'||p.prisoner!==undefined||p.podRescue!==undefined)return false;
   }
-  const wander=Object.hasOwn(v,'wanderUntilCore389'),defense=Object.hasOwn(v,'defenseRetryCore389'),dig=Object.hasOwn(v,'dig390');
+  const wander=Object.hasOwn(v,'wanderUntilCore389'),defense=Object.hasOwn(v,'defenseRetryCore389'),dig=Object.hasOwn(v,'dig390'),tended=Object.hasOwn(v,'tended645');
+  if(tended&&(!isDiplomacy645(version)||!integer(v.tended645,1,2147483647)))return false;
   if(dig&&(v.phase!=='leaving'||v.goal!==null||!validDig390(v.dig390,w)))return false;
-  return Object.keys(v).length===5+(v.merchantKind!==undefined?1:0)+(medical?1:0)+Number(wander)+Number(defense)+Number(dig)&&keys(v,['group','role','phase','goal','personalFoodIds',...(version>=123?['merchantKind']:[]),...(version>=237?['medicalGuestAt']:[]),...(version>=389?['wanderUntilCore389','defenseRetryCore389']:[]),...(version>=390?['dig390']:[])])&&integer(v.group,1)
+  return Object.keys(v).length===5+(v.merchantKind!==undefined?1:0)+(medical?1:0)+Number(wander)+Number(defense)+Number(dig)+Number(tended)&&keys(v,['group','role','phase','goal','personalFoodIds',...(version>=123?['merchantKind']:[]),...(version>=237?['medicalGuestAt']:[]),...(version>=389?['wanderUntilCore389','defenseRetryCore389']:[]),...(version>=390?['dig390']:[]),...(isDiplomacy645(version)?['tended645']:[])])&&integer(v.group,1)
     &&(!wander||version>=389&&v.phase==='staying'&&v.role!=='traveler'&&v.goal===null&&integer(v.wanderUntilCore389,0,w.tick*10+200))
     &&['traveler','visitor','trader'].includes(String(v.role))&&phases.includes(String(v.phase))&&(v.goal===null||cell(v.goal,w))
     &&(!defense||version>=389&&v.role!=='traveler'&&integer(v.defenseRetryCore389,0,w.tick*10+200))

@@ -10,6 +10,7 @@ import { RESEARCH_PREREQUISITES, RESEARCH_PARENT_LABELS } from '../../sim/resear
 import { TRADE_CATALOGUE } from '../../sim/trade-catalogue.ts';
 import { TAINTED_VALUE_FACTOR_327 } from '../../sim/trade-prices.ts';
 import { WORLD_FACTION_DEFINITIONS_256, initialWorldGoodwill256, type WorldFactionDef256 } from '../../sim/world-faction-catalog.ts';
+import { EXIT_HEALTHY_GAIN_645, EXIT_LEADER_GAIN_645, EXIT_TEND_CAP_645, FRIENDLY_EXIT_MIN_GAIN_645, NATURAL_GOODWILL_INTERVAL_CORE_645, NATURAL_GOODWILL_RANGE_645, NATURAL_GOODWILL_STEP_645, TRADER_REQUEST_COOLDOWN_CORE_645, TRADER_REQUEST_COST_645, TRADER_REQUEST_DELAY_CORE_645 } from '../../sim/diplomacy-state-645.ts';
 
 import { CARAVAN_TRADER_KINDS_332, CARAVAN_STAY_MAX_CORE_332, CARAVAN_STAY_MIN_CORE_332 } from '../../sim/trader-caravans-332.ts';
 import { ORBITAL_SHIP_LIMIT } from '../../sim/orbital-state.ts';
@@ -179,15 +180,31 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'factions', title: 'Factions et bonne volonté',
-      text: 'Chaque faction a une bonne volonté envers le joueur, de moins cent à cent. Elle devient hostile à {hostile} ou moins et alliée à {ally} ou plus. Vendre à un marchand d’une faction rapporte un point de bonne volonté par tranche de {perGoodwill} d’argent.',
+      text: 'Chaque faction a une bonne volonté envers le joueur, de moins cent à cent. Elle devient hostile à {hostile} ou moins et alliée à {ally} ou plus ; une faction hostile ou alliée redevient neutre en repassant par {neutral}. Au départ, une faction est hostile dès {startHostile}. Un changement qui rapproche de la bonne volonté naturelle ({natural}, ou {naturalEnemy} pour une faction ennemie naturelle) est augmenté du quart de l’écart. Quand une faction change de camp, une lettre l’annonce, et ses visiteurs présents sur la carte deviennent hostiles. Vendre à un marchand d’une faction rapporte un point par tranche de {perGoodwill} d’argent. Un prisonnier libéré qui quitte la carte sans saigner ni être en crise rapporte {exitHealthy} à sa faction ({exitLeader} de plus si c’est son chef) ; chaque soin donné par la colonie à un visiteur, un marchand ou un invité médical ajoute un point à son départ, au plus {tendCap}, et un visiteur soigné qui part en bonne santé rapporte aussi les {exitHealthy}, à condition que le total atteigne {friendlyMin}. Si la bonne volonté sort de l’intervalle de ±{range} autour de la valeur naturelle, elle y revient de {step} points tous les {driftDays} jours. Avec un allié, la console de communication peut demander une caravane commerciale ({requestCost} de bonne volonté) : le marchand choisi (tous sauf les esclavagistes) arrive {delayDays} jours plus tard si la température de saison le permet, et une nouvelle demande n’est possible que {cooldownDays} jours après. Dans la fenêtre d’échange, « Offrir des cadeaux » ne montre que les biens de la colonie et son argent ; rien n’est payé en retour et la faction gagne la valeur de vente divisée par {giftDivisor} (un prisonnier de la faction compte double), réduite à mesure que les relations montent, au plus {giftCap}.',
       values: [
-        pinned('hostile', 'Seuil hostile', -10, sim('world-faction-catalog.ts', 'worldRelationKind256'), "goodwill<=-10?'hostile'"),
-        pinned('ally', 'Seuil allié', 75, sim('world-faction-catalog.ts', 'worldRelationKind256'), "goodwill>=75?'ally'"),
+        pinned('hostile', 'Seuil hostile', -75, sim('world-diplomacy-274.ts', 'worldRelationAfterChange274'), "kind!=='hostile'&&goodwill<=-75"),
+        pinned('ally', 'Seuil allié', 75, sim('world-diplomacy-274.ts', 'worldRelationAfterChange274'), "kind!=='ally'&&goodwill>=75"),
+        pinned('neutral', 'Retour à neutre', 0, sim('world-diplomacy-274.ts', 'worldRelationAfterChange274'), "kind==='hostile'&&goodwill>=0"),
+        pinned('startHostile', 'Hostile au départ', -10, sim('world-faction-catalog.ts', 'worldRelationKind256'), "goodwill<=-10?'hostile'"),
         pinned('perGoodwill', 'Argent par point', 600, sim('trade-goodwill-338.ts', 'tradeGoodwillGain338'), 'f32(f32(sold)/600)'),
+        pinned('natural', 'Bonne volonté naturelle', 0, sim('world-diplomacy-274.ts', 'worldNaturalGoodwill274'), 'naturalEnemy?-130:0'),
+        pinned('naturalEnemy', 'Bonne volonté naturelle d’un ennemi', -130, sim('world-diplomacy-274.ts', 'worldNaturalGoodwill274'), '-130'),
+        code('exitHealthy', 'Départ en bonne santé', EXIT_HEALTHY_GAIN_645, sim('diplomacy-state-645.ts', 'EXIT_HEALTHY_GAIN_645')),
+        code('exitLeader', 'Chef libéré', EXIT_LEADER_GAIN_645, sim('diplomacy-state-645.ts', 'EXIT_LEADER_GAIN_645')),
+        code('tendCap', 'Soins comptés au plus', EXIT_TEND_CAP_645, sim('diplomacy-state-645.ts', 'EXIT_TEND_CAP_645')),
+        code('friendlyMin', 'Gain minimal d’un visiteur', FRIENDLY_EXIT_MIN_GAIN_645, sim('diplomacy-state-645.ts', 'FRIENDLY_EXIT_MIN_GAIN_645')),
+        code('range', 'Écart toléré', NATURAL_GOODWILL_RANGE_645, sim('diplomacy-state-645.ts', 'NATURAL_GOODWILL_RANGE_645')),
+        code('step', 'Pas de retour', NATURAL_GOODWILL_STEP_645, sim('diplomacy-state-645.ts', 'NATURAL_GOODWILL_STEP_645')),
+        code('driftDays', 'Délai de retour', NATURAL_GOODWILL_INTERVAL_CORE_645 / CORE_DAY, sim('diplomacy-state-645.ts', 'NATURAL_GOODWILL_INTERVAL_CORE_645'), 'jours'),
+        code('requestCost', 'Coût de la demande', TRADER_REQUEST_COST_645, sim('diplomacy-state-645.ts', 'TRADER_REQUEST_COST_645')),
+        code('delayDays', 'Arrivée de la caravane', TRADER_REQUEST_DELAY_CORE_645 / CORE_DAY, sim('diplomacy-state-645.ts', 'TRADER_REQUEST_DELAY_CORE_645'), 'jours'),
+        code('cooldownDays', 'Délai entre deux demandes', TRADER_REQUEST_COOLDOWN_CORE_645 / CORE_DAY, sim('diplomacy-state-645.ts', 'TRADER_REQUEST_COOLDOWN_CORE_645'), 'jours'),
+        pinned('giftDivisor', 'Argent par point de cadeau', 40, sim('trade-gift-645.ts', 'quoteTradeGift645'), '/40'),
+        pinned('giftCap', 'Plafond d’un cadeau', 200, sim('diplomatic-gift-value-274.ts', 'diplomaticGiftGainFromBase274'), 'Math.min(200'),
       ],
       tables: [table('factions', 'Factions', ['Faction', 'Ennemie naturelle', 'Ennemie permanente', 'Bonne volonté de départ'],
         Object.entries(WORLD_FACTION_DEFINITIONS_256).filter(([, f]) => !f.player && !f.hidden).map(([id, f]) => [id, f.naturalEnemy ? 'oui' : 'non', f.permanentEnemy ? 'oui' : 'non', initialWorldGoodwill256('PlayerColony', id as WorldFactionDef256)]), sim('world-faction-catalog.ts', 'WORLD_FACTION_DEFINITIONS_256'))],
-      fidelity: 'core', notes: ['docs/gameplay/diplomatic-gifts-v450.md', 'docs/gameplay/trade-fidelity-v338.md'], related: ['prix', 'conteur.raids'],
+      fidelity: 'core', notes: ['docs/gameplay/diplomatic-gifts-v450.md', 'docs/gameplay/trade-fidelity-v338.md', 'docs/development/diplomatie-645-20261219.md'], related: ['prix', 'conteur.raids'],
     }),
     rule(T, {
       id: 'marchands', title: 'Marchands en visite et en orbite',
