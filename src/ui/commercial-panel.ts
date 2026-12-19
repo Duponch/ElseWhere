@@ -5,7 +5,8 @@ import { commercialMass } from '../sim/commercial-mass';
 import { quoteCommercial,quoteCommercialSell,type CommercialQuote,type CommercialSellQuote } from '../sim/commercial-post';
 import type { CommercialBuyLine,CommercialCommand } from '../sim/commercial-state';
 import { ITEM_DEFINITIONS } from '../sim/items';
-import { goodsTotal631,isPostGood631 } from '../sim/commercial-goods-631';
+import { goodsTotal631 } from '../sim/commercial-goods-631';
+import { isPostGood636 } from '../sim/commercial-arms-636';
 import { reservedSourcesByPile } from '../sim/materials';
 import { biologicalYears } from '../sim/human-age';
 import { negotiatorRefusal } from '../sim/trade-contact';
@@ -242,7 +243,7 @@ export function createCommercialUI(root:HTMLElement,send:(command:Command)=>Prom
       balance();sellBalance();
     }
     unload.hidden=!!t;
-    const inventories=!t?w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&w.piles.some(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id&&['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item)||isPostGood631(i.item))):[];
+    const inventories=!t?w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&w.piles.some(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id&&['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item)||isPostGood636(i.item,w.schemaVersion))):[];
     const unloadKey=JSON.stringify(inventories.map(p=>[p.id,p.name]));
     if(unload.dataset.signature!==unloadKey){unload.dataset.signature=unloadKey;unload.replaceChildren(...inventories.map(p=>{const b=document.createElement('button');b.type='button';b.id=`commercial-unload-${p.id}`;b.textContent=`Décharger l’inventaire de ${p.name}`;b.onclick=()=>void run({type:'commercial-unload',pawnId:p.id});return b;}));}
     for(const b of unload.querySelectorAll<HTMLButtonElement>('button'))b.disabled=busy;

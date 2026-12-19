@@ -49,7 +49,7 @@ interface CaravanKindDefinition332 {core:string;family:CaravanFamily332;label:st
 const single=(item:ItemId,min:number,max:number):StockGenerator332=>({kind:'single',item,min,max});
 const ALL_RANGED=Object.freeze(VISITOR_RANGED_POOL.map((_,i)=>i));
 /** Core RangedNeolithic order: Bow_Short, Pila (absent), Bow_Recurve, Bow_Great. */
-const NEOLITHIC_RANGED=Object.freeze([19,20,21,22]);
+export const NEOLITHIC_RANGED=Object.freeze([19,20,21,22]);
 export const ALL_CLOTHING=Object.freeze(VISITOR_CLOTHING_POOL.map((_,i)=>i));
 /** BasicClothing tag (the Sellable tribal wear is never generated): cowboy and
  * bowler hats, tribal headdress, tuque, war mask, war veil, hood, parka, pants,
@@ -57,8 +57,8 @@ export const ALL_CLOTHING=Object.freeze(VISITOR_CLOTHING_POOL.map((_,i)=>i));
 export const BASIC_CLOTHING=Object.freeze([0,1,2,3,4,5,8,12,13,14,15,16,17,21]);
 /** maxTechLevelGenerate Neolithic: tribal headdress, war mask, war veil, parka;
  * the Clothing tag adds the cloth mask. */
-const NEOLITHIC_BASIC_CLOTHING=Object.freeze([2,4,5,12]);
-const NEOLITHIC_CLOTHING=Object.freeze([2,4,5,9,12]);
+export const NEOLITHIC_BASIC_CLOTHING=Object.freeze([2,4,5,12]);
+export const NEOLITHIC_CLOTHING=Object.freeze([2,4,5,9,12]);
 export const CARAVAN_TRADER_KINDS_332:Readonly<Record<CaravanTraderKind332,CaravanKindDefinition332>>=Object.freeze({
   'outlander-bulk':{core:'Caravan_Outlander_BulkGoods',family:'outlander',label:'marchand en gros',slaver:false,stock:[
     single('silver',750,1200),single('component',30,40),single('advanced-component',-10,2),single('steel',250,400),single('cloth',250,400),

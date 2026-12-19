@@ -1,5 +1,6 @@
 import {validGuiltField613} from './guilt-613.ts';
 import {validGoods631} from './commercial-goods-631.ts';
+import {isPostArm636} from './commercial-arms-636.ts';
 import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
@@ -100,7 +101,7 @@ const PILE_OPTIONAL=['foodPoison','damage','apparel','weapon','rot'];
 const CARAVAN_OBJECT_KEYS_587=['corpse','mechCorpse','unfinished','gunWork','flakWork','componentWork','smithingWork','prostheticWork273','artWork'];
 const pair=(v:unknown,a:string,b:string)=>object(v)&&keys(v,[a,b])&&int(v[a])&&int(v[b]);
 function ledger(v:unknown,version:number):boolean {
-  return object(v)&&keys(v,LEDGER,version>=631?['goods631']:[])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
+  return object(v)&&keys(v,LEDGER,version>=631?['goods631']:[])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true,version>=636?isPostArm636:undefined))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
     &&pair(v.cargoLoaded,'cloth','muffalo-wool')&&pair(v.sold,'cloth','muffalo-wool')&&pair(v.bought,'medicine','component');
 }
 function baseline(v:unknown,provisioned=false,freighted=false):boolean {

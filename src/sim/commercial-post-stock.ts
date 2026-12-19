@@ -5,6 +5,7 @@ import {drawDrugStock398} from './drug-stock-398.ts';
 import {COMMERCIAL_GOODS_SCHEMA_631,type PostKind631} from './commercial-goods-631.ts';
 import {drawPostGoods631,type PostGood631} from './commercial-stock-631.ts';
 import type {ItemId} from './items.ts';
+import {COMMERCIAL_ARMS_SCHEMA_636,drawPostArms636,postUnitState636} from './commercial-arms-636.ts';
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 function random(state:{rng:number}):number {
   let n=state.rng;n^=n<<13;n^=n>>>17;n^=n<<5;state.rng=n>>>0;return state.rng/0x100000000;
@@ -44,6 +45,14 @@ export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:C
   if(goods631){
     const draw={integer:amount,random:()=>random(state)};
     for(const g of drawPostGoods631(neolithic?'neolithic':'outlander',draw,drugs))if(!add(g.item,g.quantity))return undefined;
+  }
+  // Schema 636: weapons, garments, armour, implants and artefacts, one pile a unit with its own state.
+  if((header.schemaVersion??0)>=COMMERCIAL_ARMS_SCHEMA_636){
+    for(const unit of drawPostArms636(neolithic?'neolithic':'outlander',state,header.schemaVersion!)){
+      if(!integer(nextId,1)||!Number.isSafeInteger(nextId+1)||stock.length>=COMMERCIAL_MAX_STOCK)return undefined;
+      const id=nextId++;
+      stock.push({id,kind:ITEM_DEFINITIONS[unit.item].kind,item:unit.item,quantity:1,...postUnitState636(unit.item,unit.quality,header.schemaVersion!,header.seed,id)});
+    }
   }
   const post:CivilianPost={stockedAt:header.tick,rng:state.rng,generation:(old?.generation??0)+1,stock,
     transactions:old?.transactions??0,silverReceived:old?.silverReceived??0,bought:old?{...old.bought}:{medicine:0,component:0},recent:old?structuredClone(old.recent):[],

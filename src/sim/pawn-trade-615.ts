@@ -219,7 +219,7 @@ function releaseClaims(w:World,kind:'pawn'|'animal',id:number,serves:(q:Pawn)=>b
 }
 /** Pawn.PreTraded then the trader's GiveSoldThingToTrader for a sold
  * prisoner, after the trade has been committed. */
-export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFactionId:number|undefined,group?:VisitorGroup):void {
+export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFactionId:number|undefined,group?:VisitorGroup,orbital636=false):void {
  releaseClaims(w,'pawn',p.id,q=>q!==p&&(q.tend?.patientId===p.id||q.feed?.patientId===p.id||q.ward?.patientId===p.id||q.surgery?.patientId===p.id||q.rescue?.patientId===p.id));
  for(const actor of w.pawns)if(actor!==p){
   if(actor.melee?.order&&!actor.melee.order.structure&&actor.melee.order.targetId===p.id){cancelMelee(actor);actor.path=[];}
@@ -228,7 +228,7 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
  }
  removePrisonBreakMember538(w,p);
  // Schema 631 (AddPawnToStock): he becomes a member of the trader's group, leaves with it.
- if(soldPrisonerJoinsGroup631(w,p,group)){
+ if(!orbital636&&soldPrisonerJoinsGroup631(w,p,group)){
   joinSoldPrisonerToGroup631(w,p,group,traderFactionId);
   notifyPrisonerSold615(w,negotiator,p,traderFactionId);
   return;
@@ -236,7 +236,7 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
  // Schema 624 (AddPawnToStock): the sold person joins the trader's Lord and stays on the
  // map; he walks to the exit like a released prisoner and leaves it from there, his
  // apparel on him. A prisoner imported from RWS keeps the departure at once.
- if(w.schemaVersion>=SCHEMA_PRISONER_SOLD_624&&!p.prisoner!.rwsCapture547){
+ if(!orbital636&&w.schemaVersion>=SCHEMA_PRISONER_SOLD_624&&!p.prisoner!.rwsCapture547){
   const s=p.prisoner!;
   s.mode='release';s.releasedAt=w.tick;s.sold624=true;delete s.escape;delete s.breakout;
   forgetLocalActorBed256(w,p);
@@ -244,6 +244,8 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
   notifyPrisonerSold615(w,negotiator,p,traderFactionId);
   return;
  }
+ // Schema 636 (TradeShip.GiveSoldThingToTrader): sold to a ship in orbit, he is taken up at once, apparel on.
+ if(orbital636)forgetLocalActorBed256(w,p);
  const items=w.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment')&&i.owner.pawnId===p.id);
  (w.prisonDepartures??=[]).push({pawnId:p.id,name:p.name,capturedAt:p.prisoner!.capturedAt,tick:w.tick,cell:{x:p.x,z:p.z},items,reason:'sold',...p.prisoner!.rwsCapture547?{rwsCapture547:true}:{}});
  notifyBillWorkerUnavailable283(w,p.id);
@@ -254,6 +256,15 @@ export function completePrisonerSale615(w:World,negotiator:Pawn,p:Pawn,traderFac
  * colony animal: it leaves the colony (SetFaction to the trader's), loses
  * its master and bond, and waits with the caravan's animals for sale. */
 export function completeAnimalSale615(w:World,negotiator:Pawn,a:WildAnimal,group:VisitorGroup,trader:Pawn):void {
+ detachSoldAnimal615(w,negotiator,a);
+ let parking:Cell={x:trader.x,z:trader.z};
+ for(const id of group.carrierIds390??[]){const other=w.wildlife?.animals.find(x=>x.id===id);if(other?.traderCarrier390?.forSale407){parking={...other.traderCarrier390.parking};break;}}
+ a.traderCarrier390={group:group.id,parking,forSale407:true};
+ (group.carrierIds390??=[]).push(a.id);
+}
+/** Pawn.PreTraded (PlayerSells) for an animal: claims released, the bond's
+ * thoughts, then it leaves the colony (no master, bond, zone, bed or order). */
+export function detachSoldAnimal615(w:World,negotiator:Pawn,a:WildAnimal):void {
  releaseClaims(w,'animal',a.id,q=>pawnServesAnimal(q,a.id)||q.hunting?.animalId===a.id);
  notifyAnimalSold615(w,negotiator,a);
  if(a.haul)interruptAnimalHaul282(w,a);
@@ -266,8 +277,4 @@ export function completeAnimalSale615(w:World,negotiator:Pawn,a:WildAnimal,group
  if(a.wander)delete a.wander.job;
  if(a.state==='moving'&&(a.motion?.end??0)<=w.tick)a.state='idle';
  a.path=[];a.nextDecision=w.tick;
- let parking:Cell={x:trader.x,z:trader.z};
- for(const id of group.carrierIds390??[]){const other=w.wildlife?.animals.find(x=>x.id===id);if(other?.traderCarrier390?.forSale407){parking={...other.traderCarrier390.parking};break;}}
- a.traderCarrier390={group:group.id,parking,forSale407:true};
- (group.carrierIds390??=[]).push(a.id);
 }

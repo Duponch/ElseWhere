@@ -37,10 +37,11 @@ export const POST_MASS_631:Readonly<Partial<Record<ItemId,number>>>=Object.freez
 });
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 /** A non-empty record of positive safe integers over the goods of this schema (a group's ledger also counts luciferium). */
-export function validGoods631(value:unknown,withLuciferium=false):value is Goods631 {
+export function validGoods631(value:unknown,withLuciferium=false,extra?:(item:string)=>boolean):value is Goods631 {
   if(!object(value)||Object.getPrototypeOf(value)!==Object.prototype)return false;
   const keys=Object.keys(value);
-  return keys.length>0&&keys.every(k=>(isPostGood631(k)||withLuciferium&&k==='luciferium')&&typeof value[k]==='number'&&Number.isSafeInteger(value[k])&&(value[k] as number)>=1);
+  // Schema 636: `extra` admits the post's state goods (weapons, garments, implants, artefacts).
+  return keys.length>0&&keys.every(k=>(isPostGood631(k)||withLuciferium&&k==='luciferium'||extra?.(k)===true)&&typeof value[k]==='number'&&Number.isSafeInteger(value[k])&&(value[k] as number)>=1);
 }
 export const goodsTotal631=(goods:Goods631|undefined):number=>goods?Object.values(goods).reduce((n,v)=>n+(v??0),0):0;
 /** Adds `quantity` of `item` to a copy of the record. */

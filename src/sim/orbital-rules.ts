@@ -16,6 +16,8 @@ import { ticksUntilRot } from './food-preservation.ts';
 import { reservedSource } from './materials.ts';
 import { orbitalBeerCatalogue265,orbitalNovelCatalogue295,ORBITAL_STOCK } from './orbital-stock.ts';
 import { orbitalItemRefusal338 } from './orbital-trade-338.ts';
+import { ORBITAL_PAWN_SALE_SCHEMA_636,orbitalPawnGoods636 } from './orbital-pawn-sale-636.ts';
+import type { PawnTradeGood615 } from './pawn-trade-615.ts';
 import type { TradeGood } from './trade-goods.ts';
 import type { TradeLine } from './trade-state.ts';
 import type { OrbitalShip } from './orbital-state.ts';
@@ -75,7 +77,8 @@ export function orbitalItemRefusal(pile:MaterialPile,side:'buy'|'sell',w:World,s
   if(side==='sell'&&!e.playerCanSell||side==='buy'&&!e.playerCanBuy)return 'Cet objet ne peut pas être échangé dans ce sens.';
   if(!orbitalNovelCatalogue295(w.schemaVersion,ship.kind,pile.item)&&!orbitalBeerCatalogue265(w.schemaVersion,ship.kind,pile.item)&&!ORBITAL_STOCK[ship.kind].some(([item])=>item===pile.item)&&!(side==='sell'&&ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(pile.item)))return 'Ce profil orbital ne commerce pas cette catégorie.';
 }
-export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[]} {
+/** `pawnGoods` (schema 636): the colony's prisoners and animals this ship is shown. */
+export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[];pawnGoods:PawnTradeGood615[]} {
   const covered=orbitalCoverage(w),improvement=tradeImprovement(p,tradePriceInspirationOffset360(p)),goods:TradeGood[]=[],silver:MaterialPile[]=[],merchantSilver:MaterialPile[]=[];
   for(const pile of w.piles){const o=pile.owner,held=o.type==='orbital-ship'&&o.shipId===ship.id,ground=o.type==='ground'&&covered.has(o.z*w.width+o.x);if(!held&&!ground)continue;
     const available=held?pile.quantity:Math.max(0,pile.quantity-reservedSource(w,pile.id));if(!available)continue;
@@ -83,20 +86,30 @@ export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeG
     const side=held?'buy':'sell',unitPrice=tradeUnitPrice(pile,side,improvement,0,w.schemaVersion),refusal=orbitalItemRefusal(pile,side,w,ship)??(unitPrice===undefined?'Objet non négociable.':undefined);
     goods.push({pile,side,available,unitPrice:unitPrice??0,...refusal?{refusal}:{}});
   }
-  return {goods,silver,merchantSilver};
+  return {goods,silver,merchantSilver,pawnGoods:orbitalPawnGoods636(w,ship,improvement)};
 }
 export function quoteOrbitalTrade(w:World,pawnId:number,shipId:number,lines:TradeLine[]) {
   const fail=(reason:string)=>({ok:false as const,reason}),p=w.pawns.find(p=>p.id===pawnId),ship=w.orbital?.ships.find(s=>s.id===shipId);
   if(!p||!ship||!orbitalAtContact(w,p,ship))return fail('Le négociateur doit rejoindre la console alimentée et rester disponible.');
-  if(!Array.isArray(lines)||!lines.length||lines.length>128||lines.some(l=>!l||Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!('pileId' in l)||!Number.isSafeInteger(l.pileId)||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000)||new Set(lines.map(l=>l.pileId)).size!==lines.length)return fail('Panier orbital invalide.');
-  const stock=orbitalTradeGoods(w,p,ship),selected:{good:TradeGood;quantity:number}[]=[];let net=0;
-  for(const line of lines){const good=stock.goods.find(g=>g.pile.id===line.pileId);
+  // Schema 636: a line may also sell a colony prisoner or animal (quantity -1).
+  const pawnLine=(l:TradeLine)=>w.schemaVersion>=ORBITAL_PAWN_SALE_SCHEMA_636&&('prisonerId' in l||'animalId' in l)&&Object.keys(l).length===2&&l.quantity===-1&&Number.isSafeInteger('prisonerId' in l?l.prisonerId:l.animalId);
+  if(!Array.isArray(lines)||!lines.length||lines.length>128||lines.some(l=>!l||!pawnLine(l)&&(Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!('pileId' in l)||!Number.isSafeInteger(l.pileId)||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000))
+    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'animalId' in l?`animal:${l.animalId}`:`pile:${l.pileId}`)).size!==lines.length)return fail('Panier orbital invalide.');
+  const stock=orbitalTradeGoods(w,p,ship),selected:{good:TradeGood;quantity:number}[]=[],selectedPawns:PawnTradeGood615[]=[];let net=0;
+  for(const line of lines){
+    if('prisonerId' in line||'animalId' in line){
+      const offer=stock.pawnGoods.find(g=>'prisonerId' in line?g.kind==='prisoner'&&g.pawn.id===line.prisonerId:g.kind==='animal'&&g.animal.id===line.animalId);
+      if(!offer||offer.refusal)return fail(offer?.refusal??('prisonerId' in line?'Ce prisonnier n’est plus disponible.':'Cet animal n’est plus disponible.'));
+      selectedPawns.push(offer);net-=offer.unitPrice;continue;
+    }
+    const good=stock.goods.find(g=>g.pile.id===line.pileId);
     if(!good||good.refusal||Math.abs(line.quantity)>good.available||(line.quantity>0)!==(good.side==='buy'))return fail(good?.refusal??'Le stock ou une réservation a changé.');
     selected.push({good,quantity:line.quantity});net+=line.quantity*good.unitPrice;}
   net=roundTradeSilver(net);if(!Number.isSafeInteger(net))return fail('Le montant dépasse les limites du commerce.');
   const silver=stock.silver.reduce((n,p)=>n+p.quantity,0),merchantSilver=stock.merchantSilver.reduce((n,p)=>n+p.quantity,0);
   if(net>silver)return fail('La colonie ne dispose pas d’assez d’argent couvert par les balises.');
   const forgone=Math.max(0,-net-merchantSilver),paid=Math.max(net,-merchantSilver);
-  const signature=JSON.stringify([pawnId,shipId,p.orbitalTrade!.consoleId,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.damage,g.pile.rot,g.pile.foodPoison,...g.pile.book?[g.pile.book]:[]]),stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity]),net,forgone]);
-  return {ok:true as const,p,ship,stock,selected,net,paid,forgone,signature};
+  const signature=JSON.stringify([pawnId,shipId,p.orbitalTrade!.consoleId,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.damage,g.pile.rot,g.pile.foodPoison,...g.pile.book?[g.pile.book]:[]]),stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity]),net,forgone,
+    ...selectedPawns.length?[selectedPawns.map(g=>g.kind==='prisoner'?['prisoner',g.pawn.id,g.unitPrice]:['animal',g.animal.id,g.unitPrice])]:[]]);
+  return {ok:true as const,p,ship,stock,selected,selectedPawns,net,paid,forgone,signature};
 }

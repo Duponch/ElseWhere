@@ -1,6 +1,7 @@
 import type { Cell, MaterialPile, Pawn } from './types.ts';
 import type { ItemId } from './items.ts';
 import { COMMERCIAL_GOODS_SCHEMA_631,isPostGood631,type Goods631 } from './commercial-goods-631.ts';
+import { COMMERCIAL_ARMS_SCHEMA_636,isPostArm636 } from './commercial-arms-636.ts';
 
 /** This stock has its own explicit container owner, never a hidden map pawn. */
 export type CommercialStockPile=Omit<MaterialPile,'owner'>;
@@ -9,7 +10,7 @@ export type CommercialProduct='medicine'|'component'|'luciferium'|ItemId;
 /** `goods631`: everything bought that is not one of the three historical products. */
 export type CommercialPurchaseTotals={medicine:number;component:number;luciferium?:number;goods631?:Goods631};
 export const isCommercialProduct=(item:unknown,version:number):item is CommercialProduct=>
-  item==='medicine'||item==='component'||version>=398&&item==='luciferium'||version>=COMMERCIAL_GOODS_SCHEMA_631&&isPostGood631(item);
+  item==='medicine'||item==='component'||version>=398&&item==='luciferium'||version>=COMMERCIAL_GOODS_SCHEMA_631&&isPostGood631(item)||version>=COMMERCIAL_ARMS_SCHEMA_636&&isPostArm636(item);
 export type CommercialTextile='cloth'|'muffalo-wool';
 export type CommercialTextileTotals={cloth:number;'muffalo-wool':number};
 export const isCommercialTextile=(item:unknown):item is CommercialTextile=>item==='cloth'||item==='muffalo-wool';

@@ -7,7 +7,8 @@ import { COMMERCIAL_DECISION_TICKS,COMMERCIAL_LEG_TICKS,COMMERCIAL_MAX_SOURCES }
 import { foodAllowed } from './food-policy.ts';
 import { reservedSource } from './materials.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
-import { COMMERCIAL_GOODS_SCHEMA_631,goodsTotal631,isPostGood631,validGoods631 } from './commercial-goods-631.ts';
+import { COMMERCIAL_GOODS_SCHEMA_631,goodsTotal631,validGoods631 } from './commercial-goods-631.ts';
+import { COMMERCIAL_ARMS_SCHEMA_636,isPostArm636,isPostGood636 } from './commercial-arms-636.ts';
 import type { Pawn,World } from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -15,7 +16,7 @@ const int=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER):n is number=>typeof n===
 const exact=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const edge=(v:unknown,w:World)=>object(v)&&exact(v,['x','z'])&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1)&&(v.x===0||v.z===0||v.x===w.width-1||v.z===w.height-1);
 const amounts=(v:unknown,version:number)=>object(v)&&exact(v,['medicine','component'],[...version>=398?['luciferium']:[],...version>=COMMERCIAL_GOODS_SCHEMA_631?['goods631']:[]])&&int(v.medicine)&&int(v.component)
-  &&(!Object.hasOwn(v,'luciferium')||int(v.luciferium,1))&&(!Object.hasOwn(v,'goods631')||validGoods631(v.goods631));
+  &&(!Object.hasOwn(v,'luciferium')||int(v.luciferium,1))&&(!Object.hasOwn(v,'goods631')||validGoods631(v.goods631,false,version>=COMMERCIAL_ARMS_SCHEMA_636?isPostArm636:undefined));
 const textiles=(v:unknown)=>object(v)&&exact(v,['cloth','muffalo-wool'])&&int(v.cloth)&&int(v['muffalo-wool']);
 const textileItem=(v:unknown)=>v==='cloth'||v==='muffalo-wool';
 const cargoTotal=(v:unknown)=>textiles(v)?Number((v as Record<string,unknown>).cloth)+Number((v as Record<string,unknown>)['muffalo-wool']):0;
@@ -23,7 +24,7 @@ const cargoSources=(v:unknown)=>textiles(v)?Math.ceil(Number((v as Record<string
 const preparedKeys=['phase','pawnId','foodQuantity','silverQuantity','startedAt'];
 const offMapKeys=['phase','pawn','items','foodPileId','foodQuantity','silverQuantity','startedAt','departedAt','entry','consumed','silverPaid','bought'];
 const commercialItems=['survival-meal','silver','medicine','component','cloth','muffalo-wool'];
-const commercialItem=(item:unknown,version:number)=>typeof item==='string'&&(commercialItems.includes(item)||version>=398&&item==='luciferium'||version>=COMMERCIAL_GOODS_SCHEMA_631&&isPostGood631(item));
+const commercialItem=(item:unknown,version:number)=>typeof item==='string'&&(commercialItems.includes(item)||version>=398&&item==='luciferium'||version>=COMMERCIAL_GOODS_SCHEMA_631&&isPostGood636(item,version));
 
 /** Runs on the original containers before any union exposes off-map owners.
  * Clinical/item definitions remain validated once by the common validators. */
@@ -146,7 +147,7 @@ export function validateCommercialBindings(w:World,version:number,_ids?:Set<numb
       else if(pile.item==='component')itemTotals.component+=pile.quantity;
       else if(pile.item==='luciferium')itemTotals.luciferium+=pile.quantity;
       else if(textileItem(pile.item))itemTotals[pile.item as 'cloth'|'muffalo-wool']+=pile.quantity;
-      else if(isPostGood631(pile.item))otherGoods[pile.item]=(otherGoods[pile.item]??0)+pile.quantity;
+      else if(isPostGood636(pile.item,version))otherGoods[pile.item]=(otherGoods[pile.item]??0)+pile.quantity;
     }
     // Schema 631: the goods bought at the post, textiles included, are held in the quantity bought.
     const boughtGoods=s.bought.goods631??{},boughtTextile={cloth:boughtGoods.cloth??0,'muffalo-wool':boughtGoods['muffalo-wool']??0};

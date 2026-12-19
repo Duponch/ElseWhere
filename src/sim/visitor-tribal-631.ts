@@ -6,6 +6,7 @@ import {weaponBecomesArt561,outsiderArtInscription570} from './weapon-art-kind-5
 import {caravanSources332,CARAVAN_FAMILY_BY_DEF_332,type CaravanSource332} from './trader-caravans-332.ts';
 import {integer,random,traderQuality,VISITOR_SHORT_BOW_INDEX316,VISITOR_RANGED_ITEMS326,type VisitorStockPlan} from './trade-stock.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
+import {COMMERCIAL_ARMS_SCHEMA_636,drawTribalVisitorArms636,postUnitState636} from './commercial-arms-636.ts';
 
 /** Schema 631: Core's `IncidentWorker_NeutralGroup` picks the faction of a visiting
  * group uniformly among the non-hostile factions that can send a Peaceful group
@@ -44,8 +45,8 @@ const NEOLITHIC_DRUGS=['beer','smokeleaf-joint','psychite-tea'] as const;
 const NEOLITHIC_RANGED=[19,20,21,22] as const;
 /** Visitor_Neolithic_Standard, drawn on its own state like generateVisitorStock:
  * silver 50~250, pemmican 40~80, herbal medicine 1~4, Neolithic drugs
- * (-1~1 defs for 200~400 silver), one ranged weapon 0~1. Melee weapons and
- * clothing (0~1 each in Core) have no visitor trade profile here. */
+ * (-1~1 defs for 200~400 silver), one ranged weapon 0~1, then from schema 636
+ * one melee weapon 0~1 and one garment 0~1 (commercial-arms-636.ts). */
 export function generateTribalVisitorStock631(seed:number,pawnId:number,nextId:number,tick:number,version:number):VisitorStockPlan {
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||!Number.isSafeInteger(pawnId)||pawnId<=0||!Number.isSafeInteger(nextId)||nextId<=0||!Number.isSafeInteger(tick)||tick<0)throw new RangeError('Invalid tribal visitor stock planning input.');
   const state={rng:seed||1},piles:MaterialPile[]=[];
@@ -73,6 +74,12 @@ export function generateTribalVisitorStock631(seed:number,pawnId:number,nextId:n
     const index=NEOLITHIC_RANGED[Math.min(NEOLITHIC_RANGED.length-1,Math.floor(random(state)*NEOLITHIC_RANGED.length))]!,quality=traderQuality(state);
     const item:ItemId|undefined=index===VISITOR_SHORT_BOW_INDEX316?'short-bow':index===20?'pila':VISITOR_RANGED_ITEMS326[index];
     if(item)add(item,1,quality);
+  }
+  // Schema 636: WeaponsMelee (one Neolithic def, 0~1 item) and Clothing 0~1, after the bow, on the same stream.
+  if(version>=COMMERCIAL_ARMS_SCHEMA_636)for(const unit of drawTribalVisitorArms636(state,version)){
+    if(!Number.isSafeInteger(nextId+1))throw new RangeError('Tribal visitor stock identity overflow.');
+    const id=nextId++;
+    piles.push({id,kind:ITEM_DEFINITIONS[unit.item].kind,item:unit.item,quantity:1,owner:{type:'inventory',pawnId},...postUnitState636(unit.item,unit.quality,version,seed,id)});
   }
   return {piles,nextId,rng:state.rng};
 }

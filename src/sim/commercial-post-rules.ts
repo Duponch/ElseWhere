@@ -5,12 +5,21 @@ import { pileMaxHp } from './thing-damage-rules.ts';
 import type { World } from './types.ts';
 import {validCommercialGifts274} from './group-gift-state-274.ts';
 import {COMMERCIAL_GOODS_SCHEMA_631,goodsTotal631,validGoods631} from './commercial-goods-631.ts';
+import {COMMERCIAL_ARMS_SCHEMA_636,isPostArm636} from './commercial-arms-636.ts';
+import {validWeaponShape} from './equipment-save.ts';
+import {validApparelShape} from './apparel-save.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v:Record<string,unknown>,allowed:readonly string[]):boolean=>Object.keys(v).every(k=>allowed.includes(k));
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const validLuciferium=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'luciferium')||version>=398&&integer(v.luciferium,1);
 /** Schema 631: `goods631` is a record of purchased goods, absent when empty. */
-const validGoodsField=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'goods631')||version>=COMMERCIAL_GOODS_SCHEMA_631&&validGoods631(v.goods631);
+const validGoodsField=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'goods631')||version>=COMMERCIAL_GOODS_SCHEMA_631&&validGoods631(v.goods631,false,version>=COMMERCIAL_ARMS_SCHEMA_636?isPostArm636:undefined);
+/** Schema 636: a post unit with a state carries exactly its weapon or apparel record, valid as on the ground. */
+function validUnitState636(v:Record<string,unknown>,version:number,tick:number,nextId:number):boolean {
+  if(version<COMMERCIAL_ARMS_SCHEMA_636||!isPostArm636(v.item))return v.weapon===undefined&&v.apparel===undefined;
+  const pile={...v,owner:{type:'ground',x:0,z:0}};
+  return v.kind==='weapon'?v.apparel===undefined&&validWeaponShape(pile,version,nextId,tick):v.kind==='apparel'?v.weapon===undefined&&validApparelShape(pile,version):v.weapon===undefined&&v.apparel===undefined;
+}
 /** More than any one stock generation can hold of a textile the post generates (cloth 600 + a 800-silver category draw). */
 const GENERATED_TEXTILE_MAX_631=2000;
 const reject=(reason:string)=>({ok:false as const,reason});
@@ -29,8 +38,8 @@ export function validCivilianPostShape(value:unknown,tick:number,nextId=Number.M
   if(sales&&(!textileTotals(value.sold)||!integer(value.silverPaid,1)||value.sold.cloth+value.sold['muffalo-wool']===0))return false;
   const ids=new Set<number>(),stockTextiles=emptyCommercialTextiles();
   for(const v of value.stock){
-    if(!object(v)||!keys(v,['id','kind','item','quantity','damage'])||!integer(v.id,1,nextId-1)||ids.has(v.id)
-      ||!(v.item==='silver'||isCommercialProduct(v.item,version)||version>=185&&isCommercialTextile(v.item))||v.kind!==ITEM_DEFINITIONS[v.item].kind||!integer(v.quantity,1,ITEM_DEFINITIONS[v.item].stackLimit))return false;
+    if(!object(v)||!keys(v,['id','kind','item','quantity','damage',...version>=COMMERCIAL_ARMS_SCHEMA_636?['weapon','apparel']:[]])||!integer(v.id,1,nextId-1)||ids.has(v.id)
+      ||!(v.item==='silver'||isCommercialProduct(v.item,version)||version>=185&&isCommercialTextile(v.item))||v.kind!==ITEM_DEFINITIONS[v.item].kind||!integer(v.quantity,1,ITEM_DEFINITIONS[v.item].stackLimit)||!validUnitState636(v,version,tick,nextId))return false;
     ids.add(v.id);
     if(isCommercialTextile(v.item))stockTextiles[v.item]+=v.quantity;
     if(v.damage!==undefined&&(!integer(v.damage,1)||v.damage>=pileMaxHp(v as unknown as CommercialStockPile,Math.max(version,193))))return false;

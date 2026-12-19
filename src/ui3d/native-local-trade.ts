@@ -153,7 +153,8 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     for(const good of localStock?.slaveGoods626??[])result.push({key:`slave:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'buy',available:1,unitPrice:good.unitPrice,
       label:`${good.pawn.name} · esclave`,detail:'Rejoint la colonie avec ses vêtements ; le reste est jeté.',...good.refusal?{refusal:good.refusal}:{}});
     // Schema 615: the colony's prisoners and animals the merchant may buy.
-    for(const good of localStock?.pawnGoods??[])result.push(good.kind==='prisoner'
+    // Schema 636: a ship in orbit is shown them too (orbital-pawn-sale-636.ts).
+    for(const good of stock.pawnGoods??[])result.push(good.kind==='prisoner'
       ?{key:`prisoner:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,label:`${good.pawn.name} · prisonnier`,...good.refusal?{refusal:good.refusal}:{}}
       :{key:`sell-animal:${good.animal.id}`,id:good.animal.id,packed:false,side:'sell',available:1,unitPrice:good.unitPrice,
         label:`${actualAnimalName256(good.animal)??animalSpecies(good.animal.species).label} · ${animalSpecies(good.animal.species).label} · ${good.animal.sex==='female'?'Femelle':'Mâle'}`,...good.refusal?{refusal:good.refusal}:{}});

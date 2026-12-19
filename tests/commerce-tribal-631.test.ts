@@ -96,13 +96,13 @@ test('a post purchase of steel, a meal and cloth is priced, carried, receipted a
   expect(trip(w).bought.goods631).toEqual(bought);expect(w.civilianPost!.bought.goods631).toEqual(bought);expect(w.civilianPost!.recent.at(-1)!.goods631).toEqual(bought);
   expect(trip(w).items.filter(i=>i.item==='steel').reduce((n,i)=>n+i.quantity,0)).toBe(30);
   expect(holdings(w,'steel')).toBe(totals.steel);expect(holdings(w,'cloth')).toBe(totals.cloth);expect(holdings(w,'silver')).toBe(totals.silver);
-  expect(validateCivilianPost(w,631)).toEqual([]);
+  expect(validateCivilianPost(w,w.schemaVersion)).toEqual([]);
   if(meal)expect(trip(w).items.find(i=>i.item===meal.item)?.rot).toBeDefined();
   // Cloth that was bought here is sold back through the ordinary sale, and the books still balance.
   const sale:CommercialBuyLine[]=[{pileId:trip(w).items.find(i=>i.item==='cloth'&&i.quantity===60)!.id,quantity:60}];
   const sell=quoteCommercialSell(w,sale);if(!sell.ok)throw Error(sell.reason);
   expect(applyCommercialSell(w,{type:'commercial-sell',lines:sale,quote:sell.signature})).toEqual({ok:true});
-  expect(validateCivilianPost(w,631)).toEqual([]);
+  expect(validateCivilianPost(w,w.schemaVersion)).toEqual([]);
 });
 
 test('real journey: the goods bought off map return with the colonist and are set down in the colony',()=>{

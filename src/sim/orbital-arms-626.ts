@@ -14,6 +14,7 @@ import {integer,random,select,traderQuality,VISITOR_RANGED_POOL,type StockCandid
 import {rangedItem332} from './trader-caravans-332.ts';
 import {drawOrbitalMelee631,isOrbitalMelee631,SCHEMA_ORBITAL_MELEE_631} from './orbital-melee-631.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
+import {armorPoolItem636} from './commercial-arms-636.ts';
 import type {WeaponQuality} from './equipment-rules.ts';
 import type {OrbitalKind,OrbitalShip} from './orbital-state.ts';
 import type {MaterialPile,World} from './types.ts';
@@ -40,10 +41,11 @@ import type {MaterialPile,World} from './types.ts';
  * buy what they sell plus BuyExpensiveSimple items. At schema 631 the combat
  * supplier also sells 5 or 6 melee defs of 2 or 3 items (orbital-melee-631.ts).
  *
- * Not represented, so left out with their Core weight kept: the techprints of the
- * combat supplier; the slaves (2~4) and animals of the slave ship, which a capsule cannot carry;
- * the plate armour, simple helmet and war-mask stuff draw (those three
- * keep their weight and yield nothing). */
+ * Not represented, so left out with their Core weight kept: the slaves (2~4) and
+ * animals of the slave ship, which a capsule cannot carry. Core has no techprint
+ * (no research project of the base game has a `techprintCount`), so the combat
+ * supplier's StockGenerator_Techprints yields nothing there either. From schema
+ * 636 plate armour and simple helmets take their stuff (commercial-arms-636.ts). */
 export const SCHEMA_ORBITAL_ARMS_626=626;
 /** Schema 631: the combat supplier handles the WeaponsMelee category (what it sells it also buys). */
 export const orbitalMeleeHandles631=(kind:OrbitalKind,item:ItemId,version:number):boolean=>version>=SCHEMA_ORBITAL_MELEE_631&&kind==='combat'&&isOrbitalMelee631(item);
@@ -65,7 +67,7 @@ export function drawOrbitalKind626(populationIntent:number,draw:()=>number):Orbi
 /** Core Armor trade tag: the thirteen Core 1.6 defs (no DLC) with their base
  * market value, in Defs order. An item-less entry keeps its weight and yields
  * nothing. Plate armour and the simple helmet need a stuff draw. */
-const ARMOR_POOL_626:readonly (StockCandidate&{item?:ItemId})[]=Object.freeze([
+export const ARMOR_POOL_626:readonly (StockCandidate&{item?:ItemId})[]=Object.freeze([
   {value:459.8},{value:223.4,item:'flak-vest'},{value:223.4,item:'flak-pants'},{value:290.4,item:'flak-jacket'},
   {value:2036,item:'marine-armor'},{value:1542,item:'recon-armor'},{value:37.56,item:'wood-war-mask'},{value:87.52},
   {value:258.8,item:'flak-helmet'},{value:635.6,item:'marine-helmet'},{value:526.7,item:'recon-helmet'},
@@ -122,7 +124,10 @@ export function orbitalArmsStock626(w:World,ship:OrbitalShip,state:{rng:number})
   const armors=(min:number,max:number)=>{
     for(let i=integer(state,min,max);i>0;i--){
       const candidate=select(state,ARMOR_POOL_626),quality=traderQuality(state);
-      if(candidate.item&&tradeCatalogueEntry(candidate.item,version))armor(candidate.item,quality);
+      // Schema 636: plate armour (Metallic, Woody) and the simple helmet (Metallic) take a stuff by commonality,
+      // drawn on a fork of the ship's stream so that every later draw keeps its value.
+      const item=candidate.item??(version>=636?armorPoolItem636(candidate,()=>{const fork={rng:((state.rng^0x9a7e0636)>>>0)||1};return random(fork);}):undefined);
+      if(item&&tradeCatalogueEntry(item,version))armor(item,quality);
     }
   };
   if(ship.kind==='combat'){

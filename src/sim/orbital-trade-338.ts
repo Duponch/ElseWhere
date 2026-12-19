@@ -100,7 +100,7 @@ const TECH_HEDIFF_338:readonly (ItemId|null)[]=Object.freeze([...Array<null>(17)
 /** Orbital_Exotic StockGenerator_Tag TechHediff: 3~5 distinct defs, equal
  * weight, one unit each. */
 const TECH_HEDIFF_383:readonly (ItemId|null)[]=Object.freeze([null,null,null,'bionic-eye','bionic-arm','bionic-leg','bionic-spine','bionic-heart','bionic-stomach',null,'bionic-ear','bionic-tongue','bionic-jaw',...TECH_HEDIFF_338.slice(13)]);
-const TECH_HEDIFF_405:readonly (ItemId|null)[]=Object.freeze([...TECH_HEDIFF_383.slice(0,13),'heart','lung','kidney','liver','prosthetic-leg','prosthetic-arm','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper']);
+export const TECH_HEDIFF_405:readonly (ItemId|null)[]=Object.freeze([...TECH_HEDIFF_383.slice(0,13),'heart','lung','kidney','liver','prosthetic-leg','prosthetic-arm','simple-prosthetic-heart','cochlear-implant','power-claw','joywire','painstopper']);
 export function orbitalTechHediff338(state:{rng:number},version=338,range:readonly [number,number]=[3,5]):ItemId[] {
  const remaining=TECH_HEDIFF_338.map((_,i)=>i),out:ItemId[]=[];
  for(let k=integer(state,range[0],range[1]);k>0&&remaining.length;k--){

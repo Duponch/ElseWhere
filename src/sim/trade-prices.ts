@@ -6,7 +6,7 @@ import { WEAPON_QUALITIES } from './equipment-rules.ts';
 import { ticksUntilRot } from './food-preservation.ts';
 import { tradeCatalogueEntry } from './trade-catalogue.ts';
 import {drugStockCategory398} from './drug-stock-398.ts';
-import {TRIBAL_VISITOR_DEALS_631,TRIBAL_VISITOR_UNHANDLED_631} from './visitor-tribal-deals-631.ts';
+import {tribalVisitorDeals636,TRIBAL_VISITOR_UNHANDLED_631} from './visitor-tribal-deals-631.ts';
 import {APPAREL_MARKET_SCHEMA_509,apparelBaseValue509,apparelMarketValue509} from './apparel-market-509.ts';
 import type {ApparelItem} from './apparel-definitions.ts';
 import {apparelMaximum525} from './apparel-durability-525.ts';
@@ -113,7 +113,7 @@ export function tradeRefusal(pile:MaterialPile,direction:TradeDirection,tick:num
   if(version>=383&&merchantKind==='exotic'&&pile.item==='hyperweave'&&pileMarketValue(pile)!==undefined)return;
   // Schema 624: Visitor_Outlander_Standard StockGenerator_ReinforcedBarrels handles the barrel, sold and bought.
   const visitorBarrel624=version>=624&&channel==='visitor'&&!merchantKind&&!tribal&&pile.item==='reinforced-barrel';
-  if(!(entry.visitorHandles&&!(tribal&&TRIBAL_VISITOR_UNHANDLED_631.has(pile.item)))&&!(tribal&&TRIBAL_VISITOR_DEALS_631.has(pile.item))&&!visitorBarrel624&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
+  if(!(entry.visitorHandles&&!(tribal&&TRIBAL_VISITOR_UNHANDLED_631.has(pile.item)))&&!(tribal&&tribalVisitorDeals636(pile.item,version))&&!visitorBarrel624&&!caravanDeals?.has(pile.item)&&!(merchantKind==='exotic'&&['gold','plasteel','uranium','advanced-component','neutroamine','recon-armor'].includes(pile.item))&&!(version>=327&&direction==='sell'&&VISITOR_EXPENSIVE_BUYS_327.has(pile.item)))return 'Ce visiteur ne commerce pas cette catégorie d’objets.';
   if(pileMarketValue(pile,pile.apparel&&version>=APPAREL_MARKET_SCHEMA_509?version:0)===undefined)return 'L’état de cet objet ne permet pas de calculer son prix.';
   return undefined;
 }

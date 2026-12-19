@@ -1,5 +1,5 @@
 import { isColonist } from './affiliation.ts';
-import {isPostGood631} from './commercial-goods-631.ts';
+import {isPostGood636} from './commercial-arms-636.ts';
 import { candidateAccess } from './candidate-access.ts';
 import { scoutActiveTask,scoutEligible,scoutUnstable } from './caravan-trip.ts';
 import { commercialMass } from './commercial-mass.ts';
@@ -66,7 +66,7 @@ export function applyCommercialPreparation(w:World,c:PreparationCommand):Command
     if(!isColonist(p)||p.prisoner||p.visitor||p.state==='dead'||p.state==='downed')return fail('Choisissez un colon libre et présent.');
     const reason=commercialUnloadReason(w,p);if(reason)return fail(reason);
     const held=inventory(w,p);
-    if(!held.length||held.length>256||held.some(i=>!['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item)&&!(w.schemaVersion>=631&&isPostGood631(i.item))))return fail('Aucun inventaire commercial admissible à décharger.');
+    if(!held.length||held.length>256||held.some(i=>!['survival-meal','silver','medicine','component','cloth','muffalo-wool'].includes(i.item)&&!(w.schemaVersion>=631&&isPostGood636(i.item,w.schemaVersion))))return fail('Aucun inventaire commercial admissible à décharger.');
     if(w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id))return fail('Déposez d’abord la cargaison de travail.');
     const access=candidateAccess(w,p,blockedCells(w),new Set()),first=held[0]!;
     if(!nearbyGround(w,p).some(cell=>groundCapacity(w,cell,first,p.id)>=first.quantity&&routeToJob(w,cell,access,true)!==null))return fail('Aucun dépôt accessible pour la première pile.');

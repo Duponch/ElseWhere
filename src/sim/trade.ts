@@ -33,7 +33,8 @@ function move(w:World,id:number,quantity:number,owner:MaterialOwner):boolean {
   if(owner.type!=='ground'){assignPileOwner(part,owner);return true;}
   return transferPile(w,part,owner);
 }
-function purchase(w:World,id:number,quantity:number,origin:{x:number;z:number}):boolean {
+/** Schema 636: also the drop of a pawn sold to a ship in orbit (orbital.ts). */
+export function purchase(w:World,id:number,quantity:number,origin:{x:number;z:number}):boolean {
   const pile=w.piles.find(p=>p.id===id);if(!pile)return false;
   // Earlier goods already occupy the draft, so every deposit is planned as one
   // basket. A failed last item cannot commit the first one or its payment.

@@ -22,6 +22,9 @@ import { filteredStructures,structureById } from './structure-navigation.ts';
 import { releaseDraftForTrade338 } from './drafted-negotiator-338.ts';
 import { drawOrbitalKind626,orbitalKindName626,orbitalKinds626 } from './orbital-arms-626.ts';
 import { populationIntent320 } from './population-intent-320.ts';
+import { completeOrbitalPawnSale636 } from './orbital-pawn-sale-636.ts';
+import { dropSoldPawnGoods615 } from './pawn-trade-615.ts';
+import { purchase } from './trade.ts';
 
 function emit(w:World,message:string):void {w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
 export function adoptOrbital(w:World):void {
@@ -118,6 +121,9 @@ export function applyOrbitalTrade(w:World,c:OrbitalCommand):CommandResult {
   let money=Math.abs(q.paid);
   for(const s of q.paid>=0?q.stock.silver:q.stock.merchantSilver){const n=Math.min(money,s.quantity);if(!n)continue;if(!orbitalTake(draft,s.id,n,q.paid>=0?shipOwner:cargoOwner))return fail('Impossible de transférer physiquement l’argent.');money-=n;if(!money)break;}
   if(money)return fail('L’argent n’est plus disponible.');
+  // Schema 636 (Pawn.PreTraded): a prisoner or animal sold to the ship drops what it carries, forbidden, where it stands.
+  for(const g of q.selectedPawns){const sold=g.kind==='prisoner'?g.pawn:g.animal;
+    if(!dropSoldPawnGoods615(draft,sold.id,{x:sold.x,z:sold.z},(id,n,origin)=>purchase(draft,id,n,origin)))return fail('Sol encombré : aucune transaction n’a été effectuée.');}
   let cell:import('./types.ts').Cell|undefined;
   if(receives)for(const candidate of orbitalLandingCells(draft)){
     const preflight:World={...draft,piles:orbitalDraftPiles(draft),jobs:draft.jobs.map(j=>({...j,escrow:{...j.escrow}}))};
@@ -128,8 +134,14 @@ export function applyOrbitalTrade(w:World,c:OrbitalCommand):CommandResult {
   ledger.count++;ledger.silverPaid+=Math.max(0,q.paid);ledger.silverReceived+=Math.max(0,-q.paid);ledger.forgone+=q.forgone;
   for(const {good,quantity} of q.selected){const target=quantity>0?ledger.bought:ledger.sold,item=good.pile.item;target[item]=(target[item]??0)+Math.abs(quantity);receipt.lines.push({item,quantity,unitPrice:good.unitPrice});}
   if([ledger.count,ledger.silverPaid,ledger.silverReceived,ledger.forgone,...Object.values(ledger.bought),...Object.values(ledger.sold)].some(n=>!Number.isSafeInteger(n)||n<0)||!Number.isSafeInteger(draft.nextId)||draft.piles.length>32768||draft.piles.some(p=>p.quantity>ITEM_DEFINITIONS[p.item].stackLimit))return fail('Capacité physique ou compteurs du commerce hors limites.');
+  for(const g of q.selectedPawns)receipt.lines.push(g.kind==='prisoner'?{prisonerId:g.pawn.id,name:g.pawn.name,quantity:-1,unitPrice:g.unitPrice}:{animalId:g.animal.id,species:g.animal.species,quantity:-1,unitPrice:g.unitPrice});
   ledger.recent.push(receipt);if(ledger.recent.length>80)ledger.recent.shift();
   w.piles=draft.piles;w.nextId=draft.nextId;w.trade=ledger;
+  // Schema 636 (TradeShip.GiveSoldThingToTrader): the sold pawn is taken up to the ship.
+  for(const g of q.selectedPawns){
+    completeOrbitalPawnSale636(w,q.p,g);
+    emit(w,g.kind==='prisoner'?`${q.p.name} a vendu ${g.pawn.name} à ${q.ship.name}.`:`${q.p.name} a vendu un animal de la colonie à ${q.ship.name}.`);
+  }
   if(cell)state.pending.push({id:deliveryId,shipId:q.ship.id,negotiatorId:q.p.id,cell,createdAt:w.tick,landAt:w.tick+ORBITAL_FALL_TICKS,openAt:w.tick+ORBITAL_FALL_TICKS+ORBITAL_OPEN_TICKS});
   refreshStock(w);delete q.p.orbitalTrade;q.p.path=[];q.p.state='idle';q.p.planCooldown=0;
   emit(w,`${q.p.name} a conclu un échange avec ${q.ship.name} (${q.paid>=0?q.paid+' argent payé':-q.paid+' argent reçu'}).`);
