@@ -76,8 +76,9 @@ export interface BreachDuty614 {
   * escort or a backup duty keeps painting its old firing position and danger. */
  target?:{id:number;post:Cell|null};
  /** A breaching machine's cast of its own verb at the target (warmup end,
-  * then the cooldown end once cast). */
- shot?:{untilCore:number;cast?:true};
+  * then the cooldown end once cast). Schema 638: `shots` the burst shots
+  * still to fire, the next one due at untilCore (never with cast). */
+ shot?:{untilCore:number;cast?:true;shots?:number};
 }
 /** LordToilData_AssaultColonyBreaching with its BreachingGrid. The grids are
  * kept as the path the Lord drew (PawnPath nodes); the breach and walk grids

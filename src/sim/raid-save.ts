@@ -36,6 +36,7 @@ import { RAID_ROLE_COST,pirateMaxPawnCost } from './raid-state.ts';
 import {PIRATE_KINDS_571,RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,cheapestRaidOption331,isGoodBreacherKind622,isRaidMaker331,raidFamilyOfFaction331,raidMaxPawnCost331,type RaidKind331} from './raid-factions-331.ts';
 import {PIRATE_RAIDS_SCHEMA_571,validPirateComposition571} from './pirate-raids-571.ts';
 import {inClosedRaidPod333,raidArrivalErrors333} from './raid-arrival-save-333.ts';
+import {validSap638} from './raid-sapper-638.ts';
 import { TICKS_PER_DAY,type MaterialPile,type World } from './types.ts';
 
 /** Local ticks the schema 330 planned staging added to the give-up deadline. */
@@ -216,9 +217,10 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
   for(const g of concurrentHumanGroups341(s)){const fatal=homeGroup(g,true);if(fatal)return [...errors,fatal];}
   for(const p of [...w.pawns,...shipCasketHumanReferences277(w)]){const r:unknown=p.raid;if(r===undefined)continue;
     const owner=object(r)?raidGroup261(w,Number(r.group)):undefined;
-    if(!object(r)||!keys(r,['group','exiting','goal',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['kidnap261']:[]),...(version>=334?['kind334']:[]),...(version>=581?['trash581']:[])])||r.kind334!==undefined&&(!isResistanceKind334(r.kind334)||version<PIRATE_RAIDS_SCHEMA_571&&PIRATE_KINDS_571.includes(r.kind334 as RaidKind331)||version<622&&r.kind334==='tribal-breacher')||!integer(r.group,1,s.serial)||typeof r.exiting!=='boolean'||r.goal!==null&&!cell(r.goal)||p.faction!=='outlaws'||(owner?!owner.members.includes(p.id)||(p.prisoner?!r.exiting||r.goal!==null:r.exiting!==(owner.phase==='withdraw'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&(kidnapDutyExiting261(w,p.id)||object(r.kidnap261)&&r.kidnap261.phase==='carry'))):!r.exiting)){errors.push('Invalid raider mandate.');continue;}
+    if(!object(r)||!keys(r,['group','exiting','goal',...((version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['kidnap261']:[]),...(version>=334?['kind334']:[]),...(version>=581?['trash581']:[]),...(version>=638?['sap638']:[])])||r.kind334!==undefined&&(!isResistanceKind334(r.kind334)||version<PIRATE_RAIDS_SCHEMA_571&&PIRATE_KINDS_571.includes(r.kind334 as RaidKind331)||version<622&&r.kind334==='tribal-breacher')||!integer(r.group,1,s.serial)||typeof r.exiting!=='boolean'||r.goal!==null&&!cell(r.goal)||p.faction!=='outlaws'||(owner?!owner.members.includes(p.id)||(p.prisoner?!r.exiting||r.goal!==null:r.exiting!==(owner.phase==='withdraw'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&(kidnapDutyExiting261(w,p.id)||object(r.kidnap261)&&r.kidnap261.phase==='carry'))):!r.exiting)){errors.push('Invalid raider mandate.');continue;}
     if(p.prisoner&&(!r.exiting||r.goal!==null))errors.push('Captive retains a raid navigation mandate.');
     if(r.trash581!==undefined&&!validTrash581(w,p,r.trash581))errors.push('Invalid raider trash job.');
+    if(r.sap638!==undefined&&!validSap638(w,p,r.sap638))errors.push('Invalid raider sapping job.');
     const goal=bombRefugeRouteTarget(p,r.goal as {x:number;z:number}|null,version);
     if(!(version>=87&&p.burning)&&!p.prisoner&&p.path.length&&!p.melee&&!p.tactics&&!p.need&&(!goal||p.path.at(-1)!.x!==goal.x||p.path.at(-1)!.z!==goal.z))errors.push('Raid route misses its goal.');
     if(r.exiting&&(p.tactics?.targetId!=null||p.shooting?.order||p.melee?.order&&!p.melee.order.structure))errors.push('Retreating raider retains a human target.');

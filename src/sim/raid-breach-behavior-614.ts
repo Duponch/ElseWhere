@@ -21,6 +21,9 @@ import {captureWorldShotGrid} from './combat-world.ts';
 import {shotAim,shotCover} from './combat-report.ts';
 import {captureWorldProjectileTargets} from './projectile-world.ts';
 import {emitOrdnance402} from './emp-emission.ts';
+import {emitRevolverBullet,type BulletEmissionInput} from './bullet-emission.ts';
+import {burstNextShotDelay340} from './blowback-340.ts';
+import {mechGunBreach638} from './raid-arrival-638.ts';
 import {registerWorldProjectile} from './projectile-system.ts';
 import {weatherShotFactor} from './weather-exposure.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
@@ -104,7 +107,10 @@ export function humanBreachVerb614(w:World,p:Pawn):BreachVerb614|undefined {
 export const canDamageTarget622=(verb:BreachVerb614,s:BreachThing635):boolean=>!verb.flame||!isRock635(s)&&flammableBuilding581(s);
 export function mechBreachVerb614(m:Mechanoid):BreachVerb614|undefined {
  const profile=mechanoidRangedProfile(m.mechKind);if(!profile)return;
- return m.mechKind==='termite'?{kind:'thump',range:profile.range,rangedWeapon:true,splash:Math.max(2,THUMP_EXPLOSION_612.radius)}:{kind:'ranged',range:profile.range,rangedWeapon:true,splash:2};
+ // Schema 638: the centipede burner's inferno cannon is a Flame verb
+ // (CanDamageTarget: a flammable target only).
+ return m.mechKind==='termite'?{kind:'thump',range:profile.range,rangedWeapon:true,splash:Math.max(2,THUMP_EXPLOSION_612.radius)}
+  :{kind:'ranged',range:profile.range,rangedWeapon:true,splash:2,...m.mechKind==='centipede-burner'?{flame:true as const}:{}};
 }
 const roleOf=(verb:BreachVerb614|undefined,mech:boolean):BreachRole614=>!verb||verb.kind==='melee'?'escort':!mech&&verb.solo?'solo':verb.kind==='demolish'?'melee-destructive':verb.kind==='ranged'?'ranged-general':'ranged-destructive';
 const destroyer=(verb:BreachVerb614|undefined):verb is BreachVerb614=>!!verb&&(verb.kind==='throw'||verb.kind==='demolish'||verb.kind==='thump');
@@ -143,9 +149,10 @@ function updateLord(w:World,lord:BreachLord614,owned:readonly (Cell&{id:number})
   const verb=verbOf(a.id),cell=Math.round(a.z)*m.width+Math.round(a.x);
   return {id:a.id,role:reach[cell]?roleOf(verb,mech):'lost' as BreachRole614,range:verb?.range??0,rangedWeapon:rangedOf?rangedOf(a.id):!!verb?.rangedWeapon};
  });
- // A raider's ordinary gun fires at the wall from schema 622. The machines'
- // guns do not yet: without a destroyer their ranged-general members escort.
- if(mech&&!members.some(x=>x.role==='melee-destructive'||x.role==='ranged-destructive'))for(const x of members)if(x.role==='ranged-general')x.role='escort';
+ // A raider's ordinary gun fires at the wall from schema 622, a machine's
+ // gun (a lancer's charge lance, a centipede's) from schema 638: Core's
+ // pawnsRangedGeneral take the breach when nobody holds a destroyer verb.
+ if(mech&&!mechGunBreach638(w.schemaVersion)&&!members.some(x=>x.role==='melee-destructive'||x.role==='ranged-destructive'))for(const x of members)if(x.role==='ranged-general')x.role='escort';
  assignBreachDuties614(lord,members,draw);
 }
 /** The Lord's duties every 300 Core ticks from the toil's start, and at once
@@ -413,18 +420,29 @@ export function mechBreachStep614(w:World,m:Mechanoid,blocked:Uint8Array,budget:
   const path=best&&routeToCell(w,best,access);if(!path?.length)return 'none';
   m.path=path;return 'walk';
  }
- const verb=mechBreachVerb614(m);if(!verb||verb.kind!=='thump')return 'none';
- const shot=duty.shot;
+ const verb=mechBreachVerb614(m);if(!verb||verb.kind!=='thump'&&(verb.kind!=='ranged'||!mechGunBreach638(w.schemaVersion)))return 'none';
+ const profile=mechanoidRangedProfile(m.mechKind)!,shot=duty.shot;
  if(shot){
   const s=duty.target&&breachThingById635(w,duty.target.id);
   if(!shot.cast){
-   const post=duty.target?.post;
-   if(!s||!post||m.x!==post.x||m.z!==post.z){delete duty.shot;}
-   else{
+   const post=duty.target?.post,bursting=shot.shots!==undefined;
+   if(!s||!post||m.x!==post.x||m.z!==post.z){
+    // Verb.TryCastNextBurstShot: a burst that lost its target ends with the
+    // weapon cooldown from this tick; a warmup is simply cancelled.
+    if(bursting)duty.shot={untilCore:core+profile.cooldownCoreTicks,cast:true};else delete duty.shot;
+   }else{
     const grid=captureWorldShotGrid(w),line=findShotLine(grid,m,structureShotTarget582(s),verb.range);
-    if(!line.ok){delete duty.shot;}
+    if(!line.ok){if(bursting)duty.shot={untilCore:core+profile.cooldownCoreTicks,cast:true};else delete duty.shot;}
     else if(core<shot.untilCore){m.path=[];return 'busy';}
-    else{emitTermiteShell614(w,m,s,line,grid);duty.shot={untilCore:core+mechanoidRangedProfile('termite')!.cooldownCoreTicks,cast:true};m.path=[];return 'busy';}
+    else{
+     emitMechBreachShot614(w,m,s,line,grid);
+     // Schema 638 Verb.WarmupComplete/TryCastNextBurstShot: a burst gun keeps
+     // BurstShotCount - 1 shots, the first gap one tick shorter; the last
+     // shot starts the weapon cooldown.
+     const burst=profile.burst&&profile.burst.shots>1?profile.burst:undefined,left=bursting?shot.shots!-1:burst?burst.shots-1:0;
+     duty.shot=left>0?{untilCore:core+burstNextShotDelay340(burst!,!bursting),shots:left}:{untilCore:core+profile.cooldownCoreTicks,cast:true};
+     m.path=[];return 'busy';
+    }
    }
   }else if(core<shot.untilCore){m.path=[];return 'busy';}
   else delete duty.shot;
@@ -442,23 +460,27 @@ export function mechBreachStep614(w:World,m:Mechanoid,blocked:Uint8Array,budget:
  }
  if(!bt.post)return 'none';
  if(m.x!==bt.post.x||m.z!==bt.post.z){const path=routeToCell(w,bt.post,reach());if(!path?.length){delete duty2.target;return 'none';}m.path=path;return 'walk';}
- // Verb.TryStartCastOn: the warmup (60 Core ticks for the thump cannon).
- duty2.shot={untilCore:core+mechanoidRangedProfile('termite')!.warmupCoreTicks};m.path=[];
+ // Verb.TryStartCastOn: the warmup (60 Core ticks for the thump cannon,
+ // 102 for the charge lance...).
+ duty2.shot={untilCore:core+profile.warmupCoreTicks};m.path=[];
  return 'busy';
 }
-/** Verb_Shoot of the thump cannon at a building (the forced miss of the
- * shell, then its aimed flight), launched by the machine. */
-function emitTermiteShell614(w:World,m:Mechanoid,s:BreachThing635,line:Extract<ReturnType<typeof findShotLine>,{ok:true}>,grid:ShotGrid):void {
- const profile=mechanoidRangedProfile('termite')!,target=structureShotTarget582(s),key=isRock635(s)?`rock:${s.index}`:`structure:${s.id}`,c=mechaAssessment(m).capacities;
+/** Verb_Shoot of the machine's gun at a building, launched by the machine:
+ * the thump cannon's and the inferno cannon's shells with their forced miss
+ * (1.9 and 3.5), any other gun's bullet aimed. Schema 638: JobGiver_AIBreaching's
+ * UseVerbOnThing sets preventFriendlyFire, for the machines too. */
+function emitMechBreachShot614(w:World,m:Mechanoid,s:BreachThing635,line:Extract<ReturnType<typeof findShotLine>,{ok:true}>,grid:ShotGrid):void {
+ const profile=mechanoidRangedProfile(m.mechKind)!,target=structureShotTarget582(s),key=isRock635(s)?`rock:${s.index}`:`structure:${s.id}`,c=mechaAssessment(m).capacities;
  const cover=shotCover(grid,m,target.cell,key,target.cover);
  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,weaponAccuracy:profile.accuracy,targetSize:target.size,standing:true,
   weather:weatherShotFactor(w,m,target.cell),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
- const random={rng:w.rng},targets=captureWorldProjectileTargets(w);
- const emission=emitOrdnance402({grid,line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
-  target:{key,cell:target.cell,full:target.full,canBenefitFromCover:target.cover},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire:false,coverAnchor:k=>targets.anchor(k)},
-  ()=>healthRandom(random),m,THUMP_EXPLOSION_612.forcedMissRadius);
+ const random={rng:w.rng},targets=captureWorldProjectileTargets(w),draw=()=>healthRandom(random);
+ const input:BulletEmissionInput={grid,line,origin:{x:m.x+.5,z:m.z+.5},launcherKey:`mech:${m.id}`,equipmentKey:null,
+  target:{key,cell:target.cell,full:target.full,canBenefitFromCover:target.cover},aim,cover,profile,canHitOtherPawns:true,preventFriendlyFire:mechGunBreach638(w.schemaVersion),coverAnchor:k=>targets.anchor(k)};
+ const emission=m.mechKind==='termite'?emitOrdnance402(input,draw,m,THUMP_EXPLOSION_612.forcedMissRadius)
+  :m.mechKind==='centipede-burner'?emitOrdnance402(input,draw,m,3.5):emitRevolverBullet(input,draw);
  registerWorldProjectile(w,emission.flight,'normal',{friendlyPawnIds:[],friendlyTargetKeys:(w.mechanoids??[]).filter(f=>f.psychicBerserk417===undefined).map(f=>`mech:${f.id}` as const),
-  friendlyFireFactor:friendlyFireFactor(w)},random.rng,effectiveCore297(w),mechanoidGunId('termite')!);
+  friendlyFireFactor:friendlyFireFactor(w)},random.rng,effectiveCore297(w),mechanoidGunId(m.mechKind)!);
 }
 export {shouldBreachBuilding614};
 export {currentTarget as currentBreachTarget622};

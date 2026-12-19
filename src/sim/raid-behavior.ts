@@ -17,6 +17,8 @@ import { cancelShooting } from './shooting-state.ts';
 import { newTactics } from './tactics-state.ts';
 import { processTactics,reviewRaiderRoute570 } from './tactics.ts';
 import { raidRoute } from './raid-space.ts';
+import {advanceSap638,endSap638,sapper638,startSap638} from './raid-sapper-638.ts';
+import {healthRandom} from './health.ts';
 import {distanceSquared} from './affiliation.ts';
 import {moveToward} from './travel.ts';
 import type { Pawn,World } from './types.ts';
@@ -38,6 +40,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   processKidnapDuty261(w,p);
   // Schema 581: a Lord toil change (kidnap, exit) ends a held trash job.
   if(r.trash581&&(r.kidnap261||r.exiting))endTrash581(p);
+  if(r.sap638&&(r.kidnap261||r.exiting))endSap638(p);
   if(processPhysicalKidnap261(w,p,getBlocked,budget,getLight)==='handled')return;
   const owner=raidGroup261(w,r.group),caravan=owner?.caravan261;
   if(!r.exiting&&caravan?.kind==='defend-caravan'){
@@ -69,6 +72,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     else{p.path=[];r.goal=null;p.state='idle';}return;
   }
   // Schema 614: a breach Lord's Breaching and Escort duties.
+  // Schema 638: a breach duty given by the Lord ends a sapping job of the backup assault.
+  if(r.sap638&&group?.breach614&&group.phase==='assault'&&(breachDutyOf614(group.breach614,p.id)?.kind??'assault')!=='assault')endSap638(p);
   if(!r.exiting&&group?.breach614&&group.phase==='assault'&&processBreachRaider614(w,p,group,getBlocked,budget,getLight))return;
   // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
   if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
@@ -88,6 +93,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     else if(budget.remaining&&(r.trash581.due||trashOverrideDue581(w,p,r.trash581,getBlocked))){override=r.trash581;delete override.due;endTrash581(p);p.planCooldown=0;}
     else if(advanceTrash581(w,p,getBlocked,budget,getLight))return;
   }
+  // Schema 638: JobGiver_AISapper's mining job runs until it ends or expires.
+  if(r.sap638){if(!trashing||!sapper638(w.schemaVersion))endSap638(p);else if(advanceSap638(w,p,getBlocked,budget,getLight))return;}
   if(p.melee?.order?.structure){if(w.structures.some(s=>s.id===p.melee!.order!.targetId&&isBarrier(s))){processMelee(w,p,getBlocked,budget,getLight);return;}cancelMelee(p);p.path=[];r.goal=null;}
   let searched=false;
   if(!r.exiting){
@@ -128,8 +135,9 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
           if(override&&sameTrashJob581(override,inert))keepTrash581(p,override);else startTrash581(w,p,inert);
           p.planCooldown=0;advanceTrash581(w,p,getBlocked,budget,getLight);return;
         }
-        const breach=raidRoute(w,p,false,getBlocked(),access(),!owner?.rwsAssault480,'breach');if(!breach){p.state='idle';r.goal=null;return;}
+        const breach=raidRoute(w,p,false,getBlocked(),access(),!owner?.rwsAssault480,'breach',true);if(!breach){p.state='idle';r.goal=null;return;}
         p.path=breach.path;r.goal=breach.goal;
+        if(breach.rock){startSap638(w,p,breach.rock,breach.goal,()=>healthRandom(w));p.planCooldown=0;advanceSap638(w,p,getBlocked,budget,getLight);return;}
         if(breach.barrier){p.melee={order:{targetId:breach.barrier.id,startedDowned:false,structure:true},strike:null};r.goal=null;processMelee(w,p,getBlocked,budget,getLight);return;}
       }
     }else{
@@ -150,6 +158,8 @@ export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGri
   // Schema 581: a trash job expires or is overridden on the move too; the
   // current edge completes and the next decision thinks the duty again.
   if(r.trash581){if(!r.trash581.due&&(budget.remaining||trashTracker582(w.schemaVersion))&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}
+  // Schema 638: a sapper walks to the rock it digs on its own route.
+  if(r.sap638)return;
   const owner=raidGroup261(w,r.group);
   if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner))return;
   // Schema 614: a breacher's or an escort's walk is its Goto or Follow job.

@@ -397,6 +397,12 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.duties)&&'perlinSeed' in o){delete o.soloId;for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'){delete d.solo;if(d.kind!=='breach')delete d.target;}}
     if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {act?:unknown}).act==='shoot')delete o.trash581;
   }
+  // Schema 638 (raids-arrivee-638): a raider's sapping job in natural rock
+  // (the raider thinks its duty again), and the burst a breaching machine is
+  // firing at the wall (the burst is lost; the machine warms up again).
+  if(version<638)delete o.sap638;
+  if(version<638&&Array.isArray(o.duties)&&'perlinSeed' in o)
+    for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'&&d.shot&&typeof d.shot==='object'&&'shots' in (d.shot as object))delete d.shot;
   // Schema 635 (raids-percee-fin-635): natural rock as a breaching target (a
   // negative id) and a mechanoid breach Lord's record of harmed machines.
   if(version<635){
