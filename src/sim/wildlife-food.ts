@@ -25,6 +25,7 @@ import { grazingResult,plantNutrition } from './biome-flora.ts';
 import { penRegion } from './animal-pens.ts';
 import {captureAnimalAreaPolicy287,type AnimalAreaPolicy287} from './animal-area-policy-287.ts';
 import {roundToInt} from './verse-rand.ts';
+import {ropedSpot643,withinRope643} from './hitching-state-643.ts';
 
 /** A closed pen bounds actual food candidates; it never supplies nutrition. */
 export function grazingPen(world:World,a:WildAnimal):ReadonlySet<number>|undefined {
@@ -103,7 +104,8 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   const result:AnimalFood[]=[];
   const capacity=animalNutritionMax(a);
   const nutritionWanted=world.schemaVersion>=446?Math.fround(Math.fround(capacity)-Math.fround(a.food)):undefined;
-  const pen=grazingPen(world,a),policy=readArea(a),inside=(c:Cell)=>!policy||policy.has(c.z*world.width+c.x);
+  // Schema 643: a roped animal eats within 8 cells of its spot.
+  const pen=grazingPen(world,a),policy=readArea(a),rope=ropedSpot643(world,a),inside=(c:Cell)=>(!policy||policy.has(c.z*world.width+c.x))&&withinRope643(rope,c);
   const plantDiet=animalPlantDiet256(a),treeDiet=animalPlantDiet256(a,true);
   // A food search can inspect thousands of plants. Collect competing claims
   // once for this decision instead of walking every animal and job per plant.
@@ -138,7 +140,7 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
 }
 export function animalMealTarget(world:World,a:WildAnimal,resourcesById?:ReadonlyMap<number,Resource>,workCells?:ReadonlySet<number>,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a)):Cell|undefined {
   const meal=a.meal;if(!meal)return;
-  const pen=grazingPen(world,a),policy=readArea(a),inside=(c:Cell)=>!policy||policy.has(c.z*world.width+c.x);
+  const pen=grazingPen(world,a),policy=readArea(a),rope=ropedSpot643(world,a),inside=(c:Cell)=>(!policy||policy.has(c.z*world.width+c.x))&&withinRope643(rope,c);
   if(meal.kind==='plant') {
     if(!((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator))return;
     const r=resourcesById?resourcesById.get(meal.id):mealResource(world,meal.id);

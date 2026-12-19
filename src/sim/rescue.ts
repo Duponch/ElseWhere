@@ -1,4 +1,5 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
+import {processCarriedToPod643} from './carried-pod-643.ts';
 import {rescuedMe350} from './mood-pool-350.ts';
 import {preparePartyRelease292} from './party-release-292.ts';
 import {commitMedicalGuest259} from './world-affiliation-259.ts';
@@ -135,7 +136,7 @@ export function reconcileRescues(world:World):void {
   }
 }
 export function processRescue(world:World,actor:Pawn,context:NeedContext):void {
-  if(actor.rescue?.hold633){processCarry633(world,actor,context);return;}
+  if(actor.rescue?.hold633){if(actor.rescue.pod643!==undefined)processCarriedToPod643(world,actor,context);else processCarry633(world,actor,context);return;}
   if(!allowedAreaServicesAllowed(world,actor)){if(!context.release())interruptWork(world,actor);return;}
   const task=actor.rescue;if(!task)return;
   if(task.release){processPrisonerRelease(world,actor,context);return;}

@@ -38,7 +38,7 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
     ids.add(v.id);return true;
   };
   for(const p of payload.people){
-    if(!register(p)||p.state!=='idle'||!Array.isArray(p.path)||p.path.length||p.jobId!==null||p.need||p.haul||p.motion
+    if(!register(p)||p.state!=='idle'&&(version<643||p.state!=='downed')||!Array.isArray(p.path)||p.path.length||p.jobId!==null||p.need||p.haul||p.motion
       ||validatePawnRecordShape(p as unknown as Data,world,version).length)return false;
   }
   const animalIds=new Set<number>();

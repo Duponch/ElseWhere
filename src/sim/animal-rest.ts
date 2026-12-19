@@ -1,4 +1,5 @@
 import {animalBedPreference440} from './animal-beds-440.ts';
+import {ropedSpot643} from './hitching-state-643.ts';
 import {animalBeds440,animalBedFits440,isAnimalFurnitureKind440} from './animal-beds-440.ts';
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {petRescueBedClaimed415} from './animal-rescue-ledger-415.ts';
@@ -139,6 +140,8 @@ export function processAnimalRest(w:World,a:WildAnimal,ctx:AnimalRestContext):bo
   // A chosen mate is a job of its own (Core JobDriver_Mate), not interrupted by rest:
   // the male may still be waiting for its route, so its path can be empty here.
   if(!wanted||a.meal||a.mating||a.path.length&&!replaceAreaReturn&&!replaceThermal||a.nextDecision>w.tick&&!replaceThermal)return false;
+  // Schema 643 (JobGiver_GetRest): a roped animal looks for no bed.
+  if(ropedSpot643(w,a))return false;
   const rank=(s:Structure)=>w.schemaVersion>=440?animalBedPreference440(s,a):s.medical?0:a.domestic?.bedId===s.id?1:2;
   const candidates=animalBeds440(w);if(!candidates.length)return false;
   const spotRead=candidates.length>1&&terrainJournalReadOwner()!==undefined?createAnimalSpotRead379(w):undefined;

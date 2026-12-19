@@ -17,6 +17,8 @@ export interface RescueTask {
   visitorExit389?:true;
   /** Schema 633: a drafted carry without bed (bedId=0), see carry-633.ts. */
   hold633?:true;
+  /** Schema 643: the held person is carried to this transport pod (HaulToTransporter). */
+  pod643?:number;
   /** Schema 633: a warden takes a standing prisoner to a prison bed, see escort-633.ts. */
   escort633?:true;
 }

@@ -1,4 +1,5 @@
 import {processHerdMigration463} from './herd-migration-463.ts';
+import { reconcileRopes643 } from './hitching-643.ts';
 import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
@@ -218,6 +219,8 @@ export const CARAVAN_LED_ROUTE_SCHEMA_566=566;
 function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices256,foodContacts:AnimalFoodContactScratch379):void {
   // Schema 377: roped animals follow their handler whatever its own turn.
   if(isLeadSchema377(world.schemaVersion))advanceRopes377(world);
+  // Schema 643: the ropes on a spot (Pawn_RopeTracker.RopingTick).
+  reconcileRopes643(world);
   let preparingIds566:Set<number>|undefined;
   const s=world.wildlife;if(!s)return;advanceGeographicRenewal262(world,(species,cell,nextDecision,flyIn)=>addAnimal(world,s,species,cell,nextDecision,flyIn));advancePopulation(world,s);advanceAnimalLife(world,()=>preparingIds566??=groupAnimalPreparationIds256(world));advanceEggLayers256(world);if(!s.animals.length){advanceDuckFlyers256(world,duckFlyerServices);return;}
   const services=createAnimalServiceReadPass379(world),readCarrier=services.carrier;

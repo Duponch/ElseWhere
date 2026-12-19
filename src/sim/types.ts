@@ -490,6 +490,8 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'order-offer-help447';pawnId:number;patientId:number}
   | {type:'order-rescue';pawnId:number;patientId:number;queue:boolean}
   | import('./carry-633.ts').CarryCommand633
+  | import('./carried-casket-643.ts').CarriedCasketCommand643
+  | import('./carried-pod-643.ts').CarriedPodCommand643
   | import('./dress-633.ts').DressCommand633
   | import('./administer-drug-640.ts').AdministerCommand640
   | import('./doors.ts').DoorCommand

@@ -48,9 +48,9 @@ export function prepareCryptosleepPossessionsResume271(items:readonly MaterialPi
  * A directly called plan cannot insert or open a distant original. */
 function completedService271(w:World,c:PlayerCasket271,p:Pawn,opening=false){
  const worker=w.pawns.find(q=>{const t=q.cryptosleepTask;return t?.casketId===c.id&&t.lastWorkedAt===w.tick&&t.progressCore===(opening?300:500)&&(opening?t.action==='open'&&t.phase==='opening':t.phase==='closing'&&(t.action==='enter'&&q===p||t.action==='carry'&&t.patientId===p.id));});
- if(!worker||!cryptosleepActorCapable271(w,worker))return;
+ if(!worker||!cryptosleepActorCapable271(w,worker,!!worker.cryptosleepTask?.drafted643))return;
  const task=worker.cryptosleepTask!,cell=cryptosleepInteraction271(c),taskStamp=JSON.stringify(task);
- const current=()=>w.pawns.includes(worker)&&worker.cryptosleepTask===task&&JSON.stringify(task)===taskStamp&&cryptosleepActorCapable271(w,worker)&&worker.x===cell.x&&worker.z===cell.z&&worker.moveCooldown===0&&(worker.motion?.end??0)<=w.tick&&!worker.path.length;
+ const current=()=>w.pawns.includes(worker)&&worker.cryptosleepTask===task&&JSON.stringify(task)===taskStamp&&cryptosleepActorCapable271(w,worker,!!worker.cryptosleepTask?.drafted643)&&worker.x===cell.x&&worker.z===cell.z&&worker.moveCooldown===0&&(worker.motion?.end??0)<=w.tick&&!worker.path.length;
  return current()?{current}:undefined;
 }
 export function planCryptosleepEntry271(w:World,c:PlayerCasket271,p:Pawn):CryptosleepTransferPlan271 {

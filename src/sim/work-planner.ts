@@ -296,7 +296,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     if(c.animalFeed)return 'DoctorFeedAnimals';
     if(c.animalLeading)return 'TakeToPen';
     if(c.animalProduct)return c.animalProduct.task.kind==='milk'?'Milk':'Shear';
-    if(c.animalHandling){const kind=c.animalHandling.task.kind;return kind==='slaughter'?'Slaughter':kind==='release'?'ReleaseToWild':kind==='tame'?'Tame':kind==='lead'?'TakeToPen':kind==='milk'?'Milk':kind==='shear'?'Shear':'Train';}
+    if(c.animalHandling){const kind=c.animalHandling.task.kind;return kind==='slaughter'?'Slaughter':kind==='release'?'ReleaseToWild':kind==='tame'?'Tame':kind==='lead'||kind==='unrope643'?'TakeToPen':kind==='milk'?'Milk':kind==='shear'?'Shear':'Train';}
     if(c.hunting)return 'HunterHunt';
     if(c.research)return 'Research';
     if(c.deepWork)return world.structures.find(s=>s.id===c.id)?.kind==='deep-drill'?'Drill':'GroundPenetratingScan';

@@ -110,7 +110,7 @@ function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Com
 /** FloatMenuOption Priority from Core providers; ordinary WorkGiver orders
  * are Default, not sorted by their translated names or work-table priority. */
 function optionPriority(option:OrderOption):number {
-  if(option.gesture633)return option.gesture633.type==='order-carry633'||option.gesture633.type==='order-carried-to-bed633'?Priority.RescueOrCapture:Priority.High;
+  if(option.gesture633)return option.gesture633.type==='order-carry633'||option.gesture633.type==='order-carried-to-bed633'||option.gesture633.type==='order-carried-to-casket643'||option.gesture633.type==='order-carried-to-pod643'?Priority.RescueOrCapture:Priority.High;
   if(option.offerHelpPatientId447!==undefined||option.rescuePatientId!==undefined||option.capturePatientId!==undefined||option.animalRescueId!==undefined)return Priority.RescueOrCapture;
   if(option.arrestPatientId!==undefined||option.openCasketId!==undefined||option.equipmentItemId!==undefined&&option.equipmentAction!=='drop')return Priority.High;
   return Priority.Default;

@@ -28,6 +28,9 @@ export interface CryptosleepTask271 {
  patientId?:number;
  progressCore:number;
  lastWorkedAt:number;
+ /** Schema 643: CarryToCryptosleepCasketDrafted, the person carried from the
+  * arms of a drafted colonist, who stays drafted during the job. */
+ drafted643?:true;
 }
 export type CryptosleepCommand271=
  |{type:'order-enter-cryptosleep';pawnId:number;casketId:number;confirmLastColonist?:true}

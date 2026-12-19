@@ -3,6 +3,7 @@ import { interruptWork } from './interrupted-cargo.ts';
 import { reconcileAnimalFeeding } from './animal-feeding.ts';
 import { leadRopees } from './animal-leading.ts';
 import { penRegion } from './animal-pens.ts';
+import { hitchingSpot643 } from './hitching-state-643.ts';
 import { productKind, productReady } from './animal-products.ts';
 import { slaughterContact,slaughterHandlerAvailable } from './animal-slaughter.ts';
 import { autoSlaughterTargets,slaughterIntent } from './auto-slaughter.ts';
@@ -13,6 +14,10 @@ import {animalById379} from './animal-identity-directory-379.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {verifyTerrainWriteCaches} from './terrain-mutation-journal.ts';
 
+/** Schema 643: the animals on a hitching rope stay tame, alive and standing. */
+function hitchRopeesValid643(world:World,h:{ropees?:number[]}):boolean {
+  return (h.ropees??[]).every(id=>{const a=world.wildlife?.animals.find(x=>x.id===id);return !!a?.domestic&&a.state!=='dead'&&a.state!=='downed';});
+}
 /** Death, corpse conversion and loss of tameness can precede a travelling
  * worker's turn. Release claims immediately; physical cargo survives. */
 export function reconcileDomesticWork(world:World):void {
@@ -55,8 +60,8 @@ export function reconcileDomesticWork(world:World):void {
       &&(!slaughterContact(world,pawn,animal)||pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick||(animal.motion?.end??0)>world.tick)){
       h.phase='approach';h.progress=0;
     }
-    if(!animal||animal.state==='dead'||(h?h.kind==='tame'?!animal.taming?.designated||!!animal.domestic:h.kind==='lead'?!animal.domestic||h.markerId===undefined||animal.domestic.penMarkerId!==h.markerId||!penRegion(world,h.markerId)?.closed
-      ||leadRopees(h).some(id=>!validRopee(id,h.markerId))
+    if(!animal||animal.state==='dead'||(h?h.kind==='tame'?!animal.taming?.designated||!!animal.domestic:h.kind==='lead'?!animal.domestic||h.markerId===undefined||(h.hitch643?!hitchingSpot643(world,h.markerId)||!hitchRopeesValid643(world,h):animal.domestic.penMarkerId!==h.markerId||!penRegion(world,h.markerId)?.closed
+      ||leadRopees(h).some(id=>!validRopee(id,h.markerId)))
       :h.kind==='milk'||h.kind==='shear'?!productReady(animal)||productKind(animal)!==h.kind||animal.state==='downed':!animal.domestic:!animal.domestic||animal.domestic.care==='none'&&!(pawn.animalCare?.operation466?.sterilize556&&animal.surgery466?.sterilize556)))interruptWork(world,pawn);
   }
 }

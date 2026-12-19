@@ -28,7 +28,8 @@ export function validRescueShape(value:unknown,version:number):boolean {
   if(version<46||!value||typeof value!=='object'||Array.isArray(value))return false;
   const t=value as Record<string,unknown>,id=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>0;
   if(Object.hasOwn(t,'visitorExit389'))return version>=389&&t.visitorExit389===true&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry');
-  if(Object.hasOwn(t,'hold633'))return version>=633&&t.hold633===true&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry');
+  if(Object.hasOwn(t,'hold633'))return version>=633&&t.hold633===true&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry')
+    &&(Object.hasOwn(t,'pod643')?version>=643&&t.phase==='carry'&&id(t.pod643)&&Object.keys(t).length===5:Object.keys(t).length===4);
   if(Object.hasOwn(t,'escort633'))return version>=633&&t.escort633===true&&Object.keys(t).length===4&&id(t.patientId)&&id(t.bedId)&&(t.phase==='approach'||t.phase==='carry');
   return Object.keys(t).every(k=>['patientId','bedId','phase',...(version>=86?['capture']:[]),...(version>=202?['release']:[]),...(version>=213?['arrest']:[]),...(version>=224?['bedSlot']:[])].includes(k))&&id(t.patientId)
     &&(!Object.hasOwn(t,'bedSlot')||version>=224&&(t.bedSlot===0||t.bedSlot===1)&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest')&&!Object.hasOwn(t,'release'))
@@ -53,7 +54,8 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
       if(!patient||patient===actor||patient.state==='dead'||patient.health?.death||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor)
         ||t.phase==='approach'&&patient.state!=='downed')errors.push('Invalid or duplicate held person.');
       if(!isColonist(actor)||actor.prisoner||!actor.draft||medicalWorkRefusal(actor)||actor.mental?.crisis||actor.burning||carrierOf(world,actor.id)
-        ||actor.orders.active!==(t.phase==='approach'?'rescue':null))errors.push('Invalid carry authority.');
+        ||actor.orders.active!==(t.phase==='approach'||t.pod643!==undefined?'rescue':null))errors.push('Invalid carry authority.');
+      if(t.pod643!==undefined&&world.structures.find(s=>s.id===t.pod643)?.kind!=='transport-pod')errors.push('Invalid carry pod.');
     }else if(t.escort633){
       if(!patient||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor)||escortRefusal633(world,actor,patient,bed))errors.push('Invalid prisoner escort.');
       if(beds.has(bedKey))errors.push('Invalid or duplicate escort bed.');

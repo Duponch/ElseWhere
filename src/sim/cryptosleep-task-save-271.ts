@@ -12,7 +12,9 @@ export function validCryptosleepTaskField271(p:unknown,version:number,tick:numbe
  const d=Object.getOwnPropertyDescriptor(p,'cryptosleepTask'),t=d?.value;
  if(!isSchema271OrLater(version)||!d?.enumerable||!Object.hasOwn(d,'value')||!record(t))return false;
  if(!Reflect.ownKeys(t).every(k=>{const d=Object.getOwnPropertyDescriptor(t,k);return typeof k==='string'&&d?.enumerable===true&&Object.hasOwn(d,'value');}))return false;
- const carry=t.action==='carry',keys=['casketId','action','phase','progressCore','lastWorkedAt',...carry?['patientId']:[]];
+ const carry=t.action==='carry',keys=['casketId','action','phase','progressCore','lastWorkedAt',...carry?['patientId']:[],...carry&&version>=643&&Object.hasOwn(t,'drafted643')?['drafted643']:[]];
+ // Schema 643: the drafted carry from the arms never approaches a downed person.
+ if(Object.hasOwn(t,'drafted643')&&(t.drafted643!==true||t.phase==='approach'))return false;
  if(Reflect.ownKeys(t).length!==keys.length||!Reflect.ownKeys(t).every(k=>typeof k==='string'&&keys.includes(k)&&Object.getOwnPropertyDescriptor(t,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(t,k)!,'value'))||!int(t.casketId,1,nextId-1)||!int(t.lastWorkedAt,0,tick)||!int(t.progressCore)||t.progressCore%10!==0)return false;
  if(carry&&!int(t.patientId,1,nextId-1))return false;
  const work=t.phase==='closing'||t.phase==='opening';

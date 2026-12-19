@@ -28,7 +28,7 @@ export function validCryptosleepCommand271(value:unknown,version:number,nextId:n
 }
 /** Explicit initial scope; other native owners remain named refusals. */
 export const cryptosleepHuman271=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.visitor&&!p.raid&&!p.podRescue&&(!p.age||biologicalYears(p.age)>=18)&&p.state!=='dead'&&!p.health?.death;
-export const cryptosleepActorCapable271=(w:World,p:Pawn):boolean=>cryptosleepHuman271(p)&&!p.draft&&!p.mental?.crisis&&!p.burning&&!p.flee&&!p.bombRefuge&&!p.heatRefuge&&!p.collapsePending
+export const cryptosleepActorCapable271=(w:World,p:Pawn,drafted643=false):boolean=>cryptosleepHuman271(p)&&(drafted643||!p.draft)&&!p.mental?.crisis&&!p.burning&&!p.flee&&!p.bombRefuge&&!p.heatRefuge&&!p.collapsePending
  &&!(p.stun&&p.stun.untilCore>w.tick*10)&&!medicalWorkRefusal(p)&&!(w.restRules==='legacy'&&p.rest===0)&&!carrierOf(w,p.id);
 // Core's spawned free-colonist counter includes a living downed person.
 export const cryptosleepLastColonist271=(w:World,pawnId:number):boolean=>!w.pawns.some(q=>q.id!==pawnId&&isColonist(q)&&!q.prisoner&&!q.visitor&&!q.raid&&!q.podRescue&&q.state!=='dead'&&!q.health?.death)&&!(isSchema277OrLater(w.schemaVersion)&&w.structures.some(s=>isShipCasket277(s)&&s.shipCryptosleep277.occupant?.kind==='human'&&s.shipCryptosleep277.occupant.pawn.id!==pawnId&&isColonist(s.shipCryptosleep277.occupant.pawn)&&!s.shipCryptosleep277.occupant.pawn.prisoner&&!s.shipCryptosleep277.occupant.pawn.visitor&&!s.shipCryptosleep277.occupant.pawn.raid&&!s.shipCryptosleep277.occupant.pawn.podRescue&&s.shipCryptosleep277.occupant.pawn.state!=='dead'&&!s.shipCryptosleep277.occupant.pawn.health?.death));

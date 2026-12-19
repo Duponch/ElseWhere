@@ -1,4 +1,5 @@
 import {ROT_STINK_WANDER_TRIES632,rotStinkWanderAvoid632} from './rot-stink-632.ts';
+import {ropedSpot643,ROPED_WANDER_RADIUS643,ROPED_WANDER_WAIT_MAX643,ROPED_WANDER_WAIT_MIN643} from './hitching-state-643.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import {naturalTerrainCosts256} from './natural-terrain-movement-256.ts';
 import {furnitureDelay} from './furniture-travel.ts';
@@ -405,7 +406,9 @@ export function processAnimalIdleWander304(w:World,a:ActualAnimalMind256,service
  mind.nextMoveOrderIsWait=!mind.nextMoveOrderIsWait;
  const startWait=(ticks:number)=>{
   notifyDuckFlightJob256(w,a,'other',()=>random.value());a.path=[];a.state='idle';
-  const until=ticks>0?core+ticks:animalWanderWaitEnd304(a.id,core,random.integer(WAIT_MIN,WAIT_MAX+1));
+  // Schema 643 (JobGiver_WanderRoped): ticksBetweenWandersRange 125~200.
+  const roped=!!ropedSpot643(w,a);
+  const until=ticks>0?core+ticks:animalWanderWaitEnd304(a.id,core,roped?random.integer(ROPED_WANDER_WAIT_MIN643,ROPED_WANDER_WAIT_MAX643+1):random.integer(WAIT_MIN,WAIT_MAX+1));
   mind.job={kind:'wait',untilCore:until};a.nextDecision=Math.ceil(until/10);
  };
  if(wait){startWait(0);return;}
@@ -417,7 +420,10 @@ function decideWalk(w:World,a:ActualAnimalMind256,services:AnimalIdleWanderServi
  const mind=a.wander!,random=services.random,policy=services.policy,allowed=(c:Cell)=>!policy||policy.has(c.z*w.width+c.x);
  const {herd,roamer}=raceFacts(a.species),tame=!!a.domestic;
  let root:Cell={x:a.x,z:a.z},radius=7;const deadly=!tame;
- if(tame&&roamer){if(random.value()<.1){radius=10;root=penRoot(w,a,reach);}}
+ // Schema 643 (JobGiver_WanderRoped): around the spot it is roped to, radius 6.
+ const rope=ropedSpot643(w,a);
+ if(rope){root={x:rope.x,z:rope.z};radius=ROPED_WANDER_RADIUS643;}
+ else if(tame&&roamer){if(random.value()<.1){radius=10;root=penRoot(w,a,reach);}}
  else if(tame){const danger=dangerReader(w,a,services.nav),here=danger(a);root=colonyRoot(w,a,services.nav,c=>reach.canReach(c)&&danger(c)<=Math.max(0,here),allowed,random);}
  else if(herd){radius=5;root=herdRoot(w,a,services.nav,allowed,random);}
  const duck=a.species==='duck',water=duck&&duckMapHasWater256(w);

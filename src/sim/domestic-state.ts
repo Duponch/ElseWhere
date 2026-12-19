@@ -19,13 +19,16 @@ export interface DomesticAnimal {
   penMarkerId?:number;
   /** V120 body product fullness, 0..1. Only milkable/shearable adults carry it. */
   productFullness?:number;
+  /** Schema 643 (Pawn_RopeTracker.RopeToSpot): roped to a spot cell, with the
+   * caravan hitching spot standing there when there is one. */
+  rope643?:import('./hitching-state-643.ts').RopeSpot643;
 }
 export interface TamingDesignation { designated:boolean; lastAttempt?:number }
 export interface AnimalHandlingTask {
   animalId:number;
   /** Schema 378: a direct Prioritise order, on this actual service only. */
   forced378?:true;
-  kind:'tame'|'maintain'|'train'|'gather-training-food'|'lead'|'milk'|'shear'|'slaughter'|'release';
+  kind:'tame'|'maintain'|'train'|'gather-training-food'|'lead'|'milk'|'shear'|'slaughter'|'release'|'unrope643';
   sourcePileId:number;
   carryPileId:number|null;
   quantity:number;
@@ -42,6 +45,9 @@ export interface AnimalHandlingTask {
   /** Attempt/XP already committed at the beginning of the final delay. */
   finalStartedCore?:number;
   markerId?:number;
+  /** Schema 643 (JobDriver_RopeRoamerToHitchingPost): markerId is a caravan
+   * hitching spot, not a pen marker. */
+  hitch643?:true;
   /** V135: IDs already on the handler's ropes, in attachment order. The
    * original animalId remains the stable job identity. */
   ropees?:number[];

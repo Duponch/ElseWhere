@@ -141,12 +141,13 @@ export function applyCarryCommand633(world:World,command:CarryCommand633):Comman
 
 /** Put an abandoned approach back into an ordinary drafted wait. */
 function abandon633(world:World,actor:Pawn):void {
-  const approach=actor.rescue?.phase==='approach';
+  // Schema 643: the walk to a pod holds the rescue order too.
+  const approach=actor.rescue?.phase==='approach'||actor.rescue?.pod643!==undefined;
   releaseRescue(world,actor);
   if(approach){actor.orders.active=null;actor.path=[];actor.state='idle';actor.planCooldown=0;}
 }
 
-function holdBroken633(world:World,actor:Pawn,patient:Pawn|undefined):boolean {
+export function holdBroken633(world:World,actor:Pawn,patient:Pawn|undefined):boolean {
   if(!patient||patient.state==='dead'||patient.health?.death)return true;
   if(!actor.draft||actor.prisoner||!!actor.need||!!medicalWorkRefusal(actor)||!!actor.mental?.crisis||!!actor.burning||!!actor.flee||!!actor.bombRefuge||!!actor.heatRefuge)return true;
   return actor.rescue!.phase==='approach'&&(actor.orders.active!=='rescue'||patient.state!=='downed'||!!rescueClaim(world,patient.id,actor.id)||patientClaimed(world,patient.id,actor));

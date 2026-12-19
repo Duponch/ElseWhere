@@ -28,7 +28,8 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     const clinical=world.schemaVersion>=233&&p.tend?.drafted===true;
     const rescuing=isDraftedRescue(world,p);
     // Schema 633: a held person keeps every ordinary tactical move and wait.
-    const holding=isHolding633(p),invalidHolding=holding&&!!(p.orders.active!==null||p.melee?.order||p.shooting?.order||p.interruptedCargo);
+    // Schema 643: the walk to a pod keeps the rescue order (HaulToTransporter).
+    const holding=isHolding633(p),invalidHolding=holding&&!!(p.orders.active!==(world.schemaVersion>=643&&p.rescue?.pod643!==undefined?'rescue':null)||p.melee?.order||p.shooting?.order||p.interruptedCargo);
     // Schema 580: fire stops the jobs but keeps the draft (TryAttachFire); the
     // burning reaction owns route and state (fire-save checks that route).
     const burning580=world.schemaVersion>=580&&!!p.burning;
@@ -40,7 +41,7 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     const invalidEquipping=equipping&&(d.target!==null||d.queue.length>0||p.orders.queue.length>0||p.priorityWork!==undefined
       ||p.need!==null||p.melee||p.shooting||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning
       ||p.transitExit||p.interruptedCargo);
-    const casket=isSchema277OrLater(world.schemaVersion)&&!!p.shipCasketTask277||world.schemaVersion>=378&&!!p.openCasket;
+    const casket=isSchema277OrLater(world.schemaVersion)&&!!p.shipCasketTask277||world.schemaVersion>=378&&!!p.openCasket||world.schemaVersion>=643&&!!p.cryptosleepTask?.drafted643;
     const invalidCasket=casket&&(d.target!==null||d.queue.length>0||p.orders.active!==null||p.orders.queue.length>0||p.priorityWork!==undefined||p.need!==null||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning||p.transitExit||p.interruptedCargo||p.shooting?.order||p.melee?.order);
     const consuming=world.schemaVersion>=234&&hasForcedConsumeMarker(p)&&validForcedConsumePawnShape(p,world.schemaVersion,world);
     const invalidClinical=clinical&&(!validTendShape(p.tend,world.schemaVersion,world)||d.target!==null||d.queue.length>0

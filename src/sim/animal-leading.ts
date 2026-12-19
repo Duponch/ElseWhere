@@ -19,6 +19,7 @@ import type { WildAnimal } from './wildlife-state.ts';
 import { animalServiceIds } from './animal-rest-state.ts';
 import { structureById,structuresOfKind } from './structure-navigation.ts';
 import { isLeadSchema377,processLeading377 } from './animal-leading-377.ts';
+import { hitchProposal643,hitchWorkPossible643,processHitching643,processUnrope643,unnecessarilyRoped643,type Hitch643Services,type UnropeTask643 } from './hitching-643.ts';
 
 export type LeadingTask=AnimalHandlingTask & {kind:'lead';markerId:number};
 /** Core 1.6.4871 JobDriver_RopeToDestination constants. */
@@ -52,12 +53,17 @@ function destination(world:World,a:WildAnimal,pawn:Pawn):number|undefined {
 export function leadingWanted(world:World,pawn:Pawn):boolean {
   if(!handler(pawn))return false;
   if(!world.wildlife?.animals.some(a=>a.domestic&&livestock(a)&&a.state!=='dead'&&a.state!=='downed'))return false;
-  if(!structuresOfKind(world,'pen-marker').length)return false;
+  const pens=structuresOfKind(world,'pen-marker').length>0,hitch=hitchWorkPossible643(world);
+  if(!pens&&!hitch)return false;
+  const spots=hitch&&structuresOfKind(world,'caravan-packing-spot').length>0;
   const claimed=claimedIds(world);
+  // Schema 643: with no pen for it, a roamer goes to a hitching spot or is unroped.
   return !!world.wildlife?.animals.some(a=>allowedAreaAllows(world,pawn,a)&&ropeable(a)&&!claimed.has(a.id)
-    &&(()=>{const id=destination(world,a,pawn),r=id&&usable(world,a,id);return !!r&&!r.cells.has(key(world,a));})());
+    &&(()=>{const id=pens?destination(world,a,pawn):undefined,r=id&&usable(world,a,id);
+      return r?!r.cells.has(key(world,a)):!id&&(spots&&a.domestic?.rope643?.spotId===undefined||unnecessarilyRoped643(world,a));})());
 }
-export interface LeadingProposal {task:LeadingTask;path:Cell[];target:Cell}
+const hitchServices:Hitch643Services={ropeable,handler,claimedIds,pen:(world,a,pawn)=>destination(world,a,pawn)};
+export interface LeadingProposal {task:LeadingTask|AnimalHandlingTask;path:Cell[];target:Cell}
 export function leadingProposal(world:World,pawn:Pawn,reach:Reachability):LeadingProposal|undefined {
   if(!handler(pawn))return;
   const claimed=claimedIds(world);
@@ -65,18 +71,29 @@ export function leadingProposal(world:World,pawn:Pawn,reach:Reachability):Leadin
   const animals=(world.wildlife?.animals??[]).filter(a=>allowedAreaAllows(world,pawn,a)&&ropeable(a)&&!claimed.has(a.id))
     .sort((a,b)=>(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2)||a.id-b.id);
   for(const a of animals){
-    const markerId=destination(world,a,pawn);if(!markerId)continue;
-    const marker=structureById(world,markerId);if(!marker||!allowedAreaAllows(world,pawn,marker))continue;
-    const region=usable(world,a,markerId);if(!region||region.cells.has(key(world,a)))continue;
-    const path=routeToJob(world,a,reach,false);if(!path)continue;
+    const proposal=penProposal(a);if(proposal)return proposal;
+    // Schema 643 (WorkGiver_TakeToPen.JobOnThing): no pen, so a hitching
+    // spot, else the unroping. An animal already in its pen is in a closed pen.
+    const hitch=hitchProposal643(world,pawn,a,reach);if(hitch)return hitch;
+  }
+  function penProposal(a:WildAnimal):LeadingProposal|undefined {
+    const markerId=destination(world,a,pawn);if(!markerId)return;
+    const marker=structureById(world,markerId);if(!marker||!allowedAreaAllows(world,pawn,marker))return;
+    const region=usable(world,a,markerId);if(!region||region.cells.has(key(world,a)))return;
+    const path=routeToJob(world,a,reach,false);if(!path)return;
     const goals=penAccessCells(world,markerId).filter(c=>allowedAreaAllows(world,pawn,c));
-    if(!goals.length||!(navigation??=animalNavigation(world,true)).route(a,[...goals])?.length)continue;
+    if(!goals.length||!(navigation??=animalNavigation(world,true)).route(a,[...goals])?.length)return;
     return {task:{animalId:a.id,kind:'lead',markerId,phase:'approach',sourcePileId:0,carryPileId:null,quantity:0,step:0,progress:0},path,target:a};
   }
 }
+/** Schema 643: JobDriver_Unrope. */
+export function processUnroping643(world:World,pawn:Pawn,task:UnropeTask643,ctx:NeedContext & {blocked?():Uint8Array}):void {
+  if(!ctx.blocked){interruptWork(world,pawn);return;}
+  processUnrope643(world,pawn,task,ctx as Parameters<typeof processUnrope643>[3],hitchServices);
+}
 export function startLeading(world:World,pawn:Pawn,proposal:LeadingProposal):void {
   const animal=world.wildlife?.animals.find(a=>a.id===proposal.task.animalId);
-  if(animal?.domestic)animal.domestic.penMarkerId=proposal.task.markerId;
+  if(animal?.domestic&&proposal.task.kind==='lead'&&!proposal.task.hitch643)animal.domestic.penMarkerId=proposal.task.markerId;
   pawn.animalHandling=proposal.task;pawn.path=proposal.path;pawn.state=proposal.path.length?'moving':'working';pawn.planCooldown=0;
 }
 function nextGather(world:World,pawn:Pawn,task:LeadingTask,ctx:NeedContext):number|undefined {
@@ -121,6 +138,7 @@ function followRopees(world:World,pawn:Pawn,task:LeadingTask,activeId:number|nul
   return allNear;
 }
 export function processLeading(world:World,pawn:Pawn,task:LeadingTask,ctx:NeedContext & {blocked?():Uint8Array}):void {
+  if(task.hitch643){if(!ctx.blocked){interruptWork(world,pawn);return;}processHitching643(world,pawn,task,ctx as Parameters<typeof processHitching643>[3],hitchServices);return;}
   if(isLeadSchema377(world.schemaVersion)&&ctx.blocked){processLeading377(world,pawn,task,ctx as Parameters<typeof processLeading377>[3],{ropeable,usable,handler,claimedIds});return;}
   if(!allowedAreaServicesAllowed(world,pawn)){interruptWork(world,pawn);return;}
   const animal=world.wildlife?.animals.find(a=>a.id===task.animalId);

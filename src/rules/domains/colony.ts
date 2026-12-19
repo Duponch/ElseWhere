@@ -1,4 +1,6 @@
 import type { RuleDomain } from '../rules-types.ts';
+import { ROPE_WORK_TICKS377 } from '../../sim/animal-leading-377.ts';
+import { HITCH_ARRIVAL_RADIUS643, ROPED_NEED_RADIUS643, ROPED_WANDER_RADIUS643, ROPED_WANDER_WAIT_MAX643, ROPED_WANDER_WAIT_MIN643 } from '../../sim/hitching-state-643.ts';
 import { code, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
 import { SCHEMA_VERSION, TICKS_PER_SECOND } from '../../sim/types.ts';
 import type { Pawn } from '../../sim/types.ts';
@@ -352,6 +354,22 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       text: 'Chaque animal peut être limité à une zone autorisée de sa carte, comme un colon.',
       sources: [sim('animal-area-policy-287.ts', 'supportsAnimalAreas287')],
       fidelity: 'core', notes: ['docs/gameplay/animal-areas-v465.md'], related: ['deplacement.zones'],
+    }),
+    rule(A, {
+      id: 'attache', title: 'Poste d’attache de caravane',
+      text: 'Un animal d’enclos apprivoisé qui n’est dans aucun enclos fermé et pour qui aucun enclos ne convient est mené au poste d’attache le plus proche de lui (distance en cases, horizontale plus verticale) que le dresseur peut atteindre et utiliser ; l’enclos passe toujours avant. Le dresseur l’attache en {rope} tics, emmène au passage jusqu’à dix animaux à moins de {gather} cases qui vont au même poste, marche jusqu’au poste et les y attache dès qu’il en est à {arrival} cases. Un animal attaché erre à moins de {wander} cases de son point d’attache, avec des pauses de {waitMin} à {waitMax} tics, ne mange qu’à moins de {need} cases et ne cherche pas de lit. Un animal attaché à un point qui n’est pas un poste d’attache (le lieu de rendez-vous d’une caravane annulée), sans enclos ni poste pour lui, est détaché en {rope} tics. La corde casse si l’animal meurt, tombe à terre, brûle ou devient enragé, si un dresseur le reprend ou si une caravane le rassemble ; le retrait du poste le détache.',
+      values: [
+        code('rope', 'Travail d’attache ou de détache', ROPE_WORK_TICKS377, sim('animal-leading-377.ts', 'ROPE_WORK_TICKS377'), 'tics'),
+        pinned('gather', 'Rayon de rassemblement', 10, sim('hitching-643.ts', 'processHitching643'), '<=100', 'cases'),
+        code('arrival', 'Arrivée au poste', HITCH_ARRIVAL_RADIUS643, sim('hitching-state-643.ts', 'HITCH_ARRIVAL_RADIUS643'), 'cases'),
+        code('wander', 'Rayon d’errance attaché', ROPED_WANDER_RADIUS643, sim('hitching-state-643.ts', 'ROPED_WANDER_RADIUS643'), 'cases'),
+        code('waitMin', 'Pause minimale', ROPED_WANDER_WAIT_MIN643, sim('hitching-state-643.ts', 'ROPED_WANDER_WAIT_MIN643'), 'tics'),
+        code('waitMax', 'Pause maximale', ROPED_WANDER_WAIT_MAX643, sim('hitching-state-643.ts', 'ROPED_WANDER_WAIT_MAX643'), 'tics'),
+        code('need', 'Rayon des besoins attaché', ROPED_NEED_RADIUS643, sim('hitching-state-643.ts', 'ROPED_NEED_RADIUS643'), 'cases'),
+      ],
+      sources: [sim('hitching-643.ts', 'hitchingPostFor643'), sim('hitching-643.ts', 'processUnrope643'), sim('hitching-643.ts', 'reconcileRopes643')],
+      fidelity: 'core', fidelityNote: 'WorkGiver_TakeToPen, JobDriver_RopeRoamerToHitchingPost, JobDriver_Unrope, Pawn_RopeTracker et JobGiver_WanderRoped du jeu de base, schéma 643. Écarts : l’arrivée ne vérifie pas le district ; le poste n’affiche ni l’épingle ni la corde de l’animal attaché.',
+      notes: ['docs/development/attache-animaux-643-20261219.md'], related: ['aires'],
     }),
   ],
 };

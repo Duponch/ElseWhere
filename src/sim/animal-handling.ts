@@ -41,7 +41,8 @@ import { animalBody } from './wildlife-health.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import { interruptWork } from './interrupted-cargo.ts';
 import { releaseWork } from './work-release.ts';
-import { leadingClaimIds,processLeading, type LeadingTask } from './animal-leading.ts';
+import { leadingClaimIds,processLeading,processUnroping643, type LeadingTask } from './animal-leading.ts';
+import type { UnropeTask643 } from './hitching-643.ts';
 import { processProduct, productHandlerAvailable, productKind, type ProductTask } from './animal-products.ts';
 import { processSlaughter,slaughterHolding,type SlaughterTask } from './animal-slaughter.ts';
 import { animalClaimed } from './animal-rest-state.ts';
@@ -295,6 +296,7 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
   if(task.kind==='release'){processReleaseWild364(w,p,task as ReleaseWildTask364,ctx);return;}
   if(w.wildlife?.animals.some(a=>a.manhunter&&leadingClaimIds(task).includes(a.id))){interruptWork(w,p);return;}
   if(task.kind==='lead'){if(task.markerId===undefined){interruptWork(w,p);return;}processLeading(w,p,task as LeadingTask,ctx);return;}
+  if(task.kind==='unrope643'){processUnroping643(w,p,task as UnropeTask643,ctx);return;}
   if(task.kind==='milk'||task.kind==='shear'){processProduct(w,p,task as ProductTask,ctx);return;}
   const a=w.wildlife?.animals.find(a=>a.id===task.animalId);
   if(!a||!stillValid(w,p,a,task)){interruptWork(w,p);return;}

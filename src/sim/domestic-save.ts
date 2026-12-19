@@ -1,4 +1,5 @@
 import {STERILIZE_MEDICINE_SKILL_556} from './animal-sterilize-556.ts';
+import {hitchingSpot643,validRopeSpot643,validUnropeTask643} from './hitching-state-643.ts';
 import {isAnimalBedKind440} from './animal-bed-kinds-440.ts';
 import {validSurgeryTaskShape} from './surgery-save.ts';
 import {animalSurgeryWork466,animalSurgeryRequestReason466,sameAnimalSurgery466,validAnimalSurgeryOperation466} from './animal-surgery-466.ts';
@@ -57,14 +58,15 @@ type DomesticStructureReader=(id:number)=>Structure|undefined;
 const LEGACY_STARTING_PETS:ReadonlySet<string>=new Set(['snow-hare','red-fox']);
 function validDomesticOwner(w:Pick<World,'tick'|'nextId'>&Partial<Pick<World,'structures'>>,a:WildAnimal,version:number,readStructure?:DomesticStructureReader):boolean {
   const d:unknown=a.domestic;
-  return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&(isAnimalSpecies256(a.species)||LEGACY_STARTING_PETS.has(a.species))||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
+  return (!isAnimalSpecies256(a.species)||version>=256)&&version>=106&&(a.species==='hare'||version>=256&&(isAnimalSpecies256(a.species)||LEGACY_STARTING_PETS.has(a.species))||version>=119&&livestock(a))&&obj(d)&&keys(d,['since','care','tameness','nextDecay'],version>=120?['lastTraining','penMarkerId','productFullness',...(version>=220?['slaughter']:[]),...(version>=221?['bedId']:[]),...(version>=364?['release364']:[]),...(version>=643?['rope643']:[])]:version>=119?['lastTraining','penMarkerId']:['lastTraining'])
     &&int(d.since,0,w.tick)&&typeof d.care==='string'&&Object.hasOwn(MEDICAL_CARE,d.care)&&int(d.tameness,1,5)
     &&int(d.nextDecay,0,w.tick+Math.max(45000,tamenessPeriod593(a.species,version)))&&(d.lastTraining===undefined||int(d.lastTraining,d.since,w.tick))
     &&(version>=120?(productForVersion(a,version)?finite(d.productFullness,0,1):d.productFullness===undefined):d.productFullness===undefined)
     &&(!Object.hasOwn(d,'slaughter')||version>=220&&d.slaughter===true)
     &&validReleaseDesignation364(d,version)
     &&(!Object.hasOwn(d,'bedId')||version>=221&&int(d.bedId,1,w.nextId-1)&&validDomesticBed(w.structures,d.bedId,readStructure))
-    &&(d.penMarkerId===undefined||version>=119&&livestock(a)&&int(d.penMarkerId,1,w.nextId-1)&&validDomesticPen(w.structures,d.penMarkerId,a.species,readStructure));
+    &&(d.penMarkerId===undefined||version>=119&&livestock(a)&&int(d.penMarkerId,1,w.nextId-1)&&validDomesticPen(w.structures,d.penMarkerId,a.species,readStructure))
+    &&(!Object.hasOwn(d,'rope643')||livestock(a)&&validRopeSpot643(d.rope643,version,w.structures));
 }
 
 function validDomesticBed(structures:World['structures']|undefined,id:number,read?:DomesticStructureReader):boolean {
@@ -251,13 +253,15 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     if(version<106){errors.push('Legacy pawn contains animal work.');continue;}
     const base=(t:Record<string,unknown>)=>int(t.animalId,1,w.nextId-1)&&w.wildlife?.animals.some(a=>a.id===t.animalId&&(a.species==='hare'||version>=119&&canTameSpecies(a.species,version)));
     const lead=obj(h)&&h.kind==='lead';
+    const unrope=obj(h)&&h.kind==='unrope643';
     const slaughter=obj(h)&&h.kind==='slaughter';
     const release=obj(h)&&h.kind==='release';
     const product=obj(h)&&(h.kind==='milk'||h.kind==='shear');
     const training=obj(h)&&h.kind==='train';
     const trainingFood=obj(h)&&h.kind==='gather-training-food';
-    if(h!==undefined&&!(trainingFood?validTrainingFoodPickup533(w,p,version):training?validAnimalTrainingService282(w,p,version):slaughter?validSlaughterTask(w,p,version):release?validReleaseWildTask364(w,p,version):lead
-      ?version>=119&&keys(h,['animalId','kind','markerId','phase','sourcePileId','carryPileId','quantity','step','progress'],version>=135?['ropees','gatherId',...(version>=377?['ropeUntil377','ropeWait377','trail377']:[])]:[])&&base(h)
+    if(h!==undefined&&!(trainingFood?validTrainingFoodPickup533(w,p,version):training?validAnimalTrainingService282(w,p,version):slaughter?validSlaughterTask(w,p,version):release?validReleaseWildTask364(w,p,version):unrope?base(h)&&validUnropeTask643(h,version,w.tick*10+(Number.isSafeInteger(w.phaseCore297)?Number(w.phaseCore297):0),w.wildlife?.animals.find(a=>a.id===h.animalId)):lead
+      ?version>=119&&keys(h,['animalId','kind','markerId','phase','sourcePileId','carryPileId','quantity','step','progress'],version>=135?['ropees','gatherId',...(version>=377?['ropeUntil377','ropeWait377','trail377']:[]),...(version>=643?['hitch643']:[])]:[])&&base(h)
+        &&(!Object.hasOwn(h,'hitch643')||version>=643&&h.hitch643===true)
         &&validLead377(w,h)&&int(h.markerId,1,w.nextId-1)&&['approach','lead',...(version>=135?['gather']:[])].includes(String(h.phase))
         &&h.sourcePileId===0&&h.carryPileId===null&&h.quantity===0&&h.step===0&&h.progress===0
         &&(h.ropees===undefined||version>=135&&Array.isArray(h.ropees)&&h.ropees.length>=1&&h.ropees.length<=MAX_ROPEES
@@ -291,7 +295,16 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
       const t=p.animalHandling;
       if(t.kind==='train')continue;
       if(t.kind==='slaughter')continue;
-      if(t.kind==='release')continue;
+      if(t.kind==='release'||t.kind==='unrope643')continue;
+      if(t.kind==='lead'&&t.hitch643){
+        // Schema 643: a hitching rope goes to a caravan hitching spot.
+        if(!hitchingSpot643(w,t.markerId))errors.push('Invalid animal hitching task.');
+        for(const id of [...leadRopees(t),...(t.gatherId===undefined?[]:[t.gatherId])]){
+          const member=w.wildlife?.animals.find(item=>item.id===id);
+          if(!member?.domestic||!livestock(member)||member.state==='dead'||member.state==='downed')errors.push('Invalid animal hitching member.');
+        }
+        continue;
+      }
       if(t.kind==='lead'){
         const region=t.markerId===undefined?undefined:penRegion(w,t.markerId);
         if(!a.domestic||!livestock(a)||!region||!region.closed||!region.accessible||a.domestic.penMarkerId!==t.markerId

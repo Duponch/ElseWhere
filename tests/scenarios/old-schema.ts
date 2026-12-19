@@ -512,6 +512,18 @@ function strip(value:unknown,version:number):void {
       o.path=[];o.state='idle';
     }
   }
+  // Schema 643 (attache-animaux-643): an animal roped to a spot, a rope job
+  // toward a hitching spot and an unroping; none existed before.
+  if(version<643){
+    if(o.domestic&&typeof o.domestic==='object')delete (o.domestic as Record<string,unknown>).rope643;
+    const handling=o.animalHandling as {kind?:string;hitch643?:boolean}|undefined;
+    if(handling&&(handling.hitch643||handling.kind==='unrope643')){delete o.animalHandling;o.path=[];o.state='idle';}
+    // The drafted carry into a casket (the person is put down where it is).
+    if((o.cryptosleepTask as {drafted643?:boolean}|undefined)?.drafted643){delete o.cryptosleepTask;o.path=[];o.state='idle';}
+    // The walk to a pod with a held person (the person stays in the arms).
+    const held=o.rescue as {pod643?:number}|undefined;
+    if(held?.pod643!==undefined){delete held.pod643;(o.orders as {active:unknown}).active=null;o.path=[];o.state='idle';}
+  }
   // Schema 640 (administer-drug-640): a drug administration task, the forced-drug
   // opinions of the doctor and their moods; none existed before.
   if(version<640){

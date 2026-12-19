@@ -71,7 +71,10 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   const actor=world.pawns.find(p=>p.id===command.pawnId);
   const carriedOrder=world.schemaVersion>=421&&fromQueue&&command.target?.kind==='animal'&&actor?.animalRescue?.transportPod421===true
     &&actor.animalRescue.phase==='carry'&&actor.animalRescue.animalId===command.target.id&&actor.animalRescue.spotId===command.podId;
-  if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!carriedOrder&&!freeHandler409(actor)||!touch(actor,pod))
+  // Schema 643: a downed person carried from the arms of a drafted colonist.
+  const carriedPerson=world.schemaVersion>=643&&fromQueue&&command.target?.kind==='human'&&!!actor&&command.target.id!==actor.id
+    &&!!actor.rescue?.hold633&&actor.rescue.phase==='carry'&&actor.rescue.patientId===command.target.id&&actor.rescue.pod643===command.podId;
+  if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!carriedOrder&&!carriedPerson&&!freeHandler409(actor)||!touch(actor,pod))
     return fail('Un colon disponible doit être au contact de la capsule reliée.');
   if(!fromQueue&&world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
   if(!carriedOrder&&world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
@@ -79,7 +82,11 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   const payload=pod.podContents409??emptyPodContents409();
   const {kind,id}=command.target??{};
   let carried=emptyPodContents409(),source:MaterialPile|undefined,whole=true;
-  if(kind==='human'&&id===actor.id){
+  const boarded=carriedPerson?world.pawns.find(p=>p.id===id):actor;
+  if(carriedPerson){
+    const reason=boarded&&carriedPersonPodRefusal643(world,boarded);if(!boarded||reason)return fail(reason??'Personne portée introuvable.');
+    carried={people:[boarded],animals:[],piles:podAlreadyOwned409(world,boarded.id)};
+  }else if(kind==='human'&&id===actor.id){
     if(actor.burning||actor.cryptosleepHeldAt271!==undefined||actor.shipCryptosleepHeldAt277!==undefined)
       return fail('Ce colon ne peut pas embarquer dans son état actuel.');
     if(pawnWorldGroup(world,actor.id)||world.pawns.some(p=>p.tend?.patientId===actor.id||p.rescue?.patientId===actor.id||p.surgery?.patientId===actor.id))
@@ -109,14 +116,18 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
   const before=podMass409(payload,world.schemaVersion),added=podMass409(carried,world.schemaVersion);
   if(before===undefined||added===undefined||before+added>POD_MASS_GRAMS_409)return fail('La charge de la capsule dépasse 150 kg, ou sa masse reste inconnue.');
   if(carried.people.length){
+    const person=boarded!;
     if(world.schemaVersion>=410){
-      if(actor.bedId!==null)rememberLocalActorBedDeparture256(world,actor);
-      rememberMapAreaDeparture(world,actor);
-      releaseIdleWander300(actor);
-      actor.planCooldown=0;
+      if(person.bedId!==null)rememberLocalActorBedDeparture256(world,person);
+      rememberMapAreaDeparture(world,person);
+      releaseIdleWander300(person);
+      person.planCooldown=0;
     }
-    actor.state='idle';actor.path=[];delete actor.motion;
-    world.pawns=world.pawns.filter(p=>p!==actor);
+    // Schema 643: a downed person stays downed in the pod (CompTransporter keeps the pawn as is).
+    if(!carriedPerson||person.state!=='downed')person.state='idle';
+    person.path=[];delete person.motion;person.moveCooldown=0;
+    if(carriedPerson){delete actor.rescue;actor.orders.active=null;actor.path=[];actor.state='idle';actor.planCooldown=0;}
+    world.pawns=world.pawns.filter(p=>p!==person);
   }
   const animal=carried.animals[0];
   if(animal){
@@ -146,6 +157,22 @@ export function boardCarriedAnimal421(world:World,pawn:Pawn,pod:Structure,animal
   return load409(world,{type:'pod-load409',podId:pod.id,pawnId:pawn.id,target:{kind:'animal',id:animal.id}},true);
 }
 
+/** Schema 643: what keeps a held person out of a pod (Core HaulToTransporter
+ * of a carried pawn): fire, a casket, a group, or another service on them. */
+export function carriedPersonPodRefusal643(world:World,person:Pawn):string|undefined {
+  if(person.burning||person.cryptosleepHeldAt271!==undefined||person.shipCryptosleepHeldAt277!==undefined)return 'Cette personne ne peut pas embarquer dans son état actuel.';
+  if(person.state==='dead'||person.health?.death)return 'Cette personne est morte.';
+  if(pawnWorldGroup(world,person.id)||world.pawns.some(p=>p.tend?.patientId===person.id||p.surgery?.patientId===person.id))return 'Cette personne est attendue par un service ou par un groupe.';
+  if(world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===person.id))return 'Déposez le mobilier emballé avant d’embarquer son porteur.';
+}
+export function canFitPodPerson643(world:World,pod:Structure,person:Pawn):boolean {
+  const cargo=podMass409(pod.podContents409??emptyPodContents409(),world.schemaVersion);
+  const added=podMass409({people:[person],animals:[],piles:podAlreadyOwned409(world,person.id)},world.schemaVersion);
+  return cargo!==undefined&&added!==undefined&&cargo+added<=POD_MASS_GRAMS_409;
+}
+export function boardCarriedPerson643(world:World,carrier:Pawn,pod:Structure,person:Pawn):CommandResult {
+  return load409(world,{type:'pod-load409',podId:pod.id,pawnId:carrier.id,target:{kind:'human',id:person.id}},true);
+}
 export function boardTransportPerson410(world:World,pawn:Pawn,pod:Structure):CommandResult {
   return load409(world,{type:'pod-load409',podId:pod.id,pawnId:pawn.id,target:{kind:'human',id:pawn.id}},true);
 }

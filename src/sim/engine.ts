@@ -374,6 +374,8 @@ import { MEDICAL_CARE } from './medicine-rules.ts';
 import { planUrgentCare } from './urgent-care.ts';
 import { applyRescue,processRescue,reconcileRescues,isDraftedRescue } from './rescue.ts';
 import { applyCarryCommand633 } from './carry-633.ts';
+import { applyCarriedToCasket643 } from './carried-casket-643.ts';
+import { applyCarriedToPod643 } from './carried-pod-643.ts';
 import { isHolding633 } from './carry-state-633.ts';
 import { applyDress633,dressedTargets633,dressHeld633 } from './dress-633.ts';
 import { applyAdminister640 } from './administer-drug-640.ts';
@@ -1148,6 +1150,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='clear-orders'&&world.pawns.find(p=>p.id===command.pawnId)?.draft)return applyDraftCommand(world,{type:'draft-stop',pawnIds:[command.pawnId]});
   if(command.type==='order-strip')return applyStripOrder351(world,command);
   if(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633')return applyCarryCommand633(world,command);
+  if(command.type==='order-carried-to-casket643')return applyCarriedToCasket643(world,command);
+  if(command.type==='order-carried-to-pod643')return applyCarriedToPod643(world,command);
   if(command.type==='order-dress633')return applyDress633(world,command);
   if(command.type==='order-administer640')return applyAdminister640(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
@@ -1882,6 +1886,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.draft){
         if(!processDraftSleep(world,pawn,needsContext)){
           if(pawn.openCasket&&processAncientCasketOpening256(world,pawn,needsContext)){pawn.draft.lastActiveTick=world.tick;continue;}
+          // Schema 643: CarryToCryptosleepCasketDrafted.
+          if(pawn.cryptosleepTask?.drafted643&&processCryptosleepTask271(world,pawn,needsContext)){pawn.draft.lastActiveTick=world.tick;continue;}
           if(advanceGeneralQueue378(world,pawn,direct=>applyLocalCommand(world,direct as LocalCommand)))continue;
           processDraft(world,pawn,getBlocked,budget,getLight);if(pawn.moveCooldown===0)retryInterruptedCargo(world,pawn);
         }

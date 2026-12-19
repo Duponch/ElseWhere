@@ -16,6 +16,7 @@ import type { AnimalHandlingTask } from './domestic-state.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell, Pawn, World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
+import { hitchArrived643,hitchingSpot643 } from './hitching-state-643.ts';
 
 /** Schema 377: leading animals to a pen follows Core 1.6.4871
  * JobDriver_RopeToDestination / JobDriver_RopeToPen, JobDriver_FollowRoper,
@@ -35,7 +36,7 @@ export const MARCHING_RANGE377=7.2;
 export const TRAIL_CELLS377=5;
 
 export type LeadTask377=AnimalHandlingTask & {kind:'lead';markerId:number};
-type LeadContext377=NeedContext & {blocked():Uint8Array;searchWith?(grid:Uint8Array,goals:ReadonlySet<number>):Reachability|null};
+export type LeadContext377=NeedContext & {blocked():Uint8Array;searchWith?(grid:Uint8Array,goals:ReadonlySet<number>):Reachability|null};
 
 const key=(world:World,c:Cell)=>c.z*world.width+c.x;
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
@@ -53,9 +54,25 @@ export function hashOffset377(id:number):number {
  * stands in the pen's connected area. It is no longer followed or drawn. */
 export const ropeeArrived377=(world:World,region:PenRegion|undefined,a:Cell):boolean=>!!region?.cells.has(key(world,a));
 
+/** Schema 643: the destination of a rope job (JobDriver_RopeToDestination.
+ * HasRopeeArrived and its GotoStandCell): the pen's connected area, or the
+ * caravan hitching spot, reached when the handler is within 2 cells of it
+ * (JobDriver_RopeRoamerToHitchingPost). Undefined when the destination is gone. */
+export interface RopeArrival643 {arrived(a:Cell):boolean;standing(c:Cell):boolean}
+export function ropeArrival377(world:World,pawn:Pawn,task:Pick<AnimalHandlingTask,'markerId'|'hitch643'>):RopeArrival643|undefined {
+  if(task.markerId===undefined)return;
+  if(task.hitch643){
+    const spot=hitchingSpot643(world,task.markerId);if(!spot)return;
+    const here=hitchArrived643(world,pawn,spot.id);
+    return {arrived:()=>here,standing:c=>same(c,spot)};
+  }
+  const region=penRegion(world,task.markerId);if(!region)return;
+  return {arrived:a=>ropeeArrived377(world,region,a),standing:c=>region.cells.has(key(world,c))};
+}
+
 /** The handler's route avoids fences while it holds fence-blocked animals
  * (Pawn.ShouldAvoidFences): every penned roamer is fence-blocked. */
-function roperGrid(world:World,base:Uint8Array,withRopees:boolean):Uint8Array {
+export function roperGrid(world:World,base:Uint8Array,withRopees:boolean):Uint8Array {
   if(!withRopees)return base;
   const fences=structuresOfKind(world,'fence');if(!fences.length)return base;
   const grid=base.slice();for(const s of fences)grid[key(world,s)]=1;return grid;
@@ -65,10 +82,10 @@ function roperGrid(world:World,base:Uint8Array,withRopees:boolean):Uint8Array {
  * cell when it is a cardinal neighbour walkable by both, else the cardinal
  * neighbours in GenAdj.CardinalDirections order (north, east, south, west). */
 const CARDINALS:readonly Cell[]=[{x:0,z:1},{x:1,z:0},{x:0,z:-1},{x:-1,z:0}];
-function goodAttachment(world:World,pawnGrid:Uint8Array,free:(c:Cell)=>boolean,a:Cell,c:Cell):boolean {
+export function goodAttachment(world:World,pawnGrid:Uint8Array,free:(c:Cell)=>boolean,a:Cell,c:Cell):boolean {
   return Math.abs(c.x-a.x)+Math.abs(c.z-a.z)===1&&inBounds(world,c.x,c.z)&&!pawnGrid[key(world,c)]&&free(c);
 }
-function attachmentCells(world:World,pawnGrid:Uint8Array,free:(c:Cell)=>boolean,a:Cell):Cell[] {
+export function attachmentCells(world:World,pawnGrid:Uint8Array,free:(c:Cell)=>boolean,a:Cell):Cell[] {
   return CARDINALS.map(d=>({x:a.x+d.x,z:a.z+d.z})).filter(c=>goodAttachment(world,pawnGrid,free,a,c));
 }
 
@@ -88,10 +105,10 @@ export function penStandCell377(world:World,markerId:number,pawnGrid:Uint8Array,
   return best;
 }
 
-function search(world:World,pawn:Pawn,ctx:LeadContext377,grid:Uint8Array,goals:ReadonlySet<number>):Reachability|null {
+export function ropeSearch377(world:World,pawn:Pawn,ctx:LeadContext377,grid:Uint8Array,goals:ReadonlySet<number>):Reachability|null {
   return ctx.searchWith?ctx.searchWith(grid,goals):ctx.search(goals);
 }
-function assignPath(task:LeadTask377,pawn:Pawn,path:Cell[]):void {
+export function assignRopePath377(task:LeadTask377,pawn:Pawn,path:Cell[]):void {
   pawn.path=path;pawn.state=path.length?'moving':'working';task.trail377=[];
 }
 
@@ -100,7 +117,8 @@ function assignPath(task:LeadTask377,pawn:Pawn,path:Cell[]):void {
 function rope(world:World,pawn:Pawn,task:LeadTask377,target:WildAnimal):void {
   delete target.animalThermalRefuge288;target.path=[];delete target.meal;target.nextDecision=world.tick;
   if(!target.motion||target.motion.end<=effectiveLocal297(world))target.state='idle';
-  target.domestic!.penMarkerId=task.markerId;
+  // Pawn_RopeTracker.CreateRope unropes the animal from its spot (schema 643).
+  target.domestic!.penMarkerId=task.markerId;delete target.domestic!.rope643;
   task.ropees=[...ropeesOf(task),target.id];delete task.gatherId;
   task.phase='lead';task.ropeUntil377=effectiveCore297(world)+ROPE_WORK_TICKS377;
   pawn.path=[];pawn.state='working';task.trail377=[];
@@ -118,7 +136,7 @@ function nextGather(world:World,pawn:Pawn,task:LeadTask377,ctx:LeadContext377,re
   const grid=roperGrid(world,ctx.blocked(),true),cells=new Map<number,number>();
   for(const a of candidates)for(const c of attachmentCells(world,grid,free,a))if(!cells.has(key(world,c)))cells.set(key(world,c),a.id);
   if(!cells.size)return;
-  const reach=search(world,pawn,ctx,grid,new Set(cells.keys()));if(!reach)return;
+  const reach=ropeSearch377(world,pawn,ctx,grid,new Set(cells.keys()));if(!reach)return;
   return candidates.find(a=>attachmentCells(world,grid,free,a).some(c=>same(c,pawn)||!!routeToCell(world,c,reach)))?.id;
 }
 
@@ -154,10 +172,10 @@ export function processLeading377(world:World,pawn:Pawn,task:LeadTask377,ctx:Lea
     if(end&&goodAttachment(world,grid,free,target,end)&&canStep(world,pawn,pawn.path[0]!,ctx.blocked(),CIVIL_TRANSIT_BLOCKERS)){pawn.state='moving';return;}
     const goals=attachmentCells(world,grid,free,target);
     if(!goals.length){interruptWork(world,pawn);return;}
-    const reach=search(world,pawn,ctx,grid,new Set(goals.map(c=>key(world,c))));if(!reach){pawn.path=[];return;}
+    const reach=ropeSearch377(world,pawn,ctx,grid,new Set(goals.map(c=>key(world,c))));if(!reach){pawn.path=[];return;}
     const path=goals.map(c=>routeToCell(world,c,reach)).filter((p):p is Cell[]=>!!p).sort((a,b)=>a.length-b.length)[0];
     if(!path){interruptWork(world,pawn);return;}
-    assignPath(task,pawn,path);return;
+    assignRopePath377(task,pawn,path);return;
   }
   // Roping work, then one search for another animal to rope.
   if(task.ropeUntil377!==undefined){
@@ -173,10 +191,18 @@ export function processLeading377(world:World,pawn:Pawn,task:LeadTask377,ctx:Lea
   if(same(pawn,stand)){pawn.path=[];pawn.state='working';return;}
   const end=pawn.path.at(-1);
   if(end&&same(end,stand)&&canStep(world,pawn,pawn.path[0]!,ctx.blocked(),CIVIL_TRANSIT_BLOCKERS)){pawn.state='moving';return;}
-  const reach=search(world,pawn,ctx,grid,new Set([key(world,stand)]));if(!reach){pawn.path=[];return;}
+  const reach=ropeSearch377(world,pawn,ctx,grid,new Set([key(world,stand)]));if(!reach){pawn.path=[];return;}
   const path=routeToCell(world,stand,reach);
   if(!path){interruptWork(world,pawn);return;}
-  assignPath(task,pawn,path);
+  assignRopePath377(task,pawn,path);
+}
+
+/** Pawn_RopeTracker.RopeToSpot (ProcessArrivedRopee of the hitching job):
+ * the animal stays roped to the hitching spot's cell. */
+export function ropeToSpot643(world:World,a:WildAnimal,spotId:number):void {
+  const spot=hitchingSpot643(world,spotId);
+  if(!spot||!a.domestic)return;
+  a.domestic.rope643={x:spot.x,z:spot.z,spotId:spot.id};
 }
 
 /** Marching cell of JobDriver_FollowRoper.MarchingOrder: 2 to 5 cells behind
@@ -206,14 +232,15 @@ export function advanceRopes377(world:World):void {
   const reader=()=>nav??=animalNavigation(world,true);
   const now=effectiveLocal297(world),core=effectiveCore297(world);
   for(const pawn of leaders){
-    const task=pawn.animalHandling as LeadTask377,region=penRegion(world,task.markerId);
-    if(!region)continue;
+    const task=pawn.animalHandling as LeadTask377,arrival=ropeArrival377(world,pawn,task);
+    if(!arrival)continue;
     const ropees=ropeesOf(task).map(id=>animalById(world,id)).filter((a):a is WildAnimal=>!!a);
     if(ropees.length!==ropeesOf(task).length)continue;
     // Arrivals: the rope is dropped as soon as the animal stands in the pen.
-    for(const a of ropees)if(ropeeArrived377(world,region,a)&&a.path.length)a.path=[];
-    if(ropees.length&&ropees.every(a=>ropeeArrived377(world,region,a))){
+    for(const a of ropees)if(arrival.arrived(a)&&a.path.length)a.path=[];
+    if(ropees.length&&ropees.every(a=>arrival.arrived(a))){
       for(const a of ropees)if(!a.motion||a.motion.end<=now)a.state='idle';
+      if(task.hitch643)for(const a of ropees)ropeToSpot643(world,a,task.markerId);
       if(!releaseWork(world,pawn))interruptWork(world,pawn);continue;
     }
     // A moving target makes the planned attachment cell useless: stop after
@@ -225,12 +252,12 @@ export function advanceRopes377(world:World):void {
     if(!ropees.length)continue;
     const moving=pawn.path.length>0||!!pawn.motion&&pawn.motion.end>now;
     // GotoStandCell: the handler stopped at its stand cell inside the pen.
-    const stand=task.phase==='lead'&&task.ropeUntil377===undefined&&!moving&&region.cells.has(key(world,pawn))?{x:pawn.x,z:pawn.z}:undefined;
+    const stand=task.phase==='lead'&&task.ropeUntil377===undefined&&!moving&&arrival.standing(pawn)?{x:pawn.x,z:pawn.z}:undefined;
     const navigation=reader(),free=(c:Cell)=>navigation.free(c);
     let index=-1;
     for(const a of ropees){
       index++;
-      if(ropeeArrived377(world,region,a))continue;
+      if(arrival.arrived(a))continue;
       // Toils_Rope ForceWait: the animal just roped stands during the work.
       if(task.ropeUntil377!==undefined&&task.ropeUntil377>core&&a.id===ropeesOf(task).at(-1)){a.path=[];continue;}
       const touching=(c:Cell)=>same(c,pawn)||Math.max(Math.abs(c.x-pawn.x),Math.abs(c.z-pawn.z))===1&&navigation.step(c,pawn);
@@ -272,10 +299,10 @@ export function roperHeld377(world:World,pawn:Pawn,core:number):boolean {
   const task=pawn.animalHandling;
   if(task?.kind!=='lead'||!task.ropees?.length||task.markerId===undefined||!isLeadSchema377(world.schemaVersion))return false;
   if(task.ropeWait377!==undefined){if(task.ropeWait377>core)return true;delete task.ropeWait377;}
-  const region=penRegion(world,task.markerId);
+  const arrival=ropeArrival377(world,pawn,task);
   for(const id of task.ropees){
     const a=animalById(world,id);
-    if(!a||ropeeArrived377(world,region,a))continue;
+    if(!a||!arrival||arrival.arrived(a))continue;
     if((a.x-pawn.x)**2+(a.z-pawn.z)**2>ROPE_LENGTH377**2){task.ropeWait377=core+ROPE_STRETCH_WAIT377;return true;}
   }
   return false;
@@ -292,11 +319,11 @@ export function roperSpeedFactor377(world:World,pawn:Pawn,next:Cell,speedFactor:
   if(task?.kind!=='lead'||task.markerId===undefined||!isLeadSchema377(world.schemaVersion))return speedFactor;
   if(next.x!==pawn.x||next.z!==pawn.z){const trail=task.trail377??=[];trail.push({x:pawn.x,z:pawn.z});if(trail.length>TRAIL_CELLS377)trail.shift();}
   if(task.phase!=='lead'||task.ropeUntil377!==undefined||!task.ropees?.length)return speedFactor;
-  const region=penRegion(world,task.markerId);
+  const arrival=ropeArrival377(world,pawn,task);
   let slowest=0;
   for(const id of task.ropees){
     const a=animalById(world,id);
-    if(a&&!ropeeArrived377(world,region,a))slowest=Math.max(slowest,animalJogEdgeCore377(world,a,next,animalBody(a).capacities.moving));
+    if(a&&arrival&&!arrival.arrived(a))slowest=Math.max(slowest,animalJogEdgeCore377(world,a,next,animalBody(a).capacities.moving));
   }
   if(slowest<=coreMoveDuration297(pawn,next,speedFactor,terrainDelay,walk)*10)return speedFactor;
   const base=Math.min(450,slowest-terrainDelay*10);

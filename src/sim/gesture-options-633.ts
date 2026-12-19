@@ -3,6 +3,9 @@
  * Menu query only: nothing here runs during a tick. */
 import {carriedToBedReason633,carryPath633,carryReason633,CARRY_SCHEMA_633} from './carry-633.ts';
 import {heldPatient633} from './carry-state-633.ts';
+import {carriedToCasketReason643} from './carried-casket-643.ts';
+import {carriedToPodReason643} from './carried-pod-643.ts';
+import {isPlayerCasket271} from './cryptosleep-state-271.ts';
 import {dressPath633,dressReason633,dressTargetRefusal633} from './dress-633.ts';
 import {apparelLabel,hasApparelParts} from './apparel-rules.ts';
 import {isColonist} from './affiliation.ts';
@@ -33,6 +36,18 @@ export function queryGestureOptions633(world:World,pawn:Pawn,cell:Cell,queue:boo
       const plan=carriedToBedReason633(world,pawn,bed,reach()),capture=!!bed.prisoner&&!held.prisoner;
       add({type:'order-carried-to-bed633',pawnId:pawn.id,bedId:bed.id},capture?`Capturer ${held.name} (lit de prison)`:`Placer ${held.name} dans ce lit`,
         typeof plan==='string'?plan:undefined,capture&&held.visitor&&!visitorHostile384(world,held)?{warnings:['La capture rendra sa faction hostile.']}:{});
+    }
+    // Schema 643: CarryToCasket, from the arms into a cryptosleep casket.
+    const casket=Number(world.schemaVersion)>=643?world.structures.find(s=>isPlayerCasket271(s)&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
+    if(casket){
+      const plan=carriedToCasketReason643(world,pawn,casket.id);
+      add({type:'order-carried-to-casket643',pawnId:pawn.id,casketId:casket.id},`Placer ${held.name} dans le caisson de cryptosommeil`,typeof plan==='string'?plan:undefined);
+    }
+    // Schema 643: CarryToTransporter, from the arms into a transport pod.
+    const pod=Number(world.schemaVersion)>=643?world.structures.find(s=>s.kind==='transport-pod'&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
+    if(pod){
+      const plan=carriedToPodReason643(world,pawn,pod,reach());
+      add({type:'order-carried-to-pod643',pawnId:pawn.id,podId:pod.id},`Charger ${held.name} dans la capsule de transport`,typeof plan==='string'?plan:undefined);
     }
   }else if(pawn.draft){
     for(const patient of world.pawns)if(patient!==pawn&&patient.x===cell.x&&patient.z===cell.z&&patient.state==='downed'){

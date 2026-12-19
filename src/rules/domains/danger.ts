@@ -1,4 +1,6 @@
 import type { RuleDomain } from '../rules-types.ts';
+import { CRYPTOSLEEP_ENTER_CORE_271 } from '../../sim/cryptosleep-state-271.ts';
+import { POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
 import { STRIP_GOODWILL_351 } from '../../sim/strip-state-351.ts';
 import { code, days, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
 import type { Structure } from '../../sim/types.ts';
@@ -179,14 +181,16 @@ export const HEALTH_DOMAIN: RuleDomain = {
     }),
     rule(H, {
       id: 'gestes-autrui', title: 'Porter et habiller quelqu’un',
-      text: 'Un colon mobilisé peut prendre dans ses bras une personne à terre : il marche jusqu’à elle, puis se déplace avec elle selon les ordres donnés (à {carry} de sa vitesse, sans attaquer de lui-même). Il peut la poser, la coucher dans un lit choisi ou, sur un lit de prison, la capturer ; un ordre d’attaque, la démobilisation ou une incapacité la lui font poser sur sa case. Un colon, mobilisé ou non, peut aussi faire porter un vêtement à un autre colon, à un prisonnier détenu ou à une personne à terre : il va chercher le vêtement, le pose à côté d’elle, puis l’habille pendant qu’elle attend. Les pièces incompatibles sont retirées une à une, de la plus extérieure à la plus intérieure, chacune après son propre délai de port ; la durée totale est celle du vêtement plus celles des pièces retirées. Une pièce retirée à un hostile est interdite. Habiller de force le membre d’une faction qui n’est pas hostile change les relations de {goodwill}.',
+      text: 'Un colon mobilisé peut prendre dans ses bras une personne à terre : il marche jusqu’à elle, puis se déplace avec elle selon les ordres donnés (à {carry} de sa vitesse, sans attaquer de lui-même). Il peut la poser, la coucher dans un lit choisi ou, sur un lit de prison, la capturer ; il peut aussi la porter jusqu’à un caisson de cryptosommeil vide et l’y installer après {casket} tics de travail en restant mobilisé, ou jusqu’à une capsule de transport reliée à un lanceur et l’y charger telle qu’elle est, à terre comprise, dans la limite de {podMass} kg ; un nouvel ordre de déplacement pendant la marche vers la capsule la garde dans ses bras, pendant celle vers le caisson il la pose ; un ordre d’attaque, la démobilisation ou une incapacité la lui font poser sur sa case. Un colon, mobilisé ou non, peut aussi faire porter un vêtement à un autre colon, à un prisonnier détenu ou à une personne à terre : il va chercher le vêtement, le pose à côté d’elle, puis l’habille pendant qu’elle attend. Les pièces incompatibles sont retirées une à une, de la plus extérieure à la plus intérieure, chacune après son propre délai de port ; la durée totale est celle du vêtement plus celles des pièces retirées. Une pièce retirée à un hostile est interdite. Habiller de force le membre d’une faction qui n’est pas hostile change les relations de {goodwill}.',
       values: [
         pinned('carry', 'Facteur de vitesse en portant', 0.6, sim('human-move-speed-297.ts', 'humanMoveSpeedFactor297'), 'factor*=.6'),
         code('goodwill', 'Relations après un habillage forcé', STRIP_GOODWILL_351, sim('strip-state-351.ts', 'STRIP_GOODWILL_351')),
+        code('casket', 'Travail de mise en caisson', CRYPTOSLEEP_ENTER_CORE_271, sim('cryptosleep-state-271.ts', 'CRYPTOSLEEP_ENTER_CORE_271'), 'tics'),
+        code('podMass', 'Charge d’une capsule', POD_MASS_GRAMS_409 / 1000, sim('transport-pod-content-409.ts', 'POD_MASS_GRAMS_409'), 'kg'),
       ],
-      sources: [sim('carry-633.ts', 'carryReason633'), sim('dress-633.ts', 'processDress633')],
-      fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_CarryPawn, _CarryingPawn, _DressOtherPawn et JobDriver_ForceTargetWear du jeu de base, schéma 633. Absents : porter un animal ; depuis les bras, mettre en caisson de cryptosommeil ou embarquer.',
-      notes: ['docs/development/gestes-autrui-633-20261217.md'],
+      sources: [sim('carry-633.ts', 'carryReason633'), sim('dress-633.ts', 'processDress633'), sim('carried-casket-643.ts', 'carriedToCasketReason643'), sim('carried-pod-643.ts', 'carriedToPodReason643')],
+      fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_CarryPawn, _CarryingPawn, _DressOtherPawn et JobDriver_ForceTargetWear du jeu de base, schéma 633 ; caisson (JobDriver_CarryToCryptosleepCasket) et capsule (HaulToTransporter) depuis les bras au schéma 643. Écarts : le caisson d’Elsewhere n’accepte qu’un colon adulte libre (le jeu de base y met aussi prisonniers et animaux) ; porter un animal mobilisé reste absent.',
+      notes: ['docs/development/gestes-autrui-633-20261217.md', 'docs/development/attache-animaux-643-20261219.md'],
     }),
   ],
 };

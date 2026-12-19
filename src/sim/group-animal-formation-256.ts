@@ -1,4 +1,6 @@
 import {assignPileOwner} from './pile-index.ts';
+import {ropeCancelledFormation643} from './hitching-643.ts';
+import {PEN_ANIMALS} from './animal-pens.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {notifyDuckFlightJob256} from './duck-flight-runtime-256.ts';
 import {prospectiveHuman259} from './group-human-admission-259.ts';
@@ -148,7 +150,7 @@ export function groupAnimalsReadyForDeparture256(w:World,g:PreparingGroup):boole
 }
 /** Cancellation releases future intent only. A carried original retains its
  * captured edge; it is neither teleported to its from-cell nor healed. */
-export function releaseGroupAnimals256(w:World,g:PreparingGroup):void {if(!g.animalPreparation)return;for(const p of w.pawns)syncGroupCarriedAnimals256(w,p);for(const l of g.animalPreparation.lines){const a=w.wildlife?.animals.find(a=>a.id===l.animalId);if(a){a.path=[];a.nextDecision=w.tick;}}}
+export function releaseGroupAnimals256(w:World,g:PreparingGroup):void {if(!g.animalPreparation)return;ropeCancelledFormation643(w,g,a=>PEN_ANIMALS.includes(a.species));for(const p of w.pawns)syncGroupCarriedAnimals256(w,p);for(const l of g.animalPreparation.lines){const a=w.wildlife?.animals.find(a=>a.id===l.animalId);if(a){a.path=[];a.nextDecision=w.tick;}}}
 
 export function processGroupAnimalDelivery256(w:World,g:PreparingGroup,p:Pawn,ctx:NeedContext):boolean {
  const line=g.manifest.slice(0,g.cursor).find(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal&&l.carrierId===p.id);if(!line)return false;
