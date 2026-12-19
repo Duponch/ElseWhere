@@ -207,7 +207,7 @@ function executeNaturalRoofSupport256(world:World,removal:boolean,lostSupport?:C
  * like the deferred Core enumerable. Supports do not suppress the centre.
  * A false result has no physical/ID/RNG effect; caller must keep its holder
  * pending and must not mark hasHitRoof or spawn the arriving owner. */
-export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number,footprint:readonly Cell[]=[cell]):boolean {
+export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number,footprint:readonly Cell[]=[cell],neighbours=true):boolean {
  if(world.schemaVersion<256||!Number.isSafeInteger(atCore)||(isCorePhysicalSchema297(Number(world.schemaVersion))?atCore!==effectiveCore297(world):atCore<Math.max(0,(world.tick-1)*10)||atCore>world.tick*10)
   ||!Number.isInteger(cell.x)||!Number.isInteger(cell.z)||cell.x<0||cell.z<0||cell.x>=world.width||cell.z>=world.height)return false;
  if(!footprint.length||footprint.some(c=>!Number.isInteger(c.x)||!Number.isInteger(c.z)||c.x<0||c.z<0||c.x>=world.width||c.z>=world.height))return false;
@@ -217,8 +217,10 @@ export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number,footprin
   draft.roofing!.natural??={thin:[],thick:[]};
   const transaction:CollapseTransaction={pending:[]};naturalCollapseTransactions.set(draft,transaction);
   const occupied=new Set(footprint.map(c=>roofIndex(draft,c)));
-  const left=Math.max(0,Math.min(...footprint.map(c=>c.x))-1),right=Math.min(draft.width-1,Math.max(...footprint.map(c=>c.x))+1);
-  const bottom=Math.max(0,Math.min(...footprint.map(c=>c.z))-1),top=Math.min(draft.height-1,Math.max(...footprint.map(c=>c.z))+1);
+  // Schema 644: RoofCollapserImmediate.DropRoofInCells(cell) of a mortar shell drops only its cell.
+  const pad=neighbours?1:0;
+  const left=Math.max(0,Math.min(...footprint.map(c=>c.x))-pad),right=Math.min(draft.width-1,Math.max(...footprint.map(c=>c.x))+pad);
+  const bottom=Math.max(0,Math.min(...footprint.map(c=>c.z))-pad),top=Math.min(draft.height-1,Math.max(...footprint.map(c=>c.z))+pad);
   const cells:number[]=[];for(let z=bottom;z<=top;z++)for(let x=left;x<=right;x++)cells.push(z*draft.width+x);
   const spawnedPawnAt=(index:number):boolean=>{
    const at=(a:Parameters<typeof roofPhysicalCell256>[1])=>roofIndex(draft,roofPhysicalCell256(draft,a))===index;

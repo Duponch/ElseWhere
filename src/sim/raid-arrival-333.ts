@@ -71,14 +71,16 @@ function evaluate(curve:Curve,x:number):number {
 /** CanUseWith: the strategy's arrive modes and the faction's tech level
  * (EdgeDrop, CenterDrop, RandomDrop and EdgeDropGroups need Industrial:
  * pirates and outlanders, never tribes). */
-export function raidArrivalAllowed333(mode:RaidArrivalMode333,family:RaidFamily331,staged:boolean):boolean {
+export function raidArrivalAllowed333(mode:RaidArrivalMode333,family:RaidFamily331,staged:boolean|'siege'):boolean {
+  // Schema 644: the Siege strategy's arriveModes are EdgeDrop and EdgeWalkIn.
+  if(staged==='siege'&&mode!=='edge-drop'&&mode!=='edge-walk-in')return false;
   const def=RAID_ARRIVAL_333[mode];return (!staged||def.stage)&&(!def.industrial||family!=='tribe');
 }
-export function raidArrivalWeights333(points:number,family:RaidFamily331,staged:boolean):{mode:RaidArrivalMode333;weight:number}[] {
+export function raidArrivalWeights333(points:number,family:RaidFamily331,staged:boolean|'siege'):{mode:RaidArrivalMode333;weight:number}[] {
   return RAID_ARRIVAL_MODES_333.filter(m=>raidArrivalAllowed333(m,family,staged)).map(mode=>({mode,weight:evaluate(RAID_ARRIVAL_333[mode].weight,points)}));
 }
 /** TryRandomElementByWeight over the allowed modes, one draw. */
-export function drawRaidArrivalMode333(points:number,family:RaidFamily331,staged:boolean,draw:()=>number):RaidArrivalMode333 {
+export function drawRaidArrivalMode333(points:number,family:RaidFamily331,staged:boolean|'siege',draw:()=>number):RaidArrivalMode333 {
   const weights=raidArrivalWeights333(points,family,staged),total=weights.reduce((sum,w)=>sum+w.weight,0);
   let pick=draw()*total;
   for(const w of weights){if(w.weight<=0)continue;pick-=w.weight;if(pick<0)return w.mode;}

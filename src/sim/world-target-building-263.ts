@@ -6,13 +6,15 @@ import type {World,Structure,Pawn} from './types.ts';
 /** Only the actual original catalogue built by the two263 generators. This
  * does not add an owner subsystem or broaden historical structure formats. */
 export const TARGET_BUILDING_KINDS_263=['wall','door','bed','table','stool','shelf','mini-turret','solar-generator','battery','power-conduit','sandbags'] as const;
-const kind=(v:unknown)=>typeof v==='string'&&(TARGET_BUILDING_KINDS_263 as readonly string[]).includes(v);
+/** Schema 644: a siege camp's mortar and barricade (raid-siege-644.ts) carry their faction too. */
+export const SIEGE_TARGET_KINDS_644=['mortar','barricade'] as const;
+const kind=(v:unknown,version?:number)=>typeof v==='string'&&((TARGET_BUILDING_KINDS_263 as readonly string[]).includes(v)||(version===undefined||version>=644)&&(SIEGE_TARGET_KINDS_644 as readonly string[]).includes(v));
 export function validTargetBuildingFactionShape263(v:unknown,version:number):boolean {
- if(!isSchema263OrLater(version)||!v||typeof v!=='object'||Array.isArray(v)||!kind(Object.getOwnPropertyDescriptor(v,'kind')?.value))return false;
+ if(!isSchema263OrLater(version)||!v||typeof v!=='object'||Array.isArray(v)||!kind(Object.getOwnPropertyDescriptor(v,'kind')?.value,version))return false;
  const d=Object.getOwnPropertyDescriptor(v,'factionId');return !!d&&Object.hasOwn(d,'value')&&d.enumerable===true&&(d.value===null||typeof d.value==='number'&&Number.isSafeInteger(d.value)&&d.value>0);
 }
-export function targetBuilding263(w:Pick<World,'schemaVersion'>,s:Structure):boolean {return isSchema263OrLater(Number(w.schemaVersion))&&kind(s.kind)&&Object.hasOwn(s,'factionId');}
-export function targetBuildingPlayerUse263(w:Partial<Pick<World,'schemaVersion'|'worldFactions'>>,s:Structure):boolean {return !isCrashedShipKind462(s.kind)&&(!(kind(s.kind)&&Object.hasOwn(s,'factionId')&&(w.schemaVersion===undefined||isSchema263OrLater(Number(w.schemaVersion))))||!!w.worldFactions&&s.factionId===w.worldFactions.playerFactionId);}
+export function targetBuilding263(w:Pick<World,'schemaVersion'>,s:Structure):boolean {return isSchema263OrLater(Number(w.schemaVersion))&&kind(s.kind,Number(w.schemaVersion))&&Object.hasOwn(s,'factionId');}
+export function targetBuildingPlayerUse263(w:Partial<Pick<World,'schemaVersion'|'worldFactions'>>,s:Structure):boolean {return !isCrashedShipKind462(s.kind)&&(!(kind(s.kind,w.schemaVersion===undefined?undefined:Number(w.schemaVersion))&&Object.hasOwn(s,'factionId')&&(w.schemaVersion===undefined||isSchema263OrLater(Number(w.schemaVersion))))||!!w.worldFactions&&s.factionId===w.worldFactions.playerFactionId);}
 /** Core Building.ClaimableBy delegates to Thing's actual faction's potential
  * tool-user threats; its check is not a fabricated win bit or a map-wide
  * guarantee. Current humans are the declared existing tool-user catalogue. */

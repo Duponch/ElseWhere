@@ -44,6 +44,8 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
   smart477?:true;
   /** Schema 614: ImmediateAttackBreaching(Smart), its LordToil_AssaultColonyBreaching data. */
   breach614?:import('./raid-breach-614.ts').BreachLord614;
+  /** Schema 644: LordJob_Siege (raid-siege-644.ts). */
+  siege644?:import('./raid-siege-644.ts').SiegeLord644;
   rwsAssault480?:RwsAssault480Source;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and

@@ -40,6 +40,7 @@ import {chooseWaterRaid481,createWaterRaid481,waterRaidCenter481} from './mechan
 import {raidBreach614} from './raid-breach-614.ts';
 import {chooseMechBreachComposition614,chooseMechStrategy614} from './raid-breach-strategy-614.ts';
 import {updateHumanBreachLord614} from './raid-breach-behavior-614.ts';
+import {advanceSiegeLord644,cleanupSiegeToil644,siegeActive644,siegeMemberLost644,startSiegeAssault644} from './raid-siege-644.ts';
 import {shipReactorBeacon275} from './ship-reactor-threats-275.ts';
 import type {RaidGroup} from './raid-state.ts';
 import {rwsAssaultDeadline480,rwsAssaultRelation480} from './raid-rws-assault-480.ts';
@@ -138,7 +139,12 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
  }
  // Schema 614: LordToil_AssaultColonyBreaching.UpdateAllDuties.
  if(a.breach614&&a.phase==='assault')updateHumanBreachLord614(w,a);
- if(a.phase==='assault'&&(!raidStaging330(a)||nonHostile)){
+ // Schema 644: LordJob_Siege's travel and siege toils, then its assault.
+ if(a.phase==='assault'&&siegeActive644(a)&&!nonHostile&&((a.lost.length>priorLosses&&siegeMemberLost644(w,a))||advanceSiegeLord644(w,a)==='assault')){
+  startSiegeAssault644(w,a);
+  log(w,'Les assiégeants passent à l’assaut.');
+ }
+ if(a.phase==='assault'&&(!raidStaging330(a)&&!siegeActive644(a)||nonHostile)){
   const importedDeadline=source?rwsAssaultDeadline480(source,a.stage330?.endedAtCore):undefined;
   const reason=source
    ?nonHostile?'non-hostile':importedDeadline!==undefined&&effectiveCore297(w)>=importedDeadline?'timeout':undefined
@@ -147,6 +153,8 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
  }
  // Schema 333: raiders still in their falling or closed pods keep the raid on.
  if(!members.some(p=>p.state!=='dead'&&p.state!=='downed'&&!p.prisoner&&!isColonist(p))&&!raidPodsPending333(a.arrival333)){
+  // Schema 644: the Lord's removal cleans up its siege toil.
+  if(a.siege644?.toil==='siege')cleanupSiegeToil644(w,a.siege644);
   const captured=members.filter(p=>p.state!=='dead'&&(p.prisoner||p.recruitment?.raidGroup===a.id)).length;
   const escaped=a.members.length-members.length-terminal.length;
   s.last={id:a.id,tick:w.tick,reason:a.reason==='colony-down'?'colony-down':(a.rwsAssault480?escaped>0:s.departed.some(d=>a.members.includes(d.pawnId)))?'withdrawn':'defended',killed:members.filter(p=>p.state==='dead').length+terminal.filter(r=>!r.destroyed&&r.actor.health?.death).length,...destroyed?{destroyed277:destroyed}:{},downed:members.filter(p=>p.state==='downed'&&!p.prisoner&&!p.recruitment).length,escaped,...captured?{captured}:{},...a.composition?{composition:a.composition}:{},...a.originQuestId!==undefined?{originQuestId:a.originQuestId}:{},...a.caravan261?{caravan261:a.caravan261,memberCount261:a.members.length}:{},...a.shipReactor275?{shipReactor275:{...a.shipReactor275}}:{},...a.concurrent341?{concurrent341:true as const}:{},...a.rwsAssault480?{rwsAssault480:{...a.rwsAssault480},memberCount261:a.members.length}:{}};

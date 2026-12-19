@@ -38,9 +38,13 @@ import {PIRATE_RAIDS_SCHEMA_571,validPirateComposition571} from './pirate-raids-
 import {inClosedRaidPod333,raidArrivalErrors333} from './raid-arrival-save-333.ts';
 import {validSap638} from './raid-sapper-638.ts';
 import { TICKS_PER_DAY,type MaterialPile,type World } from './types.ts';
+import {validSiegeLord644} from './raid-siege-save-644.ts';
+import {siegeMaxPawnCost644} from './raid-siege-644.ts';
 
 /** Local ticks the schema 330 planned staging added to the give-up deadline. */
 const stageTicks330=(a:Record<string,unknown>):number=>{const st=a.stage330;if(!st||typeof st!=='object')return 0;const until=Number((st as Record<string,unknown>).untilCore),start=Number(a.startedAt);return Number.isSafeInteger(until)&&Number.isSafeInteger(start)?Math.max(0,Math.ceil((until-start*10)/10)):0;};
+/** Schema 644: the siege's assault began this many local ticks after the start, and its give-up timer with it. */
+const siegeTicks644=(a:Record<string,unknown>):number=>{const l=a.siege644;if(!l||typeof l!=='object')return 0;const at=Number((l as Record<string,unknown>).assaultTick),start=Number(a.startedAt);return Number.isSafeInteger(at)&&Number.isSafeInteger(start)?Math.max(0,at-start):0;};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:string[])=>Object.keys(v).every(k=>allowed.includes(k));
@@ -60,7 +64,8 @@ export function validComposition(value:unknown,count:number,version:number,cassa
   if(value.group331!==undefined&&value.group571!==undefined)return false;
   if(value.group331!==undefined)return validComposition331(value.group331,value.budget,value.roster,count,version);
   // Schema 571: a pirate roster names its Core group maker (pirate-raids-571.ts).
-  if(value.group571!==undefined)return validPirateComposition571(value.group571,value.budget,value.roster);
+  // Schema 644: or a siege roster within the Siege's MaxPawnCost.
+  if(value.group571!==undefined)return validPirateComposition571(value.group571,value.budget,value.roster,version>=644?siegeMaxPawnCost644('pirate',value.budget):undefined);
   let spent=0;
   const maxCost=pirateMaxPawnCost(value.budget);
   for(const role of value.roster){if(typeof role!=='string'||!Object.hasOwn(RAID_ROLE_COST,role))return false;
@@ -77,13 +82,18 @@ function validComposition331(maker:unknown,budget:number,roster:unknown[],count:
   const family=RAID_MAKERS_331[maker].family;
   if(budget<RAID_FAMILY_MIN_POINTS_331[family]||count<1)return false;
   // A breach roster's maximum pawn cost is at least 1.2 times its cheapest breacher.
-  let maxCost=raidMaxPawnCost331(family,budget),spent=0,leaders=0;
+  let maxCost=raidMaxPawnCost331(family,budget);
   if(version>=622&&roster.some(isGoodBreacherKind622))maxCost=Math.max(maxCost,Math.min(...RAID_MAKERS_331[maker].options.filter(o=>isGoodBreacherKind622(o.kind)).map(o=>RAID_KINDS_331[o.kind].cost))*1.2);
-  for(const kind of roster){
-    if(!RAID_MAKERS_331[maker].options.some(o=>o.kind===kind))return false;
-    const k=RAID_KINDS_331[kind as RaidKind331];if(k.cost>maxCost)return false;spent+=k.cost;if(k.leader)leaders++;
-  }
-  return leaders<=1&&spent<=budget&&budget-spent<cheapestRaidOption331(maker,leaders>0,maxCost);
+  const spentWithin=(cap:number)=>{
+    let spent=0,leaders=0;
+    for(const kind of roster){
+      if(!RAID_MAKERS_331[maker].options.some(o=>o.kind===kind))return false;
+      const k=RAID_KINDS_331[kind as RaidKind331];if(k.cost>cap)return false;spent+=k.cost;if(k.leader)leaders++;
+    }
+    return leaders<=1&&spent<=budget&&budget-spent<cheapestRaidOption331(maker,leaders>0,cap);
+  };
+  // Schema 644: an outlander siege roster spends within the Siege's MaxPawnCost.
+  return spentWithin(maxCost)||version>=644&&family==='outlander'&&spentWithin(siegeMaxPawnCost644('outlander',budget));
 }
 /** V183's announced pursuit is the one bounded 35-point drifter. Its raid
  * does not depend on the ambient wealth budget or Cassandra cycle. */
@@ -187,7 +197,7 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     const pressureHuman=object(a)&&object(a.caravan261)&&a.caravan261.kind==='pressure';const caravan=object(a)&&a.caravan261!==undefined&&!pressureHuman;
     const expectedCount=caravan&&object(a)&&Array.isArray(a.members)?a.members.length:object(a)&&object(a.composition)&&Array.isArray(a.composition.roster)?a.composition.roster.length:Number(object(a)?a.id:s.serial)===1||version>=347&&object(a)&&a.forcedDowned347!==undefined?1:2;
     const questGroup=object(a)&&a.originQuestId!==undefined;
-    if(!object(a)||!keys(a,['id','startedAt','deadline','lossPermille','members','lost','phase','reason',...(version>=105?['composition']:[]),...(version>=172?['originQuestId']:[]),...(version>=330?['stage330']:[]),...(version>=333?['arrival333']:[]),...(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['caravan261']:[],...(concurrent?['concurrent341']:[]),...(version>=347?['forcedDowned347']:[]),...(version>=477?['smart477']:[]),...(version>=614?['breach614']:[])])||concurrent&&(a.concurrent341!==true||!isConcurrentRaids341(version)||!cassandra||!multi||a.caravan261!==undefined||a.originQuestId!==undefined)||(multi?!integer(a.id,1,s.serial):a.id!==s.serial)||!integer(a.startedAt,0,w.tick)||!(caravan?a.deadline===null&&a.lossPermille===null&&validCaravanRaidProvenance261(a.caravan261,w,a.startedAt,Array.isArray(a.members)?a.members as number[]:undefined):integer(a.deadline,a.startedAt+2600+stageTicks330(a),a.startedAt+3800+stageTicks330(a))&&integer(a.lossPermille,400,700))||!['assault','withdraw'].includes(String(a.phase))||!Array.isArray(a.members)||a.members.length!==expectedCount||questGroup&&(!integer(a.originQuestId,1,w.quests?.serial??0)||!validQuestRaid444(w,version,a))||a.composition===undefined&&version>=105&&cassandra&&!questGroup&&a.startedAt>=homeRaidFloor629(w)&&!!w.economy&&a.startedAt>w.economy.adoptedAt||a.composition!==undefined&&!pressureHuman&&(questGroup?!validQuestRaid444(w,version,a):a.startedAt<homeRaidFloor629(w)&&!tutorialRaid347(w,a,version)||!w.economy||a.startedAt<w.economy.adoptedAt||!validComposition(a.composition,expectedCount,version,cassandra,true,cassandra&&a.caravan261===undefined))||new Set(a.members).size!==a.members.length||!a.members.every(id=>integer(id,1,w.nextId-1))||!Array.isArray(a.lost)||!a.lost.every((id,i)=>a.members instanceof Array&&a.members.includes(id)&&(i===0||Number(id)>Number((a.lost as unknown[])[i-1])))||!(a.phase==='assault'?a.reason===undefined:(caravan?['trader-lost','non-hostile']:['losses','timeout','colony-down']).includes(String(a.reason))))return concurrent?'Invalid concurrent raid group.':'Invalid active raid group.';
+    if(!object(a)||!keys(a,['id','startedAt','deadline','lossPermille','members','lost','phase','reason',...(version>=105?['composition']:[]),...(version>=172?['originQuestId']:[]),...(version>=330?['stage330']:[]),...(version>=333?['arrival333']:[]),...(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))?['caravan261']:[],...(concurrent?['concurrent341']:[]),...(version>=347?['forcedDowned347']:[]),...(version>=477?['smart477']:[]),...(version>=614?['breach614']:[]),...(version>=644?['siege644']:[])])||concurrent&&(a.concurrent341!==true||!isConcurrentRaids341(version)||!cassandra||!multi||a.caravan261!==undefined||a.originQuestId!==undefined)||(multi?!integer(a.id,1,s.serial):a.id!==s.serial)||!integer(a.startedAt,0,w.tick)||!(caravan?a.deadline===null&&a.lossPermille===null&&validCaravanRaidProvenance261(a.caravan261,w,a.startedAt,Array.isArray(a.members)?a.members as number[]:undefined):integer(a.deadline,a.startedAt+2600+stageTicks330(a)+siegeTicks644(a),a.startedAt+3800+stageTicks330(a)+siegeTicks644(a))&&integer(a.lossPermille,400,700))||!['assault','withdraw'].includes(String(a.phase))||!Array.isArray(a.members)||a.members.length!==expectedCount||questGroup&&(!integer(a.originQuestId,1,w.quests?.serial??0)||!validQuestRaid444(w,version,a))||a.composition===undefined&&version>=105&&cassandra&&!questGroup&&a.startedAt>=homeRaidFloor629(w)&&!!w.economy&&a.startedAt>w.economy.adoptedAt||a.composition!==undefined&&!pressureHuman&&(questGroup?!validQuestRaid444(w,version,a):a.startedAt<homeRaidFloor629(w)&&!tutorialRaid347(w,a,version)||!w.economy||a.startedAt<w.economy.adoptedAt||!validComposition(a.composition,expectedCount,version,cassandra,true,cassandra&&a.caravan261===undefined))||new Set(a.members).size!==a.members.length||!a.members.every(id=>integer(id,1,w.nextId-1))||!Array.isArray(a.lost)||!a.lost.every((id,i)=>a.members instanceof Array&&a.members.includes(id)&&(i===0||Number(id)>Number((a.lost as unknown[])[i-1])))||!(a.phase==='assault'?a.reason===undefined:(caravan?['trader-lost','non-hostile']:['losses','timeout','colony-down']).includes(String(a.reason))))return concurrent?'Invalid concurrent raid group.':'Invalid active raid group.';
     if(object(a)&&a.caravan261!==undefined&&(!validCaravanRaidProvenance261(a.caravan261,w,Number(a.startedAt),Array.isArray(a.members)?a.members as number[]:undefined)||pressureHuman&&!validComposition(a.composition,expectedCount,version,true,true,version>=572)))return 'Invalid actual incident raid provenance.';
     const group=a as unknown as RaidGroup;
     const classicIntro=version>=RAID_INTRODUCTION_SCHEMA_542&&group.startedAt===INTRO_RAID_TICK&&!!w.worldFactions&&
@@ -200,6 +210,8 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
     if(Object.hasOwn(a,'breach614')&&(!cassandra||group.composition?.group571===undefined&&!(version>=622&&(group.composition?.group331==='tribe-breach'||group.composition?.group331==='outlander'))||group.smart477!==undefined||group.stage330!==undefined||group.arrival333?.mode!=='edge-walk-in'
       ||group.caravan261!==undefined||group.originQuestId!==undefined||group.shipReactor275!==undefined||group.tempIncident261!==undefined||group.forcedDowned347!==undefined
       ||group.deadline===null||group.deadline<group.startedAt+3300||!validBreachLord614(w,group.breach614,group.members)))return 'Invalid breach assault Lord.';
+    // Schema 644: a siege Lord of a pirate or outlander raid.
+    if(Object.hasOwn(a,'siege644')&&(!cassandra||!validSiegeLord644(w,group)))return 'Invalid siege Lord.';
     // Schema 331: present raiders belong to a world faction of the roster's family.
     const family=group.composition?.group331?RAID_MAKERS_331[group.composition.group331].family:'pirate',registry=w.worldFactions;
     if(version>=331&&group.composition&&group.caravan261===undefined&&registry&&w.pawns.some(p=>p.raid?.group===group.id&&p.worldAffiliation259?.factionId!=null&&p.worldAffiliation259.factionId!==registry.playerFactionId&&raidFamilyOfFaction331(w,p.worldAffiliation259.factionId)!==family))errors.push('Raider outside the raid faction family.');

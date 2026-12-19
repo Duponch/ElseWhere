@@ -19,6 +19,9 @@ import type { WorldProjectile } from './projectile-state.ts';
 import type { World } from './types.ts';
 import { applyBulletStagger } from './stagger.ts';
 import {roofKindAt} from './roof-rules.ts';
+import {STRUCTURE_SHOT_FILL} from './combat-content.ts';
+import {footprintCells} from './definitions.ts';
+import {hitSkyfallerRoof256} from './roofing.ts';
 import {FOAM_TURRET_SHOT_ARC_406} from './foam-turret-content-406.ts';
 import {impactFoamTurret406} from './foam-turret-406.ts';
 import {captureWorldShotGrid} from './combat-world.ts';
@@ -118,7 +121,13 @@ export function createCoreProjectileStepper297(world:World) {
       p.arrival={...a,effect:a.kind==='exit'?'exit':'ground'};
       upserted.push(coreProjectileTrace297(p));
       const index=Math.floor(a.point.z)*world.width+Math.floor(a.point.x);
-      if(a.kind==='impact'&&roofKindAt(world,index)!=='natural-thick')startMortarExplosion404(world,p,core);
+      // Projectile.ImpactSomething of an overhead shell: a thick roof stops
+      // it; a constructed or thin roof falls first, unless a full building
+      // stands in the cell.
+      const roof=a.kind==='impact'?roofKindAt(world,index):undefined;
+      if(roof&&roof!=='natural-thick'&&!world.structures.some(s=>STRUCTURE_SHOT_FILL[s.kind]>.99&&footprintCells(s).some(c=>c.z*world.width+c.x===index)))
+        hitSkyfallerRoof256(world,{x:index%world.width,z:Math.floor(index/world.width)},core,undefined,false);
+      if(a.kind==='impact'&&roof!=='natural-thick')startMortarExplosion404(world,p,core);
       impact();
       continue;
     }

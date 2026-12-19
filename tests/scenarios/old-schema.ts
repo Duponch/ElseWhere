@@ -402,6 +402,9 @@ function strip(value:unknown,version:number):void {
   // (the raider thinks its duty again), and the burst a breaching machine is
   // firing at the wall (the burst is lost; the machine warms up again).
   if(version<638)delete o.sap638;
+  // Schema 644 (siege-644): a raid group's siege Lord; a siege camp's faction
+  // mortar or barricade (none existed before) loses its faction field.
+  if(version<644){delete o.siege644;if((o.kind==='mortar'||o.kind==='barricade')&&'factionId' in o&&'footprint' in o)delete o.factionId;}
   if(version<638&&Array.isArray(o.duties)&&'perlinSeed' in o)
     for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'&&d.shot&&typeof d.shot==='object'&&'shots' in (d.shot as object))delete d.shot;
   // Schema 635 (raids-percee-fin-635): natural rock as a breaching target (a

@@ -10,6 +10,9 @@ import {MORTAR_BARREL_404,MORTAR_BARREL_SHOTS_404,MORTAR_COOLDOWN_404,MORTAR_SHO
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {structureById,structuresOfKind} from './structure-navigation.ts';
+import {caveRadialPattern256} from './local-cave-radial-256.ts';
+import {pawnBody} from './health-rules.ts';
+import {raidGroup261} from './temp-map-raids-261.ts';
 import type {Cell,CommandResult,Pawn,Structure,World} from './types.ts';
 
 export interface Mortar404 {
@@ -30,9 +33,14 @@ export function mortarContact404(s:Structure):Cell {
   const [x,z]=offsets[s.orientation??0]!;
   return {x:s.x+x,z:s.z+z};
 }
+/** Schema 644: a mortar of another faction (a siege camp's) belongs to it. */
+export const foreignMortar644=(w:World,s:Structure):boolean=>Object.hasOwn(s,'factionId')&&s.factionId!==w.worldFactions?.playerFactionId;
+/** Its operator is a raider of the siege Lord of that faction (JobGiver_ManTurrets). */
+const siegeOperator644=(w:World,p:Pawn,s:Structure):boolean=>!!p.raid&&!p.raid.exiting&&s.factionId!==null&&s.factionId!==undefined
+  &&(g=>g?.siege644?.factionId===s.factionId&&g.siege644.toil==='siege'&&g.siege644.builders.includes(p.id))(raidGroup261(w,p.raid.group));
 function capable(p:Pawn,w:World,s:Structure):boolean {
   const c=mortarContact404(s);
-  return p.x===c.x&&p.z===c.z&&!!p.draft&&isColonist(p)&&!violentWorkRefusal(p)&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
+  return p.x===c.x&&p.z===c.z&&(foreignMortar644(w,s)?siegeOperator644(w,p,s):!!p.draft&&isColonist(p)&&!violentWorkRefusal(p))&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
     &&p.state!=='downed'&&p.state!=='dead'&&(p.motion?.end??0)<=w.tick&&p.path.length===0&&!p.shooting?.order&&!p.melee?.order;
 }
 export const mortarOperator404=(w:World,s:Structure)=>w.pawns.find(p=>capable(p,w,s));
@@ -49,6 +57,7 @@ const reject=(reason:string):CommandResult=>({ok:false,code:'invalid-command',re
 export function applyMortarCommand404(w:World,command:MortarCommand404):CommandResult {
   const s=structureById(w,command.structureId),m=s?.mortar404;
   if(w.schemaVersion<404||s?.kind!=='mortar'||!m)return reject('Mortier indisponible.');
+  if(foreignMortar644(w,s))return reject('Ce mortier n’appartient pas à la colonie.');
   if(command.type==='mortar-cancel'){delete m.order;return {ok:true};}
   const p=mortarOperator404(w,s),core=effectiveCore297(w);
   if(!p)return reject('Placez un colon mobilisé à la case de service du mortier.');
@@ -82,9 +91,14 @@ export function advanceMortar404(w:World,s:Structure,core:number):boolean {
   delete m.order;
   if(!p||!capable(p,w,s)||!m.shell||!m.barrelShots||s.emp||roofAtMortar(w,s)||!Number.isSafeInteger(w.nextId+2))return true;
   if((w.projectiles?.length??0)>=w.width*w.height||(w.bombWaves?.length??0)>=w.width*w.height)return true;
-  const random={rng:w.rng},angle=healthRandom(random)*Math.PI*2,distance=Math.sqrt(healthRandom(random))*9;
-  const {target}=order;
-  const origin={x:s.x+.5,z:s.z+.5},destination={x:target.x+Math.round(Math.cos(angle)*distance)+.5,z:target.z+Math.round(Math.sin(angle)*distance)+.5};
+  // Verb_LaunchProjectile's forced miss: ForcedMissRadius 9 times the
+  // operator's MortarMissRadiusFactor, adjusted to the distance, then a cell
+  // of GenRadial's pattern within that radius; a missed cell draws its hit flags.
+  const random={rng:w.rng},{target}=order;
+  const radius=mortarAdjustedMiss404(9*mortarMissFactor404(p),{x:target.x-s.x,z:target.z-s.z});
+  let cell={x:target.x,z:target.z};
+  if(radius>.5){const {count,offsets}=caveRadialPattern256(radius),o=offsets[Math.floor(healthRandom(random)*count)]!;cell={x:target.x+o[0],z:target.z+o[1]};if(cell.x!==target.x||cell.z!==target.z)healthRandom(random);}
+  const origin={x:s.x+.5,z:s.z+.5},destination={x:cell.x+.5,z:cell.z+.5};
   const flight=createBulletFlight({launcherKey:`structure:${s.id}`,intendedKey:null,usedKey:null,equipmentKey:null,
     flags:0,preventFriendlyFire:false,origin,destination,speedPerCoreTick:MORTAR_SHOT_SPEED_404});
   (w.projectiles??=[]).push({id:w.nextId++,mortarShell404:m.shell,quality:'normal',emittedAtCore:core,advancedAtCore:core,
@@ -93,6 +107,17 @@ export function advanceMortar404(w:World,s:Structure,core:number):boolean {
   return true;
 }
 
+/** StatDef MortarMissRadiusFactor: 1, Shooting 0.2 - 0.025 a level, Sight
+ * (at most 1) scale -1, Manipulation scale -0.5, at least 0. */
+export function mortarMissFactor404(p:Pawn):number {
+  const body=pawnBody(p),sight=Math.min(body.capacities.sight,1),manipulation=body.capacities.manipulation;
+  return Math.max(0,1+(.2-.025*p.skills.shooting.level)+(sight-1)*-1+(manipulation-1)*-.5);
+}
+/** VerbUtility.CalculateAdjustedForcedMiss. */
+export function mortarAdjustedMiss404(radius:number,v:Cell):number {
+  const d=v.x*v.x+v.z*v.z;
+  return d<9?0:d<25?radius*.5:d<49?radius*.8:radius;
+}
 export function validMortar404(w:World,s:Structure,version:number):boolean {
   const m=s.mortar404;
   if(s.kind!=='mortar')return !Object.hasOwn(s,'mortar404');

@@ -48,6 +48,7 @@ import { CENTIPEDE_BLASTER_612, CENTIPEDE_GUNNER_612, TERMITE_612 } from '../../
 import { BREACH_GIVE_UP_MIN_614, BREACH_MAX_RANGE_614, BREACH_UPDATE_TICKS_614 } from '../../sim/raid-breach-614.ts';
 import { DANGEROUS_ROOM_COST_635, HARMED_FIGHT_RADIUS_635, HARMED_RECENTLY_CORE_635, NATURAL_WALL_EXTRA_635 } from '../../sim/raid-breach-635.ts';
 import { NPC_MIN_MINING_SPEED_638, SAPPER_COSTS_638, SAP_EXPIRY_638 } from '../../sim/raid-sapper-638.ts';
+import { SIEGE_CORE_644 } from '../../sim/raid-siege-644.ts';
 import { PICK_DAMAGE, PICK_TICKS } from '../../sim/mining-rules.ts';
 import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
 import { CHEMREACTOR_SPAWN_641, PSYCHIC_EMANATOR_MOOD_641, PSYCHIC_EMANATOR_RADIUS_641, SPECIAL_BUILDINGS_641, VANOMETRIC_GLOW_641 } from '../../sim/special-buildings-data-641.ts';
@@ -350,6 +351,46 @@ export const COMBAT_DOMAIN: RuleDomain = {
       sources: [sim('raid-breach-strategy-614.ts', 'humanBreachWeight614'), sim('raid-breach-strategy-614.ts', 'chooseMechStrategy614'), sim('raid-breach-614.ts', 'findBuildingToBreach614'), sim('raid-breach-behavior-614.ts', 'mechBreachStep614'), sim('raid-breach-635.ts', 'dangerousRoomCosts635')],
       fidelity: 'adaptation', fidelityNote: 'ImmediateAttackBreaching et ImmediateAttackBreachingSmart du jeu de base depuis le schéma 614 (BreachingUtility, LordToil_AssaultColonyBreaching, JobGiver_AIBreaching, BreachingGrid). Adaptations : pas de « même pièce » exacte (une ligne dégagée en tient lieu) ; la hache frappe la roche sans animation de mêlée. Le briseur tribal, les civilisations extérieures et leurs grenadiers, les armes à feu ordinaires et le rôle de tireur seul existent depuis le schéma 622 ; la roche naturelle, le coût du terrain, les pièces piégées et la mémoire des blessures des machines depuis le schéma 635 ; le tir des machines ordinaires sur le mur, par rafales et sans viser un camarade, depuis le schéma 638.',
       notes: ['docs/development/raids-percee-614-20261214.md', 'docs/development/raids-percee-fin-635-20261219.md', 'docs/development/raids-arrivee-638-20261219.md'], related: ['saccage', 'tourelles', 'mecanoides-lourds', 'conteur.raids', 'arrivee-sape'],
+    }),
+    rule(K, {
+      id: 'siege', title: 'Raids de siège',
+      text: 'Un raid de pirates ou d’une civilisation extérieure peut choisir le siège à partir de {threshold} points, avec un poids qui monte jusqu’à {weight} à {weightTop} points ; une tribu ne l’assiège jamais, et les groupes pirates de mêlée seule ou d’explosifs ne le tirent pas. Ses points sont multipliés par un facteur qui descend de {factorLow} à {factorHigh} à {factorTop} points, et aucun membre ne coûte plus du quart des points. Il arrive à pied ou en capsules au bord de la carte, et marche jusqu’à un camp choisi hors de portée de la colonie (au moins {campFar} cases de tout colon et de tout bâtiment de la colonie, ou moins s’il n’en trouve pas). Une fois tous ses membres à {arrived} cases du camp, ou après {travel} heures, il installe le camp : des lignes de sacs de sable (tissu) ou de barricades (acier ou bois), de {linesMin} à {linesMax}, et un ou deux mortiers (un par {artyCost} points de camp, ces points valant de {campMin} à {campMax} % de ceux du raid) ; des capsules lâchent près du camp, interdits au joueur, les matériaux de tout cela (multipliés par {matMin} à {matMax}), {shells} obus explosifs ou incendiaires par mortier et {mealMin} à {mealMax} rations de survie par membre. Après {delay} s, une part de {buildersMin} à {buildersMax} des membres (au moins un) construit : elle va chercher les matériaux, les apporte, bâtit de vrais bâtiments de sa faction, puis sert les mortiers, en les chargeant d’obus et de canons de rechange ; les autres défendent le camp. Un mortier servi tire une fois sur deux sur un bâtiment de la colonie au hasard, sinon sur le colon le plus proche hors d’un toit épais. Toutes les {supplies} s, s’il reste moins de {replenishShells} obus près du camp, {shellCount} obus arrivent en capsule ; moins de {replenishMeals} rations, {mealCount} rations ; un canon par mortier usé. Le groupe passe à l’assaut quand chaque blessure ou perte d’un membre tire sa chance de {harm} %, quand {lost} % des membres sont perdus, quand plus personne ne peut construire, quand le camp n’a plus ni mortier ni plan, ou après {assaultMin} à {assaultMax} jours : les plans et chantiers sont alors annulés (les matériaux restent au sol), les bâtiments du camp perdent leur faction et peuvent aussitôt être revendiqués.',
+      values: [
+        pinned('threshold', 'Points sous lesquels le siège n’est jamais tiré', 500, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'weight:[[500,0],[1000,1.6]]'),
+        pinned('weight', 'Poids le plus haut de la stratégie', 1.6, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'weight:[[500,0],[1000,1.6]]'),
+        pinned('weightTop', 'Points du poids le plus haut', 1000, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'weight:[[500,0],[1000,1.6]]'),
+        pinned('factorLow', 'Facteur des points à 0 point', 0.8, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'pointsFactor:[[0,.8],[5000,.65]]'),
+        pinned('factorHigh', 'Facteur des points le plus bas', 0.65, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'pointsFactor:[[0,.8],[5000,.65]]'),
+        pinned('factorTop', 'Points du facteur le plus bas', 5000, sim('raid-siege-644.ts', 'SIEGE_STRATEGY_644'), 'pointsFactor:[[0,.8],[5000,.65]]'),
+        pinned('campFar', 'Distance la plus grande cherchée d’abord pour le camp', 70, sim('raid-siege-644.ts', 'findSiegePosition644'), '[70,60,50,40,30,20,100,10]', 'cases'),
+        code('arrived', 'Rayon d’arrivée au camp', SIEGE_CORE_644.travelArrivedRadius, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 'cases'),
+        code('travel', 'Marche la plus longue vers le camp', SIEGE_CORE_644.travelGiveUpCore / 2500, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 'heures'),
+        code('linesMin', 'Lignes de couverture, au moins', SIEGE_CORE_644.coverCount[0], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('linesMax', 'Lignes de couverture, au plus', SIEGE_CORE_644.coverCount[1], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        pinned('campMin', 'Points du camp, part la plus basse', 20, sim('raid-siege-644.ts', 'newSiegeLord644'), 'points*(.2+.1*next())', '%'),
+        pinned('campMax', 'Points du camp, part la plus haute', 30, sim('raid-siege-644.ts', 'newSiegeLord644'), 'points*(.2+.1*next())', '%'),
+        pinned('matMin', 'Multiplicateur des matériaux, au moins', 1, sim('raid-siege-644.ts', 'initSiegeToil644'), 'range(w,1,1.2)'),
+        pinned('matMax', 'Multiplicateur des matériaux, au plus', 1.2, sim('raid-siege-644.ts', 'initSiegeToil644'), 'range(w,1,1.2)'),
+        code('mealMin', 'Rations par membre, au moins', SIEGE_CORE_644.mealsPerRaider[0], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('mealMax', 'Rations par membre, au plus', SIEGE_CORE_644.mealsPerRaider[1], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('assaultMin', 'Assaut au plus tôt', SIEGE_CORE_644.assaultDays[0], sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 'jours'),
+        code('assaultMax', 'Assaut au plus tard', SIEGE_CORE_644.assaultDays[1], sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 'jours'),
+        code('artyCost', 'Points de camp par mortier', SIEGE_CORE_644.artyCost, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('shells', 'Obus livrés par mortier', SIEGE_CORE_644.initialShellsPerCannon, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('delay', 'Délai avant la construction', SIEGE_CORE_644.startBuildingDelayCore / 60, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 's'),
+        code('buildersMin', 'Part des bâtisseurs, au moins', SIEGE_CORE_644.builderFraction[0], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('buildersMax', 'Part des bâtisseurs, au plus', SIEGE_CORE_644.builderFraction[1], sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('supplies', 'Contrôle des provisions', SIEGE_CORE_644.suppliesEveryCore / 60, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), 's'),
+        code('replenishShells', 'Seuil des obus', SIEGE_CORE_644.replenishAtShells, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('shellCount', 'Obus livrés', SIEGE_CORE_644.shellReplenishCount, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('replenishMeals', 'Seuil des rations', SIEGE_CORE_644.replenishAtMeals, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('mealCount', 'Rations livrées', SIEGE_CORE_644.mealReplenishCount, sim('raid-siege-644.ts', 'SIEGE_CORE_644')),
+        code('harm', 'Chance d’assaut par blessure', SIEGE_CORE_644.harmChance * 100, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), '%'),
+        code('lost', 'Pertes qui déclenchent l’assaut', SIEGE_CORE_644.lostFraction * 100, sim('raid-siege-644.ts', 'SIEGE_CORE_644'), '%'),
+      ],
+      sources: [sim('raid-siege-644.ts', 'siegeSelectionWeight644'), sim('raid-siege-644.ts', 'placeSiegeBlueprints644'), sim('raid-siege-644.ts', 'advanceSiegeLord644'), sim('raid-siege-644.ts', 'processSiegeRaider644'), sim('raid-spawn.ts', 'createRaidGroup')],
+      fidelity: 'adaptation', fidelityNote: 'Siege du jeu de base depuis le schéma 644 (RaidStrategyWorker_Siege, LordJob_Siege, LordToil_Siege, SiegeBlueprintPlacer, RCellFinder.FindSiegePositionFrom). Adaptations : les plans et chantiers du camp ne sont pas des objets de la carte (le joueur ne les voit ni ne les détruit avant qu’ils soient bâtis), les capsules de ravitaillement posent leur contenu sans chute visible, une perte de membre ne compte qu’au tic suivant, la défense du camp suit le contrôleur de combat des raids.',
+      notes: ['docs/development/siege-644-20261219.md'], related: ['percee', 'arrivee-sape', 'conteur.raids'],
     }),
     rule(K, {
       id: 'arrivee-sape', title: 'Arrivée des raids et sape',

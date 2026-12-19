@@ -8,8 +8,8 @@ export const PIRATE_RAIDS_SCHEMA_571=571;
 export type PirateMaker571='pirate-mixed'|'pirate-melee'|'pirate-ranged'|'pirate-explosive'|'pirate-snipers'|'pirate-drifters';
 interface PirateMakerDefinition571 {commonality:number;maxTotalPoints?:number;options:readonly {kind:RaidRole;weight:number}[]}
 const option=(kind:RaidRole,weight:number)=>({kind,weight});
-/** The six Combat makers in Core order. Their disallowed Siege strategy has
- * no counterpart here (Elsewhere draws no siege). */
+/** The six Combat makers in Core order. The melee and explosive makers
+ * disallow the Siege strategy (schema 644, raid-siege-644.ts). */
 export const PIRATE_MAKERS_571:Readonly<Record<PirateMaker571,PirateMakerDefinition571>>=Object.freeze({
   'pirate-mixed':{commonality:100,options:[option('drifter',10),option('thrasher',3),option('scavenger',10),option('pirate',10),
     option('grenadier-emp',.25),option('grenadier-smoke',.25),option('grenadier-destructive',2),option('mercenary-gunner',10),
@@ -64,12 +64,16 @@ export function pirateComposition571(version:number,budget:number,random:{rng:nu
 /** Saved schema 571 pirate roster: the maker's options within the pirate
  * maximum pawn cost, one leader at most, spending stopped only when no
  * option fits the points left. */
-export function validPirateComposition571(maker:unknown,budget:number,roster:readonly unknown[]):boolean {
+export function validPirateComposition571(maker:unknown,budget:number,roster:readonly unknown[],siegeMaxCost644?:number):boolean {
   if(!isPirateMaker571(maker)||(PIRATE_MAKERS_571[maker].maxTotalPoints??Infinity)<budget)return false;
-  const maxCost=pirateMaxPawnCost(budget);let spent=0,leaders=0;
-  for(const role of roster){
-    const o=PIRATE_MAKERS_571[maker].options.find(candidate=>candidate.kind===role);if(!o)return false;
-    const cost=pirateRoleCost571(o.kind);if(cost>maxCost)return false;spent+=cost;if(leader(o.kind))leaders++;
-  }
-  return roster.length>0&&leaders<=1&&spent<=budget&&budget-spent<cheapestPirateOption571(maker,leaders>0,maxCost);
+  const spentWithin=(maxCost:number)=>{
+    let spent=0,leaders=0;
+    for(const role of roster){
+      const o=PIRATE_MAKERS_571[maker].options.find(candidate=>candidate.kind===role);if(!o)return false;
+      const cost=pirateRoleCost571(o.kind);if(cost>maxCost)return false;spent+=cost;if(leader(o.kind))leaders++;
+    }
+    return roster.length>0&&leaders<=1&&spent<=budget&&budget-spent<cheapestPirateOption571(maker,leaders>0,maxCost);
+  };
+  // Schema 644: a siege roster spends within the Siege's MaxPawnCost, from a maker allowing it.
+  return spentWithin(pirateMaxPawnCost(budget))||siegeMaxCost644!==undefined&&maker!=='pirate-melee'&&maker!=='pirate-explosive'&&spentWithin(siegeMaxCost644);
 }
