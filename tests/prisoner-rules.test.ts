@@ -28,15 +28,16 @@ test('negotiation uses actual skill, immediate mood and directed rapport with it
   const w=generateWorld(42,32,32),[a,p]=w.pawns;p!.faction='outlaws';p!.prisoner=createPrisonerState(w,p!);
   for(const pawn of [a!,p!]){delete pawn.health;delete pawn.traits;delete pawn.social;delete pawn.mental;delete pawn.deniedJoining;pawn.memories=[];pawn.hunger=60;pawn.rest=60;pawn.comfort=50;pawn.recreation.level=50;pawn.state='idle';}
   w.piles=[];for(const [level,ability] of [[0,.4],[8,1],[20,1.9]]){a!.skills.social={level:level!,xp:0,dailyXp:0,passion:0};expect(prisonerNegotiation(a!)).toBeCloseTo(ability!,12);}
-  // Existing mood base32 + fixed camp expectations30 gives an instant62%.
+  // Existing mood base32 + fixed camp expectations30 - Naked 6 (the fixture
+  // prisoner wears nothing: ThoughtDef Naked, lot 634) gives an instant56%.
   // HoldingMePrisoner (ThoughtWorker_HoldingMePrisoner): the prisoner holds
   // -25 against every colonist, so the opinion factor is 1-25/200.
-  a!.skills.social!.level=8;p!.mood=0;expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.12*.875,12);
-  p!.mood=100;expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.12*.875,12);
+  a!.skills.social!.level=8;p!.mood=0;expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.06*.875,12);
+  p!.mood=100;expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.06*.875,12);
   p!.social={rng:socialSeed(w.seed,p!.id),memories:[]};for(let i=0;i<51;i++)addSocialMemory(p!.social,a!.id,'rapport',w.tick,1);
   expect(p!.social.memories).toHaveLength(50);expect(opinionOf(p!,a!.id,w.tick)).toBe(100);expect(opinionOf(a!,p!.id,w.tick)).toBe(0);
   // Rapport +100, HoldingMePrisoner -25: opinion 75 in the world.
-  expect(opinionOf(p!,a!.id,w.tick,w)).toBe(75);expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.12*1.375,12);
+  expect(opinionOf(p!,a!.id,w.tick,w)).toBe(75);expect(prisonerResistanceReduction(w,a!,p!)).toBeCloseTo(1.06*1.375,12);
   expect(validateSocial(w,86)).toEqual([]);expect(validateSocial(w,85).length).toBeGreaterThan(0);
   const memory=p!.social.memories[0]!;expect(memoryOffset(memory,14*TICKS_PER_DAY)).toBeCloseTo(2);expect(memoryOffset(memory,17*TICKS_PER_DAY)).toBeCloseTo(1);
   expireSocialMemories(p!,20*TICKS_PER_DAY);expect(p!.social.memories).toEqual([]);
