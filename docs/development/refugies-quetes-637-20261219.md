@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, confié à l’agent des quêtes. Il reprend les restes des notes [621](quetes-restes-621-20261215.md), [625](romance-relations-625-20261215.md) et [627](incidents-audit-627-20261215.md) : parenté des réfugiés de capsule et de quête et des vagabonds de fin de partie, implants des réfugiés, rescapé du caisson, personne qui rejoint la caravane en récompense, masquer une quête acceptée et préférences de récompense.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce qui change pour le joueur
 
 - **Parenté à la naissance, comme RimWorld.** Le naufragé d’une capsule, la personne poursuivie qui demande asile (quête de Core), la personne offerte en récompense d’un camp de bandits et les trois nouveaux vagabonds de fin de partie peuvent naître parent, enfant, frère ou sœur d’une personne connue, colons compris. Le tirage est celui de `PawnGenerator.GeneratePawnRelations` : chaque lien possible pèse selon les âges et le facteur de faction de Core, contre « apparenté à personne » (45 plus 2,7 par personne de la faction du joueur). Pour un réfugié, un colon pèse 0,65 × 0,5 × 20 = 6,5 fois plus qu’un inconnu de même âge ; pour une personne de quête ou de récompense (facteur 1), seulement 0,325 : elle n’est presque jamais de la famille, alors que l’adaptation locale donnait une chance sur cinq.

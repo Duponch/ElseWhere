@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, agent du commerce. Il reprend les restes de la note 631 (comptoirs sans armes ni vêtements, visiteurs tribaux sans arme de mêlée ni vêtement, plaques et casques du fournisseur militaire, vente de personnes et d’animaux aux vaisseaux) et livre la partie la plus visible ; le reste est listé plus bas.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce qui change pour le joueur
 
 - **Comptoirs civils** (colonies étrangères amies) : en plus des biens sans état du lot 631, le stock contient des armes à distance, des armes de mêlée, des vêtements simples, d’autres vêtements, des armures (gilets, pantalons, ceintures, plaques et casques simples), des implants et des artefacts. Chaque arme et chaque vêtement porte sa qualité, sa matière et ses points de vie de neuf ; une arme assez belle pour être une œuvre d’art porte une inscription d’un artisan étranger. La caravane les paie au prix du comptoir, les charge, les ramène et les décharge au sol avec leur état.

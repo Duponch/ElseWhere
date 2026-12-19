@@ -2,6 +2,8 @@
 
 Lot livré le 17 décembre. Les cadavres qui pourrissent et la viande crue qui se perd dégagent le gaz de pourriture de Core, qui s’étale de case en case, gêne les colons et peut abîmer leurs poumons.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce qui change pour le jeu
 
 - Un cadavre au stade « pourrissant », posé au sol (ou un corps sans case libre, ou un animal mort resté sur la carte), émet du gaz toutes les 250 ticks de Core : `ceil(taille × 1,15 pour un humain × 52)`, rien par temps de gel. Un cadavre porté, enterré, frais ou desséché n’émet rien ; un mécanoïde ne pourrit pas.

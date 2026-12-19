@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, confié à l’agent des raids. Il reprend les restes de la [note 622](raids-percee-restes-622-20261215.md) : percée à travers la roche naturelle, coût du terrain sur le chemin de percée, pièces piégées, mécanoïde « récemment blessé » et scorie sous un cadavre de mille-pattes. Ce qui reste est dans la dernière section.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce que le joueur voit changer
 
 - **Une base creusée dans la montagne ne protège plus d’un raid de percée.** Le chemin de percée traverse la roche naturelle comme un mur : une case de roche coûte autant qu’un bâtiment de mêmes points de vie, plus 20. Les briseurs l’attaquent comme un mur : le briseur tribal à la hache, le grenadier à la grenade, le tireur ordinaire à balles, la termite à l’obus de percussion.

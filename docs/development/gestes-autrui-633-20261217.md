@@ -2,6 +2,8 @@
 
 Lot livré le 17 décembre par l’agent des travaux. Il reprend trois restes de la [note 623](travaux-audit-623-20261215.md) : porter librement une personne à terre, habiller autrui, conduire un prisonnier debout jusqu’à son lit. Références lues dans le code décompilé de Core 1.6.4871.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce qui change pour le joueur
 
 - **Porter une personne.** Avec un colon mobilisé, le clic droit sur une personne à terre propose « Porter X ». Le colon marche jusqu’à elle (ou jusqu’au bord de son lit), la prend dans ses bras, puis obéit aux ordres de déplacement et d’arrêt en la gardant, à 0,6 de sa vitesse et sans attaquer de lui-même. Ensuite : « Poser X » (sur sa propre case ou par le bouton de la fiche), « Placer X dans ce lit » sur un lit ordinaire, ou « Capturer X » sur un lit de prison (avec l’avertissement de faction). La démobilisation, un ordre d’attaque, tout ordre civil, l’effondrement ou une crise la font poser sur la case du porteur. Une personne qui se relève dans les bras y reste.

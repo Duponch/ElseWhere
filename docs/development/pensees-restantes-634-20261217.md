@@ -2,6 +2,8 @@
 
 Lot du 17 décembre (agent des pensées). Il part du relevé `python scripts/core-coverage.py --missing ThoughtDef`, vérifie chaque nom dans les XML de Core et dans `src/`, et écrit les pensées dont la mécanique existait déjà sans elles.
 
+Publié le 19 décembre 2026 avec les lots 632 à 637 : commit `b49b55308`, déploiement Cloudflare `b1d925d8`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`. Garde de performance avant publication, sur ce commit, avec quatre paires (la première passe à deux paires était brouillée par la charge de la machine) : ×1 −4,3 %, ×6 −13,4 %, verdict « ok » aux deux vitesses.
+
 ## Ce qui change pour le joueur
 
 Ces règles de situation s’appliquent aussi aux anciennes parties.
