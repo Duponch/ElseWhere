@@ -230,8 +230,14 @@ export async function nativeOrderPage(
   };
   /** Core DressOtherPawn: one entry per garment, then the choice of the person. */
   const orderRows633 = (options: readonly OrderOption[], pawnId: number, cell: Cell, back: () => void): NativeRow[] => {
-    const rows: NativeRow[] = [], garments = new Map<number, OrderOption[]>();
+    const rows: NativeRow[] = [], garments = new Map<number, OrderOption[]>(), patients = new Map<number, OrderOption[]>();
     for (const option of options) {
+      // Schema 640: Core's Administer_<drug> bills, grouped by person.
+      if (option.gesture633?.type === 'order-administer640') {
+        const list = patients.get(option.gesture633.patientId);
+        if (list) list.push(option); else patients.set(option.gesture633.patientId, [option]);
+        continue;
+      }
       if (option.gesture633?.type !== 'order-dress633') { rows.push(orderRow(option, pawnId, cell)); continue; }
       const list = garments.get(option.gesture633.itemId);
       if (list) list.push(option); else garments.set(option.gesture633.itemId, [option]);
@@ -241,6 +247,13 @@ export async function nativeOrderPage(
       rows.push({id: `order-dress-${itemId}`, label, controls: [{id: `order-dress-${itemId}-execute`, label, floatMenuPriority: Priority.High, onActivate: () => {
         if (!current()) return;
         present({id: 'native-orders', title: label, rows: list.map(option => orderRow(option, pawnId, cell)), actions: [{id: 'order-dress-back', label: 'Retour', onActivate: back}]});
+      }}]});
+    }
+    for (const [patientId, list] of patients) {
+      const patient = latest().pawns.find(candidate => candidate.id === patientId), label = `Faire prendre une drogue à ${patient?.name ?? 'cette personne'}…`;
+      rows.push({id: `order-administer-${patientId}`, label, controls: [{id: `order-administer-${patientId}-execute`, label, floatMenuPriority: Priority.High, onActivate: () => {
+        if (!current()) return;
+        present({id: 'native-orders', title: label, rows: list.map(option => orderRow(option, pawnId, cell)), actions: [{id: 'order-administer-back', label: 'Retour', onActivate: back}]});
       }}]});
     }
     return rows;
