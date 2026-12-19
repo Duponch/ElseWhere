@@ -33,7 +33,7 @@ function captureIndividualTrade(w:World):ContextResult {
   if(!isColonist(p)||p.prisoner||p.visitor||p.raid||p.podRescue||p.health?.death||p.age&&biologicalYears(p.age)<18)return reject('Le négociateur doit rester un colon adulte libre et capable.');
   const reason=negotiatorRefusal(p);if(reason)return reject(reason);
   const mass=commercialPawnMass(p,trip.items);if(!mass)return reject('Une possession ne possède pas de masse de voyage admissible.');
-  return {ok:true,context:{tick:w.tick,nextId:w.nextId,version:w.schemaVersion>=636?636:w.schemaVersion>=631?631:w.schemaVersion>=398?398:185,scope:'individual',members:[p],negotiator:p,items:trip.items,post,mass,
+  return {ok:true,context:{tick:w.tick,nextId:w.nextId,version:w.schemaVersion>=642?642:w.schemaVersion>=636?636:w.schemaVersion>=631?631:w.schemaVersion>=398?398:185,scope:'individual',members:[p],negotiator:p,items:trip.items,post,mass,
     ledgerStamp:[trip.cargo,trip.sold,trip.silverEarned,trip.bought,trip.silverPaid],pileCountElsewhere:w.piles.length,inventoryLimit:256}};
 }
 /** Keep the historical public signature exact. Kernel signatures are internal

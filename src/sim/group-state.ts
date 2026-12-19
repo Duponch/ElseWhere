@@ -29,6 +29,8 @@ export interface GroupLedger {
   bought: { medicine: number; component: number };
   /** Schema 631: every other good bought at a post (luciferium included), per item. */
   goods631?: Goods631;
+  /** Schema 642: goods sold at a post besides cloth and muffalo wool, per item. */
+  sold642?: Goods631;
 }
 export interface GroupProvisions {
   revision:1;

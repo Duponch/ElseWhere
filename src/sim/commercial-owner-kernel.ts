@@ -12,6 +12,8 @@ import type { MaterialPile,Pawn } from './types.ts';
 import {isCommercialProduct,type CommercialPurchaseTotals} from './commercial-state.ts';
 import {addGoods631,isLegacyProduct631} from './commercial-goods-631.ts';
 import {freshRot} from './food-preservation.ts';
+import {POST_BUYBACK_SCHEMA_642,isPostBuyback642,postBuybackRefusal642,postStockPile642} from './post-buyback-642.ts';
+import type {Goods631,PostKind631} from './commercial-goods-631.ts';
 export type CommercialDirection='buy'|'sell';
 export interface CommercialOwnerContext {
   tick:number;nextId:number;version:number;scope:string;
@@ -26,13 +28,23 @@ export interface CommercialOwnerContext {
   /** Channel-specific contact/baseline/counter authority; quotes bind to it. */
   ledgerStamp:unknown;
   pileCountElsewhere:number;inventoryLimit:number;
+  /** Schema 642: a caravan at this post may sell whatever its Core trader kind
+   * handles (`TraderKindDef.WillTrade`) and buy it back. Absent on the single
+   * traveller's channel, which only carries textiles. */
+  buyback642?:PostKind631;
 }
 export interface OwnerGood {pileId:number;item:CommercialProduct|CommercialTextile;available:number;unitPrice:number}
+/** Schema 642: the post buys this carried pile from a caravan, or the caravan buys back what the post bought. */
+const buyback642=(c:CommercialOwnerContext):PostKind631|undefined=>c.version>=POST_BUYBACK_SCHEMA_642?c.buyback642:undefined;
+const sellable=(c:CommercialOwnerContext,pile:MaterialPile):boolean=>{const kind=buyback642(c);return isCommercialTextile(pile.item)||!!kind&&postBuybackRefusal642(kind,pile,c.tick)===undefined;};
+const buyable=(c:CommercialOwnerContext,item:unknown):boolean=>isCommercialProduct(item,c.version)||!!buyback642(c)&&isPostBuyback642(item);
 export type OwnerQuote={ok:false;reason:string}|{ok:true;signature:string;direction:CommercialDirection;negotiatorId:number;totalSilver:number;remainingSilver:number;mass:CommercialMass;goods:OwnerGood[];selected:{pileId:number;quantity:number;unitPrice:number}[]};
 export interface OwnerTradeDraft {
   items:MaterialPile[];post:CivilianPost;nextId:number;
   bought:CommercialPurchaseTotals;sold:ReturnType<typeof emptyCommercialTextiles>;
   silverPaid:number;silverEarned:number;
+  /** Schema 642: what a caravan sold besides cloth and muffalo wool, per item. */
+  sold642?:Goods631;
 }
 const integer=(v:unknown,min=0):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -53,7 +65,7 @@ export function quoteOwnerTrade(c:CommercialOwnerContext,direction:CommercialDir
   if(!Array.isArray(lines)||lines.length>limit||lines.some(l=>!object(l)||Object.keys(l).some(k=>k!=='pileId'&&k!=='quantity')||!integer(l.pileId,1)||!integer(l.quantity,1))||new Set(lines.map(l=>l.pileId)).size!==lines.length)return reject(direction==='buy'?'Panier commercial invalide.':'Panier de vente invalide.');
   const inventory=memberInventory(c),source=direction==='buy'?c.post.stock:inventory;
   const improvement=tradeImprovement(c.negotiator),goods:OwnerGood[]=[],selected:Extract<OwnerQuote,{ok:true}>['selected']=[];
-  for(const pile of source)if(direction==='buy'?isCommercialProduct(pile.item,c.version):isCommercialTextile(pile.item)){
+  for(const pile of source)if(direction==='buy'?buyable(c,pile.item):sellable(c,pile as MaterialPile)){
     const unitPrice=settlementTradeUnitPrice(pile,direction,improvement,0,c.version);
     if(unitPrice===undefined)return reject(direction==='buy'?'Prix du comptoir indisponible.':'Prix de vente indisponible.');
     goods.push({pileId:pile.id,item:pile.item as OwnerGood['item'],available:pile.quantity,unitPrice});
@@ -75,7 +87,7 @@ export function quoteOwnerTrade(c:CommercialOwnerContext,direction:CommercialDir
   // carrying capacity. Every actual basket must still fit after its exchange.
   const salePreview=direction==='sell'&&lines.length===0;
   if(!integer(remainingSilver)||!integer(mass.grams)||!salePreview&&mass.grams>mass.capacityGrams)return reject(direction==='buy'?'Le panier dépasse la charge du voyageur.':'L’argent reçu dépasse la charge du voyageur.');
-  const signature=JSON.stringify([c.scope,c.members.map(p=>p.id),c.negotiator.id,c.post,c.items,c.ledgerStamp,c.mass,improvement,direction,selected,totalSilver,mass]);
+  const signature=JSON.stringify([c.scope,c.members.map(p=>p.id),c.negotiator.id,c.post,c.items,c.ledgerStamp,c.mass,improvement,direction,selected,totalSilver,mass,...buyback642(c)?[buyback642(c)]:[]]);
   return {ok:true,signature,direction,negotiatorId:c.negotiator.id,totalSilver,remainingSilver,mass,goods,selected};
 }
 /** One ownership move for goods AND silver, independent of buy/sell channel.
@@ -84,7 +96,7 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
   const fresh=quoteOwnerTrade(c,q.direction,q.selected.map(({pileId,quantity})=>({pileId,quantity})));
   if(!fresh.ok||fresh.signature!==q.signature||!q.selected.length)return null;
   const items=structuredClone(c.items) as MaterialPile[],post=structuredClone(c.post);
-  const bought:CommercialPurchaseTotals={medicine:0,component:0},sold=emptyCommercialTextiles();let nextId=c.nextId;
+  const bought:CommercialPurchaseTotals={medicine:0,component:0},sold=emptyCommercialTextiles();let nextId=c.nextId,sold642:Goods631|undefined;
   const memberIds=new Set([...c.members,...c.additionalInventoryOwners??[]].map(p=>p.id));
   const memberOwnedInventory=(pile:MaterialPile|CommercialStockPile):boolean=>{
     const owner='owner' in pile?pile.owner:undefined;
@@ -102,6 +114,8 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
     // Schema 631: bought food starts fresh in its buyer's inventory (the post's stock does not age).
     const condition={...copyPileCondition(actual),...toOwner&&c.version>=631?freshRot(actual.item,c.tick):{}};
     if(toOwner)items.push({...actual,id,quantity,owner:{type:'inventory',pawnId:pawnId!},...condition} as MaterialPile);
+    // Schema 642: a good sold by a caravan keeps its damage, weapon or apparel record in the post's stock.
+    else if(buyback642(c)&&actual.item!=='silver'&&!isCommercialTextile(actual.item))post.stock.push(postStockPile642(actual as MaterialPile,id,quantity));
     else post.stock.push({id,kind:actual.kind,item:actual.item,quantity,...condition});
     return true;
   };
@@ -109,10 +123,10 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
     const source=q.direction==='buy'?post.stock:items;
     const pile=source.find(p=>p.id===line.pileId);
     if(!pile)return null;
-    if(q.direction==='buy'){if(!isCommercialProduct(pile.item,c.version))return null;}
-    else if(!isCommercialTextile(pile.item)||!memberOwnedInventory(pile))return null;
+    if(q.direction==='buy'){if(!buyable(c,pile.item))return null;}
+    else if(!sellable(c,pile as MaterialPile)||!memberOwnedInventory(pile))return null;
     if(!move(source,pile,line.quantity,q.direction==='buy'))return null;
-    if(q.direction==='buy'&&isCommercialProduct(pile.item,c.version)){
+    if(q.direction==='buy'&&buyable(c,pile.item)){
       if(isLegacyProduct631(pile.item)){
         const key=pile.item as 'medicine'|'component'|'luciferium';
         bought[key]=(bought[key]??0)+line.quantity;
@@ -123,6 +137,7 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
       }
     }
     else if(isCommercialTextile(pile.item)){sold[pile.item]+=line.quantity;(post.sold??=emptyCommercialTextiles())[pile.item]+=line.quantity;}
+    else{sold642=addGoods631(sold642,pile.item,line.quantity);post.sold??=emptyCommercialTextiles();post.sold642=addGoods631(post.sold642,pile.item,line.quantity);}
   }
   let payment=q.totalSilver;
   const source=q.direction==='buy'?items:post.stock;
@@ -134,7 +149,7 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
   if(payment)return null;
   if(q.direction==='buy')post.silverReceived+=q.totalSilver;else post.silverPaid=(post.silverPaid??0)+q.totalSilver;
   post.transactions++;
-  post.recent.push({tick:c.tick,pawnId:c.negotiator.id,silver:q.totalSilver,...bought,...(q.direction==='sell'?{sold}:{})});
+  post.recent.push({tick:c.tick,pawnId:c.negotiator.id,silver:q.totalSilver,...bought,...(q.direction==='sell'?{sold}:{}),...sold642?{sold642}:{}});
   if(post.recent.length>COMMERCIAL_RECEIPTS)post.recent.splice(0,post.recent.length-COMMERCIAL_RECEIPTS);
   const inventory=items.filter(p=>p.owner.type==='inventory');
   if(c.pileCountElsewhere+items.length>32768||post.stock.length>COMMERCIAL_MAX_STOCK||inventory.length>c.inventoryLimit*(c.members.length+(c.additionalInventoryOwners?.length??0))||c.members.some(p=>inventory.filter(i=>i.owner.type==='inventory'&&i.owner.pawnId===p.id).length>c.inventoryLimit)||!validCivilianPostShape(post,c.tick,nextId,c.version))return null;
@@ -143,5 +158,5 @@ export function draftOwnerTrade(c:CommercialOwnerContext,q:Extract<OwnerQuote,{o
   if(c.mass.grams+grams(items)-grams(c.items)!==q.mass.grams)return null;
   const ids=new Set<number>();
   for(const pile of [...items,...post.stock])if(!integer(pile.id,1)||pile.id>=nextId||ids.has(pile.id)||!integer(pile.quantity,1))return null;else ids.add(pile.id);
-  return {items,post,nextId,bought,sold,silverPaid:q.direction==='buy'?q.totalSilver:0,silverEarned:q.direction==='sell'?q.totalSilver:0};
+  return {items,post,nextId,bought,sold,silverPaid:q.direction==='buy'?q.totalSilver:0,silverEarned:q.direction==='sell'?q.totalSilver:0,...sold642?{sold642}:{}};
 }

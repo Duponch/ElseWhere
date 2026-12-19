@@ -28,6 +28,7 @@ import {validCaravanBedrollPacks256} from './group-bedroll-capture-256.ts';
 import {previewGroupBedrollLoading256} from './group-bedroll-loading-256.ts';
 import {groupGeographicTradeTarget256,commitGeographicGroupPost256} from './group-geographic-post-256.ts';
 import {registeredCampaign,registeredMapId,pawnWorldGroup,boundWorldGroup,initialWorldRegistry,withWorldGroup} from './world-map-context.ts';
+import {postKindOfDef631} from './commercial-stock-631.ts';
 import {applyTradeGoodwill338,planTradeGoodwill338} from './trade-goodwill-338.ts';
 import {GROUP_FREIGHT_SCHEMA,newGroupFreight,freightGroup} from './group-freight.ts';
 import {GROUP_PROVISIONS_SCHEMA,newGroupProvisions,mixedGroupProvisions,groupProvisionCounts,groupProvisionMinimum} from './group-provisions.ts';
@@ -239,7 +240,7 @@ export function groupRoutePreview(w:World,destination:number):GroupRoutePreview 
   return {ok:true,route:route.tiles,durationCore:provisions?.ok?provisions.durationCore:route.estimatedCore+(g.segment?.remainingCore??0),...provisions?{provisions}:{}};
 }
 function tradeEnvironment(w:World,mass:GroupMassCapture):GroupTradeEnvironment {
-  if(w.planet?.revision===3){const g=w.group;if(!away(g))throw Error('No actual trade group');const target=groupGeographicTradeTarget256(w,g);return {tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:g.tile,siteOpen:!!target,post:target?.post,mass,pileCountElsewhere:w.piles.length,...target?{siteOwner:{settlementId:target.settlementId,factionId:target.factionId,postId:target.postId}}:{}};}
+  if(w.planet?.revision===3){const g=w.group;if(!away(g))throw Error('No actual trade group');const target=groupGeographicTradeTarget256(w,g);return {tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:g.tile,siteOpen:!!target,post:target?.post,mass,pileCountElsewhere:w.piles.length,...target?{siteOwner:{settlementId:target.settlementId,factionId:target.factionId,postId:target.postId},postKind642:postKindOfDef631(registeredCampaign(w).worldFactions?.factions.find(f=>f.id===target.factionId)?.def)}:{}};}
   return {tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:(()=>{const tile=w.planet!.civilianTile;if(tile===null)throw Error('No real civilian destination');return tile;})(),siteOpen:true,post:w.civilianPost,mass,pileCountElsewhere:w.piles.length+(w.scout&&'items' in w.scout?w.scout.items.length:0)+(w.commercialTrip&&'items' in w.commercialTrip?w.commercialTrip.items.length:0)};
 }
 export function groupTradeQuote(w:World,direction:'buy'|'sell',lines:readonly CommercialBuyLine[]):GroupTradePreview {

@@ -31,6 +31,8 @@ export interface CommercialReceipt {
   sold?:CommercialTextileTotals;
   /** Schema 631: what else a purchase receipt carried. */
   goods631?:Goods631;
+  /** Schema 642: on a sale receipt, the goods a caravan sold besides cloth and muffalo wool. */
+  sold642?:Goods631;
 }
 export interface CivilianPost {
   gifts274?:import('./group-gift-state-274.ts').CommercialGifts274;
@@ -44,6 +46,8 @@ export interface CivilianPost {
   recent:CommercialReceipt[];
   sold?:CommercialTextileTotals;
   silverPaid?:number;
+  /** Schema 642: lifetime goods bought from caravans besides cloth and muffalo wool. */
+  sold642?:Goods631;
 }
 export interface CommercialSource {
   sourcePileId:number;

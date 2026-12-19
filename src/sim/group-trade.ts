@@ -1,5 +1,5 @@
 import {GROUP_FREIGHT_SCHEMA,freightGroup} from './group-freight.ts';
-import {mergeGoods631} from './commercial-goods-631.ts';
+import {mergeGoods631,type PostKind631} from './commercial-goods-631.ts';
 import type { GroupState } from './group-state.ts';
 import type { GroupMassCapture } from './group-capture.ts';
 import type { CivilianPost,CommercialBuyLine } from './commercial-state.ts';
@@ -12,6 +12,8 @@ export interface GroupTradeEnvironment {
   /** Root's single actual decision capture; route context must reference this object too. */
   mass:GroupMassCapture;pileCountElsewhere:number;
   siteOwner?:{settlementId:number;factionId:number;postId:number};
+  /** Schema 642: Core trader kind of the post's settlement (absent: the outlander post). */
+  postKind642?:PostKind631;
 }
 function captureGroupTrade(group:AwayGroup,e:GroupTradeEnvironment):CommercialOwnerContext|undefined {
   if(group.phase!=='at-site'||group.tile!==e.siteTile||!e.siteOpen||!e.post||group.lastPersonalTick!==e.tick)return;
@@ -19,7 +21,8 @@ function captureGroupTrade(group:AwayGroup,e:GroupTradeEnvironment):CommercialOw
   return {tick:e.tick,nextId:e.nextId,version:e.version,scope:`group:${group.id}:site:${e.siteTile}`,members:group.members,...group.animalOwners?{additionalInventoryOwners:group.animalOwners.members}:{},negotiator,items:group.items,post:e.post,mass:e.mass,
     ...(e.version>=256&&(group.travel||group.reorganization)?{groupProspective:true as const}:{}),
     ...(e.version>=GROUP_FREIGHT_SCHEMA&&freightGroup(group)?{groupFreight:true as const}:{}),
-    ledgerStamp:[group.baseline,group.ledger,group.freight,group.reorganization,group.travel,group.packed,group.animalOwners,...e.siteOwner?[e.siteOwner]:[]],pileCountElsewhere:e.pileCountElsewhere,inventoryLimit:e.version>=256?Number.MAX_SAFE_INTEGER:256};
+    ledgerStamp:[group.baseline,group.ledger,group.freight,group.reorganization,group.travel,group.packed,group.animalOwners,...e.siteOwner?[e.siteOwner]:[]],pileCountElsewhere:e.pileCountElsewhere,inventoryLimit:e.version>=256?Number.MAX_SAFE_INTEGER:256,
+    ...e.version>=642?{buyback642:e.postKind642??'outlander'}:{}};
 }
 export function quoteGroupTrade(group:AwayGroup,e:GroupTradeEnvironment,direction:CommercialDirection,lines:readonly CommercialBuyLine[]):OwnerQuote {
   const context=captureGroupTrade(group,e);
@@ -37,6 +40,8 @@ export function draftGroupTrade(group:AwayGroup,e:GroupTradeEnvironment,directio
   // Schema 631: everything else bought at the post, luciferium included, is kept per item in the ledger.
   const goods=e.version>=631?mergeGoods631(group.ledger.goods631,mergeGoods631(draft.bought.goods631,draft.bought.luciferium?{luciferium:draft.bought.luciferium}:undefined)):undefined;
   if(goods)ledger.goods631=goods;
+  const sold642=e.version>=642?mergeGoods631(group.ledger.sold642,draft.sold642):undefined;
+  if(sold642)ledger.sold642=sold642;
   if(![ledger.bought.medicine,ledger.bought.component,ledger.sold.cloth,ledger.sold['muffalo-wool'],ledger.silverPaid,ledger.silverEarned].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
   // Schema 338 goodwill input: the unrounded sell value of the goods sold.
   const sold338=direction==='sell'?soldSilver338(quote.selected.map(l=>({count:l.quantity,unitPrice:l.unitPrice}))):0;

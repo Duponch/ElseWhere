@@ -1,6 +1,7 @@
 import {validGuiltField613} from './guilt-613.ts';
 import {validGoods631} from './commercial-goods-631.ts';
 import {isPostArm636} from './commercial-arms-636.ts';
+import {POST_BUYBACK_SCHEMA_642,isPostBuyback642} from './post-buyback-642.ts';
 import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
@@ -101,7 +102,8 @@ const PILE_OPTIONAL=['foodPoison','damage','apparel','weapon','rot'];
 const CARAVAN_OBJECT_KEYS_587=['corpse','mechCorpse','unfinished','gunWork','flakWork','componentWork','smithingWork','prostheticWork273','artWork'];
 const pair=(v:unknown,a:string,b:string)=>object(v)&&keys(v,[a,b])&&int(v[a])&&int(v[b]);
 function ledger(v:unknown,version:number):boolean {
-  return object(v)&&keys(v,LEDGER,version>=631?['goods631']:[])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true,version>=636?isPostArm636:undefined))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
+  return object(v)&&keys(v,LEDGER,[...version>=631?['goods631']:[],...version>=POST_BUYBACK_SCHEMA_642?['sold642']:[]])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true,version>=POST_BUYBACK_SCHEMA_642?(item:string)=>isPostArm636(item)||isPostBuyback642(item):version>=636?isPostArm636:undefined))
+    &&(!Object.hasOwn(v,'sold642')||version>=POST_BUYBACK_SCHEMA_642&&validGoods631(v.sold642,false,isPostBuyback642))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
     &&pair(v.cargoLoaded,'cloth','muffalo-wool')&&pair(v.sold,'cloth','muffalo-wool')&&pair(v.bought,'medicine','component');
 }
 function baseline(v:unknown,provisioned=false,freighted=false):boolean {
@@ -412,7 +414,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
         ['cloth',BigInt(b.cargo.cloth)-BigInt(l.sold.cloth)],['muffalo-wool',BigInt(b.cargo['muffalo-wool'])-BigInt(l.sold['muffalo-wool'])],
         ['medicine',BigInt(b.medicine)+BigInt(l.bought.medicine)-BigInt(l.medicineUsed)],['component',BigInt(b.component)+BigInt(l.bought.component)]];
       // Schema 631: goods bought at the post join the holdings of their item.
-      for(const equation of equations)equation[1]+=BigInt((l.goods631 as Record<string,number>|undefined)?.[equation[0]]??0);
+      for(const equation of equations)equation[1]+=BigInt((l.goods631 as Record<string,number>|undefined)?.[equation[0]]??0)-BigInt((l.sold642 as Record<string,number>|undefined)?.[equation[0]]??0);
       if(prospective.reorganization?!groupReorganizationBalance(prospective,prospective.reorganization,(losses??[]) as unknown as import('./group-state.ts').GroupLoss[]):equations.some(([item,expected])=>{const actual=amount(item);return expected<0n||expected>BigInt(Number.MAX_SAFE_INTEGER)||actual===undefined||BigInt(actual)!==expected;}))return ['Invalid group baseline conservation.'];
     }else return ['Unknown group phase.'];
   }

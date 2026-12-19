@@ -8,15 +8,19 @@ import {COMMERCIAL_GOODS_SCHEMA_631,goodsTotal631,validGoods631} from './commerc
 import {COMMERCIAL_ARMS_SCHEMA_636,isPostArm636} from './commercial-arms-636.ts';
 import {validWeaponShape} from './equipment-save.ts';
 import {validApparelShape} from './apparel-save.ts';
+import {POST_BUYBACK_SCHEMA_642,isPostBuyback642} from './post-buyback-642.ts';
+/** Schema 642: a post's stock and ledgers may also hold what it bought from caravans. */
+const stockGood642=(version:number)=>version>=POST_BUYBACK_SCHEMA_642?(item:string)=>isPostArm636(item)||isPostBuyback642(item):isPostArm636;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(v:Record<string,unknown>,allowed:readonly string[]):boolean=>Object.keys(v).every(k=>allowed.includes(k));
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const validLuciferium=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'luciferium')||version>=398&&integer(v.luciferium,1);
 /** Schema 631: `goods631` is a record of purchased goods, absent when empty. */
-const validGoodsField=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'goods631')||version>=COMMERCIAL_GOODS_SCHEMA_631&&validGoods631(v.goods631,false,version>=COMMERCIAL_ARMS_SCHEMA_636?isPostArm636:undefined);
+const validGoodsField=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'goods631')||version>=COMMERCIAL_GOODS_SCHEMA_631&&validGoods631(v.goods631,false,version>=COMMERCIAL_ARMS_SCHEMA_636?stockGood642(version):undefined);
+const validSold642=(v:Record<string,unknown>,version:number):boolean=>!Object.hasOwn(v,'sold642')||version>=POST_BUYBACK_SCHEMA_642&&validGoods631(v.sold642,false,isPostBuyback642);
 /** Schema 636: a post unit with a state carries exactly its weapon or apparel record, valid as on the ground. */
 function validUnitState636(v:Record<string,unknown>,version:number,tick:number,nextId:number):boolean {
-  if(version<COMMERCIAL_ARMS_SCHEMA_636||!isPostArm636(v.item))return v.weapon===undefined&&v.apparel===undefined;
+  if(version<COMMERCIAL_ARMS_SCHEMA_636||!stockGood642(version)(v.item as string))return v.weapon===undefined&&v.apparel===undefined;
   const pile={...v,owner:{type:'ground',x:0,z:0}};
   return v.kind==='weapon'?v.apparel===undefined&&validWeaponShape(pile,version,nextId,tick):v.kind==='apparel'?v.weapon===undefined&&validApparelShape(pile,version):v.weapon===undefined&&v.apparel===undefined;
 }
@@ -27,7 +31,7 @@ const textileTotals=(v:unknown):v is CommercialTextileTotals=>object(v)&&keys(v,
 
 /** Shape-only check for transport and the bounded stock. No map/registry scan. */
 export function validCivilianPostShape(value:unknown,tick:number,nextId=Number.MAX_SAFE_INTEGER,version=185):value is CivilianPost {
-  if(!object(value)||!keys(value,['stockedAt','rng','generation','stock','transactions','silverReceived','bought','recent',...version>=185?['sold','silverPaid']:[],...isSchema274OrLater(version)?['gifts274']:[]])
+  if(!object(value)||!keys(value,['stockedAt','rng','generation','stock','transactions','silverReceived','bought','recent',...version>=185?['sold','silverPaid']:[],...isSchema274OrLater(version)?['gifts274']:[],...version>=POST_BUYBACK_SCHEMA_642?['sold642']:[]])
     ||!integer(value.stockedAt,0,tick)||!integer(value.rng,1,0xffffffff)||!integer(value.generation,1)
     ||!integer(value.transactions)||!integer(value.silverReceived)||!object(value.bought)||!keys(value.bought,['medicine','component','luciferium',...version>=COMMERCIAL_GOODS_SCHEMA_631?['goods631']:[]])||!validLuciferium(value.bought,version)||!validGoodsField(value.bought,version)
     ||!integer(value.bought.medicine)||!integer(value.bought.component)||!Array.isArray(value.stock)||!value.stock.length||value.stock.length>COMMERCIAL_MAX_STOCK
@@ -35,23 +39,25 @@ export function validCivilianPostShape(value:unknown,tick:number,nextId=Number.M
   if(Object.hasOwn(value,'gifts274')&&!validCommercialGifts274(value.gifts274,version,tick,nextId))return false;
   const gifts=value.gifts274 as CivilianPost['gifts274'];
   const sales=Object.hasOwn(value,'sold')||Object.hasOwn(value,'silverPaid');
-  if(sales&&(!textileTotals(value.sold)||!integer(value.silverPaid,1)||value.sold.cloth+value.sold['muffalo-wool']===0))return false;
+  if(!validSold642(value,version)||Object.hasOwn(value,'sold642')&&!sales)return false;
+  if(sales&&(!textileTotals(value.sold)||!integer(value.silverPaid,1)||value.sold.cloth+value.sold['muffalo-wool']===0&&!Object.hasOwn(value,'sold642')))return false;
   const ids=new Set<number>(),stockTextiles=emptyCommercialTextiles();
   for(const v of value.stock){
     if(!object(v)||!keys(v,['id','kind','item','quantity','damage',...version>=COMMERCIAL_ARMS_SCHEMA_636?['weapon','apparel']:[]])||!integer(v.id,1,nextId-1)||ids.has(v.id)
-      ||!(v.item==='silver'||isCommercialProduct(v.item,version)||version>=185&&isCommercialTextile(v.item))||v.kind!==ITEM_DEFINITIONS[v.item].kind||!integer(v.quantity,1,ITEM_DEFINITIONS[v.item].stackLimit)||!validUnitState636(v,version,tick,nextId))return false;
+      ||!(v.item==='silver'||isCommercialProduct(v.item,version)||version>=185&&isCommercialTextile(v.item)||version>=POST_BUYBACK_SCHEMA_642&&isPostBuyback642(v.item))||v.kind!==ITEM_DEFINITIONS[v.item].kind||!integer(v.quantity,1,ITEM_DEFINITIONS[v.item].stackLimit)||!validUnitState636(v,version,tick,nextId))return false;
     ids.add(v.id);
     if(isCommercialTextile(v.item))stockTextiles[v.item]+=v.quantity;
     if(v.damage!==undefined&&(!integer(v.damage,1)||v.damage>=pileMaxHp(v as unknown as CommercialStockPile,Math.max(version,193))))return false;
   }
-  let last=-1,silver=0,medicine=0,component=0,luciferium=0,silverPaid=0;const goods:Record<string,number>={};const sold=emptyCommercialTextiles(),generationSold=emptyCommercialTextiles();
+  let last=-1,silver=0,medicine=0,component=0,luciferium=0,silverPaid=0;const goods:Record<string,number>={},sold642:Record<string,number>={};const sold=emptyCommercialTextiles(),generationSold=emptyCommercialTextiles();
   for(const r of value.recent){
-    if(!object(r)||!keys(r,['tick','pawnId','silver','medicine','component','luciferium',...version>=185?['sold']:[],...version>=COMMERCIAL_GOODS_SCHEMA_631?['goods631']:[]])||!integer(r.tick,0,tick)||r.tick<last||!integer(r.pawnId,1,nextId-1)
-      ||!integer(r.silver,1)||!integer(r.medicine)||!integer(r.component)||!validLuciferium(r,version)||!validGoodsField(r,version))return false;
+    if(!object(r)||!keys(r,['tick','pawnId','silver','medicine','component','luciferium',...version>=185?['sold']:[],...version>=COMMERCIAL_GOODS_SCHEMA_631?['goods631']:[],...version>=POST_BUYBACK_SCHEMA_642?['sold642']:[]])||!integer(r.tick,0,tick)||r.tick<last||!integer(r.pawnId,1,nextId-1)
+      ||!integer(r.silver,1)||!integer(r.medicine)||!integer(r.component)||!validLuciferium(r,version)||!validGoodsField(r,version)||!validSold642(r,version)||Object.hasOwn(r,'sold642')&&!Object.hasOwn(r,'sold'))return false;
     const doses=Number(r.luciferium??0),receiptGoods=goodsTotal631(r.goods631 as never);
     last=r.tick;
     if(Object.hasOwn(r,'sold')){
-      if(!sales||!textileTotals(r.sold)||!r.sold.cloth&&!r.sold['muffalo-wool']||r.medicine!==0||r.component!==0||doses!==0||receiptGoods!==0)return false;
+      if(!sales||!textileTotals(r.sold)||!r.sold.cloth&&!r.sold['muffalo-wool']&&!Object.hasOwn(r,'sold642')||r.medicine!==0||r.component!==0||doses!==0||receiptGoods!==0)return false;
+      for(const [item,n] of Object.entries(r.sold642??{}))sold642[item]=(sold642[item]??0)+Number(n);
       silverPaid+=r.silver;sold.cloth+=r.sold.cloth;sold['muffalo-wool']+=r.sold['muffalo-wool'];
       if(r.tick>=value.stockedAt){generationSold.cloth+=r.sold.cloth;generationSold['muffalo-wool']+=r.sold['muffalo-wool'];}
     }else{
@@ -73,6 +79,10 @@ export function validCivilianPostShape(value:unknown,tick:number,nextId=Number.M
   }
   const boughtDoses=Number(value.bought.luciferium??0),lifetimeGoods=(value.bought as {goods631?:Record<string,number>}).goods631??{};
   for(const [item,n] of Object.entries(goods))if(n>Number(lifetimeGoods[item]??0))return false;
+  // Schema 642: retained sale receipts never exceed the lifetime goods bought from caravans, and match them while none has fallen out.
+  const lifetimeSold642=(value as {sold642?:Record<string,number>}).sold642??{};
+  for(const [item,n] of Object.entries(sold642))if(n>Number(lifetimeSold642[item]??0))return false;
+  if(value.transactions<=COMMERCIAL_RECEIPTS&&JSON.stringify(Object.entries(sold642).sort())!==JSON.stringify(Object.entries(lifetimeSold642).sort()))return false;
   if(![silver,medicine,component,luciferium,silverPaid,sold.cloth,sold['muffalo-wool']].every(Number.isSafeInteger)||silver>value.silverReceived||medicine>value.bought.medicine||component>value.bought.component||luciferium>boughtDoses
     ||silverPaid>paid||sold.cloth>accumulatedSold.cloth||sold['muffalo-wool']>accumulatedSold['muffalo-wool'])return false;
   if(value.transactions<=COMMERCIAL_RECEIPTS&&(JSON.stringify(Object.entries(goods).sort())!==JSON.stringify(Object.entries(lifetimeGoods).sort())||silver!==value.silverReceived||medicine!==value.bought.medicine||component!==value.bought.component||luciferium!==boughtDoses

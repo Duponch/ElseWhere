@@ -34,6 +34,8 @@ export function groupNetEffects(g:Away,r?:Pick<GroupReorganization,'pemmicanSinc
  };
  // Schema 631: goods bought at the post, luciferium included.
  for(const [item,n] of Object.entries(l.goods631??{}))effects[item as ItemId]=signed(BigInt(effects[item as ItemId]??0)+BigInt(n??0));
+ // Schema 642: goods sold at a post besides cloth and muffalo wool.
+ for(const [item,n] of Object.entries(l.sold642??{}))effects[item as ItemId]=signed(BigInt(effects[item as ItemId]??0)-BigInt(n??0));
  return effects;
 }
 export function openGroupReorganization(g:Away,losses:readonly GroupLoss[],tick:number,memberOrigins:readonly GroupMemberOrigin[]):GroupReorganization {

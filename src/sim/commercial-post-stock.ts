@@ -6,6 +6,7 @@ import {COMMERCIAL_GOODS_SCHEMA_631,type PostKind631} from './commercial-goods-6
 import {drawPostGoods631,type PostGood631} from './commercial-stock-631.ts';
 import type {ItemId} from './items.ts';
 import {COMMERCIAL_ARMS_SCHEMA_636,drawPostArms636,postUnitState636} from './commercial-arms-636.ts';
+import {POST_BUYBACK_SCHEMA_642,drawPostExotic642} from './post-buyback-642.ts';
 const integer=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 function random(state:{rng:number}):number {
   let n=state.rng;n^=n<<13;n^=n>>>17;n^=n<<5;state.rng=n>>>0;return state.rng/0x100000000;
@@ -54,9 +55,22 @@ export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:C
       stock.push({id,kind:ITEM_DEFINITIONS[unit.item].kind,item:unit.item,quantity:1,...postUnitState636(unit.item,unit.quality,header.schemaVersion!,header.seed,id)});
     }
   }
+  // Schema 642: the outlander post's ExoticMisc goods, after the units of 636 on the same stream.
+  if((header.schemaVersion??0)>=POST_BUYBACK_SCHEMA_642&&!neolithic){
+    for(const g of drawPostExotic642(state)){
+      if(ITEM_DEFINITIONS[g.item].kind!=='weapon'){if(!add(g.item,g.quantity))return undefined;continue;}
+      // A weapon stack keeps one state record; a unit stack limit gives one pile a unit.
+      for(let left=g.quantity;left>0;){
+        if(!integer(nextId,1)||!Number.isSafeInteger(nextId+1)||stock.length>=COMMERCIAL_MAX_STOCK)return undefined;
+        const id=nextId++,quantity=Math.min(left,ITEM_DEFINITIONS[g.item].stackLimit);left-=quantity;
+        stock.push({id,kind:'weapon',item:g.item,quantity,...postUnitState636(g.item,'normal',header.schemaVersion!,header.seed,id)});
+      }
+    }
+  }
   const post:CivilianPost={stockedAt:header.tick,rng:state.rng,generation:(old?.generation??0)+1,stock,
     transactions:old?.transactions??0,silverReceived:old?.silverReceived??0,bought:old?{...old.bought}:{medicine:0,component:0},recent:old?structuredClone(old.recent):[],
     ...old?.sold?{sold:{...old.sold},silverPaid:old.silverPaid!}:{},
+    ...old?.sold642?{sold642:{...old.sold642}}:{},
     ...old?.gifts274?{gifts274:structuredClone(old.gifts274)}:{}};
   return {post,nextId,changed:true};
 

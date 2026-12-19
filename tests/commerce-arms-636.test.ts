@@ -146,7 +146,7 @@ test('a caravan at the post buys a weapon with the shared kernel: state kept, le
   Object.assign(group,draft.group);world.civilianPost=draft.post;world.nextId=draft.nextId;
   expect(group.items.find(i=>i.id===unit.id)).toMatchObject({item:unit.item,quantity:1,weapon:state,owner:{type:'inventory'}});
   expect(group.ledger.goods631).toEqual({[unit.item]:1});expect(world.civilianPost!.bought.goods631).toEqual({[unit.item]:1});
-  expect(validateCivilianPost(world,636)).toEqual([]);
+  expect(validateCivilianPost(world,SCHEMA_VERSION)).toEqual([]);
   expect(validateGroupState(world,SCHEMA_VERSION).filter(e=>/ledger|Ledger/.test(e))).toEqual([]);
 });
 

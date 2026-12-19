@@ -1,6 +1,7 @@
 import {orbitalMayHold338} from '../../src/sim/orbital-trade-338.ts';
 import {isOrbitalMelee631} from '../../src/sim/orbital-melee-631.ts';
 import {isPostArm636} from '../../src/sim/commercial-arms-636.ts';
+import {isPostGood631} from '../../src/sim/commercial-goods-631.ts';
 import {expandedFurnitureMetal474,expandedLeisureFurnitureMetal} from '../../src/sim/furniture-stats.ts';
 import {isUtilityApparel416,isPackWorkpiece416,isPackRecipe416} from '../../src/sim/utility-apparel-content-416.ts';
 import {EXOTIC_STOCK_CARGO_SCHEMA_450,isPsychicLanceStock450} from '../../src/sim/exotic-stock-cargo-450.ts';
@@ -482,6 +483,13 @@ function strip(value:unknown,version:number):void {
   // Schema 636 (commercial-arms-636): a post stocks no weapon, garment, armour, implant or artefact, and no ledger counts one.
   if(version<636&&version>=631&&Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')o.stock=(o.stock as {item?:unknown}[]).filter(p=>!isPostArm636(p?.item));
   if(version<636&&version>=631&&o.goods631&&typeof o.goods631==='object'){const g=o.goods631 as Record<string,unknown>;for(const k of Object.keys(g))if(isPostArm636(k))delete g[k];if(!Object.keys(g).length)delete o.goods631;}
+  // Schema 642 (post-buyback-642): a post buys nothing from caravans but cloth and muffalo wool and stocks no ExoticMisc good, so it holds no such pile and counts none.
+  if(version<642){
+    delete o.sold642;
+    const before642=(item:unknown)=>isPostGood631(item)||isPostArm636(item)||['silver','medicine','component','luciferium','cloth','muffalo-wool'].includes(item as string);
+    if(Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')o.stock=(o.stock as {item?:unknown}[]).filter(p=>before642(p?.item));
+    if(o.goods631&&typeof o.goods631==='object'){const g=o.goods631 as Record<string,unknown>;for(const k of Object.keys(g))if(!before642(k))delete g[k];if(!Object.keys(g).length)delete o.goods631;}
+  }
   // Schema 632 (rot-stink-632): the gas grid, the lingering marks, exposure and lung rot.
   if(version<632){delete o.rotStink632;delete o.rotStinkAt632;delete o.rotExposure632;delete o.lungRot632;}
   // Schema 633 (gestes-autrui-633): a person held by a drafted colonist, a
