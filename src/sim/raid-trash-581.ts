@@ -39,6 +39,8 @@ import {aimingDelayFactor361} from './traits.ts';
 import {TURRET_KINDS_582,castPosition582,consumeLauncher622,emitStructureThrow582,grenadesInHand582,shootVerb622,structureThrow582,throwVerb582} from './grenade-trash-582.ts';
 import {burstNextShotDelay340} from './blowback-340.ts';
 import {ordnance402} from './ordnance-402.ts';
+import {breachThingById635} from './raid-breach-635.ts';
+import {strikeMineable} from './mining.ts';
 import type {CandidateAccess} from './navigation-types.ts';
 import type {NavigationGrid,SearchBudget} from './work-planner.ts';
 import type {LightReader} from './light-environment.ts';
@@ -144,6 +146,8 @@ export type TrashGiver581='close'|'distant'|'distant-inert'|'breach614';
  * (582) walks to its cast position, warms up, throws and waits its cooldown
  * here (JobDriver_CastVerbOnce). */
 export interface RaidTrash581 {
+ /** a structure, a sown plant or (schema 635, breach jobs only) natural rock,
+  * the negative -(cell index + 1) (raid-breach-635.ts) */
  targetId:number;
  /** the target is a sown plant (a resource), only ever ignited */
  plant?:true;
@@ -297,8 +301,9 @@ export function lazyAccess581(w:World,p:Cell&{id:number},getBlocked:NavigationGr
 /** The same job (def, target and giver): Pawn_JobTracker keeps it. */
 export const sameTrashJob581=(job:RaidTrash581,choice:TrashChoice581):boolean=>
  job.targetId===choice.targetId&&!!job.plant===!!choice.plant&&job.giver===choice.giver&&job.act===choice.act;
-/** Starts a trash job: a melee or demolish job holds a structure melee order. */
-const ownStance581=(act:TrashAct581):boolean=>act==='ignite'||act==='throw'||act==='shoot';
+/** Starts a trash job: a melee or demolish job holds a structure melee order.
+ * Schema 635: a demolish strike at natural rock keeps its own stance. */
+const ownStance581=(act:TrashAct581,targetId=0):boolean=>act==='ignite'||act==='throw'||act==='shoot'||targetId<0;
 export function startTrash581(w:World,p:Pawn,choice:TrashChoice581):void {
  const r=p.raid!;
  r.trash581={targetId:choice.targetId,...(choice.plant?{plant:true as const}:{}),giver:choice.giver,act:choice.act,startCore:w.tick*10,interval:choice.interval};
@@ -373,7 +378,7 @@ export function markTrashDue581(p:Pawn):void {
  * applied) and the caller thinks again. */
 export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
  const r=p.raid!,job=r.trash581;if(!job)return false;
- if(ownStance581(job.act)&&job.cast&&trashTracker582(w.schemaVersion)){
+ if(ownStance581(job.act,job.targetId)&&job.cast&&trashTracker582(w.schemaVersion)){
   // Stance_Cooldown: CancelBusyStanceSoft (a failed or ended job) keeps it;
   // the job ends with it, even when its target is gone (582).
   p.path=[];r.goal=null;p.state='idle';
@@ -381,6 +386,7 @@ export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:
   return true;
  }
  if(job.act==='throw'||job.act==='shoot')return advanceThrow582(w,p,job,getBlocked,budget,getLight);
+ if(job.targetId<0)return advanceRockStrike635(w,p,job,getBlocked,budget,getLight);
  if(job.act!=='ignite'){
   const order=p.melee?.order;
   if(!order||order.auto!=='trash581'||order.targetId!==job.targetId||!order.structure){endTrash581(p);return false;}
@@ -431,7 +437,7 @@ export function advanceTrash581(w:World,p:Pawn,getBlocked:NavigationGrid,budget:
 /** CheckForJobOverride found the same job: Pawn_JobTracker keeps it as it was. */
 export function keepTrash581(p:Pawn,job:RaidTrash581):void {
  const r=p.raid!;r.trash581=job;
- if(!ownStance581(job.act))p.melee={order:{targetId:job.targetId,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
+ if(!ownStance581(job.act,job.targetId))p.melee={order:{targetId:job.targetId,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
 }
 /** Schema 582: the busy stance of an ignite or a throw (its warmup, then its
  * cooldown) outlives a job override, for CheckForJobOverride starts the next
@@ -439,7 +445,7 @@ export function keepTrash581(p:Pawn,job:RaidTrash581):void {
  * waits for the end of the cooldown. */
 export function trashStanceBusy582(w:World,p:Pawn):boolean {
  const job=p.raid?.trash581;
- return !!job&&trashTracker582(w.schemaVersion)&&ownStance581(job.act)&&job.stanceCore!==undefined&&(!job.cast||w.tick*10<job.stanceCore);
+ return !!job&&trashTracker582(w.schemaVersion)&&ownStance581(job.act,job.targetId)&&job.stanceCore!==undefined&&(!job.cast||w.tick*10<job.stanceCore);
 }
 /** JobDriver_CastVerbOnce for a frag grenade (schema 582). GotoCastPosition
  * finds the post once (the job ends when there is none, or when the walk
@@ -450,7 +456,7 @@ export function trashStanceBusy582(w:World,p:Pawn):boolean {
  * ends (FinishedBusy). FailOnDespawnedOrNull ends it when the building is
  * gone. */
 function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
- const r=p.raid!,now=w.tick*10,s=structureById(w,job.targetId),any=job.act==='shoot';
+ const r=p.raid!,now=w.tick*10,s=breachThingById635(w,job.targetId),any=job.act==='shoot';
  // Schema 614: JobGiver_AIBreaching sets preventFriendlyFire on its job.
  const noFriendlyFire=job.giver===BREACH_GIVER_614;
  if(!s){endTrash581(p);return false;}
@@ -509,5 +515,41 @@ function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGr
   return true;
  }
  if(now>=job.stanceCore){endTrash581(p);return false;}
+ return true;
+}
+/** Schema 635: JobDriver_CastVerbOnce of the breach axe's Demolish verb at a
+ * natural rock wall (the Mineable building Core breaks like any other): the
+ * walk to the melee position chosen by JobGiver_AIBreaching, one strike (the
+ * Demolish tool's damage, randomised as a melee hit, then x 10 x 0.75 for an
+ * impassable building, as melee.ts does to a wall), then the tool's recovery,
+ * after which the job ends. The rock takes the damage as a non-mining one. */
+function advanceRockStrike635(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader):boolean {
+ const r=p.raid!,now=w.tick*10,rock=breachThingById635(w,job.targetId);
+ if(!rock||job.act!=='demolish'||!job.post){endTrash581(p);return false;}
+ if(job.stanceCore!==undefined){p.path=[];r.goal=null;p.state='idle';if(now>=job.stanceCore){endTrash581(p);return false;}return true;}
+ const post=job.post;
+ if(p.x!==post.x||p.z!==post.z){
+  if(!p.path.length){
+   if(!budget.remaining||p.planCooldown){p.state='idle';return true;}
+   budget.remaining--;p.planCooldown=20;
+   const route=routeToCell(w,post,candidateAccess(w,p,getBlocked(),EMPTY_581));
+   if(!route?.length){endTrash581(p);return true;}
+   p.path=route;r.goal={...post};p.planCooldown=0;
+  }
+  const next=p.path[0]!;
+  if(!canStep(w,p,next,getBlocked(),EMPTY_581)){p.path=[];r.goal=null;p.planCooldown=0;p.state='idle';return true;}
+  p.state='moving';if(startTravel(w,p,next,getLight))shiftActorPath297(p.path);
+  return true;
+ }
+ p.path=[];r.goal=null;p.state='idle';
+ if(Math.max(Math.abs(post.x-rock.x),Math.abs(post.z-rock.z))!==1){endTrash581(p);return false;}
+ // A melee recovery or a busy stance still running delays the strike.
+ if(p.melee?.strike||p.shooting?.stance||(p.motion?.end??0)>w.tick)return true;
+ const tool=meleeTools(w,p).find(t=>isBreachAxeTool402(t.id)&&t.id.endsWith('-demolish'));
+ if(!tool){endTrash581(p);return false;}
+ const state={rng:w.rng},raw=Math.max(1,tool.damage*(.8+healthRandom(state)*.4)),floor=Math.floor(raw),damage=floor+(healthRandom(state)<raw-floor?1:0);
+ w.rng=state.rng;
+ strikeMineable(w,undefined,{x:rock.x,z:rock.z},undefined,undefined,Math.round(damage*10*.75));
+ job.cast=true;job.stanceCore=now+tool.cooldownCore;
  return true;
 }

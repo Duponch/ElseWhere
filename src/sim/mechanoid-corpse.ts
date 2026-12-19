@@ -3,7 +3,8 @@ import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
 import {retainedCorpseDamage256,type RetainedCorpseDamage256} from './retained-corpse-damage-256.ts';
 import {neutralLossPlan} from './destruction-losses.ts';
 import type {Mechanoid} from './mechanoid-state.ts';
-import { groundCapacity } from './ground-placement.ts';
+import { groundCapacity,nearbyGround } from './ground-placement.ts';
+import { randomCellNear635 } from './raid-breach-635.ts';
 import { isCentipede612 } from './mech-defenders-612.ts';
 import { healthRandom } from './health.ts';
 import { canStandAt } from './furniture-travel.ts';
@@ -58,19 +59,18 @@ export function advanceMechanoidCorpses(w:World):void {
 
 /** Schema 612, Core GenLeaving.DoLeavingsFor of a MechCentipede: one of its
  * three detritusLeavings (ChunkMechanoidSlag, spawnChance 0.5) on a random
- * standable cell within one cell (TryFindRandomCellNear). The corpse keeps
- * its own cell here, since a cell holds a single ground pile. */
+ * standable cell within one cell (TryFindRandomCellNear). Schema 635: the cell
+ * is drawn as Core draws it (randomCellNear635), the corpse's own cell
+ * included. A cell here holds a single ground pile, so a slag drawn on the
+ * corpse or on another pile goes to the nearest cell that takes it, as
+ * GenPlace would (Core lays it on top: the one difference left). */
 function dropCentipedeSlag612(w:World,m:Mechanoid):void {
   const random={rng:w.rng};
   healthRandom(random);// DetritusLeavings.RandomElement(): three identical entries.
   if(healthRandom(random)>=.5){w.rng=random.rng;return;}
-  const cells:{x:number;z:number}[]=[];
-  for(let z=m.z-1;z<=m.z+1;z++)for(let x=m.x-1;x<=m.x+1;x++)
-    if((x!==m.x||z!==m.z)&&x>=0&&z>=0&&x<w.width&&z<w.height&&canStandAt(w,{x,z})&&groundCapacity(w,{x,z},'slag-steel-chunk')>=1)cells.push({x,z});
-  if(cells.length&&w.piles.length<32768&&Number.isSafeInteger(w.nextId+1)){
-    const cell=cells[Math.min(cells.length-1,Math.floor(healthRandom(random)*cells.length))]!;
-    addMaterial(w,'chunk',1,{type:'ground',...cell},'slag-steel-chunk');
-  }
+  const drawn=randomCellNear635(w,m,c=>canStandAt(w,c),()=>healthRandom(random));
+  const cell=groundCapacity(w,drawn,'slag-steel-chunk')>=1?drawn:nearbyGround(w,drawn,2).find(c=>(c.x!==m.x||c.z!==m.z)&&groundCapacity(w,c,'slag-steel-chunk')>=1);
+  if(cell&&w.piles.length<32768&&Number.isSafeInteger(w.nextId+1))addMaterial(w,'chunk',1,{type:'ground',...cell},'slag-steel-chunk');
   w.rng=random.rng;
 }
 export function destroyRetainedMechanoidBody256(w:World,m:Mechanoid):boolean {

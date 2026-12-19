@@ -19,7 +19,11 @@ export function validTrash581(w:World,p:Pawn,value:unknown):boolean {
  // Schema 614: JobGiver_AIBreaching's job (TrashJobCheckOverrideInterval).
  const breach=version>=614&&value.giver==='breach614';
  if(r.exiting||r.kidnap261||p.prisoner||p.tactics?.targetId!=null||p.shooting?.order)return false;
- if(!integer(value.targetId,1,w.nextId-1)||value.plant!==undefined&&value.plant!==true
+ // Schema 635: a breach job aimed at natural rock (-(cell index + 1)); a
+ // demolish strike there keeps its own stance and melee position.
+ const rock=version>=635&&breach&&integer(value.targetId,-w.width*w.height,-1);
+ if(rock&&(value.act!=='throw'&&value.act!=='shoot'&&value.act!=='demolish'||value.post===undefined&&value.act==='demolish'))return false;
+ if(!rock&&!integer(value.targetId,1,w.nextId-1)||value.plant!==undefined&&value.plant!==true
   ||!(TRASH_GIVERS_581.includes(value.giver as never)||breach&&value.act!=='ignite'&&value.plant===undefined)||!TRASH_ACTS_581.includes(value.act as never)
   ||value.plant&&(value.act!=='ignite'||value.giver!=='close')
   ||!integer(value.startCore,0,now)||!(breach?integer(value.interval,120,300):integer(value.interval,450,500))
@@ -27,8 +31,8 @@ export function validTrash581(w:World,p:Pawn,value:unknown):boolean {
   ||value.cast!==undefined&&(value.cast!==true||value.stanceCore===undefined)
   ||value.due!==undefined&&value.due!==true
   ||value.act==='throw'&&version<582||value.act==='shoot'&&(version<SHOOT_SCHEMA_622||!breach))return false;
- const own=value.act==='ignite'||value.act==='throw'||value.act==='shoot';
- const aimed=value.act==='throw'||value.act==='shoot';
+ const own=value.act==='ignite'||value.act==='throw'||value.act==='shoot'||rock;
+ const aimed=value.act==='throw'||value.act==='shoot'||rock;
  if(value.stanceCore!==undefined&&(!own||!integer(value.stanceCore,Number(value.startCore))))return false;
  // Schema 582: a throw's cast position, chosen once; its warmup and cooldown
  // happen there, standing.
@@ -41,6 +45,7 @@ export function validTrash581(w:World,p:Pawn,value:unknown):boolean {
  if(value.due&&order?.auto==='trash581')return false;
  if(own){
   if(order?.auto==='trash581')return false;
+  if(rock)return value.stanceCore===undefined||value.act!=='demolish'||value.cast===true;
   const target=value.plant?w.resources.find(x=>x.id===value.targetId):w.structures.find(s=>s.id===value.targetId);
   return !target||(value.plant?isCrop(target as import('./types.ts').Resource):true);
  }

@@ -397,6 +397,15 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.duties)&&'perlinSeed' in o){delete o.soloId;for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'){delete d.solo;if(d.kind!=='breach')delete d.target;}}
     if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {act?:unknown}).act==='shoot')delete o.trash581;
   }
+  // Schema 635 (raids-percee-fin-635): natural rock as a breaching target (a
+  // negative id) and a mechanoid breach Lord's record of harmed machines.
+  if(version<635){
+    if(Array.isArray(o.duties)&&'perlinSeed' in o){
+      delete o.harmed635;if(typeof o.targetId==='number'&&o.targetId<0){o.targetId=null;delete o.soloId;}
+      for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'&&d.target&&typeof d.target==='object'&&Number((d.target as {id?:unknown}).id)<0){delete d.target;delete d.shot;}
+    }
+    if(o.trash581&&typeof o.trash581==='object'&&Number((o.trash581 as {targetId?:unknown}).targetId)<0)delete o.trash581;
+  }
   // Schema 612 (mech-defenders-612): the centipede blaster, centipede gunner
   // and termite, their corpses, shots, thump explosions and burst stances.
   if(version<612){

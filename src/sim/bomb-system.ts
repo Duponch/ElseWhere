@@ -37,6 +37,7 @@ import type { WorldProjectile } from './projectile-state.ts';
 import { projectileProfile } from './ranged-statistics.ts';
 import { applyEmpEffect } from './emp-effects.ts';
 import { structureById } from './structure-navigation.ts';
+import {strikeMineable} from './mining.ts';
 
 /** Arrival owns the centre; the normal event queue advances this new wave on
  * the next Core substep. No thermal, flame or physical damage is emitted. */
@@ -261,6 +262,11 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
         const r=w.resources.find(r=>r.id===id);if(r&&r.kind!=='rock'&&resourceMaxHp(r)>0){if(!damageResource(w,r,amount*4,'bomb'))throw new RangeError('Cannot commit Bomb plant impact');attempted=true;}
       }else if(t.key.startsWith('pile:')){
         const p=w.piles.find(p=>p.id===id&&p.owner.type==='ground');if(p&&pileMaxHp(p,w.schemaVersion)>0){if(!damagePile(w,p,amount*(p.kind==='corpse'||p.kind==='mech-corpse'?.5:1),'bomb'))throw new RangeError('Cannot commit Bomb pile impact');attempted=true;}
+      }else if(t.key.startsWith('rock:')){
+        // Schema 635: natural rock takes the impassable building factor
+        // (Bomb 4, Thump 15). A one-cell Mineable needs no damaged-key record.
+        if(w.tiles[id]?.terrain==='rock'){strikeMineable(w,undefined,cell,undefined,undefined,Math.max(1,Math.round(amount*(thump?THUMP_EXPLOSION_612.buildingImpassable:4))));invalidate();}
+        continue;
       }
       if(attempted){affected.add(key);invalidate();}
     }

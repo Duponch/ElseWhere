@@ -33,6 +33,8 @@ import {structureById} from './structure-navigation.ts';
 import {moveToward} from './travel.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {isBarrier} from './barriers.ts';
+import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
+import {breachThingById635,HARMED_FIGHT_RADIUS_635,isRock635,mechHarmedRecently635,type BreachThing635} from './raid-breach-635.ts';
 import {
  BREACH_JOB_MIN_614,BREACH_JOB_MAX_614,BREACH_UPDATE_TICKS_614,MARKER_DANGER_614,MARKER_FIRING_614,
  assignBreachDuties614,blocksBreaching614,breachDutyOf614,breachMarkers614,breachReachable614,captureBreachMap614,findBuildingToBreach614,
@@ -98,8 +100,8 @@ export function humanBreachVerb614(w:World,p:Pawn):BreachVerb614|undefined {
  }
  return rangedWeaponProfile(weapon.item,weapon.weapon.quality)?undefined:{kind:'melee',range:0,rangedWeapon:false,splash:-1};
 }
-/** BreachingUtility.CanDamageTarget. */
-export const canDamageTarget622=(verb:BreachVerb614,s:Structure):boolean=>!verb.flame||flammableBuilding581(s);
+/** BreachingUtility.CanDamageTarget (natural rock never burns). */
+export const canDamageTarget622=(verb:BreachVerb614,s:BreachThing635):boolean=>!verb.flame||!isRock635(s)&&flammableBuilding581(s);
 export function mechBreachVerb614(m:Mechanoid):BreachVerb614|undefined {
  const profile=mechanoidRangedProfile(m.mechKind);if(!profile)return;
  return m.mechKind==='termite'?{kind:'thump',range:profile.range,rangedWeapon:true,splash:Math.max(2,THUMP_EXPLOSION_612.radius)}:{kind:'ranged',range:profile.range,rangedWeapon:true,splash:2};
@@ -169,14 +171,15 @@ function soloArmed622(w:World,id:number):boolean {
 /** LordToil_AssaultColonyBreaching.UpdateCurrentBreachTarget. A new target of
  * the colony may go to one solo attacker (a rocket launcher), one time in five
  * (schema 622); the others then stand down. */
-function currentTarget(w:World,lord:BreachLord614):Structure|undefined {
- if(lord.targetId!==null&&!structureById(w,lord.targetId))lord.targetId=null;
+function currentTarget(w:World,lord:BreachLord614):BreachThing635|undefined {
+ if(lord.targetId!==null&&!breachThingById635(w,lord.targetId))lord.targetId=null;
  if(lord.soloId!==undefined&&!soloArmed622(w,lord.soloId))lord.targetId=null;
- if(lord.targetId!==null)return structureById(w,lord.targetId);
+ if(lord.targetId!==null)return breachThingById635(w,lord.targetId);
  lord.targetId=findBuildingToBreach614(breachMap614(w),lord)?.id??null;
  delete lord.soloId;
- const target=lord.targetId===null?undefined:structureById(w,lord.targetId),solos=lord.duties.filter(d=>d.solo);
- if(target&&solos.length&&playerStructure581(w,target)&&healthRandom(w)<.2){
+ const target=breachThingById635(w,lord.targetId),solos=lord.duties.filter(d=>d.solo);
+ // CanSoloAttackTargetBuilding: the player's buildings only (natural rock has no faction).
+ if(target&&!isRock635(target)&&solos.length&&playerStructure581(w,target)&&healthRandom(w)<.2){
   const pick=solos[Math.floor(healthRandom(w)*solos.length)]!;
   if(soloArmed622(w,pick.id))lord.soloId=pick.id;
  }
@@ -193,7 +196,7 @@ function safeFiringPosition(w:World,reach:Uint8Array,marker:Uint8Array,fire:Read
 const groundFires=(w:World)=>new Set((w.fires?.items??[]).filter(groundFire).map(f=>f.z*w.width+f.x));
 /** TryFindMeleeCastPosition: the attacker's own cell when it touches the
  * building, else the first safe reachable adjacent cell. */
-function meleePost(w:World,actor:Cell,s:Structure,reach:Uint8Array,marker:Uint8Array,access:CandidateAccess):Cell|undefined {
+function meleePost(w:World,actor:Cell,s:BreachThing635,reach:Uint8Array,marker:Uint8Array,access:CandidateAccess):Cell|undefined {
  const fire=groundFires(w);
  if(safeFiringPosition(w,reach,marker,fire,actor)&&Math.max(Math.abs(actor.x-s.x),Math.abs(actor.z-s.z))===1&&(actor.x===s.x||actor.z===s.z))return {x:actor.x,z:actor.z};
  for(const [dx,dz] of [[0,1],[1,0],[0,-1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]] as const){
@@ -203,7 +206,7 @@ function meleePost(w:World,actor:Cell,s:Structure,reach:Uint8Array,marker:Uint8A
 }
 /** The ranged validator: a safe cell from which no other breacher's firing
  * position lies in the line or the splash. */
-function rangedValidator(w:World,reach:Uint8Array,marker:Uint8Array,s:Structure,splash:number):(c:Cell)=>boolean {
+function rangedValidator(w:World,reach:Uint8Array,marker:Uint8Array,s:BreachThing635,splash:number):(c:Cell)=>boolean {
  const fire=groundFires(w);
  return c=>{
   if(!safeFiringPosition(w,reach,marker,fire,c))return false;
@@ -214,7 +217,7 @@ function rangedValidator(w:World,reach:Uint8Array,marker:Uint8Array,s:Structure,
 /** A breaching machine's cast position (CastPositionFinder with the Lord's
  * range and the validator): the machine's own cell first, then the target's
  * square, scored as castPosition582 without cover, avoid grid or traps. */
-function mechPost(w:World,m:Mechanoid,s:Structure,range:number,maxRange:number,valid:(c:Cell)=>boolean,access:CandidateAccess,grid:ShotGrid):Cell|undefined {
+function mechPost(w:World,m:Mechanoid,s:BreachThing635,range:number,maxRange:number,valid:(c:Cell)=>boolean,access:CandidateAccess,grid:ShotGrid):Cell|undefined {
  const target=structureShotTarget582(s),at=target.cell,stands=captureStandability(w),f=Math.fround;
  const max2=f(maxRange*maxRange),spread=Math.ceil(maxRange),originRange=Math.sqrt(distanceSquared(m,at)),optimal=f(range*f(.8)*(range*f(.8)));
  let best:Cell|undefined,preference=f(.001);
@@ -233,12 +236,12 @@ function mechPost(w:World,m:Mechanoid,s:Structure,range:number,maxRange:number,v
 }
 /** UpdateBreachingTarget for one member: the Lord's current building and a
  * firing position kept until it is no longer valid. */
-function updateMemberTarget(w:World,lord:BreachLord614,duty:BreachDuty614,actor:Cell&{id:number},verb:BreachVerb614,access:()=>CandidateAccess,find:(s:Structure,reach:Uint8Array,marker:Uint8Array)=>Cell|undefined):void {
+function updateMemberTarget(w:World,lord:BreachLord614,duty:BreachDuty614,actor:Cell&{id:number},verb:BreachVerb614,access:()=>CandidateAccess,find:(s:BreachThing635,reach:Uint8Array,marker:Uint8Array)=>Cell|undefined):void {
  const current=currentTarget(w,lord),m=breachMap614(w);
  const marker=breachMarkers614(m,lord,splashOf(w,lord));
  let bt=duty.target,changed=false;
  if(bt){
-  const s=structureById(w,bt.id),here=Math.round(actor.z)*w.width+Math.round(actor.x);
+  const s=breachThingById635(w,bt.id),here=Math.round(actor.z)*w.width+Math.round(actor.x);
   if(!s||current?.id!==bt.id||marker[here]===MARKER_DANGER_614
    ||bt.post&&verb.kind!=='demolish'&&!findShotLine(captureWorldShotGrid(w),bt.post,structureShotTarget582(s),verb.range).ok
    ||bt.post&&!access().has(bt.post.z*w.width+bt.post.x)
@@ -350,16 +353,18 @@ function breachThink(w:World,p:Pawn,lord:BreachLord614,duty:BreachDuty614,overri
   return false;
  }
  if(!bt.post)return false;
- const s=structureById(w,bt.id);if(!s)return false;
+ const s=breachThingById635(w,bt.id);if(!s)return false;
  const act:TrashAct581=verb.kind==='demolish'?'demolish':verb.kind==='throw'?'throw':verb.kind==='ranged'?'shoot':'melee';
- if(act==='melee'&&verb.kind!=='melee')return false;
+ if(act==='melee'&&(verb.kind!=='melee'||isRock635(s)))return false;
  const aimed=act==='throw'||act==='shoot';
  if(override&&override.giver===BREACH_GIVER_614&&override.targetId===s.id&&override.act===act){keepTrash581(p,override);}
  else {
   const interval=BREACH_JOB_MIN_614+Math.floor(healthRandom(w)*(BREACH_JOB_MAX_614-BREACH_JOB_MIN_614+1));
   r.trash581={targetId:s.id,giver:BREACH_GIVER_614,act,startCore:w.tick*10,interval,...aimed?{post:{...bt.post}}:{}};
   delete p.tactics;cancelShooting(p);p.path=[];r.goal=null;
-  if(!aimed)p.melee={order:{targetId:s.id,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
+  // Schema 635: a strike at natural rock is its own stance, without a melee order.
+  if(isRock635(s))r.trash581.post={...bt.post};
+  else if(!aimed)p.melee={order:{targetId:s.id,startedDowned:false,structure:true,auto:'trash581'},strike:p.melee?.strike??null};
  }
  p.planCooldown=0;
  if(!advanceTrash581(w,p,getBlocked,budget,getLight)){p.state='idle';}
@@ -378,12 +383,17 @@ export function mechBreachDuty614(w:World,m:Mechanoid):{lord:BreachLord614;duty:
  return {lord,duty,group};
 }
 /** Whether a breaching termite fights first: an enemy within 12 cells it can
- * hit (JobGiver_AIFightEnemies 12/15 before JobGiver_AIBreaching). */
-export function mechFightsFirst614(w:World,m:Mechanoid,enemies:readonly (Cell&{id:number})[],grid:ShotGrid):boolean {
+ * hit (JobGiver_AIFightEnemies 12/15 before JobGiver_AIBreaching). Schema 635:
+ * a machine harmed within 600 ticks (ThinkNode_HarmedRecently) answers any
+ * enemy within 65 cells first; the ordinary fight then finds its position. */
+export function mechFightsFirst614(w:World,m:Mechanoid,enemies:readonly (Cell&{id:number})[],grid:ShotGrid,harmed=false):boolean {
  const profile=mechanoidRangedProfile(m.mechKind);if(!profile)return false;
+ if(harmed)for(const e of enemies)if(distanceSquared(m,e)<=HARMED_FIGHT_RADIUS_635**2)return true;
  for(const e of enemies)if(distanceSquared(m,e)<=BREACH_FIGHT_RADIUS_614**2&&findShotLine(grid,m,{cell:{x:Math.round(e.x),z:Math.round(e.z)}},profile.range).ok)return true;
  return false;
 }
+/** Schema 635: the breach Lord's record of its machines' last external harm. */
+export const mechHarmedBreach635=(w:World,m:Mechanoid):boolean=>mechHarmedRecently635(mechRaidGroup261(w,m.raid?.group)?.breach614?.harmed635,m.id,effectiveCore297(w));
 export type MechBreachStep614='busy'|'walk'|'none';
 /** One decision of a breaching or escorting machine. 'busy': it stands
  * (warmup, cooldown, cast); 'walk': m.path holds its walk; 'none': nothing to
@@ -406,7 +416,7 @@ export function mechBreachStep614(w:World,m:Mechanoid,blocked:Uint8Array,budget:
  const verb=mechBreachVerb614(m);if(!verb||verb.kind!=='thump')return 'none';
  const shot=duty.shot;
  if(shot){
-  const s=duty.target&&structureById(w,duty.target.id);
+  const s=duty.target&&breachThingById635(w,duty.target.id);
   if(!shot.cast){
    const post=duty.target?.post;
    if(!s||!post||m.x!==post.x||m.z!==post.z){delete duty.shot;}
@@ -438,8 +448,8 @@ export function mechBreachStep614(w:World,m:Mechanoid,blocked:Uint8Array,budget:
 }
 /** Verb_Shoot of the thump cannon at a building (the forced miss of the
  * shell, then its aimed flight), launched by the machine. */
-function emitTermiteShell614(w:World,m:Mechanoid,s:Structure,line:Extract<ReturnType<typeof findShotLine>,{ok:true}>,grid:ShotGrid):void {
- const profile=mechanoidRangedProfile('termite')!,target=structureShotTarget582(s),key=`structure:${s.id}` as const,c=mechaAssessment(m).capacities;
+function emitTermiteShell614(w:World,m:Mechanoid,s:BreachThing635,line:Extract<ReturnType<typeof findShotLine>,{ok:true}>,grid:ShotGrid):void {
+ const profile=mechanoidRangedProfile('termite')!,target=structureShotTarget582(s),key=isRock635(s)?`rock:${s.index}`:`structure:${s.id}`,c=mechaAssessment(m).capacities;
  const cover=shotCover(grid,m,target.cell,key,target.cover);
  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(8,c.sight,c.manipulation).perCell,weaponAccuracy:profile.accuracy,targetSize:target.size,standing:true,
   weather:weatherShotFactor(w,m,target.cell),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);

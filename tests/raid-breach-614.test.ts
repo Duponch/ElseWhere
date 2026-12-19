@@ -22,7 +22,7 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {structureMaxHp} from '../src/sim/thing-damage-rules.ts';
 import {
  breachPath614,breachPointsFactor614,breachSelectionWeight614,captureBreachMap614,findBuildingToBreach614,minGoodBreachers614,
- newBreachLord614,planBreach614,breachGrids614,assignBreachDuties614,
+ newBreachLord614,planBreach614,breachGrids614,assignBreachDuties614,breachPathCosts635,
 } from '../src/sim/raid-breach-614.ts';
 import {
  breachAdjustedPoints614,chooseMechBreachComposition614,choosePirateBreachComposition614,humanBreachWeight614,humanStrategyFromTicket614,
@@ -147,11 +147,11 @@ test('614: the Lord draws one breach path through the room wall and breaches the
  // It crosses the room's walls once: one destroyable wall rather than a detour.
  const walls=path.filter(i=>m.solid[i]);expect(walls.length).toBe(1);
  // Recomputing is identical (no hidden state); the widened grids hold the path.
- expect(breachPath614(m,lord.start!,lord.dest!,lord.perlinSeed)).toEqual(path);
+ expect(breachPath614(m,lord.start!,lord.dest!,lord.perlinSeed,undefined,breachPathCosts635(w))).toEqual(path);
  const {breach,walk}=breachGrids614(w,lord);expect(path.every(i=>breach[i]&&walk[i])).toBe(true);
  expect(walk.reduce((n,v)=>n+v,0)).toBeGreaterThan(breach.reduce((n,v)=>n+v,0));
  // FindBuildingToBreach: a room wall in the breach grid next to the path.
- const target=findBuildingToBreach614(m,lord)!;
+ const target=findBuildingToBreach614(m,lord)! as Structure;
  expect(roomWall(target)).toBe(true);expect(breach[target.z*w.width+target.x]).toBe(1);
  // Duties: with an escort the destructive pawns breach; without one the first escorts.
  assignBreachDuties614(lord,[{id:1,role:'ranged-destructive',range:12.9,rangedWeapon:true},{id:2,role:'ranged-destructive',range:12.9,rangedWeapon:true}],()=>.5);

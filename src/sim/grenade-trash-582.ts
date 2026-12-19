@@ -30,6 +30,7 @@ import {spikeTrapKnowsOf} from './spike-trap-state.ts';
 import {STRUCTURE_SHOT_FILL} from './combat-content.ts';
 import {footprintCells} from './definitions.ts';
 import {resourceAt} from './farming.ts';
+import {breachThingCells635,isRock635,type BreachThing635} from './raid-breach-635.ts';
 import type {BulletEmissionInput} from './bullet-emission.ts';
 import type {Cell,Pawn,Structure,StructureKind,World} from './types.ts';
 
@@ -58,7 +59,9 @@ export function grenadesInHand582(w:World,p:Pawn):boolean {
  * turrets among buildings) and ShotReport's size factor fillPercent x size.x
  * x size.z x 2.5 (shotAim clamps it to 0.5..2). */
 export interface StructureShotTarget582 extends ShotTarget {cell:Cell;cells:readonly Cell[];full:boolean;cover:boolean;size:number}
-export function structureShotTarget582(s:Structure):StructureShotTarget582 {
+export function structureShotTarget582(s:BreachThing635):StructureShotTarget582 {
+ // Schema 635: natural rock, a full 1 x 1 Mineable building.
+ if(isRock635(s))return {cell:{x:s.x,z:s.z},cells:[{x:s.x,z:s.z}],full:true,leans:false,cover:false,size:2.5};
  const fill=STRUCTURE_SHOT_FILL[s.kind],cells=footprintCells(s);
  return {cell:{x:s.x,z:s.z},cells,full:fill>.99,leans:false,cover:TURRETS.has(s.kind),size:fill*cells.length*2.5};
 }
@@ -84,14 +87,14 @@ export interface StructureThrow582 {
 }
 /** The shot grid of one decision around the thrower and the building, with
  * the cells a lean or an adjacent cover reads. */
-function throwGrid582(w:World,p:Cell,s:Structure,margin:number):ShotGrid {
+function throwGrid582(w:World,p:Cell,s:BreachThing635,margin:number):ShotGrid {
  let minX=p.x,minZ=p.z,maxX=p.x,maxZ=p.z;
- for(const c of footprintCells(s)){minX=Math.min(minX,c.x);minZ=Math.min(minZ,c.z);maxX=Math.max(maxX,c.x);maxZ=Math.max(maxZ,c.z);}
+ for(const c of breachThingCells635(s)){minX=Math.min(minX,c.x);minZ=Math.min(minZ,c.z);maxX=Math.max(maxX,c.x);maxZ=Math.max(maxZ,c.z);}
  return captureWorldShotGrid(w,{minX:minX-margin,minZ:minZ-margin,maxX:maxX+margin,maxZ:maxZ+margin});
 }
 /** Verb.CanHitTarget from the thrower's cell (Verb.TryStartCastOn, then
  * Stance_Warmup.StanceTick every tick of the warmup). */
-export function structureThrow582(w:World,p:Pawn,s:Structure,anyWeapon=false):StructureThrow582|null {
+export function structureThrow582(w:World,p:Pawn,s:BreachThing635,anyWeapon=false):StructureThrow582|null {
  const verb=anyWeapon?shootVerb622(w,p):throwVerb582(w,p);if(!verb)return null;
  const target=structureShotTarget582(s),grid=throwGrid582(w,p,s,2),line=findShotLine(grid,p,target,verb.profile.range);
  return line.ok?{...verb,target,line,grid}:null;
@@ -106,8 +109,8 @@ export function consumeLauncher622(w:World,weapon:NonNullable<ReturnType<typeof 
  * (VerbUtility.CalculateAdjustedForcedMiss) or an aimed throw with the
  * building's ShotReport. Only Verb_Shoot teaches Shooting and a building is no
  * living target: no skill is learnt and no attack is recorded. */
-export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureThrow582,preventFriendlyFire=false):void {
- const {target,weapon,profile,line,grid}=plan,key=`structure:${s.id}`,body=pawnBody(p).capacities;
+export function emitStructureThrow582(w:World,p:Pawn,s:BreachThing635,plan:StructureThrow582,preventFriendlyFire=false):void {
+ const {target,weapon,profile,line,grid}=plan,key=isRock635(s)?`rock:${s.index}`:`structure:${s.id}`,body=pawnBody(p).capacities;
  const cover=shotCover(grid,p,target.cell,key,target.cover);
  const aim=shotAim({distance:line.distance,pawnAccuracy:shootingAccuracy(p.skills.shooting.level,body.sight,body.manipulation,shootingAccuracyInspirationOffset360(p)+shootingAccuracyOffset361(p)).perCell,
   weaponAccuracy:profile.accuracy,targetSize:target.size,standing:true,weather:weatherShotFactor(w,p,target.cell),blindSmoke:blindSmokeOnLine402(w,line.from,line.to)},cover.passChance);
@@ -133,7 +136,7 @@ export function emitStructureThrow582(w:World,p:Pawn,s:Structure,plan:StructureT
  * faction reads the map's avoid grid here (TryGetAvoidGrid with
  * onlyIfLordAllows false); mechanoids and insects never. Ties keep the last
  * cell scanned. */
-export function castPosition582(w:World,p:Pawn,s:Structure,range:number,blocked:Uint8Array,breach614?:{maxRange:number;valid:(c:Cell)=>boolean}):{post:Cell;path:Cell[]}|undefined {
+export function castPosition582(w:World,p:Pawn,s:BreachThing635,range:number,blocked:Uint8Array,breach614?:{maxRange:number;valid:(c:Cell)=>boolean}):{post:Cell;path:Cell[]}|undefined {
  const target=structureShotTarget582(s),at=target.cell;
  // Schema 614: BreachRangedCastPositionFinder asks maxRangeFromTarget itself
  // (the Lord's range cap) and a validator (safe, unmarked firing positions).

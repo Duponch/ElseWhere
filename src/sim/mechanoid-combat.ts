@@ -1,4 +1,4 @@
-import {mechBreachDuty614,mechBreachStep614,mechFightsFirst614} from './raid-breach-behavior-614.ts';
+import {mechBreachDuty614,mechBreachStep614,mechFightsFirst614,mechHarmedBreach635} from './raid-breach-behavior-614.ts';
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
 import {isHeavyMech612} from './mech-defenders-612.ts';
 import {recoverWaterSpawnOnPath484} from './water-spawn-recovery-484.ts';
@@ -172,7 +172,7 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   // Schema 614: a breaching machine (the termite) fights within 12 cells
   // first, then JobGiver_AIBreaching; its shot at a building keeps it standing.
   const breach=group&&!berserk&&!override?mechBreachDuty614(w,m):undefined;
-  if(breach&&!target&&breach.duty.kind==='breach'&&(breach.duty.shot!==undefined||!mechFightsFirst614(w,m,[...w.pawns,...(w.wildlife?.animals??[])].filter(t=>mechanoidEnemy(w,m,t)),batch.grid()))){
+  if(breach&&!target&&breach.duty.kind==='breach'&&(breach.duty.shot!==undefined||!mechFightsFirst614(w,m,[...w.pawns,...(w.wildlife?.animals??[])].filter(t=>mechanoidEnemy(w,m,t)),batch.grid(),mechHarmedBreach635(w,m)))){
     if(m.path.length&&m.planCooldown&&!breach.duty.shot){if(!travel(w,m,m.path[0]!,getLight,getBlocked())){m.path=[];m.planCooldown=0;m.state='idle';}return;}
     const step=mechBreachStep614(w,m,batch.blocked(),budget);
     if(step==='busy'){m.path=[];m.state='idle';return;}

@@ -96,6 +96,13 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
   if(harmed&&(context.externalViolence??true)&&context.instigatorKey)wakeCrashedShipMember462(w,m,atCore);
   // Schema 582: Pawn_JobTracker.Notify_DamageTaken may re-think a trash job.
   if(harmed&&(context.externalViolence??true)&&m.trash582)noteMechTrashHarm582(m,atCore);
+  // Schema 635: Pawn_MindState.Notify_DamageTaken sets lastHarmTick, read by
+  // the Breaching duty's ThinkNode_HarmedRecently (kept on the breach Lord),
+  // for any external violence that leaves it alive, even a deflected hit.
+  if((context.externalViolence??true)&&status!=='dead'&&Number(w.schemaVersion)>=635){
+    const lord=mechRaidGroup261(w,m.raid?.group)?.breach614;
+    if(lord){const next=(lord.harmed635??[]).filter(h=>h.id!==m.id);next.push({id:m.id,core:atCore});next.sort((a,b)=>a.id-b.id);lord.harmed635=next;}
+  }
   if(status!=='mobile'){
     if(status==='dead'&&m.temple?.sleepThenAssault446)delete m.temple.sleepThenAssault446.layDownAtCore;
     m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);delete m.trash582;stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;

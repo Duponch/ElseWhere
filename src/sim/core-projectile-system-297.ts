@@ -36,6 +36,7 @@ import {notifyVisitorHarm384} from './visitor-hostility-384.ts';
 import {HP_UNIT} from './injury-rules.ts';
 
 import {effectiveCore297} from './core-phase-297.ts';
+import {strikeMineable} from './mining.ts';
 
 export interface CoreProjectileTrace297 {
   id:number; emittedAtCore:number; endCore:number; durationCore:number; delayCore:number;
@@ -166,6 +167,8 @@ export function createCoreProjectileStepper297(world:World) {
     }
     if(pile){if(!damagePile(world,pile,profile.damage,'bullet'))throw new RangeError('Cannot commit Bullet pile impact');impact();}
     if(resource){if(!damageResource(world,resource,profile.damage,'bullet'))throw new RangeError('Cannot commit Bullet plant impact');impact();}
+    // Schema 635: a bullet stopped by natural rock damages the Mineable (Bullet, factor 1).
+    if(a.kind!=='exit'&&a.targetKey?.startsWith('rock:')){const index=Number(a.targetKey.slice(5));if(world.tiles[index]?.terrain==='rock'&&profile.damage>=1){strikeMineable(world,undefined,{x:index%world.width,z:Math.floor(index/world.width)},undefined,undefined,Math.round(profile.damage));impact();}}
     if(pawn) {
       const source=world.schemaVersion>=389&&pawn.visitor?{launcherKey:p.flight.launcherKey,intendedKey:p.flight.intendedKey,core}:undefined;
       const result=damageUnarmoredPawnWithBullet(world,pawn,{damage:profile.damage,...arrowHit326(p.weaponItem)},profile.armorPenetration,source,p.flight.origin);

@@ -22,7 +22,8 @@ export function captureBombCells(w:World,center:Cell,radius=BOMB_RADIUS,includeC
   }
   for(const c of open)for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]] as const){
     const x=c.x+dx,z=c.z+dz;if(!inside(x,z))continue;
-    if(w.structures.some(s=>(isRoomDoor(s.kind)||!FURNITURE_TRAVEL[s.kind].stand)&&footprintContains(s,{x,z})))cells.add(z*w.width+x);
+    // Schema 635: natural rock is an edifice of Core (a Mineable), hit as an adjacent wall.
+    if(w.tiles[z*w.width+x]?.terrain==='rock'||w.structures.some(s=>(isRoomDoor(s.kind)||!FURNITURE_TRAVEL[s.kind].stand)&&footprintContains(s,{x,z})))cells.add(z*w.width+x);
   }
   const date=(i:number)=>Math.floor(Math.hypot(i%w.width-center.x,Math.floor(i/w.width)-center.z)*1.5);
   return [...cells].sort((a,b)=>date(a)-date(b)||a-b);

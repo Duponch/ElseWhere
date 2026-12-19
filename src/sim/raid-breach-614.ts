@@ -8,6 +8,7 @@ import {isColonist} from './affiliation.ts';
 import {Perlin,QualityMode} from './verse-noise.ts';
 import {trashableBuilding581,isInertBuilding581} from './raid-trash-581.ts';
 import {TURRET_KINDS_582} from './grenade-trash-582.ts';
+import {breachDirectCosts635,dangerousRoomCosts635,isRock635,naturalRockPathCost635,rockBreach635,rockBreachIndex635,rockHitPoints635,type BreachThing635} from './raid-breach-635.ts';
 import type {Cell,Structure,World} from './types.ts';
 
 /** Schema 614: Core's breaching raids (RaidStrategies_Breach.xml,
@@ -96,6 +97,10 @@ export interface BreachLord614 {
  /** Schema 622: LordToilData.soloAttacker, the one member that fires on the
   * current target (20 % of the targets, when a solo attacker exists). */
  soloId?:number;
+ /** Schema 635, a mechanoid raid's Lord: each machine's last external harm
+  * (Pawn_MindState.lastHarmTick, Core ticks), sorted by id, read by
+  * ThinkNode_HarmedRecently (600) of the Breaching duty. */
+ harmed635?:import('./raid-breach-635.ts').MechHarm635[];
  duties:BreachDuty614[];
 }
 export const newBreachLord614=(smart:boolean):BreachLord614=>({smart,preferMelee:false,start:null,dest:null,radius:1,margin:2,path:[],perlinSeed:0,targetId:null,maxRange:BREACH_MAX_RANGE_614,duties:[]});
@@ -103,11 +108,12 @@ export const breachDutyOf614=(lord:BreachLord614,id:number):BreachDuty614|undefi
 
 /* ---- Map capture ---- */
 
-/** Read-only facts of one decision. Natural rock is impassable here: Elsewhere
- * has no mineable building a raider could break (see the note). */
+/** Read-only facts of one decision. `terrain` holds every cell the terrain
+ * makes impassable; `rock` (schema 635) those of natural rock, a Mineable
+ * building of Core that the breach path crosses and a breacher attacks. */
 export interface BreachMap614 {
  w:World;width:number;height:number;
- terrain:Uint8Array;solid:Uint8Array;door:Uint8Array;never:Uint8Array;
+ terrain:Uint8Array;rock:Uint8Array;solid:Uint8Array;door:Uint8Array;never:Uint8Array;
  /** the edifice on each cell (its id), 0 when none */
  edifice:Int32Array;
  byId:Map<number,Structure>;
@@ -118,8 +124,8 @@ const isTurret=(kind:string)=>(turrets??=new Set(TURRET_KINDS_582)).has(kind);
 export function captureBreachMap614(w:World,blocked?:Uint8Array):BreachMap614 {
  const size=w.width*w.height,terrainMask=terrainBlockedMask(w.tiles),terrain=new Uint8Array(size);
  terrain.set(terrainMask.length<=size?terrainMask:terrainMask.subarray(0,size));
- const physical=blocked??blockedCells(w,true),solid=new Uint8Array(size),door=new Uint8Array(size),never=new Uint8Array(size),edifice=new Int32Array(size),byId=new Map<number,Structure>();
- for(let i=0;i<size;i++)if(physical[i]&&!terrain[i])solid[i]=1;
+ const physical=blocked??blockedCells(w,true),solid=new Uint8Array(size),door=new Uint8Array(size),never=new Uint8Array(size),edifice=new Int32Array(size),byId=new Map<number,Structure>(),rock=new Uint8Array(size);
+ for(let i=0;i<size;i++){if(physical[i]&&!terrain[i])solid[i]=1;if(terrain[i]&&w.tiles[i]?.terrain==='rock')rock[i]=1;}
  for(const s of w.structures){
   byId.set(s.id,s);
   if(!edifice477(s))continue;
@@ -128,7 +134,7 @@ export function captureBreachMap614(w:World,blocked?:Uint8Array):BreachMap614 {
    edifice[i]=s.id;if(isPassageDoor(s.kind))door[i]=1;if(NEVER_TRASH.has(s.kind))never[i]=1;
   }
  }
- return {w,width:w.width,height:w.height,terrain,solid,door,never,edifice,byId};
+ return {w,width:w.width,height:w.height,terrain,rock,solid,door,never,edifice,byId};
 }
 const inBounds=(m:BreachMap614,x:number,z:number)=>x>=0&&z>=0&&x<m.width&&z<m.height;
 /** BreachingUtility.BlocksBreaching. */
@@ -153,19 +159,33 @@ class Heap {
   if(it.length){let i=0;const n=it.length;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]!<k[c]!)c++;if(k[c]!>=lastK)break;k[i]=k[c]!;it[i]=it[c]!;i=c;}k[i]=lastK;it[i]=lastI;}
   return top;}
 }
+/** Schema 635: the costs CreateBreachPath also reads, captured once per path:
+ * the path grid of the walkable cells (pathGridDirect) and the fogged
+ * dangerous rooms (600). */
+export interface BreachPathCosts635 {direct?:(index:number)=>number;rooms?:Uint16Array}
+export function breachPathCosts635(w:World):BreachPathCosts635 {
+ const rooms=dangerousRoomCosts635(w);
+ return {direct:breachDirectCosts635(w),...rooms?{rooms}:{}};
+}
 /** The breach path with TraverseMode.PassAllDestroyableThings: a destroyable
  * impassable building costs costBlockedWallBase 20 plus 0.015 per hit point
  * (PathGridJob.CostForCell), every destroyable edifice adds the same again
  * (CustomTuning), a cell inside the noise adds 30, the smart variant reads the
- * avoid grid (8 per point). Moves cost 13 and 18 ticks. Cells, start first. */
-export function breachPath614(m:BreachMap614,start:Cell,dest:Cell,seed:number,avoid?:Uint8Array):number[] {
+ * avoid grid (8 per point). Schema 635: natural rock is crossed too, with the
+ * natural wall extra 20; a walkable cell costs its path grid value, a cell of
+ * a fogged dangerous room or its border 600. Moves cost 13 and 18 ticks.
+ * Cells, start first. */
+export function breachPath614(m:BreachMap614,start:Cell,dest:Cell,seed:number,avoid?:Uint8Array,extra:BreachPathCosts635={}):number[] {
  const {width,height}=m,size=width*height,startIndex=start.z*width+start.x,destIndex=dest.z*width+dest.x;
  const noise=breachNoise614(seed),noiseCost=new Int8Array(size);
  const cellCost=(i:number):number=>{
-  if(m.terrain[i])return -1;
+  // CustomTuning sets the dangerous room cost, then adds the noise and walls.
+  let cost=extra.rooms?.[i]??0;
+  if(m.rock[i])cost+=naturalRockPathCost635(rockHitPoints635(m.w,i));
+  else if(m.terrain[i])return -1;
   const s=m.edifice[i]?m.byId.get(m.edifice[i]!):undefined;
-  let cost=0;
   if(m.solid[i]){if(!destroyable(m,s))return -1;cost+=20+roundToInt614(F(hitPoints(m,s)*F(.015)));}
+  else if(!m.terrain[i]&&extra.direct)cost+=extra.direct(i);
   if(destroyable(m,s))cost+=Math.trunc(F(20+F(hitPoints(m,s)*F(.015))));
   if(!noiseCost[i])noiseCost[i]=noise.getValue(i%width,0,Math.floor(i/width))>=.5?2:1;
   if(noiseCost[i]===2)cost+=30;
@@ -226,7 +246,7 @@ export function breachReachable614(m:BreachMap614,lord:BreachLord614):Uint8Array
 /* ---- BreachingUtility ---- */
 
 /** ShouldBreachBuilding: a destroyable colony edifice blocking breaching.
- * (A mineable rock is never one here.) */
+ * (Natural rock, always one, is a cell of `m.rock`: findBuildingToBreach614.) */
 export function shouldBreachBuilding614(m:BreachMap614,s:Structure):boolean {
  if(!trashableBuilding581(m.w,s)||!edifice477(s)||!destroyable(m,s))return false;
  if(s.x<0||s.z<0||s.x>=m.width||s.z>=m.height)return false;
@@ -246,8 +266,8 @@ function sufficientlyClear(m:BreachMap614,grid:Uint8Array,radius:number,x:number
  while(inBounds(m,cx,cz)&&grid[cz*m.width+cx]&&!blocksBreaching614(m,cz*m.width+cx)&&n<=span){cx+=rx;cz+=rz;n++;clear++;}
  return clear>=Math.max(2,span-2);
 }
-/** IsWorthBreachingBuilding. */
-export function worthBreaching614(m:BreachMap614,lord:BreachLord614,s:Structure):boolean {
+/** IsWorthBreachingBuilding (a building or, schema 635, natural rock). */
+export function worthBreaching614(m:BreachMap614,lord:BreachLord614,s:BreachThing635):boolean {
  const i=s.z*m.width+s.x;
  if(!m.solid[i]&&!m.terrain[i]||m.door[i])return true;
  const {breach}=breachGrids614(m,lord);
@@ -262,24 +282,26 @@ export function worthBreaching614(m:BreachMap614,lord:BreachLord614,s:Structure)
  return false;
 }
 /** CountReachableAdjacentCells. */
-export function reachableSides614(m:BreachMap614,reach:Uint8Array,s:Structure):number {
+export function reachableSides614(m:BreachMap614,reach:Uint8Array,s:BreachThing635):number {
  let n=0;for(const [dx,dz] of CARDINAL){const x=s.x+dx,z=s.z+dz;if(inBounds(m,x,z)&&reach[z*m.width+x])n++;}return n;
 }
 /** BreachingGrid.FindBuildingToBreach: a cardinal flood over the breach grid
  * from the start; the building with the most reachable sides wins, the search
- * stopping two steps past the best one found. */
-export function findBuildingToBreach614(m:BreachMap614,lord:BreachLord614):Structure|undefined {
+ * stopping two steps past the best one found. Schema 635: a natural rock cell
+ * is a Mineable building, always worth breaching when it is worth it. */
+export function findBuildingToBreach614(m:BreachMap614,lord:BreachLord614):BreachThing635|undefined {
  if(!lord.start)return undefined;
  const {breach}=breachGrids614(m,lord),reach=breachReachable614(m,lord),origin=lord.start.z*m.width+lord.start.x;
  if(!breach[origin])return undefined;
  const depth=new Int32Array(m.width*m.height).fill(-1),queue=[origin];depth[origin]=0;
  const at=new Map<number,Structure[]>();
  for(const s of m.w.structures)for(const c of footprintCells(s))if(inBounds(m,c.x,c.z)){const i=c.z*m.width+c.x;if(breach[i]){const l=at.get(i);if(l)l.push(s);else at.set(i,[s]);}}
- let best:Structure|undefined,bestDist=Number.MAX_SAFE_INTEGER,bestSides=0;
+ let best:BreachThing635|undefined,bestDist=Number.MAX_SAFE_INTEGER,bestSides=0;
  for(let head=0;head<queue.length;head++){
   const i=queue[head]!,d=depth[i]!;
-  for(const s of at.get(i)??[]){
-   if(!shouldBreachBuilding614(m,s)||!worthBreaching614(m,lord,s))continue;
+  const rock=m.rock[i]?rockBreach635(m.w,i):undefined;
+  for(const s of rock?[rock]:at.get(i)??[]){
+   if(!isRock635(s)&&!shouldBreachBuilding614(m,s)||!worthBreaching614(m,lord,s))continue;
    const n=reachableSides614(m,reach,s);
    if(n>0&&n>bestSides){best=s;bestDist=d;bestSides=n;break;}
   }
@@ -309,7 +331,7 @@ export function visitDangerousCells614(m:Pick<BreachMap614,'width'|'height'>,pos
 export function breachMarkers614(m:BreachMap614,lord:BreachLord614,splashOf:(id:number)=>number|undefined,exceptId?:number):Uint8Array {
  const marker=new Uint8Array(m.width*m.height);
  for(const d of lord.duties){
-  if(d.id===exceptId||!d.target?.post)continue;const s=m.byId.get(d.target.id);const splash=splashOf(d.id);if(!s||splash===undefined)continue;
+  if(d.id===exceptId||!d.target?.post)continue;const s=d.target.id<0?rockBreach635(m.w,rockBreachIndex635(d.target.id)):m.byId.get(d.target.id);const splash=splashOf(d.id);if(!s||splash===undefined)continue;
   const p=d.target.post,pi=p.z*m.width+p.x;if(!marker[pi])marker[pi]=MARKER_FIRING_614;
   if(splash>=0)visitDangerousCells614(m,p,s,splash,i=>{marker[i]=MARKER_DANGER_614;});
  }
@@ -319,13 +341,14 @@ export function breachMarkers614(m:BreachMap614,lord:BreachLord614,splashOf:(id:
 /* ---- GenAI.RandomRaidDest ---- */
 
 /** Cells reachable from `start` when every destroyable thing may be passed
- * (natural rock still stops). */
+ * (schema 635: natural rock too; impassable terrain still stops). */
 export function passAllReach614(m:BreachMap614,start:Cell):Uint8Array {
- const reached=new Uint8Array(m.width*m.height),origin=start.z*m.width+start.x;if(m.terrain[origin])return reached;
+ const reached=new Uint8Array(m.width*m.height),origin=start.z*m.width+start.x;if(m.terrain[origin]&&!m.rock[origin])return reached;
+ const wall=(i:number)=>!!m.terrain[i]&&!m.rock[i];
  const queue=[origin];reached[origin]=1;
  for(let head=0;head<queue.length;head++){const i=queue[head]!,x=i%m.width,z=Math.floor(i/m.width);
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dz)continue;const nx=x+dx,nz=z+dz;if(!inBounds(m,nx,nz))continue;const j=nz*m.width+nx;
-   if(!reached[j]&&!m.terrain[j]&&!(dx&&dz&&(m.terrain[z*m.width+nx]||m.terrain[nz*m.width+x]))){reached[j]=1;queue.push(j);}}}
+   if(!reached[j]&&!wall(j)&&!(dx&&dz&&(m.terrain[z*m.width+nx]||m.terrain[nz*m.width+x]))){reached[j]=1;queue.push(j);}}}
  return reached;
 }
 /** RandomRaidDest: an owned bed, else a random cell next to a colony building
@@ -361,7 +384,7 @@ export function planBreach614(m:BreachMap614,lord:BreachLord614,first:Cell,owned
  lord.dest=randomRaidDest614(m,lord.start,draw);
  lord.radius=breachRadiusFor614(owned);lord.margin=walkMarginFor614(owned);
  lord.perlinSeed=Math.floor(draw()*4294967296)|0;
- lord.path=breachPath614(m,lord.start,lord.dest,lord.perlinSeed,avoid);
+ lord.path=breachPath614(m,lord.start,lord.dest,lord.perlinSeed,avoid,breachPathCosts635(m.w));
  if(!lord.path.length)lord.path=[lord.start.z*m.width+lord.start.x];
 }
 /** Notify_ReachedDutyLocation: Data.Reset (a new path on the next update). */
