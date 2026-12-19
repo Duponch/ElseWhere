@@ -36,11 +36,13 @@ const socialKinds:Readonly<Record<string,SocialKind>>={
  KilledMyBondedAnimal:'killed-my-bonded-animal',
  // HarmedMe and BotchedMySurgery (grudge-rules).
  HarmedMe:'harmed-me',BotchedMySurgery:'botched-my-surgery',RescuedMeByOfferingHelp:'rescued-me-offering-help',
+ // Schema 634: Cannibalism_Classic's opinion about a raw human flesh eater.
+ AteRawHumanlikeMeat:'ate-raw-human-opinion',
  ButcheredHumanlikeCorpseOpinion:'butchered-human-opinion',Chitchat:'chitchat',DeepTalk:'deep-talk',RapportBuilt:'rapport',KindWords:'kind-words',Slighted:'slight',Insulted:'insult',HadCatharticFight:'fight-cathartic',HadAngeringFight:'fight-angering',SocialFightCatharsis:'fight-cathartic',SocialFightAnger:'fight-angering',RecruitedMe:'recruited-me',CrashedTogether:'crashed-together',RescuedMe:'rescued-me'};
 const mealKinds:Readonly<Record<string,Memory['kind']>>={AteWithoutTable:'ate-without-table',AteRawFood:'ate-raw-food',AteFineMeal:'ate-fine-meal',AteLavishMeal:'ate-lavish-meal',AteNutrientPaste:'ate-nutrient-paste',AteKibble:'ate-kibble'};
 const roomKinds:Readonly<Record<string,RoomMemoryKind>>={ButcheredHumanlikeCorpse:'butchered-human',KnowButcheredHumanlikeCorpse:'knows-butchered-human',AteInsectMeatDirect:'ate-insect-raw',AteInsectMeatAsIngredient:'ate-insect-cooked',AteHumanlikeMeatDirect:'ate-human-raw',AteHumanlikeMeatAsIngredient:'ate-human-cooked',AteHumanlikeMeatDirectCannibal:'ate-human-raw-cannibal',AteHumanlikeMeatAsIngredientCannibal:'ate-human-cooked-cannibal',SleptInBedroom:'bedroom',SleptInBarracks:'barracks',AteInImpressiveDiningRoom:'dining',JoyActivityInImpressiveRecRoom:'recreation',
  SleptInCold:'slept-in-cold',SleptInHeat:'slept-in-heat',SleptOutside:'slept-outside',SleptOnGround:'slept-on-ground',SoakingWet:'soaking-wet',SleepDisturbed:'sleep-disturbed',Nuzzled:'nuzzled',ReleasedHealthyPrisoner:'released-prisoner',BondedAnimalDied:'bonded-animal-died',BondedAnimalLost:'bonded-animal-lost',BondedAnimalReleased:'bonded-animal-released',ColonistBanished:'colonist-banished',ColonistBanishedToDie:'colonist-banished-to-die',KnowBuriedInSarcophagus:'buried-in-sarcophagus',ColonyPrisonerEscaped:'colony-prisoner-escaped',WasImprisoned:'was-imprisoned',Rescued:'rescued'};
-const fallbackOffset:Partial<Record<SocialKind,number>>={'butchered-human-opinion':-10,'deep-talk':15,rapport:2,'kind-words':15,slight:-5,insult:-15,'fight-cathartic':38,'fight-angering':-22,'recruited-me':20,'crashed-together':25,'rescued-me':15};
+const fallbackOffset:Partial<Record<SocialKind,number>>={'butchered-human-opinion':-10,'ate-raw-human-opinion':-5,'deep-talk':15,rapport:2,'kind-words':15,slight:-5,insult:-15,'fight-cathartic':38,'fight-angering':-22,'recruited-me':20,'crashed-together':25,'rescued-me':15};
 const endpoint=(ctx:ImportContext,node:XmlNode):number|undefined=>{
  const ref=referencedThingId(text(node,'otherPawn'));return ref?ctx.thingIds.get(ref):undefined;
 };
@@ -185,7 +187,7 @@ function importMemories(ctx:ImportContext,h:Human,humanIds:ReadonlySet<number>):
    }else notes.def('social',def,'dropped',room,'Stade ou cumul incompatible avec les règles actuelles.');
    continue;
   }
-  const listed=socialKinds[def],kind=isKilledMyKind583(listed)&&(!isKilledMySchema583(w.schemaVersion)||!isKilledMyKindAt592(listed,w.schemaVersion))||isGrudgeKind(listed)&&!grudgeKindInVersion(listed,w.schemaVersion)?undefined:listed,other=endpoint(ctx,row);
+  const listed=socialKinds[def],kind=isKilledMyKind583(listed)&&(!isKilledMySchema583(w.schemaVersion)||!isKilledMyKindAt592(listed,w.schemaVersion))||isGrudgeKind(listed)&&!grudgeKindInVersion(listed,w.schemaVersion)||listed==='ate-raw-human-opinion'&&w.schemaVersion<634?undefined:listed,other=endpoint(ctx,row);
   if(def==='GotSomeLovin'){
    if(other===undefined||!humanIds.has(other)||other===p.id||age>=COUPLE_MEMORY_DURATION_285){notes.def('social',def,'dropped',undefined,'Partenaire absent ou souvenir expiré.');continue;}
    const at=Math.max(0,w.tick-age),next=[...(p.coupleMemories285??[]),{otherId:other,at,...order}];

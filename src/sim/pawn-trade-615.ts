@@ -24,6 +24,7 @@
  * sale and can be bought back, as in Core. */
 import {isColonist} from './affiliation.ts';
 import {joinSoldPrisonerToGroup631,soldPrisonerJoinsGroup631} from './sold-prisoner-group-631.ts';
+import {noteSoldPrisonerTale634} from './thoughts-634.ts';
 import {forgetLocalActorBed256} from './actor-bed-local-256.ts';
 import {prisonBreakLordFor538} from './prison-break-lord-538.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
@@ -162,6 +163,8 @@ const LOVED_ONE=new Set(['parent','child','sibling','half-sibling','grandparent'
  * important relation is a loved one. */
 export function notifyPrisonerSold615(w:World,negotiator:Pawn,sold:Pawn,traderFactionId:number|undefined):void {
  if(!isPawnTrade615(w.schemaVersion))return;
+ // Schema 634 (Pawn.PreTraded): the seller's SoldPrisoner tale.
+ noteSoldPrisonerTale634(w,negotiator,sold);
  // Schema 625 (Pawn_RelationsTracker.Notify_PawnSold): the living spouses of the sold person lose their wedding and honeymoon memories.
  spouseDeathThoughts620(w,sold);
  const home=sold.worldAffiliation259?.factionId;

@@ -25,6 +25,8 @@ import { drawsNewModel,newModelAnchor } from './new-assets/catalog';
 import { newTurretMuzzle } from './new-assets/turret-heads';
 import { LAMP_GLOW_KINDS,lampGlowLit,lampGlows,type LampGlow } from './lamp-glow';
 import { RoomFacing } from './room-facing';
+/** Schema 632: opacity bias of a rot stink puff, plus its density level/4. */
+const ROT_STINK_PUFF_BIAS632=-3;
 
 type Glow = { x:number; y:number; z:number; sx:number; sy:number; sz:number; ry:number; color:number };
 type Smoke = { x:number; y:number; z:number; seed:number; size:number; opacityBias:number; rise:number };
@@ -163,10 +165,13 @@ export class StructureVfxLayer {
     const grey=mix(vec3(.075,.08,.075),vec3(.87,.88,.86),tone.mul(tone));
     const soot=tone.greaterThan(.88).select(vec3(.025,.03,.025),grey);
     const smokePaint=soot.mul(grain.mul(.09).add(.93)).add(core.mul(.035));
-    this.smokeMaterial.colorNode=varying(smokeShape.y).greaterThan(.7).select(smokePaint,steam);
+    // Schema 632: rot stink keeps the paper puff, tinted olive.
+    const rot=varying(smokeShape.y).lessThan(-1.5),stink=mix(vec3(.33,.39,.13),vec3(.55,.61,.24),grain).add(core.mul(.05));
+    this.smokeMaterial.colorNode=rot.select(stink,varying(smokeShape.y).greaterThan(.7).select(smokePaint,steam));
     const birth=smoothstep(0,.17,phase),death=float(1).sub(smoothstep(.68,1,phase));
     const density=sin(smokePosition.w.mul(39.7)).mul(.055).add(smokeShape.y.mul(.07)).add(.31);
-    this.smokeMaterial.opacityNode=edge.mul(birth.mul(death).mul(density));
+    const veil=smokeShape.y.sub(ROT_STINK_PUFF_BIAS632).mul(.2).add(.18);
+    this.smokeMaterial.opacityNode=edge.mul(birth.mul(death).mul(smokeShape.y.lessThan(-1.5).select(veil,density)));
     this.smoke=new THREE.Mesh(this.smokeGeometry(),this.smokeMaterial);
     this.smoke.name='Steam and smoke — resident GPU billboards';
     this.smoke.castShadow=false;this.smoke.receiveShadow=false;this.smoke.frustumCulled=false;this.smoke.renderOrder=3;
@@ -246,6 +251,7 @@ export class StructureVfxLayer {
     for(const wave of world.firefoam290?.waves??[])tokens.push(`firefoam-wave:${wave.id}:${wave.nextCell}`);
     for(const p of world.projectiles??[])if(projectileGunTurret(p)&&Math.ceil(p.emittedAtCore/10)===world.tick)tokens.push(`turret-shot:${p.id}`);
     if(world.blindSmoke402)for(const [cell,density] of Object.entries(world.blindSmoke402))tokens.push(`blind-smoke:${cell}:${Math.ceil(density/32)}`);
+    if(world.rotStink632)for(const [cell,density] of Object.entries(world.rotStink632))tokens.push(`rot-stink:${cell}:${Math.ceil(density/64)}`);
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
       if(wave.emp||wave.ordnance402?.weapon==='emp-grenades'||wave.mortarShell404==='shell-emp'){tokens.push(`emp-flash:${wave.id}`);continue;}
@@ -458,6 +464,13 @@ export class StructureVfxLayer {
       const index=Number(cell),opacity=Math.ceil(density/32);
       tokens.push(`blind-smoke:${index}:${opacity}`);
       puff(index%world.width,.1,Math.floor(index/world.width),index,.38,opacity/10-.4,.42,3);
+    }
+    // Schema 632: the rot stink veil, low olive puffs of the same batch. The
+    // opacity bias under -1.5 is how the material recognises them.
+    if(world.rotStink632)for(const [cell,density] of Object.entries(world.rotStink632)){
+      const index=Number(cell),level=Math.ceil(density/64);
+      tokens.push(`rot-stink:${index}:${level}`);
+      puff(index%world.width,.14,Math.floor(index/world.width),index,.82,ROT_STINK_PUFF_BIAS632+level/4,.16,level>2?3:2);
     }
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;

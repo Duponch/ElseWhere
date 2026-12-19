@@ -1,3 +1,4 @@
+import {rotStinkWanderAvoid632} from './rot-stink-632.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {effectiveCore297,effectiveLocal297} from './core-phase-297.ts';
 import {isColonist} from './affiliation.ts';
@@ -115,7 +116,7 @@ export function offerIdleWander300(w:World,p:Pawn,context:IdleWanderContext300):
  const free=(c:Cell)=>allowedAreaAllows(w,p,c)&&!idleDestinationReserved300(w,p,c)&&canStandAt(w,c);
  const destination=chooseClinicalWanderDestination256(w,root,{free,occupy:free,step:(a,b)=>canStep(w,a,b,physical,occupied)},
   {canReach:c=>hasReachableCell(reach,c.z*w.width+c.x),pathTo:c=>routeToCell(w,c,reach)??undefined},animalClinicalRandom256(random),
-  {comfy:{minimum:comfy.min,maximum:comfy.max},water:false,knowsTraps:spikeTrapKnowsOf(w,p),delayCore:c=>furnitureDelay(w,p,c)*10,destinationAllowed:c=>allowedAreaAllows(w,p,c)&&!idleDestinationReserved300(w,p,c)});
+  {comfy:{minimum:comfy.min,maximum:comfy.max},water:false,knowsTraps:spikeTrapKnowsOf(w,p),rotStink:rotStinkWanderAvoid632(w,p),delayCore:c=>furnitureDelay(w,p,c)*10,destinationAllowed:c=>allowedAreaAllows(w,p,c)&&!idleDestinationReserved300(w,p,c)});
  if(same(destination,p))return wait();
  const path=routeToCell(w,destination,reach);
  if(!path||!free(destination)){mind.nextMoveOrderIsWait=false;w.rng=stream.rng;return 'unavailable';}

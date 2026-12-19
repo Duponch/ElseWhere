@@ -4,6 +4,7 @@ import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
 import {coupleBed285} from './couple-bed-285.ts';
 import { updateMood,expireMealMemories } from './mood.ts';
 import {foodTasteThought,humanMeatIngestionThought} from './food-ingestion-thoughts.ts';
+import {noteRawHumanMeat634} from './thoughts-634.ts';
 import {INSECT_FOOD_SCHEMA,INSECT_MEAT_ITEM} from './insect-food-456.ts';
 import {isFirstDays343,sampleDarkness343} from './first-days-343.ts';
 import {advanceRoomSize345,isMoodBasics345} from './room-size-need-345.ts';
@@ -110,6 +111,8 @@ export function updateWellbeing(world: World, pawn: Pawn,body?:BodyAssessment,re
 
 export function rememberMeal(world: World, pawn: Pawn, atTable: boolean, raw = false, food?: ItemId, humanIngredient422?:true,insectIngredient456?:true): void {
   rememberRoomUse(world,pawn,'dining');rememberIngestionAt(pawn,world.tick,{atTable,raw,food,humanIngredient422,insectIngredient456,schemaVersion:world.schemaVersion});
+  // Schema 634: raw human flesh only, never a meal that contains it.
+  if(food==='human-meat')noteRawHumanMeat634(world,pawn,world.pawns);
 }
 export function rememberIngestionAt(pawn:Pawn,tick:number,{atTable,raw=false,food,humanIngredient422,insectIngredient456,schemaVersion=0}:{atTable?:boolean;raw?:boolean;food?:ItemId;humanIngredient422?:true;insectIngredient456?:true;schemaVersion?:number}):void {
   const human=humanMeatIngestionThought(food,humanIngredient422,pawn);

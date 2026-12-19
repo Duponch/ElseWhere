@@ -22,6 +22,7 @@ import {gainMoodPoolMemory350} from './mood-pool-memories-350.ts';
 import {selfFoodPermission299} from './human-ingestion-clock299.ts';
 import {HUMAN_CORPSE_FOOD_SCHEMA_570,edibleCorpse570,humanCorpsePerson570,planCorpseBite570,commitCorpseBite570} from './corpse-food-570.ts';
 import {humanMeatIngestionThought} from './food-ingestion-thoughts.ts';
+import {noteRawHumanMeat634} from './thoughts-634.ts';
 import {MOOD_POOL_MEMORIES_350} from './mood-pool-memories-350.ts';
 import {TICKS_PER_DAY,type Cell,type MaterialPile,type Pawn,type World} from './types.ts';
 
@@ -90,6 +91,7 @@ export function biteCorpse568(world:World,pawn:Pawn,pile:MaterialPile):'again'|'
   if(!bite||!commitCorpseBite570(world,pile,bite))return 'stop';
   pawn.hunger=Math.min(100,pawn.hunger+bite.nutrition*100);
   for(const kind of thoughts)gainMoodPoolMemory350(pawn,kind,world.tick);
+  if(pile.item==='human-corpse'&&thoughts.some(kind=>kind!=='ate-corpse'))noteRawHumanMeat634(world,pawn,world.pawns);
   return bite.consumesWhole||pawn.hunger>=90?'done':'again';
  }
  const corpse=pile.corpse;if(!corpse||!edibleCorpse568(world,pile))return 'stop';

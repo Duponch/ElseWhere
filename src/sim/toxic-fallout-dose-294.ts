@@ -51,6 +51,16 @@ export function adoptFalloutClinicalMind294(pawn:Pawn,version:number,exposure:To
  mental.wander={revision:1,nextMoveOrderIsWait:false};
 }
 
+/** ToxicEnvironmentResistance of a body: the cloth mask 0.5 and the war veil
+ * 0.35 for a person, the native stat for an animal. Toxic fallout and, from
+ * schema 632, rot stink read it. */
+export function toxicEnvironmentResistance294(world:World,actor:Pawn|WildAnimal):number {
+ return 'species'in actor
+  ?isAnimalSpecies256(actor.species)?CORE_ANIMAL_DATA_256[actor.species].stats.ToxicEnvironmentResistance:0
+  :world.schemaVersion>=394?wornPiles(world,actor.id).reduce((total,pile)=>total+
+      (pile.item.endsWith('-cloth-mask')?.5:world.schemaVersion>=402&&pile.item.endsWith('-war-veil')?.35:0),0):0;
+}
+
 /** No geometry, allocation or clinical record is required on ordinary steps.
  * The adapter supplies the actual spawned owner; containers/caravans never
  * become map victims through a held position or an origin-map projection. */
@@ -66,10 +76,7 @@ export function toxicFalloutExposure294(world:World,actor:Pawn|WildAnimal,spawne
  if(firstCore>lastCore)return;
  const physical=actor.motion&&actor.motion.end>world.tick?actor.motion.from:actor;
  if(isRoofed(world,roofIndex(world,physical)))return;
- const environmentResistance='species'in actor
-  ?isAnimalSpecies256(actor.species)?CORE_ANIMAL_DATA_256[actor.species].stats.ToxicEnvironmentResistance:0
-  :world.schemaVersion>=394?wornPiles(world,actor.id).reduce((total,pile)=>total+
-      (pile.item.endsWith('-cloth-mask')?.5:world.schemaVersion>=402&&pile.item.endsWith('-war-veil')?.35:0),0):0;
+ const environmentResistance=toxicEnvironmentResistance294(world,actor);
  const dose=toxicFalloutDose294(actor.id,toxicResistance256(actor),environmentResistance);
  if(dose===0)return;
  return {firstCore,lastCore,dose};

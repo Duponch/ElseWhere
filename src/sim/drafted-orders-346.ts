@@ -18,7 +18,8 @@ export const draftedOrdersActive346=(version:number):boolean=>Number(version)>=D
  * older admissions in the engine. */
 export function draftedOrderAdmitted346(world:Pick<World,'schemaVersion'>,command:Command):boolean {
   return draftedOrdersActive346(world.schemaVersion)&&(command.type==='order-equipment'||command.type==='order-capture'
-    ||world.schemaVersion>=378&&command.type==='order-open-casket'||world.schemaVersion>=384&&command.type==='order-arrest');
+    ||world.schemaVersion>=378&&command.type==='order-open-casket'||world.schemaVersion>=384&&command.type==='order-arrest')
+    ||world.schemaVersion>=633&&(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633'||command.type==='order-dress633');
 }
 
 /** An ordered (not automatic) equip, wear or drop of a drafted colonist. */

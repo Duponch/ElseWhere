@@ -9,6 +9,7 @@ import { ROOM_ROLE_LABEL, WorkEnvironmentCache } from '../sim/work-environment';
 import type { Cell, World } from '../sim/types';
 import {terrainSurfaceLabel,terrainSurfaceSpeed} from './terrain-inspection';
 import { mapHoverThings } from './map-hover-readout';
+import {rotStinkAt632} from '../sim/rot-stink-632';
 
 const environmentCache = new WorkEnvironmentCache();
 const beautyViews = new WeakMap<World, RoomBeautyCapture>();
@@ -50,5 +51,6 @@ export function mapCellDetails(world: World, cell: Cell, lightLevel: number): Ma
   rows.push({ label: 'Température', value: `${Math.round(temperature)} °C` });
   rows.push({ label: 'Luminosité', value: `${Math.round(lightLevel * 100)} %` });
   const roof=roofKindAt(world,index);if(roof)rows.push({label:'Toit',value:roof==='natural-thick'?'Naturel épais':roof==='natural-thin'?'Naturel mince':'Construit'});
+  const stink=rotStinkAt632(world,index);if(stink>0)rows.push({label:'Puanteur de pourriture',value:`${Math.round(stink/255*100)} %`});
   return { heading: objects[0] ?? terrain, things: objects.slice(1), rows };
 }

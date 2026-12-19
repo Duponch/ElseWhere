@@ -16,8 +16,9 @@ import {coupleOpinionOffset285,COUPLE_MEMORY_DURATION_285} from './couple-memori
 import {type SocialCoreStamp383,socialStamp383,socialAgeCore383,socialCoreExpiry383,rebaseSocialStamp383} from './social-memory-core-383.ts';
 import {KILLED_MY_KINDS_583,KILLED_MY_RULES_583,KILLED_MY_STACK_583,isKilledMyKind583,isKilledMySchema583,killedMyDuration583,type KilledMyKind583} from './killed-my-rules-583.ts';
 import {GRUDGE_KINDS,GRUDGE_RULES,grudgeDuration,isGrudgeKind,type GrudgeKind} from './grudge-rules.ts';
+import {hasOwnTale634,taleOpinionCauses634,RAW_HUMAN_DAYS_634,RAW_HUMAN_OPINION_634} from './tale-opinions-634.ts';
 
-export type SocialKind='chitchat'|'deep-talk'|'rapport'|'kind-words'|'slight'|'insult'|'fight-cathartic'|'fight-angering'|'recruited-me'|'crashed-together'|'rescued-me'|'butchered-human-opinion'|KilledMyKind583|GrudgeKind;
+export type SocialKind='chitchat'|'deep-talk'|'rapport'|'kind-words'|'slight'|'insult'|'fight-cathartic'|'fight-angering'|'recruited-me'|'crashed-together'|'rescued-me'|'butchered-human-opinion'|'ate-raw-human-opinion'|KilledMyKind583|GrudgeKind;
 export type SocialInteractionKind=SocialKind|'romance-attempt'|'breakup'|'marriage-proposal';
 export type SocialMoodKind383='insult-mood'|'kind-words-mood';
 export interface SocialMemory { otherId:number;kind:SocialKind|SocialMoodKind383;at:number;offset:number;suspendedTicks?:number;core383?:SocialCoreStamp383;sourceMemoryOrdinal383?:number }
@@ -28,7 +29,7 @@ export interface SocialState {
   fight?:{opponentId:number;startedAt:number};
   memories:SocialMemory[];
 }
-export const SOCIAL_LABELS:Readonly<Record<SocialInteractionKind,string>>=Object.freeze({...Object.fromEntries(KILLED_MY_KINDS_583.map(kind=>[kind,KILLED_MY_RULES_583[kind].label])) as Record<KilledMyKind583,string>,...Object.fromEntries(GRUDGE_KINDS.map(kind=>[kind,GRUDGE_RULES[kind].label])) as Record<GrudgeKind,string>,'butchered-human-opinion':'A dépecé une personne','chitchat':'Bavardage','deep-talk':'Discussion approfondie',rapport:'Rapprochement','kind-words':'Mots gentils',slight:'Vexation',insult:'Insulte','fight-cathartic':'Bagarre cathartique','fight-angering':'Bagarre rageante','recruited-me':'M’a recruté','crashed-together':'Naufragés ensemble','rescued-me':'M’a secouru','romance-attempt':'Tentative amoureuse',breakup:'Rupture','marriage-proposal':'Demande en mariage'});
+export const SOCIAL_LABELS:Readonly<Record<SocialInteractionKind,string>>=Object.freeze({...Object.fromEntries(KILLED_MY_KINDS_583.map(kind=>[kind,KILLED_MY_RULES_583[kind].label])) as Record<KilledMyKind583,string>,...Object.fromEntries(GRUDGE_KINDS.map(kind=>[kind,GRUDGE_RULES[kind].label])) as Record<GrudgeKind,string>,'butchered-human-opinion':'A dépecé une personne','ate-raw-human-opinion':'A mangé de la chair humaine crue','chitchat':'Bavardage','deep-talk':'Discussion approfondie',rapport:'Rapprochement','kind-words':'Mots gentils',slight:'Vexation',insult:'Insulte','fight-cathartic':'Bagarre cathartique','fight-angering':'Bagarre rageante','recruited-me':'M’a recruté','crashed-together':'Naufragés ensemble','rescued-me':'M’a secouru','romance-attempt':'Tentative amoureuse',breakup:'Rupture','marriage-proposal':'Demande en mariage'});
 export const DEEP_TALK_DURATION=20*TICKS_PER_DAY;
 /** Core ThoughtDef RecruitedMe (schema 319): 120 days. */
 export const RECRUITED_ME_DURATION=120*TICKS_PER_DAY;
@@ -37,7 +38,7 @@ export const RECRUITED_ME_OPINION=20;
 export const CRASHED_TOGETHER_OPINION=25;
 /** Core ThoughtDef RescuedMe (schema 350): +15, 30 days, three per rescuer, ×0.9. */
 export const RESCUED_ME_OPINION=15,RESCUED_ME_DURATION=30*TICKS_PER_DAY;
-export const socialMemoryDuration=(kind:SocialKind):number=>isKilledMyKind583(kind)?killedMyDuration583(kind):isGrudgeKind(kind)?grudgeDuration(kind):kind==='butchered-human-opinion'?5*TICKS_PER_DAY:kind==='recruited-me'?RECRUITED_ME_DURATION:kind==='rescued-me'?RESCUED_ME_DURATION:DEEP_TALK_DURATION;
+export const socialMemoryDuration=(kind:SocialKind):number=>isKilledMyKind583(kind)?killedMyDuration583(kind):isGrudgeKind(kind)?grudgeDuration(kind):kind==='butchered-human-opinion'?5*TICKS_PER_DAY:kind==='ate-raw-human-opinion'?RAW_HUMAN_DAYS_634*TICKS_PER_DAY:kind==='recruited-me'?RECRUITED_ME_DURATION:kind==='rescued-me'?RESCUED_ME_DURATION:DEEP_TALK_DURATION;
 export const INSULT_MOOD_DURATION=2*TICKS_PER_DAY;
 export const isSocialMood383=(kind:SocialMemory['kind']):kind is SocialMoodKind383=>kind==='insult-mood'||kind==='kind-words-mood';
 const socialDuration383=(m:SocialMemory):number=>isSocialMood383(m.kind)?INSULT_MOOD_DURATION:socialMemoryDuration(m.kind);
@@ -88,7 +89,7 @@ export function memoryOffset(memory:SocialMemory,tick:number):number {
 }
 function roundPositiveOpinion(n:number):number {const lo=Math.floor(n);return n<=0?0:Math.max(1,n-lo===.5?lo+lo%2:Math.round(n));}
 function roundOpinion(n:number):number {return n<0?-roundPositiveOpinion(-n):roundPositiveOpinion(n);}
-export type OpinionCauseKind=SocialKind|`relation-${RelationshipViewKind}`|`romance-${RomanceOpinionKind}`|'couple-intimacy'|`trait-${string}`;
+export type OpinionCauseKind=SocialKind|`relation-${RelationshipViewKind}`|`romance-${RomanceOpinionKind}`|'couple-intimacy'|`trait-${string}`|`tale-${string}`;
 export interface OpinionCause {kind:OpinionCauseKind;count:number;value:number;nextChange:number;label:string;description:string}
 export const OPINION_RELATION_LABELS:Readonly<Record<RelationshipViewKind,string>>={parent:'Parent',child:'Enfant',sibling:'Fratrie',lover:'Partenaire', fiance:'Fiancé·e',spouse:'Conjoint','ex-lover':'Ancien partenaire','ex-spouse':'Ancien conjoint',...IMPLIED_RELATION_LABELS_580,...DERIVED_RELATION_LABELS_617};
 export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World):OpinionCause[] {
@@ -109,18 +110,20 @@ export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World)
   // One pass collects them: opinionOf is read for every pair on the social and mood paths.
   let late583:Map<SocialKind,SocialMemory[]>|undefined;
   // HarmedMe and BotchedMySurgery (grudge-rules) join them, each def with its own stacking.
-  if(world&&isKilledMySchema583(world.schemaVersion))for(const m of memories)if(m.core383&&(m.kind==='butchered-human-opinion'||isKilledMyKind583(m.kind)||isGrudgeKind(m.kind))){
+  if(world&&isKilledMySchema583(world.schemaVersion))for(const m of memories)if(m.core383&&(m.kind==='butchered-human-opinion'||m.kind==='ate-raw-human-opinion'||isKilledMyKind583(m.kind)||isGrudgeKind(m.kind))){
     late583??=new Map();const list=late583.get(m.kind);if(list)list.push(m);else late583.set(m.kind,[m]);
   }
-  if(late583)for(const kind of ['butchered-human-opinion',...KILLED_MY_KINDS_583,...GRUDGE_KINDS] as const){
+  if(late583)for(const kind of ['butchered-human-opinion','ate-raw-human-opinion',...KILLED_MY_KINDS_583,...GRUDGE_KINDS] as const){
     const group=late583.get(kind);if(!group)continue;
     // ThoughtUtility.ThoughtNullified at read time: Cannibal, Bloodlust and Psychopath nullify the butchery opinion.
     if(kind==='butchered-human-opinion'&&pawn.traits?.some(t=>t==='psychopath'||t==='cannibal'||t==='bloodlust'))continue;
+    // AteRawHumanlikeMeat: nullified for a cannibal and by the observer's own butchery or meal tale.
+    if(kind==='ate-raw-human-opinion'&&(pawn.traits?.includes('cannibal')||hasOwnTale634(world!,pawn,'ButcheredHumanlikeCorpse')||hasOwnTale634(world!,pawn,'AteRawHumanlikeMeat')))continue;
     group.sort((a,b)=>socialAge(a,tick)-socialAge(b,tick));
     const stack=f(isGrudgeKind(kind)?GRUDGE_RULES[kind].stack:KILLED_MY_STACK_583);
     let sum=f(0),weight=f(1);for(const m of group){sum=f(sum+f(memoryOffset(m,tick)*weight));weight=f(weight*stack);}
     causes.push({kind,count:group.length,value:roundOpinion(sum),nextChange:Math.min(...group.map(socialExpiry)),label:SOCIAL_LABELS[kind],
-      description:kind==='butchered-human-opinion'?'A dépecé un cadavre humain ; cinq jours, effet décroissant pendant les derniers 30 %, cumul dégressif.':isGrudgeKind(kind)?GRUDGE_RULES[kind].description:'Souvenir de la mort d’un proche tué par cette personne ; l’effet s’estompe pendant les derniers 30 % de sa durée, cumul dégressif.'});
+      description:kind==='ate-raw-human-opinion'?'A mangé de la chair humaine crue ; cinq jours, effet décroissant pendant les derniers 30 %.':kind==='butchered-human-opinion'?'A dépecé un cadavre humain ; cinq jours, effet décroissant pendant les derniers 30 %, cumul dégressif.':isGrudgeKind(kind)?GRUDGE_RULES[kind].description:'Souvenir de la mort d’un proche tué par cette personne ; l’effet s’estompe pendant les derniers 30 % de sa durée, cumul dégressif.'});
   }
   if(world&&world.schemaVersion>=195&&world.relationships?.links.length){
     const kinds=relationshipIndex(world).kinds(pawn.id,otherId);
@@ -131,6 +134,8 @@ export function opinionCauses(pawn:Pawn,otherId:number,tick:number,world?:World)
   for(const cause of romanceOpinionCauses(pawn,otherId,tick))causes.push({...cause,kind:`romance-${cause.kind}`,value:roundOpinion(cause.value)});
   // Schema 361: the trait situational opinions, between people who know each other.
   if(world&&isTraitsSchema361(world.schemaVersion)){const other=pawnById361(world,otherId);if(other)causes.push(...traitOpinionCauses361(world,pawn,other,factionOf(pawn)===factionOf(other)||causes.length>0));}
+  // Schema 634: the thoughts Core reads from its tales about the other person.
+  if(world)for(const cause of taleOpinionCauses634(world,pawn,otherId,tick,causes.length>0))causes.push({...cause,value:roundOpinion(cause.value)});
   if(pawn.coupleMemories285){
     const value=coupleOpinionOffset285(pawn,otherId,tick);
     if(value>0){
@@ -215,12 +220,12 @@ export function addSocialMemory(state:SocialState,otherId:number,kind:SocialKind
 function addCoreSocialMemory383(state:SocialState,otherId:number,kind:SocialKind,tick:number,impact:number,{pawn,world}:NonNullable<Parameters<typeof addSocialMemory>[5]>):void {
  const id=pawn.nativeHuman?.sourceThingId382??pawn.id,phase=world.phaseCore297??0;
  const stamp=(power:number)=>socialStamp383(id,tick,0,power,phase);
- const base=kind==='butchered-human-opinion'?-10:kind==='chitchat'?.66:kind==='rapport'?2:kind==='kind-words'?15:kind==='slight'?-5:kind==='insult'?-15:kind==='fight-cathartic'?38:kind==='fight-angering'?-22:kind==='recruited-me'?20:kind==='crashed-together'?25:15;
- const fixed=['butchered-human-opinion','fight-cathartic','fight-angering','recruited-me','crashed-together','rescued-me'].includes(kind),power=f(impact),offset=f(f(base)*(fixed?1:power));
+ const base=kind==='butchered-human-opinion'?-10:kind==='ate-raw-human-opinion'?RAW_HUMAN_OPINION_634:kind==='chitchat'?.66:kind==='rapport'?2:kind==='kind-words'?15:kind==='slight'?-5:kind==='insult'?-15:kind==='fight-cathartic'?38:kind==='fight-angering'?-22:kind==='recruited-me'?20:kind==='crashed-together'?25:15;
+ const fixed=['butchered-human-opinion','ate-raw-human-opinion','fight-cathartic','fight-angering','recruited-me','crashed-together','rescued-me'].includes(kind),power=f(impact),offset=f(f(base)*(fixed?1:power));
  const same=state.memories.filter(m=>m.kind===kind&&m.otherId===otherId),oldest=(list:SocialMemory[])=>list.reduce((a,b)=>socialAge(a,tick)>=socialAge(b,tick)?a:b);
  const discard=(m:SocialMemory)=>state.memories.splice(state.memories.indexOf(m),1);
  if(kind==='chitchat'&&same.length){same[0]!.offset=f(same[0]!.offset+offset);return;}
- const cap=kind==='recruited-me'||kind==='crashed-together'?1:kind==='rescued-me'||kind==='butchered-human-opinion'?3:kind==='rapport'?50:kind==='fight-cathartic'||kind==='fight-angering'?5:10;
+ const cap=kind==='recruited-me'||kind==='crashed-together'||kind==='ate-raw-human-opinion'?1:kind==='rescued-me'||kind==='butchered-human-opinion'?3:kind==='rapport'?50:kind==='fight-cathartic'||kind==='fight-angering'?5:10;
  if(same.length>=cap)discard(oldest(same));
  const global=state.memories.filter(m=>m.kind===kind);if(global.length>=(kind==='butchered-human-opinion'?100:300))discard(oldest(global));
  state.memories.push({otherId,kind,at:tick,offset,core383:stamp(fixed?1:power)});

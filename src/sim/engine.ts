@@ -234,6 +234,8 @@ import {editSnowArea} from './snow-clearing.ts';
 import {applyPlanArea369,applyPlanCommand369,isPlanCommand369} from './plans-369.ts';
 import {finishSnowSteps,clearSnowForStructure} from './snow-surface.ts';
 import { advanceFilth,recordFilthMovement,bleedFilth } from './filth.ts';
+import { advanceRotStink632 } from './rot-stink-632.ts';
+import { advanceRotExposure632 } from './lung-rot-632.ts';
 import { weatherRainRate } from './weather.ts';
 import { medicalBleed } from './injury-state.ts';
 import { processPawnVomiting } from './food-hygiene.ts';
@@ -369,6 +371,9 @@ import { reconcilePatientRest } from './patient-rest.ts';
 import { MEDICAL_CARE } from './medicine-rules.ts';
 import { planUrgentCare } from './urgent-care.ts';
 import { applyRescue,processRescue,reconcileRescues,isDraftedRescue } from './rescue.ts';
+import { applyCarryCommand633 } from './carry-633.ts';
+import { isHolding633 } from './carry-state-633.ts';
+import { applyDress633,dressedTargets633,dressHeld633 } from './dress-633.ts';
 import { applyMedicalBed } from './medical-beds.ts';
 import { carrierOf,withHumanCarrierReadScope } from './rescue-state.ts';
 import { exitPrisoner } from './prisoner-exit.ts';
@@ -991,7 +996,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if(work==='haul'&&value===0&&pawn.burial&&pawn.orders.active!=='bury')releaseWork(world,pawn,drops);
   if(work==='firefight'&&value===0&&pawn.firefighting&&!pawn.firefighting.forced)releaseWork(world,pawn,drops);
   if(work==='warden'&&value===0&&pawn.ward)releaseWork(world,pawn,drops);
-  if(value===0&&pawn.rescue&&pawn.orders.active!=='rescue'&&(pawn.rescue.release?
+  if(value===0&&pawn.rescue&&!pawn.rescue.hold633&&pawn.orders.active!=='rescue'&&(pawn.rescue.release?
     (work==='basic'||work==='warden')&&!workPriority(pawn,'basic')&&!workPriority(pawn,'warden'):
     work===(world.pawns.find(p=>p.id===pawn.rescue!.patientId)?.prisoner?'warden':'doctor')))releaseWork(world,pawn,drops);
   const job = world.jobs.find(candidate => candidate.id === pawn.jobId);
@@ -1136,6 +1141,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     &&!(world.schemaVersion>=447&&command.type==='order-offer-help447')&&!(world.schemaVersion>=237&&command.type==='order-rescue')&&!(world.schemaVersion>=234&&command.type==='order-consume')&&!(world.schemaVersion>=233&&command.type==='order-drafted-tend')&&!(world.schemaVersion>=193&&command.type==='order-haul'&&command.target?.type==='turret')&&!draftedOrderAdmitted346(world,command)&&!draftedStripAdmitted351(world,command))return refusal('invalid-command','Démobilisez ce colon avant un ordre civil.');
   if(command.type==='clear-orders'&&world.pawns.find(p=>p.id===command.pawnId)?.draft)return applyDraftCommand(world,{type:'draft-stop',pawnIds:[command.pawnId]});
   if(command.type==='order-strip')return applyStripOrder351(world,command);
+  if(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633')return applyCarryCommand633(world,command);
+  if(command.type==='order-dress633')return applyDress633(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
   if(command.type==='service-order')return applyServiceOrder439(world,command);
   if(command.type==='surface-paint')return applySurfacePaint438(world,command);
@@ -1623,6 +1630,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     syncCarriedAnimals(world);advanceLocalEggs256(world,thermal);reconcileAnimalRescues(world);reconcileAnimalRest(world);advanceCorpses(world,thermal);advanceMechanoidCorpses(world);reconcileDomesticWork(world);advanceAnimalProducts(world);advanceHumanCorpses(world);advanceDeathThoughts(world);reconcileBurials(world);reconcileCommercialOnMap(world);
     detachMissingMacroWorkBills379(world);if(world.tick%20===0)reconcileBreakdownJobs(world);reconcileRepairs(world);reconcilePowerFlicks(world);
     expireStaggers(world);advanceFilth(world,weatherRainRate(world));
+    // Schema 632: rot stink gas, then who breathes it.
+    advanceRotStink632(world);advanceRotExposure632(world);
     scheduleGrowing(world);
     if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
     scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
@@ -1707,6 +1716,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const candidateContext={...needsContext,candidates,blocked:getBlocked};
     const handlingContext={...candidateContext,searchWith:(grid:Uint8Array,goals?:ReadonlySet<number>)=>search(world,decidingPawn,grid,occupied,budget,goals)};
     const rocketOperators=rocketOperators415(world);
+    // Schema 633: a person being dressed waits in place (Core ForceWait).
+    const dressed633=dressedTargets633(world);
     const closeThreatCandidates379=beginHumanThreatCandidates379(world);
     const sourceReservations379=beginSourceReservationCandidates379(world);
     try{
@@ -1756,12 +1767,12 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(isForcedConsuming(pawn)&&!consumeActivityValid(world,pawn))interruptDraftWork(world,pawn);
       if(pawn.jobId!==null&&(pawn.stun||pawn.burning||pawn.bombRefuge||pawn.heatRefuge||pawn.tactics||pawn.draft)){const tree=world.jobs.find(j=>j.id===pawn.jobId&&j.tree);if(tree&&treeJobReason(world,tree,pawn))interruptWork(world,pawn);}
       const rocket=rocketOperators?.get(pawn.id);
-      if(pawn.state==='downed'||carrierOf(world,pawn.id)||isStunned(pawn,world.tick*10)){
+      if(pawn.state==='downed'||carrierOf(world,pawn.id)||isStunned(pawn,world.tick*10)||dressHeld633(dressed633,pawn)){
         if(rocket)stopOperatingRockets415(world,pawn.id);
         if(pawn.utilityApparelJob416)cancelUtilityApparel417(world,pawn);
         continue;
       }
-      if(!pawn.offerHelp447&&!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis&&!(pawn.burning&&Number(world.schemaVersion)>=580)){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}
+      if(!pawn.offerHelp447&&!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&!isHolding633(pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis&&!(pawn.burning&&Number(world.schemaVersion)>=580)){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}
       if(pawn.need?.kind==='eat' && pawn.need.dining && !validDiningPlace(world,pawn.need.dining)) {pawn.need.phase='choose-spot';pawn.need.dining=null;pawn.need.progress=0;delete pawn.need.workRemainder;pawn.path=[];pawn.state='moving';}
       if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);

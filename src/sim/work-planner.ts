@@ -46,6 +46,7 @@ import { patientWork,patientProposal,startPatientRest } from './patient-rest.ts'
 import { releaseWork } from './work-release.ts';
 import { treatmentTarget,urgentTreatment } from './care-rules.ts';
 import { rescueProposal,startRescue,wantsRescue } from './rescue.ts';
+import { escortProposal633,escortWanted633,startEscort633 } from './escort-633.ts';
 import { automaticallyHaulable } from './mining-rules.ts';
 import { furnitureHaulValid } from './furniture-haul-rules.ts';
 import { furnitureStorageCandidates, mayImproveFurnitureStorage } from './furniture-haul-planner.ts';
@@ -151,7 +152,7 @@ export function destinationValid(world: World, pawn: Pawn): boolean {
   if(destination.type==='aside'&&destination.constructionId!==undefined&&!world.jobs.some(j=>j.id===destination.constructionId))return false;
   return !!pile && destinationCapacity(world, task.destination, pile.kind, pawn.id, pile) >= task.quantity;
 }
-interface Candidate { surgery?:NonNullable<ReturnType<typeof surgeryProposal>>; animalHandling?:NonNullable<ReturnType<typeof handlingProposal>>; animalCare?:NonNullable<ReturnType<typeof animalCareProposal>>; firefighting?:NonNullable<ReturnType<typeof firefightingProposal>>; ward?:NonNullable<ReturnType<typeof wardenProposal>>; hunting?:NonNullable<ReturnType<typeof huntingProposal>>; research?:NonNullable<ReturnType<typeof researchProposal>>; feed?:NonNullable<ReturnType<typeof feedingProposal>>; patientRest?:NonNullable<ReturnType<typeof patientProposal>>; tend?:NonNullable<ReturnType<typeof tendingProposal>>; rescue?:{patientId:number;bedId:number;path:Cell[]}; whole?:true; clearance?:{resourceId:number;progress:number}; cooking?: CookingPlan; priority: number; rank: number; distance: number; id: number; job?: Job; sourceId?: number; quantity?: number; destination?: HaulDestination; target: Cell }
+interface Candidate { surgery?:NonNullable<ReturnType<typeof surgeryProposal>>; animalHandling?:NonNullable<ReturnType<typeof handlingProposal>>; animalCare?:NonNullable<ReturnType<typeof animalCareProposal>>; firefighting?:NonNullable<ReturnType<typeof firefightingProposal>>; ward?:NonNullable<ReturnType<typeof wardenProposal>>; hunting?:NonNullable<ReturnType<typeof huntingProposal>>; research?:NonNullable<ReturnType<typeof researchProposal>>; feed?:NonNullable<ReturnType<typeof feedingProposal>>; patientRest?:NonNullable<ReturnType<typeof patientProposal>>; tend?:NonNullable<ReturnType<typeof tendingProposal>>; rescue?:{patientId:number;bedId:number;path:Cell[];escort633?:true}; whole?:true; clearance?:{resourceId:number;progress:number}; cooking?: CookingPlan; priority: number; rank: number; distance: number; id: number; job?: Job; sourceId?: number; quantity?: number; destination?: HaulDestination; target: Cell }
 interface Candidate {animalLeading?:NonNullable<ReturnType<typeof leadingProposal>>;animalProduct?:NonNullable<ReturnType<typeof productProposal>>}
 interface Candidate {brewing?:NonNullable<ReturnType<typeof barrelExtractionProposal265>>}
 interface Candidate {service439?:ServiceProposal439}
@@ -361,7 +362,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   const operations=once(()=>workPriority(pawn,'doctor')>0?world.pawns.filter(p=>p!==pawn&&p.surgeryRequest&&lyingPatient(p)):[]);
   const selfTreatment=once(()=>pawn.selfTend&&workPriority(pawn,'doctor')>0&&treatmentTarget(pawn));
   const feedable=once(()=>world.pawns.filter(p=>p!==pawn&&workPriority(pawn,feedingWork(p))>0&&(p.prisoner?p.hunger<FEED_HUNGER:p.hunger<=FEED_HUNGER)&&needsAssistedFeeding(p,world.schemaVersion)));
-  const patients=once(()=>world.pawns.filter(p=>workPriority(pawn,p.prisoner?'warden':'doctor')>0&&wantsRescue(p)));
+  const patients=once(()=>world.pawns.filter(p=>workPriority(pawn,p.prisoner?'warden':'doctor')>0&&(wantsRescue(p)||!!p.prisoner&&escortWanted633(world,pawn,p))));
   let canReload:boolean|undefined;
   const fires=once(()=>filteredStructures(world,'fuel-and-turrets',s=>isGunTurret406(s.kind)||isFueledBuilding(s.kind)).filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&(isGunTurret406(s.kind)?(canReload??=!turretReloadPawnReason(pawn))&&wantsTurretReload(world,s):wantsFuel(world,s))));
   const hoppers=once(()=>workPriority(pawn,'haul')>0?structuresOfKind(world,'hopper').filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&hopperFillWanted(world,s.id)):[]);
@@ -561,7 +562,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   for(const patient of patients()) {
     const candidate:Candidate={priority:workPriority(pawn,patient.prisoner?'warden':'doctor'),rank:patient.prisoner?-4:-3,distance:Math.abs(patient.x-pawn.x)+Math.abs(patient.z-pawn.z),id:patient.id,target:patient,family:'rescue'};
     if(best&&cmp(candidate,best)>=0)continue;
-    const proposal=rescueProposal(world,pawn,patient,candidateReach);
+    const proposal=patient.prisoner&&patient.state!=='downed'?escortProposal633(world,pawn,patient,candidateReach):rescueProposal(world,pawn,patient,candidateReach);
     if(!proposal)continue;
     best={...candidate,rescue:proposal};
   }
@@ -991,7 +992,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   if(best?.feed){startFeeding(pawn,best.feed);return;}
   if(best?.surgery){startSurgery(pawn,best.surgery);return;}
   if(best?.tend){startTending(pawn,best.tend);return;}
-  if(best?.rescue){startRescue(world,pawn,best.rescue);return;}
+  if(best?.rescue){if(best.rescue.escort633)startEscort633(world,pawn,{...best.rescue,escort633:true});else startRescue(world,pawn,best.rescue);return;}
   if (best?.cooking) {
     const proposal=best.cooking;
     pawn.cooking=proposal.task??null;pawn.haul=proposal.refuel??null;pawn.path=proposal.path;pawn.state=proposal.path.length?'moving':'working';pawn.planCooldown=0;return;

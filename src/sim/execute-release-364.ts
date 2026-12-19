@@ -36,6 +36,7 @@ import type {WardExecuteTask364} from './prisoner-state.ts';
 import type {AnimalHandlingTask,DomesticCommand} from './domestic-state.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import type {Cell,CommandResult,Pawn,World} from './types.ts';
+import {noteExecutionTale634} from './thoughts-634.ts';
 
 /* Schema 364: executing a prisoner and releasing a colony animal to the wild,
  * read from RimWorld 1.6 Core: PrisonerInteractionModeDefs (Execution,
@@ -157,6 +158,8 @@ export function commitExecution364(w:World,actor:Pawn,victim:Pawn,context?:Pick<
   if(!record.death)record.death={tick:medicalCivilTick271(record),cause:'execution'};
   addFilth(w,victim,'blood',EXECUTION_BLOOD_364);
   reconcilePawnHealth(w,victim,undefined,true,false,undefined,`pawn:${actor.id}`);
+  // Schema 634: JobDriver_Execute records the ExecutedPrisoner tale.
+  noteExecutionTale634(w,actor,victim);
   // Schema 613: a guilty victim gives the justified stage.
   const kind=executionThoughtKind613(w,victim,colonist,'guest-executed');
   // Execution_Classic: the other pawns of the executioner's faction spawned

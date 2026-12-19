@@ -1,3 +1,4 @@
+import {rotStinkWanderAvoid632} from './rot-stink-632.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
@@ -73,7 +74,7 @@ export function processHumanConfusedWander256(w:World,p:Pawn,context:NeedContext
  const physical=blockedCells(w),occupied=new Set<number>(),range=comfortableTemperature(w,p),free=(cell:{x:number;z:number})=>canStandAt(w,cell);
  const destination=chooseClinicalWanderDestination256(w,p,{free,occupy:free,step:(from,to)=>canStep(w,from,to,physical,occupied)},
   {canReach:cell=>hasReachableCell(reach,cell.z*w.width+cell.x),pathTo:cell=>routeToCell(w,cell,reach)??undefined},random,
-  {comfy:{minimum:range.min,maximum:range.max},water:false,knowsTraps:spikeTrapKnowsOf(w,p),delayCore:cell=>furnitureDelay(w,p,cell)*10,destinationAllowed:()=>true});
+  {comfy:{minimum:range.min,maximum:range.max},water:false,rotStink:rotStinkWanderAvoid632(w,p),knowsTraps:spikeTrapKnowsOf(w,p),delayCore:cell=>furnitureDelay(w,p,cell)*10,destinationAllowed:()=>true});
  if(destination.x===p.x&&destination.z===p.z){startWait();return;}
  const path=routeToCell(w,destination,reach);if(!path){m.nextMoveOrderIsWait=false;return;}
  c.target=destination;p.path=path;p.planCooldown=0;context.move(destination,true);

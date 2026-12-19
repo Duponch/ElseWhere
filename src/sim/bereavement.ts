@@ -11,6 +11,7 @@ import { spouseDeathThoughts620 } from './romance-thoughts-620.ts';
 import { refugeeDied625 } from './rescue-relatives-625.ts';
 import { notifyDeathThoughts } from './death-thoughts.ts';
 import { notifyKilledBy583 } from './killed-my-583.ts';
+import {noteColonistKilledTale634} from './thoughts-634.ts';
 
 export type DeathMemoryKind='friend-died'|'rival-died';
 export interface DeathMemory {otherId:number;kind:DeathMemoryKind;at:number;opinion:number;suspendedTicks?:number;banishedToDie378?:true}
@@ -47,6 +48,7 @@ export function notifyPawnDeath(world:World,deceased:Pawn,killerKey?:string):voi
   }
   notifyKilledBy583(world,deceased,killerKey);
   notifyPrisonerDied613(world,deceased,killerKey);
+  noteColonistKilledTale634(world,deceased,killerKey);
 }
 
 export function expireBereavement(pawn:Pawn,tick:number):void {

@@ -82,6 +82,12 @@ export function stripGoodwillWarning351(w:World,t:StripTarget351):string|undefin
  return plan?`Dépouiller ${t.pawn.name} fâchera ${plan.factionName} (relations ${plan.before} → ${plan.after}).`:undefined;
 }
 
+/** Schema 633: forcing clothes on a member is the same violation in Core. */
+export function dressGoodwillWarning633(w:World,t:StripTarget351):string|undefined {
+ const plan=memberStrippedPlan351(w,t);
+ return plan?`Changer les vêtements de ${t.pawn.name} fâchera ${plan.factionName} (relations ${plan.before} → ${plan.after}).`:undefined;
+}
+
 /** A designation as Designator_Strip.CanDesignateThing accepts it. */
 export function stripDesignationRefusal351(w:World,targetId:number):string|undefined {
  if(!isStrip351(w.schemaVersion))return 'Dépouiller n’existe pas dans cette partie historique.';
@@ -219,7 +225,7 @@ export function commitStrip351(w:World,t:StripTarget351):{ok:true;dropped:number
  return {ok:true,dropped:piles.length+packs.length};
 }
 /** The goodwill consequence, after a committed strip of a living member. */
-function notifyMemberStripped351(w:World,t:StripTarget351):void {
+export function notifyMemberStripped351(w:World,t:StripTarget351):void {
  const plan=memberStrippedPlan351(w,t);if(!plan)return;
  const kindChanged=plan.relation.kind!==plan.kindAfter;
  plan.relation.goodwill=plan.after;markPileContentWrite379(plan.relation).kind=plan.kindAfter;

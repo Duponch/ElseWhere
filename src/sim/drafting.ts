@@ -12,6 +12,7 @@ import { draftDestination,draftDestinationContext } from './drafting-destination
 import { clearQueuedOrders } from './player-orders.ts';
 import { releaseAssignments } from './work-release.ts';
 import { interruptWork } from './interrupted-cargo.ts';
+import { keepingHeld633 } from './carry-state-633.ts';
 import { medicallyStopped } from './health-rules.ts';
 import { isColonist } from './affiliation.ts';
 import { blockedCells,canStep,routeToCell } from './pathfinding.ts';
@@ -75,7 +76,7 @@ export function applyDraftCommand(world:World,command:DraftCommand,preview: bool
     return {ok:true};
   }
   if(command.type==='draft-stop') {
-    for(const pawn of selected){if(isCorePhysicalSchema297(Number(world.schemaVersion)))stopCapturedTravel297(world,pawn);cancelShooting(pawn);cancelMelee(pawn);interruptDraftWork(world,pawn);pawn.draft={lastActiveTick:world.tick,target:null,queue:[],...pawn.draft?.holdFire?{holdFire:true}:{}};pawn.planCooldown=0;}
+    for(const pawn of selected){if(isCorePhysicalSchema297(Number(world.schemaVersion)))stopCapturedTravel297(world,pawn);cancelShooting(pawn);cancelMelee(pawn);keepingHeld633(pawn,()=>interruptDraftWork(world,pawn));pawn.draft={lastActiveTick:world.tick,target:null,queue:[],...pawn.draft?.holdFire?{holdFire:true}:{}};pawn.planCooldown=0;}
     return {ok:true};
   }
   if(!command.target||!Number.isInteger(command.target.x)||!Number.isInteger(command.target.z)||typeof command.queue!=='boolean')return refuse('Destination tactique invalide.');
@@ -109,7 +110,7 @@ export function applyDraftCommand(world:World,command:DraftCommand,preview: bool
     const draft=pawn.draft!;
     if(queued){draft.queue.push(target);continue;}
     if(reset297)stopCapturedTravel297(world,pawn);
-    cancelShooting(pawn);cancelMelee(pawn);interruptDraftWork(world,pawn);draft.target=target;draft.queue=[];draft.lastActiveTick=world.tick;
+    cancelShooting(pawn);cancelMelee(pawn);keepingHeld633(pawn,()=>interruptDraftWork(world,pawn));draft.target=target;draft.queue=[];draft.lastActiveTick=world.tick;
     // Schema 580: a burning drafted colonist keeps its burning reaction
     // (BurningResponse precedes DraftedOrder); the move starts once it is out.
     if(Number(world.schemaVersion)>=580&&pawn.burning)continue;

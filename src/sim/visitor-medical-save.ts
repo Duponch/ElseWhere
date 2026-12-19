@@ -24,7 +24,7 @@ export function validVisitorMedicalTransport(w:World):boolean {
     // prospective guest or rescue exists. Archives keep their departure clock.
     if(!patients.size&&!w.pawns.some(p=>p.rescue))return true;
     const byId=new Map(w.pawns.map(p=>[p.id,p]));
-    for(const actor of w.pawns)if(actor.rescue&&!(w.schemaVersion>=384&&(actor.rescue.arrest||actor.rescue.capture))&&byId.get(actor.rescue.patientId)?.visitor)rescued.add(actor.rescue.patientId);
+    for(const actor of w.pawns)if(actor.rescue&&!(w.schemaVersion>=384&&(actor.rescue.arrest||actor.rescue.capture))&&!actor.rescue.hold633&&byId.get(actor.rescue.patientId)?.visitor)rescued.add(actor.rescue.patientId);
     if(!patients.size&&!rescued.size)return true;
     if(w.schemaVersion<237||byId.size!==w.pawns.length)return false;
     for(const id of new Set([...patients,...rescued])){

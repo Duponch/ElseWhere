@@ -1,3 +1,4 @@
+import {ROT_STINK_WANDER_TRIES632,rotStinkWanderAvoid632} from './rot-stink-632.ts';
 import {naturalTerrainCosts256} from './natural-terrain-movement-256.ts';
 import {furnitureDelay} from './furniture-travel.ts';
 import {duckTerrainOverride256,duckMapHasWater256,duckWanderWaterAllowed256} from './duck-water-256.ts';
@@ -54,7 +55,7 @@ function near(w:World,root:Cell,radius:number,accept:(c:Cell)=>boolean,random:In
 }
 /** One quota-granted job choice. Reachability is a SINGLE resumable existing
  * physical search shared by every ticket/fallback, not one flood per draw. */
-export function chooseClinicalWanderDestination256(w:World,a:Cell,nav:Nav,reach:AnimalWanderReachability256,random:InitialAnimalRandom256,reader:{comfy:{minimum:number;maximum:number};water:boolean;knowsTraps:boolean;delayCore(cell:Cell):number;destinationAllowed(cell:Cell):boolean}):Cell {
+export function chooseClinicalWanderDestination256(w:World,a:Cell,nav:Nav,reach:AnimalWanderReachability256,random:InitialAnimalRandom256,reader:{comfy:{minimum:number;maximum:number};water:boolean;knowsTraps:boolean;delayCore(cell:Cell):number;destinationAllowed(cell:Cell):boolean;rotStink?:(index:number)=>boolean}):Cell {
  const regions=liveAnimalWanderRegions256(w,a,nav),total=regions.reduce((n,r)=>n+r.cells.length,0),doors=new Set(w.structures.filter(s=>isPassageDoor(s.kind)).map(s=>s.z*w.width+s.x)),fire=new Set((w.fires?.items??[]).filter(groundFire).map(f=>f.z*w.width+f.x));
  const knownTraps=new Set(reader.knowsTraps?w.structures.filter(s=>isTrapKind357(s.kind)&&!!s.spikeTrap).map(s=>s.z*w.width+s.x):[]),reserved=reservedServiceCells(w),temperature=new TemperatureView(w,thermalLayout(w)),range=reader.comfy;
  if(!range)throw Error('Confused original has no actual native thermal profile');
@@ -63,6 +64,7 @@ export function chooseClinicalWanderDestination256(w:World,a:Cell,nav:Nav,reach:
  const valid=(c:Cell,attempt:number)=>{
   if(!inside(c)||!nav.occupy(c)||attempt<10&&!nav.free(c))return false;const i=c.z*w.width+c.x,t=w.tiles[i]!;
   if(!reach.canReach(c)||knownTraps.has(i)||doors.has(i)||fire.has(i)||reserved.has(i))return false;
+  if(attempt<ROT_STINK_WANDER_TRIES632&&reader.rotStink?.(i))return false;
   const terrain=!t.bridge&&!t.floor&&naturalTerrainCosts256(t.terrain),water=!!terrain&&terrain.water;
   if(attempt<10&&(water&&!reader.water||reader.delayCore(c)>20||danger(c)>1)||attempt>=10&&attempt<15&&danger(c)===2)return false;
   return reader.destinationAllowed(c);
@@ -92,7 +94,7 @@ export function chooseClinicalWanderDestination256(w:World,a:Cell,nav:Nav,reach:
 export function chooseAnimalConfusedDestination256(w:World,a:ActualAnimalMind256,nav:Nav,reach:AnimalWanderReachability256,random:InitialAnimalRandom256):Cell {
  const seven=actualNativeSevenFacts256(a),comfy=isAnimalSpecies256(a.species)?animalComfyRange256(a.species):seven?{minimum:seven.comfyMin,maximum:seven.comfyMax}:undefined;
  if(!comfy)throw Error('Confused original has no actual native thermal profile');
- return chooseClinicalWanderDestination256(w,a,nav,reach,random,{comfy,water:a.species==='duck',knowsTraps:spikeTrapKnowsOf(w,a),delayCore:c=>furnitureDelay(w,a,c,duckTerrainOverride256(w,a))*10,destinationAllowed:c=>duckWanderWaterAllowed256(w,a,c,a.species==='duck'&&duckMapHasWater256(w),()=>random.value())});
+ return chooseClinicalWanderDestination256(w,a,nav,reach,random,{comfy,water:a.species==='duck',knowsTraps:spikeTrapKnowsOf(w,a),rotStink:rotStinkWanderAvoid632(w,a),delayCore:c=>furnitureDelay(w,a,c,duckTerrainOverride256(w,a))*10,destinationAllowed:c=>duckWanderWaterAllowed256(w,a,c,a.species==='duck'&&duckMapHasWater256(w),()=>random.value())});
 }
 /** Returns true while owning this real local job. Quota refusal is entirely
  * before the flag/timer/random stream is changed. The caller keeps ordinary

@@ -10,6 +10,7 @@ import { tendFlu } from './flu-state.ts';
 import { tendImmuneDisease } from './immune-diseases-state.ts';
 import { isParasiteKind306,tendParasite306 } from './parasites-306.ts';
 import { isMechaniteKind307,tendMechanite307 } from './mechanites-307.ts';
+import { isLungRotKind632,tendLungRot632 } from './lung-rot-state-632.ts';
 import { SCHEMA_VERSION,type Pawn } from './types.ts';
 
 export interface HumanTendContext {
@@ -49,7 +50,7 @@ export function resolveHumanTendBatch(patient:Pawn,doctor:Pawn,batch:readonly Ra
       }
     }else if(target.infectionId!==undefined)applied=tendInfection(patient.health,target.infectionId,tendQuality(quality,c.random(),doctor===patient,c.medicine,c.bedOffset,(c.schemaVersion??SCHEMA_VERSION)));
     else if(target.flu)applied=tendFlu(patient.health,tendQuality(quality,c.random(),doctor===patient,c.medicine,c.bedOffset,(c.schemaVersion??SCHEMA_VERSION)),(c.schemaVersion??SCHEMA_VERSION));
-    else if(target.disease){const disease=target.disease,q=tendQuality(quality,c.random(),doctor===patient,c.medicine,c.bedOffset,(c.schemaVersion??SCHEMA_VERSION));applied=isParasiteKind306(disease)?tendParasite306(patient.health,disease,q):isMechaniteKind307(disease)?tendMechanite307(patient.health,disease,q):tendImmuneDisease(patient.health,disease,q);}
+    else if(target.disease){const disease=target.disease,q=tendQuality(quality,c.random(),doctor===patient,c.medicine,c.bedOffset,(c.schemaVersion??SCHEMA_VERSION));applied=isLungRotKind632(disease)?tendLungRot632(patient.health,disease,q):isParasiteKind306(disease)?tendParasite306(patient.health,disease,q):isMechaniteKind307(disease)?tendMechanite307(patient.health,disease,q):tendImmuneDisease(patient.health,disease,q);}
     else applied=tendMissingPart(patient.health,target.part);
     if(!applied)throw Error('Treatment producer refused a prevalidated target');
   }

@@ -7,6 +7,7 @@ import {BLOOD_UNIT} from './injury-rules.ts';
 import {fluTendable} from './flu-state.ts';
 import {infectionTargets} from './infection-state.ts';
 import {immuneDiseaseTargets} from './immune-diseases-state.ts';
+import {lungRotTargets632} from './lung-rot-state-632.ts';
 import {assignmentAt} from './schedule.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import {boundWorldGroup,localWorldGroups,registeredCampaign,registeredMapId} from './world-map-context.ts';
@@ -48,7 +49,7 @@ export function partyCapable292(world:World,p:Pawn,body:BodyAssessment=pawnBody(
   &&!p.burning&&!p.bombRefuge&&!p.heatRefuge&&!p.medicalSleep&&!p.collapsePending
   &&p.state!=='downed'&&p.state!=='sleeping'&&p.state!=='resting'&&body.canBeAwake&&body.movingCapable
   &&p.hunger>0&&p.rest>0&&(!respectSchedule||assignment==='anything'||assignment==='recreation')
-  &&(!h||medicalBleed(h)<=0&&!fluTendable(h)&&!infectionTargets(h).length&&!immuneDiseaseTargets(h).length)
+  &&(!h||medicalBleed(h)<=0&&!fluTendable(h)&&!infectionTargets(h).length&&!immuneDiseaseTargets(h).length&&!lungRotTargets632(h).length)
   &&(!organizer||body.capacities.talking>0&&(!h||h.bloodLoss<=BLOOD_UNIT*.2));
 }
 /** Conserves every accepted assignment, queue and physical cargo. */

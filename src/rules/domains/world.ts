@@ -608,6 +608,12 @@ export const PRISON_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/gameplay/colonist-arrest-v278.md'], related: ['resistance'],
     }),
     rule(P, {
+      id: 'escorte', title: 'Conduire un prisonnier à son lit',
+      text: 'Un prisonnier détenu et debout qui n’a aucun lit de prison utilisable dans la pièce où il se trouve, alors qu’un lit de prison libre existe dans une autre pièce, est pris dans les bras par un colon affecté au travail de geôlier et porté jusqu’à ce lit, qui devient le sien. Le lit qui lui appartenait passe en premier, puis le plus proche ; un lit médical n’est pas choisi pour un prisonnier valide. Un prisonnier à libérer, en évasion ou en crise n’est pas concerné. Un prisonnier à terre est secouru comme tout blessé.',
+      sources: [sim('escort-633.ts', 'escortBeds633'), sim('escort-633.ts', 'escortable633')],
+      fidelity: 'core', notes: ['docs/development/gestes-autrui-633-20261217.md'], related: ['resistance', 'evasion'],
+    }),
+    rule(P, {
       id: 'captifs', title: 'Nourriture et dépendances des captifs',
       text: 'Prisonniers, invités et personnes sauvages mangent aussi la nourriture interdite. Un captif offert par une quête naît dépendant {slave} fois sur un, une personne sauvage {wild} fois sur un, et un occupant de caisson ancien {ancient} fois sur un ; chacun porte alors de {dosesMin} à {dosesMax} doses de sa drogue. Quand son manque atteint {level} ou moins, un prisonnier ou une personne sauvage prend une dose : d’abord dans ses poches, sinon la plus proche qu’il peut atteindre, sans politique de drogues et sans tenir compte des marques d’interdiction.',
       values: [

@@ -1,4 +1,5 @@
 import type { RuleDomain } from '../rules-types.ts';
+import { STRIP_GOODWILL_351 } from '../../sim/strip-state-351.ts';
 import { code, days, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
 import type { Structure } from '../../sim/types.ts';
 import { INJURY_RULES, HEAL_INTERVAL } from '../../sim/injury-rules.ts';
@@ -34,6 +35,9 @@ import { BATTERY_CAPACITY, BATTERY_ENERGY_SCALE, BATTERY_LEAK_PER_CORE_TICK } fr
 import { BREAKDOWN_MTB_CORE_TICKS } from '../../sim/breakdowns.ts';
 import { SHORT_CIRCUIT_COOLDOWN } from '../../sim/short-circuit.ts';
 import { LAY_DOWN_OVERRIDE_CORE_467 } from '../../sim/map-need-cadence-467.ts';
+import { ROT_STINK_CORPSE_AMOUNT632, ROT_STINK_DIFFUSION_MIN632, ROT_STINK_HUMAN_FACTOR632, ROT_STINK_MAX632, ROT_STINK_MEAT_AMOUNT632, ROT_STINK_RARE_CORE632 } from '../../sim/rot-stink-632.ts';
+import { EXPOSURE_INTERVAL_CORE632, EXPOSURE_RECOVERY632, EXPOSURE_UNIT632, LUNG_ROT_DISAPPEAR_MAX_CORE632, LUNG_ROT_DISAPPEAR_MIN_CORE632, LUNG_ROT_GROWTH_PER_TICK632, LUNG_ROT_MIN_EXPOSURE632, LUNG_ROT_MTB_POINTS632, LUNG_ROT_UNIT632 } from '../../sim/lung-rot-state-632.ts';
+import { ROT_STINK_THOUGHTS632 } from '../../sim/rot-stink-thoughts-632.ts';
 import { STRUCTURE_DEFINITIONS } from '../../sim/definitions.ts';
 import { ITEM_DEFINITIONS } from '../../sim/items.ts';
 import { CLOSE_RADIUS, CLOSE_TRIES, DISTANT_TRIES } from '../../sim/raid-trash-581.ts';
@@ -115,6 +119,31 @@ export const HEALTH_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/gameplay/immune-diseases-v272.md', 'docs/gameplay/sleeping-sickness-v309.md', 'docs/development/infections.md'], related: ['soins', 'monde.biomes'],
     }),
     rule(H, {
+      id: 'puanteur', title: 'Puanteur de pourriture et pourriture des poumons',
+      text: 'Un cadavre au stade de pourriture, posé à découvert ou gardé sur la carte, dégage toutes les {rare} ticks de Core un gaz proportionnel à sa taille ({corpse} par unité de taille, multiplié par {human} pour un humain), sauf par temps de gel ; la viande crue qui pourrit en laisse {meat} par unité. Le gaz s’étale vers les quatre cases voisines tant qu’une case en contient au moins {diffusion} sur {max} et s’efface en plein air deux fois plus vite que sous un toit. Murs et portes fermées l’arrêtent, une bouche d’aération ouverte l’égalise. Une personne ou un animal dans le gaz gagne une exposition selon la densité et sa résistance aux toxiques (masque en tissu, voile de guerre) ; hors du gaz elle redescend de {recovery} % toutes les {interval} ticks. À partir de {threshold} %, chaque moment passé dans le gaz peut donner la pourriture des deux poumons : en moyenne {slow} heures à ce seuil, {fast} heure à l’exposition maximale. La maladie s’aggrave de {growth} % par jour, se soigne, tue quand sa gravité est totale et disparaît au bout de {min} à {maxDays} jours. Le gaz donne les pensées « puanteur de pourriture » ({stink}, {awful} au-dessus de la moitié) puis « puanteur persistante » ({linger}), et ceux qui flânent l’évitent.',
+      values: [
+        code('rare', 'Intervalle d’émission (ticks de Core)', ROT_STINK_RARE_CORE632, sim('rot-stink-632.ts', 'ROT_STINK_RARE_CORE632')),
+        code('corpse', 'Gaz par unité de taille', ROT_STINK_CORPSE_AMOUNT632, sim('rot-stink-632.ts', 'ROT_STINK_CORPSE_AMOUNT632')),
+        code('human', 'Facteur d’un cadavre humain', ROT_STINK_HUMAN_FACTOR632, sim('rot-stink-632.ts', 'ROT_STINK_HUMAN_FACTOR632')),
+        code('meat', 'Gaz par viande pourrie', ROT_STINK_MEAT_AMOUNT632, sim('rot-stink-632.ts', 'ROT_STINK_MEAT_AMOUNT632')),
+        code('diffusion', 'Densité minimale de diffusion', ROT_STINK_DIFFUSION_MIN632, sim('rot-stink-632.ts', 'ROT_STINK_DIFFUSION_MIN632')),
+        code('max', 'Densité maximale', ROT_STINK_MAX632, sim('rot-stink-632.ts', 'ROT_STINK_MAX632')),
+        code('recovery', 'Baisse hors du gaz (%)', EXPOSURE_RECOVERY632 / EXPOSURE_UNIT632 * 100, sim('lung-rot-state-632.ts', 'EXPOSURE_RECOVERY632')),
+        code('interval', 'Intervalle de l’exposition (ticks de Core)', EXPOSURE_INTERVAL_CORE632, sim('lung-rot-state-632.ts', 'EXPOSURE_INTERVAL_CORE632')),
+        code('threshold', 'Exposition à risque (%)', LUNG_ROT_MIN_EXPOSURE632 / EXPOSURE_UNIT632 * 100, sim('lung-rot-state-632.ts', 'LUNG_ROT_MIN_EXPOSURE632')),
+        code('slow', 'Délai moyen au seuil (heures)', LUNG_ROT_MTB_POINTS632[0][1], sim('lung-rot-state-632.ts', 'LUNG_ROT_MTB_POINTS632')),
+        code('fast', 'Délai moyen à 100 % (heures)', LUNG_ROT_MTB_POINTS632[1][1], sim('lung-rot-state-632.ts', 'LUNG_ROT_MTB_POINTS632')),
+        code('growth', 'Aggravation par jour (%)', LUNG_ROT_GROWTH_PER_TICK632 * 6000 / LUNG_ROT_UNIT632 * 100, sim('lung-rot-state-632.ts', 'LUNG_ROT_GROWTH_PER_TICK632')),
+        code('min', 'Durée minimale (jours)', LUNG_ROT_DISAPPEAR_MIN_CORE632 / CORE_DAY, sim('lung-rot-state-632.ts', 'LUNG_ROT_DISAPPEAR_MIN_CORE632')),
+        code('maxDays', 'Durée maximale (jours)', LUNG_ROT_DISAPPEAR_MAX_CORE632 / CORE_DAY, sim('lung-rot-state-632.ts', 'LUNG_ROT_DISAPPEAR_MAX_CORE632')),
+        code('stink', 'Puanteur de pourriture', ROT_STINK_THOUGHTS632.stink.offset, sim('rot-stink-thoughts-632.ts', 'ROT_STINK_THOUGHTS632')),
+        code('awful', 'Puanteur atroce', ROT_STINK_THOUGHTS632.awful.offset, sim('rot-stink-thoughts-632.ts', 'ROT_STINK_THOUGHTS632')),
+        code('linger', 'Puanteur persistante', ROT_STINK_THOUGHTS632.lingering.offset, sim('rot-stink-thoughts-632.ts', 'ROT_STINK_THOUGHTS632')),
+      ],
+      sources: [sim('rot-stink-632.ts', 'advanceRotStink632'), sim('lung-rot-632.ts', 'advanceRotExposure632')],
+      fidelity: 'core', notes: ['docs/development/puanteur-pourriture-632-20261217.md'], related: ['soins', 'maladies'],
+    }),
+    rule(H, {
       id: 'chirurgie', title: 'Chirurgie et prothèses',
       text: 'Une opération demande {work} tics de travail du jeu de base. Sa réussite vaut la chance du médecin multipliée par le lit, la pièce et le médicament, au plus {max}. Un échec est catastrophique {catastrophic} fois sur un ; sinon il peut être ridicule.',
       values: [
@@ -143,6 +172,17 @@ export const HEALTH_DOMAIN: RuleDomain = {
       text: 'Une personne intoxiquée vomit et souffre pendant environ un jour ; les chances viennent de la cuisine (voir Nourriture).',
       sources: [sim('food-poisoning.ts', 'foodPoisoningStage')],
       fidelity: 'core', notes: ['docs/development/food-poisoning.md'], related: ['nourriture.intoxication'],
+    }),
+    rule(H, {
+      id: 'gestes-autrui', title: 'Porter et habiller quelqu’un',
+      text: 'Un colon mobilisé peut prendre dans ses bras une personne à terre : il marche jusqu’à elle, puis se déplace avec elle selon les ordres donnés (à {carry} de sa vitesse, sans attaquer de lui-même). Il peut la poser, la coucher dans un lit choisi ou, sur un lit de prison, la capturer ; un ordre d’attaque, la démobilisation ou une incapacité la lui font poser sur sa case. Un colon, mobilisé ou non, peut aussi faire porter un vêtement à un autre colon, à un prisonnier détenu ou à une personne à terre : il va chercher le vêtement, le pose à côté d’elle, puis l’habille pendant qu’elle attend. Les pièces incompatibles sont retirées une à une, de la plus extérieure à la plus intérieure, chacune après son propre délai de port ; la durée totale est celle du vêtement plus celles des pièces retirées. Une pièce retirée à un hostile est interdite. Habiller de force le membre d’une faction qui n’est pas hostile change les relations de {goodwill}.',
+      values: [
+        pinned('carry', 'Facteur de vitesse en portant', 0.6, sim('human-move-speed-297.ts', 'humanMoveSpeedFactor297'), 'factor*=.6'),
+        code('goodwill', 'Relations après un habillage forcé', STRIP_GOODWILL_351, sim('strip-state-351.ts', 'STRIP_GOODWILL_351')),
+      ],
+      sources: [sim('carry-633.ts', 'carryReason633'), sim('dress-633.ts', 'processDress633')],
+      fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_CarryPawn, _CarryingPawn, _DressOtherPawn et JobDriver_ForceTargetWear du jeu de base, schéma 633. Absents : porter un animal ; depuis les bras, mettre en caisson de cryptosommeil ou embarquer.',
+      notes: ['docs/development/gestes-autrui-633-20261217.md'],
     }),
   ],
 };

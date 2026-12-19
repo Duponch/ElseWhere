@@ -15,6 +15,7 @@ import {isLongswordItem270} from './longsword-content-270.ts';
 import {isMaceItem269} from './mace-content-269.ts';
 import { WEAPON_QUALITIES,equippedWeapon,isWeaponItem,weaponMaxHitPoints } from './equipment-rules.ts';
 import { equipmentReason } from './equipment.ts';
+import { dressReason633 } from './dress-633.ts';
 import { pawnBody } from './health-rules.ts';
 import { reservedSource } from './materials.ts';
 import type { World } from './types.ts';
@@ -25,6 +26,8 @@ export function validEquipmentShape(p:Record<string,unknown>,version:number):boo
   if(version<52)return p.equipmentTask===undefined&&p.equipmentDropPending===undefined&&p.droppedWeaponId===undefined;
   if(p.equipmentDropPending!==undefined&&p.equipmentDropPending!==true||p.droppedWeaponId!==undefined&&!id(p.droppedWeaponId))return false;
   const t=p.equipmentTask;if(t===undefined)return true;
+  if(record(t)&&t.action==='dress')return version>=633&&Object.keys(t).length===6&&Object.keys(t).every(k=>['itemId','action','targetId','phase','progress','duration'].includes(k))&&id(t.itemId)&&id(t.targetId)
+    &&(t.phase==='pickup'||t.phase==='carry'||t.phase==='dress')&&id(t.duration)&&Number(t.duration)<=600&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<Number(t.duration)&&(t.phase==='dress'||t.progress===0);
   // V267 can exchange two90-tick plates; a vest+duster replacement takes138.
   // Older envelopes retain their132/60 bounds. validateApparel still checks
   // the exact captured duration against the versioned compatible wardrobe.
@@ -56,6 +59,12 @@ export function validateEquipment(world:World):string[] {
     if(p.droppedWeaponId!==undefined&&(weapon||!world.piles.some(i=>i.id===p.droppedWeaponId&&i.kind==='weapon'&&i.owner.type==='ground')))errors.push('Invalid remembered weapon.');
     if(!t)continue;
     const pile=world.piles.find(i=>i.id===t.itemId);
+    if(t.action==='dress'){
+      if(dressReason633(world,p,world.pawns.find(q=>q.id===t.targetId),pile,true)||reservedSource(world,t.itemId)>1)errors.push('Invalid dressing target or reservation.');
+      if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null||p.orders.active!=='equipment')errors.push('Equipment conflicts with another activity.');
+      if(t.progress>0?p.state!=='working'||p.moveCooldown>0||p.path.length:p.state!=='moving'&&p.state!=='working')errors.push('Invalid equipment phase.');
+      continue;
+    }
     if(t.action==='use-artifact411'&&isUltratechArtifact411(pile?.item)&&t.progress>=ULTRATECH_ARTIFACTS_411[pile.item].useCore)errors.push('Invalid artifact use progress.');
     if(equipmentReason(world,p,pile,t.action,true)||(t.action!=='drop'&&t.action!=='remove')&&reservedSource(world,t.itemId)>1)errors.push('Invalid equipment target or reservation.');
     if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null)errors.push('Equipment conflicts with another activity.');

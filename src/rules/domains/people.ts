@@ -43,6 +43,9 @@ import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-stat
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { THOUGHTS_620 } from '../../sim/thoughts-audit-620.ts';
+import { NAKED_MOOD_634, PRISON_BARRACKS_THOUGHTS_634, PRISON_CELL_THOUGHTS_634, LOVE_READING_MOODS_634, TEXTBOOK_MOODS_634 } from '../../sim/thoughts-634.ts';
+import { RAW_HUMAN_DAYS_634, RAW_HUMAN_OPINION_634, TALE_DAYS_634, TALE_OPINIONS_634 } from '../../sim/tale-opinions-634.ts';
+import { IMPRESSION_LABELS } from '../../sim/room-impressiveness.ts';
 import { ROMANCE_KINDS_620, ROMANCE_KINDS_625, ROMANCE_MEMORY_DEFINITIONS } from '../../sim/romance-memories.ts';
 import { RESCUE_COLONIST_WEIGHT_625, rescueNobodyWeight625 } from '../../sim/rescue-relatives-625.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
@@ -503,6 +506,30 @@ export const MOOD_DOMAIN: RuleDomain = {
         ROMANCE_KINDS_620.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
       fidelity: 'core', fidelityNote: 'La puanteur de pourriture, les drogues forcées, les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux retire ses souvenirs de mariage comme sa mort (schéma 625).',
       notes: ['docs/development/pensees-audit-620-20261215.md'], related: ['souvenirs', 'rancunes'],
+    }),
+    rule(M, {
+      id: 'pensees-restantes-634', title: 'Nudité, cellule, manuel et récits qui marquent',
+      text: 'Une personne sans pantalon, ou sans haut pour une femme, a {naked} d’humeur, y compris hors de la carte ; un nudiste et une personne sauvage n’en ont pas, et qui n’a plus de jambes n’a pas besoin de pantalon. Un prisonnier non ascète juge la pièce où il se trouve selon son impression : cellule s’il n’y a qu’un lit, dortoir carcéral à partir de deux, sans effet dès qu’un lit non réservé aux prisonniers touche la pièce. Pendant qu’on lit, une passion pour l’intellectuel donne {likes}, ou {loves} pour une passion dévorante. Lire un manuel qui enseigne une compétence pour laquelle on a une passion donne {interested}, ou {amazed} pour une passion dévorante, le temps de la lecture. Certains actes restent dans les récits : tant que dure le récit, un colon juge son auteur selon le tableau, à pleine force pendant {full} % de la durée puis de moins en moins. Manger de la chair humaine crue laisse aux autres colons et aux prisonniers de la colonie un souvenir de {raw} d’opinion pendant {rawDays} jours, sauf aux cannibales et à qui a lui-même dépecé un humain ou mangé de sa chair crue depuis moins de {own} jours.',
+      values: [
+        code('naked', 'Nu', NAKED_MOOD_634, sim('thoughts-634.ts', 'NAKED_MOOD_634')),
+        code('likes', 'J’aime lire', LOVE_READING_MOODS_634[0], sim('thoughts-634.ts', 'LOVE_READING_MOODS_634')),
+        code('loves', 'J’aime vraiment lire', LOVE_READING_MOODS_634[1], sim('thoughts-634.ts', 'LOVE_READING_MOODS_634')),
+        code('interested', 'Manuel intéressant', TEXTBOOK_MOODS_634[0], sim('thoughts-634.ts', 'TEXTBOOK_MOODS_634')),
+        code('amazed', 'Manuel passionnant', TEXTBOOK_MOODS_634[1], sim('thoughts-634.ts', 'TEXTBOOK_MOODS_634')),
+        pinned('full', 'Part de la durée d’un récit à pleine force', 70, sim('tale-opinions-634.ts', 'taleOpinionFactor634'), 'HOLD_634=Math.fround(.7)', '%'),
+        code('raw', 'A mangé de la chair humaine crue', RAW_HUMAN_OPINION_634, sim('tale-opinions-634.ts', 'RAW_HUMAN_OPINION_634')),
+        code('rawDays', 'Durée de ce souvenir (jours)', RAW_HUMAN_DAYS_634, sim('tale-opinions-634.ts', 'RAW_HUMAN_DAYS_634')),
+        code('own', 'Ancienneté des récits qui retirent ce jugement (jours)', TALE_DAYS_634.ButcheredHumanlikeCorpse, sim('tale-opinions-634.ts', 'TALE_DAYS_634')),
+      ],
+      tables: [
+        table('recits-634', 'Récits jugés par les colons', ['Récit', 'Opinion envers l’auteur', 'Durée (jours)'],
+          Object.values(TALE_OPINIONS_634).map(r => [r.label, signed(r.offset), TALE_DAYS_634[r.def]]), sim('tale-opinions-634.ts', 'TALE_OPINIONS_634')),
+        table('cellule-634', 'Humeur d’un prisonnier selon l’impression de sa pièce', ['Impression', 'Cellule', 'Dortoir carcéral'],
+          IMPRESSION_LABELS.map((label, i) => [label, PRISON_CELL_THOUGHTS_634[i] ? signed(PRISON_CELL_THOUGHTS_634[i]![1]) : '—', PRISON_BARRACKS_THOUGHTS_634[i] ? signed(PRISON_BARRACKS_THOUGHTS_634[i]![1]) : '—']),
+          sim('thoughts-634.ts', 'PRISON_CELL_THOUGHTS_634')),
+      ],
+      fidelity: 'core', fidelityNote: 'Le souvenir de la chair crue est donné aux colons et aux prisonniers de la colonie. Les drogues forcées, le chef ennemi vaincu, les grappes mécaniques et le vêtement sexué restent absents.',
+      notes: ['docs/development/pensees-restantes-634-20261217.md'], related: ['pensees-audit-620', 'souvenirs', 'culpabilite'],
     }),
     rule(M, {
       id: 'romance-625', title: 'Romance, liaisons et parenté d’un réfugié',

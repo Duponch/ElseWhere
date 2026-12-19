@@ -1,7 +1,8 @@
 import {isPemmicanRecipe} from './pemmican-content.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {interruptWork} from './interrupted-cargo.ts';
-import { ANIMAL_MEAT_ITEMS } from './biome-items.ts';
+import { ANIMAL_MEAT_ITEMS,isAnimalMeat } from './biome-items.ts';
+import {emitRottenMeat632} from './rot-stink-632.ts';
 import { emptySpoilage, isPerishable, ticksUntilRot,type PerishableItem } from './food-preservation.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { releaseWork } from './work-release.ts';
@@ -41,6 +42,8 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
     if(pile.owner.type==='pawn')(expiredCarriers??=new Set()).add(pile.owner.pawnId);
     requiresHardProjection||=pile.owner.type!=='ground';
     losses??=emptySpoilage();losses[pile.item]=(losses[pile.item]??0)+pile.quantity;
+    // Schema 632: CompRottable with rotDestroys, raw meat leaves rot stink.
+    if(isAnimalMeat(pile.item))emitRottenMeat632(world,pile);
   }
   if (!expired) return;
   world.piles = filterPileEntries(world.piles,pile => !expired.has(pile.id));

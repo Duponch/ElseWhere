@@ -191,6 +191,7 @@ import { validDeepDrillingTransport } from '../sim/deep-drilling-save.ts';
 import { validTelevisionState } from '../sim/television-save.ts';
 import { validMiniTurretShape,validateMiniTurrets } from '../sim/mini-turret-save.ts';
 import {validBlindSmoke402} from '../sim/blind-smoke-402.ts';
+import {validRotStink632} from '../sim/rot-stink-632.ts';
 import { validBombWaveShape,validateBombWaves } from '../sim/bomb-state.ts';
 import { validBombRefugeShape,validateBombRefuges } from '../sim/bomb-danger.ts';
 import { validateProjectiles } from '../sim/projectile-save.ts';
@@ -1512,6 +1513,7 @@ export class SnapshotDecoder {
       if((isCrashedShipKind462(s.kind)||Object.hasOwn(s,'crashedShip462'))&&!validCrashedShipBuilding462(s,message.world.schemaVersion,message.world))return resync('Fragment écrasé invalide ou futur.');
     }
     if(!validBlindSmoke402(message.world,message.world.schemaVersion))return resync('Grille de fumée invalide.');
+    if(!validRotStink632(message.world,message.world.schemaVersion))return resync('Grille de gaz de pourriture invalide.');
     if(!validPrisonBreakLords538(message.world,message.world.schemaVersion))return resync('Groupe de révolte invalide ou futur.');
     if(Object.hasOwn(message.world,'bombWaves')&&(!Array.isArray(message.world.bombWaves)||message.world.bombWaves.some(w=>!validBombWaveShape(w,message.world.schemaVersion,isCorePhysicalSchema297(Number(message.world.schemaVersion))?effectiveCore297(message.world):undefined))))return resync('Forme de vague Bomb invalide.');
     let hasDraftedTend=false,groundRestClaims:Pawn[]|undefined;const forcedConsumers:Pawn[]=[];

@@ -1,4 +1,5 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
+import { escortRefusal633 } from './escort-633.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { isColonist } from './affiliation.ts';
 import { captureReason } from './capture.ts';
@@ -27,6 +28,8 @@ export function validRescueShape(value:unknown,version:number):boolean {
   if(version<46||!value||typeof value!=='object'||Array.isArray(value))return false;
   const t=value as Record<string,unknown>,id=(v:unknown)=>Number.isSafeInteger(v)&&Number(v)>0;
   if(Object.hasOwn(t,'visitorExit389'))return version>=389&&t.visitorExit389===true&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry');
+  if(Object.hasOwn(t,'hold633'))return version>=633&&t.hold633===true&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry');
+  if(Object.hasOwn(t,'escort633'))return version>=633&&t.escort633===true&&Object.keys(t).length===4&&id(t.patientId)&&id(t.bedId)&&(t.phase==='approach'||t.phase==='carry');
   return Object.keys(t).every(k=>['patientId','bedId','phase',...(version>=86?['capture']:[]),...(version>=202?['release']:[]),...(version>=213?['arrest']:[]),...(version>=224?['bedSlot']:[])].includes(k))&&id(t.patientId)
     &&(!Object.hasOwn(t,'bedSlot')||version>=224&&(t.bedSlot===0||t.bedSlot===1)&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest')&&!Object.hasOwn(t,'release'))
     &&(!Object.hasOwn(t,'arrest')||version>=213&&t.arrest===true&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'release'))
@@ -44,8 +47,19 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
     const bedKey=isDoubleBedKind(bed?.kind)?`${t.bedId}:${t.bedSlot}`:String(t.bedId);
     const prospective=Object.hasOwn(t,'arrest')||Object.hasOwn(t,'visitorExit389')||!!(t.release&&patient&&isColonist(patient));
     if(onlyArrestDomain&&!prospective)continue;
-    if(prospective&&!validRescueShape(t,world.schemaVersion)){errors.push('Invalid rescue shape.');continue;}
-    if(t.visitorExit389){
+    if((prospective||t.hold633!==undefined||t.escort633!==undefined)&&!validRescueShape(t,world.schemaVersion)){errors.push('Invalid rescue shape.');continue;}
+    if(t.hold633){
+      // Schema 633: a drafted colonist holds (or reaches) a downed person; no bed.
+      if(!patient||patient===actor||patient.state==='dead'||patient.health?.death||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor)
+        ||t.phase==='approach'&&patient.state!=='downed')errors.push('Invalid or duplicate held person.');
+      if(!isColonist(actor)||actor.prisoner||!actor.draft||medicalWorkRefusal(actor)||actor.mental?.crisis||actor.burning||carrierOf(world,actor.id)
+        ||actor.orders.active!==(t.phase==='approach'?'rescue':null))errors.push('Invalid carry authority.');
+    }else if(t.escort633){
+      if(!patient||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor)||escortRefusal633(world,actor,patient,bed))errors.push('Invalid prisoner escort.');
+      if(beds.has(bedKey))errors.push('Invalid or duplicate escort bed.');
+      beds.add(bedKey);
+      if(actor.orders.active!==null)errors.push('Invalid escort authority.');
+    }else if(t.visitorExit389){
       const group=world.visitors?.groups.find(g=>g.id===actor.visitor?.group);
       if(group?.lord389?.duty!=='take-wounded'||!patient||visitorCarryPatient389(world,actor)!==patient
         ||patients.has(t.patientId)||patient.rescue||patientClaimed(world,t.patientId,actor)||actor.orders.active!==null)
@@ -81,7 +95,8 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
       if(!isColonist(actor)||actor.prisoner||medicalWorkRefusal(actor)||(t.capture?actor.orders.active!=='rescue':(patient?.prisoner?actor.priorities.warden:actor.priorities.doctor)===0&&actor.orders.active!=='rescue'))errors.push('Invalid rescue or capture authority.');
     }
     patients.add(t.patientId);
-    if(actor.jobId!==null||actor.cryptosleepTask||actor.need||actor.tend||actor.ward||actor.feed||actor.haul||actor.cooking||actor.recreation.task||actor.interruptedCargo||actor.state!=='moving')errors.push('Rescue conflicts with actor activity.');
+    const idle633=!!t.hold633&&t.phase==='carry'&&actor.state==='idle';
+    if(actor.jobId!==null||actor.cryptosleepTask||actor.need||actor.tend||actor.ward||actor.feed||actor.haul||actor.cooking||actor.recreation.task||actor.interruptedCargo||actor.state!=='moving'&&!idle633)errors.push('Rescue conflicts with actor activity.');
     if(patient&&t.phase==='carry'){
       if(patient.x!==actor.x||patient.z!==actor.z||patient.moveCooldown!==actor.moveCooldown||!sameRescueEdge(patient.motion,actor.motion))errors.push('Carried patient does not share carrier edge.');
       if(patient.need||patient.path.length||patient.medicalSleep)errors.push('Carried patient still uses a service.');
@@ -104,7 +119,7 @@ export function validDraftedRescueTransport(world:World):boolean {
     if(!actors.length)return true;
     const actorIds=new Set<number>(),patientIds=new Set<number>();
     for(const actor of actors){
-      if(!isDraftedRescue(world,actor)||!validDraftShape(actor.draft,world.schemaVersion,world)
+      if(!isDraftedRescue(world,actor)&&!actor.rescue?.hold633||!validDraftShape(actor.draft,world.schemaVersion,world)
         ||!validRescueShape(actor.rescue,world.schemaVersion)||actorIds.has(actor.id))return false;
       actorIds.add(actor.id);patientIds.add(actor.rescue!.patientId);
     }

@@ -25,6 +25,7 @@ import {blockedCells,canStep} from './pathfinding.ts';
 import {CIVIL_TRANSIT_BLOCKERS} from './travel.ts';
 import {captureStructureNavigation} from './structure-navigation.ts';
 import {createPhysicalHumanCarrierReader} from './rescue-state.ts';
+import {dressedTargets633,dressHeld633} from './dress-633.ts';
 import {medicallyStopped} from './health-rules.ts';
 import {isStunned} from './stun.ts';
 import {sharedLightEnvironmentCache,type LightEnvironmentCache,type LightReader} from './light-environment.ts';
@@ -91,6 +92,7 @@ export function createCoreMovement297(world:World){
    // hostility directory still reads live positions/states and retains any
    // prisoner, foreigner or berserk actor; it ends before animal decisions.
    const closeThreatCandidates=beginHumanThreatCandidates379(world);
+   const dressed633=dressedTargets633(world);
    try{for(const pawn of world.pawns){
     markActorRecordSource297('human',pawn);
     const before=pawn.moveCooldown;pawn.moveCooldown=Math.max(0,(pawn.motion?.end??now)-now);
@@ -123,7 +125,7 @@ export function createCoreMovement297(world:World){
     if(!pawn.path.length&&!tacticalActive)continue;
     // Let the already captured edge finish. An exhausted actor may not
     // begin a second edge while waiting for the macro owner to lay them down.
-    if(pawn.collapsePending||medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id))continue;
+    if(pawn.collapsePending||medicallyStopped(pawn)||isStunned(pawn,core)||readCarrier(pawn.id)||dressHeld633(dressed633,pawn))continue;
     if(dangerSources.size&&bombRefugeTakesTravel(world,pawn,core,dangerSources))continue;
     const x=pawn.x,z=pawn.z,m=pawn.motion;
     if(tactical)processDraft(world,pawn,grid,budget,readLight);

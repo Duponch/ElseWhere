@@ -24,6 +24,8 @@ import { processPrisonerRelease,reconcileRelease } from './prisoner-release.ts';
 import { processArrest,reconcileArrest } from './arrest.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
 import { reconcileVisitorCarry389 } from './visitor-carry-389.ts';
+import { processCarry633,reconcileCarry633 } from './carry-633.ts';
+import { processEscort633,escortValid633 } from './escort-633.ts';
 import type { NeedContext } from './needs.ts';
 import type { BedSlot,Cell,CommandResult,Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
@@ -49,7 +51,7 @@ function draftedRescueOrderRefusal(world:World,actor:Pawn,acquiredStun=false):st
 export const wantsRescue=(p:Pawn,forced=false):boolean=>((!p.visitor&&isCarePatient(p))||forced&&(isRescuableVisitor(p)||p.faction==='outlanders'&&!!p.podRescue))&&p.state==='downed'&&!(p.need?.kind==='sleep'&&p.need.bedId!==null&&p.need.phase==='sleep');
 /** Only the explicit neutral-visitor branch is new. Automatic work keeps its
  * historical colony/prisoner/pod domain, including after visitor admission. */
-function visitorRescueRefusal(world:World,patient:Pawn,forced:boolean):string|undefined {
+export function visitorRescueRefusal(world:World,patient:Pawn,forced:boolean):string|undefined {
   if(!patient.visitor)return;
   if(!forced||world.schemaVersion<237||!isRescuableVisitor(patient))return 'Ce visiteur ne peut pas recevoir ce secours.';
   const group=world.visitors?.groups.find(g=>g.id===patient.visitor!.group);
@@ -121,9 +123,11 @@ export function applyRescue(world:World,command:{pawnId:number;patientId:number;
 export function reconcileRescues(world:World):void {
   for(const actor of world.pawns)if(actor.rescue){
     if(actor.rescue.visitorExit389){reconcileVisitorCarry389(world,actor);continue;}
+    if(actor.rescue.hold633){reconcileCarry633(world,actor);continue;}
     if(!allowedAreaServicesAllowed(world,actor)){if(!releaseWork(world,actor))interruptWork(world,actor);continue;}
     if(actor.rescue.release){reconcileRelease(world,actor);continue;}
     if(actor.rescue.arrest){reconcileArrest(world,actor);continue;}
+    if(actor.rescue.escort633){if(!escortValid633(world,actor))releaseWork(world,actor);continue;}
     const task=actor.rescue,patient=world.pawns.find(p=>p.id===task.patientId),bed=structureById(world,task.bedId);
     if(!patient||!task.capture&&actor.orders.active!=='rescue'&&backgroundWorkRefusal(actor,patient.prisoner?'warden':'doctor')||(task.capture?!!captureReason(world,actor,patient,true):!wantsRescue(patient,actor.orders.active==='rescue')||!!visitorRescueRefusal(world,patient,actor.orders.active==='rescue'))||!bed
       ||isDoubleBedKind(bed.kind)&&(task.bedSlot===undefined||patient.bedId!==bed.id||patient.bedSlot!==task.bedSlot)
@@ -131,10 +135,12 @@ export function reconcileRescues(world:World):void {
   }
 }
 export function processRescue(world:World,actor:Pawn,context:NeedContext):void {
+  if(actor.rescue?.hold633){processCarry633(world,actor,context);return;}
   if(!allowedAreaServicesAllowed(world,actor)){if(!context.release())interruptWork(world,actor);return;}
   const task=actor.rescue;if(!task)return;
   if(task.release){processPrisonerRelease(world,actor,context);return;}
   if(task.arrest){processArrest(world,actor,context);return;}
+  if(task.escort633){processEscort633(world,actor,context);return;}
   const patient=world.pawns.find(p=>p.id===task.patientId),bed=structureById(world,task.bedId);
   // Finish the previous physiological interval under its previous posture,
   // regardless of which actor was processed first in this tick.

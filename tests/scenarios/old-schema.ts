@@ -461,6 +461,26 @@ function strip(value:unknown,version:number):void {
   // Schema 631 (commercial-goods-631): the goods a post stocks beyond medicine, components and luciferium, and the counters of what bought them.
   if(version<631)delete o.goods631;
   if(version<631&&Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')dropPostGoods631(o);
+  // Schema 632 (rot-stink-632): the gas grid, the lingering marks, exposure and lung rot.
+  if(version<632){delete o.rotStink632;delete o.rotStinkAt632;delete o.rotExposure632;delete o.lungRot632;}
+  // Schema 633 (gestes-autrui-633): a person held by a drafted colonist, a
+  // prisoner escort and a dressing task; none existed before.
+  if(version<633){
+    const rescue=o.rescue as {hold633?:boolean;escort633?:boolean}|undefined,task=o.equipmentTask as {action?:string}|undefined;
+    if(rescue&&(rescue.hold633||rescue.escort633)||task?.action==='dress'){
+      delete o.rescue;delete o.equipmentTask;
+      const orders=o.orders as {active:unknown}|undefined;if(orders)orders.active=null;
+      o.path=[];o.state='idle';
+    }
+  }
+  // Schema 634 (thoughts-634): the opinion about a raw human flesh eater.
+  if(version<634&&o.social&&typeof o.social==='object'){
+    const social=o.social as Record<string,unknown>;
+    if(Array.isArray(social.memories)&&social.memories.some(m=>(m as {kind?:unknown})?.kind==='ate-raw-human-opinion')){
+      social.memories=(social.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='ate-raw-human-opinion');
+      if(!(social.memories as unknown[]).length&&Object.keys(social).every(k=>k==='rng'||k==='memories'))delete o.social;
+    }
+  }
   // Schema 620 (thoughts-audit-620): PyroUsed and the divorce, honeymoon and refused-proposal memories.
   if(version<620&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='pyro-used');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<620&&Array.isArray(o.romanceMemories)){

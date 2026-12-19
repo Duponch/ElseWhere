@@ -25,11 +25,12 @@ const indexBySituation:Readonly<Record<string,number>>=Object.freeze({
  'chemical-desire-interest-unsatisfied':214,'chemical-desire-interest-satisfied':215,
  'hospital-patient-room':218,
  'travel-anticipation-0':134,'travel-anticipation-1':134,
+ 'love-reading':202,'love-reading-burning':202,'textbook-interesting':203,'textbook-amazing':203,'prison-cell':216,'prison-barracks':217,naked:247,
  'bonded-animal-master':242,'not-bonded-animal-master':243,'want-shared-room':244,'shared-bed':245,
  'death-colonist-unburied':246,'missing-tongue':254,
  'minor-pain':248,'serious-pain':248,'intense-pain':248,'extreme-pain':248,
  'psychic-soothe':250,'psychic-low':250,'psychic-moderate':250,'psychic-high':250,'psychic-extreme':250,
- aurora:252,'passionate-work':253,'toxic-fallout':257,
+ aurora:252,'passionate-work':253,'rot-stink':255,'rot-stink-awful':255,'rot-stink-lingering':256,'toxic-fallout':257,
  'masochist-minor-pain':258,'masochist-serious-pain':258,'masochist-intense-pain':258,'masochist-extreme-pain':258,
  'body-modder-frustrated':259,'body-modder':260,'body-purist':261,'brawler-ranged':262,
  'pyromaniac-happy':263,'pyromaniac-near-fire':264,'nudist-clothed':265,'nudist-nude':266,
@@ -55,6 +56,7 @@ const indexBySocialSituation:Readonly<Record<string,number>>=Object.freeze({
  'trait-affair':219,'trait-incestuous':220,'trait-disfigured':221,'trait-hard-worker-vs-lazy':222,'trait-teetotaler-vs-chemical':223,'trait-teetotaler-vs-addict':224,'trait-chemical-vs-teetotaler':225,'trait-holding-me-prisoner':226,'trait-drunk':227,
  'trait-pretty':228,'trait-ugly':229,'trait-annoying-voice':230,'trait-creepy-breathing':231,'trait-man':232,'trait-woman':233,
  'trait-body-modder':234,'trait-body-purist':235,
+ 'tale-sold-prisoner':237,'tale-executed-prisoner':238,'tale-killed-colonist':239,'tale-killed-colony-animal':240,
 });
 export function coreSocialSituationIndex382(id:string):number|undefined {
  return Object.hasOwn(indexBySocialSituation,id)?indexBySocialSituation[id]:undefined;

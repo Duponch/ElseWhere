@@ -47,8 +47,10 @@ import type { BodyAssessment } from './body-capacities.ts';
 import { TICKS_PER_DAY,type Pawn,type World,type MaterialPile } from './types.ts';
 
 import {alzheimerMoodThoughts382} from './human-alzheimer-382.ts';
+import {mapThoughts634,nakedThought634} from './thoughts-634.ts';
 import {ambrosiaThought382,ambrosiaWithdrawalThought383} from './ambrosia-clinical-382.ts';
 import {anestheticHighThought620,missingTongueThought620,situationThoughts620} from './thoughts-audit-620.ts';
+import {rotStinkThought632} from './rot-stink-thoughts-632.ts';
 export const MOOD_BASE=32;
 export const MOOD_RISE_PER_HOUR=12,MOOD_FALL_PER_HOUR=8;
 export interface MoodThought {
@@ -124,6 +126,10 @@ export interface PersonalMoodContext {
   traits361?:TraitMapThoughts361;
   /** Schema 620: shared bed and travel anticipation, read on the pawn's map (not valid while despawned). */
   situations620?:readonly MoodThought[];
+  /** Schema 634: the world seed, for the sex of a pawn without saved appearance. */
+  seed634?:number;
+  /** Schema 632: rot stink around the pawn, or lingering (not valid while despawned). */
+  rotStink632?:MoodThought;
 }
 /** Held position differs deliberately from the spawned-only dose pass. Rescue,
  * captive and casket-service carriers resolve through their existing owner.
@@ -146,7 +152,7 @@ export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopolog
     ...relationPeople?{relationPeople}:{},
     ...pawn.coupleMemories285?{resolveCoupleNames285,couplePeople285:{get:(id:number)=>world.pawns.find(p=>p.id===id)??(coupleNamespace285??=captureRelationshipPeople(world)).get(id)}}:{},
     // Only the pawn's own apparel piles are read from `items` (in array order).
-    items:worn,expectation:colonyExpectation(world,pawn),difficultyMood:colonistMoodOffset(world,pawn),schemaVersion:Number(world.schemaVersion),
+    items:worn,expectation:colonyExpectation(world,pawn),difficultyMood:colonistMoodOffset(world,pawn),schemaVersion:Number(world.schemaVersion),seed634:world.seed,
     ...(isSchema282OrLater(world.schemaVersion)&&pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined
       ?{ambientTemperature460:readTemperature?readTemperature():temperatureAt(world,pawn)}:{}),
     environment:{comfort:pawn.comfort,beauty:pawn.beauty},housing:relationshipHousingThought(world,pawn,topology),deathSituation:colonistUnburiedThought(world,pawn),toxicFallout294:localToxicFalloutThought294(world,pawn),aurora305:localAuroraThought305(world,pawn),
@@ -155,7 +161,8 @@ export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopolog
     ...isOutdoors359(world.schemaVersion)?{outdoors359:outdoorsThought359(world,pawn)}:{},
     ...isMoodPool350(world.schemaVersion)?{moodPool350:[psychicDroneThought350(world,pawn,worn),hospitalPatientThought350(world,pawn),opinionOfLoverThought350(world,pawn)].filter((t):t is MoodThought=>!!t)}:{},
     ...isTraitsSchema361(world.schemaVersion)&&holdsCoreTrait361(pawn)?{traits361:traitMapThoughts361(world,pawn)}:{},
-    ...(situations620=>situations620.length?{situations620}:{})(situationThoughts620(world,pawn))});
+    ...(situations620=>situations620.length?{situations620}:{})([...situationThoughts620(world,pawn),...mapThoughts634(world,pawn)]),
+    ...(rotStink632=>rotStink632?{rotStink632}:{})(rotStinkThought632(world,pawn))});
 }
 export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly MoodThought[] {
   if((pawn.cryptosleepHeldAt271!==undefined||pawn.shipCryptosleepHeldAt277!==undefined))c={...c,tick:memoryReadTick271(pawn,c.tick)};
@@ -192,10 +199,10 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
   for(const id of pawn.traits??[]){const trait=TRAITS[id];if(trait.mood)thoughts.push({id:`trait-${id}`,label:trait.label,offset:trait.mood,kind:'situation',description:trait.description});}
   const v313=(c.schemaVersion??0)>=313;
   for(const t of [pawn.hunger<=0?starvation[Math.max(0,malnutritionStage(pawn.health?.malnutrition)-1)]:hunger[hungerStage(pawn.hunger)],v313&&c.despawned313?undefined:fatigue[restStage(pawn.rest)],c.environment?comforts[comfortStage(c.environment.comfort)]:undefined,c.environment?beauty[(v313?beautyStage313:beautyStage)(c.environment.beauty)]:undefined,pawn.prisoner?undefined:leisure[joyStage(pawn.recreation.level)],pains[painStage(pawn.health?medicalPain(pawn.health):0)]])if(t)thoughts.push(t);
-  if((pawn.health?.toxicBuildup?.severity??0)>=Math.fround(.04)||cryptosleepSick256(pawn.health?.cryptosleepSickness)||(pawn.health?.flu?.severity??0)>0||(pawn.health?.immuneDiseases?.malaria?.severity??0)>0||(pawn.health?.immuneDiseases?.plague?.severity??0)>0||v313&&!!pawn.health?.infections?.cases.length||(pawn.health?.immuneDiseases?.['sleeping-sickness']?.severity??0)>0||!!pawn.health?.parasites306||!!pawn.health?.mechanites307)thoughts.push(sick);
+  if((pawn.health?.toxicBuildup?.severity??0)>=Math.fround(.04)||cryptosleepSick256(pawn.health?.cryptosleepSickness)||(pawn.health?.flu?.severity??0)>0||(pawn.health?.immuneDiseases?.malaria?.severity??0)>0||(pawn.health?.immuneDiseases?.plague?.severity??0)>0||v313&&!!pawn.health?.infections?.cases.length||(pawn.health?.immuneDiseases?.['sleeping-sickness']?.severity??0)>0||!!pawn.health?.parasites306||!!pawn.health?.mechanites307||!!pawn.health?.lungRot632)thoughts.push(sick);
   // Schema 620: AnestheticHigh is valid while despawned; the others are map-only.
   const anestheticHigh620=anestheticHighThought620(pawn);if(anestheticHigh620)thoughts.push(anestheticHigh620);
-  if(!c.despawned313){const tongue620=missingTongueThought620(pawn);if(tongue620)thoughts.push(tongue620);if(c.situations620)thoughts.push(...c.situations620);}
+  if(!c.despawned313){const tongue620=missingTongueThought620(pawn);if(tongue620)thoughts.push(tongue620);if(c.situations620)thoughts.push(...c.situations620);if(c.rotStink632)thoughts.push(c.rotStink632);}
   const ambientTemperature460=pawn.cryptosleepHeldAt271===undefined&&pawn.shipCryptosleepHeldAt277===undefined?c.ambientTemperature460:undefined;
   let condition=1,minComfortable460=16,maxComfortable460=26,tainted351=0,humanLeather=0,taintedItem351:ApparelItem|undefined;
   for(const pile of c.items)if(pile.owner.type==='apparel'&&pile.owner.pawnId===pawn.id){
@@ -206,6 +213,8 @@ export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly M
     if(ambientTemperature460!==undefined){const insulation=apparelInsulation(pile);minComfortable460-=insulation.cold;maxComfortable460+=insulation.heat;}
   }
   if(condition<.5)thoughts.push(apparel[condition<.2?1:0]!);
+  // Schema 634: Naked, valid while despawned.
+  const naked634=nakedThought634(pawn,c.items,c.seed634??0);if(naked634)thoughts.push(naked634);
   if(humanLeather){
     const enjoys=pawn.traits?.some(t=>t==='cannibal'||t==='bloodlust');
     if(enjoys||!pawn.traits?.includes('psychopath'))thoughts.push(situation('human-leather-apparel','Vêtements en cuir humain',Math.min(humanLeather,4)*(enjoys?2:-2),'Le cuir humain des vêtements portés agit sur l’humeur.'));

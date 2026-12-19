@@ -73,6 +73,7 @@ import { FLU_UNIT } from '../sim/flu-rules';
 import { IMMUNE_DISEASE_UNIT } from '../sim/immune-diseases-rules';
 import { FOOD_POISON_UNIT } from '../sim/food-poisoning';
 import { ANESTHETIC_UNIT } from '../sim/anesthetic';
+import { lungRotRows632 } from '../ui/lung-rot-inspection';
 
 type ExtendedState = NativeUiState & { epoch?: number };
 type ExtendedActions = NativeUiActions & { readState?: () => NativeUiState; closePage?: () => void };
@@ -139,6 +140,7 @@ export function nativeClinicalConditionRows(health: MedicalRecord | undefined, s
     const left = state.tend ? Math.max(0, state.tend.expiresAtCore - clock) : 0, two = state.severity >= 12_000_000;
     rows.push(row(`${kind}-severity`, kind === 'fibrous-mechanites' ? 'Mécanites fibreuses' : 'Mécanites sensorielles', `Gravité ${percent(state.severity / 24_000_000)}`, `${kind === 'fibrous-mechanites' ? 'Manipulation, déplacement et circulation +50 points' : 'Vue, ouïe et parole +50 points, manipulation +30 points'} · douleur +${two ? 60 : 20} % · fatigue ×${two ? 2 : 1.7} · ${left > 0 ? `soin de qualité ${percent(state.tend!.quality / 1000)}, ${(left / 2500).toFixed(1)} h restantes` : 'aucun soin actif'} · disparition dans ${((state.disappearsAtCore - clock) / 60000).toFixed(1)} jours${suspended ? ' · Horloge suspendue' : ''}`));
   }
+  for (const rot of lungRotRows632(health)) rows.push(row(rot.id, rot.label, rot.value, rot.detail + (suspended ? ' · Horloge suspendue' : '')));
   if (health.drugs395) {
     const damage=health.drugs395.chemicalDamage397??0;
     if(damage&1)rows.push(row('chemical-brain','Cerveau','Lésion chimique modérée'));

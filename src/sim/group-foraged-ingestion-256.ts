@@ -19,6 +19,7 @@ import {bestCaravanFood590,caravanCorpseFood590} from './caravan-corpse-food-590
 import {planCorpseBite570} from './corpse-food-570.ts';
 import {commitCaravanHumanCorpseBite605} from './caravan-human-corpse-meals-605.ts';
 import {corpseIngestionThoughts570} from './desperate-corpse-568.ts';
+import {noteRawHumanMeat634} from './thoughts-634.ts';
 import {gainMoodPoolMemory350} from './mood-pool-memories-350.ts';
 import {gainFoodJoy394} from './recreation-ingestion-394.ts';
 import {ITEM_DEFINITIONS,adultHungerFactor,mealQuantity,rawFoodThought} from './items.ts';
@@ -63,6 +64,7 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
  p.hunger=Math.min(100,p.hunger+ITEM_DEFINITIONS[pile.item].nutrition*quantity);commitHumanIngestion299(p,ingestedAt299);
  // Schema 585: chocolate and insect jelly give their joy as on the map (ingestible.joy).
  if(isCaravanFood585(w.schemaVersion))gainFoodJoy394(w.schemaVersion,p,{item:pile.item,quantity});rememberIngestionAt(p,w.tick,{raw:rawFoodThought(pile.item),food:pile.item,humanIngredient422:pile.humanIngredient422,insectIngredient456:pile.insectIngredient456,schemaVersion:w.schemaVersion});
+ if(pile.item==='human-meat')noteRawHumanMeat634(w,p,g.members);
  if(ordinary){}else if(fruit)counter![pile.item as GroupForagedItem256]=prior+quantity;else if(pile.item==='pemmican'){if(g.provisions)g.provisions.pemmicanConsumedUnits=prior+quantity;else g.reorganization!.pemmicanSinceOpening!.consumed=prior+quantity;}else g.ledger.foodConsumed=prior+quantity;
  if(cause){p.health??=createMedicalRecord(w.tick);p.health.foodPoisoning=exposeFoodPoisoningAtRecord(p.health,cause,pile.item,w.tick);const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;c.notice(p,`${p.name} souffre d’une intoxication alimentaire.`);}
  if(!eligible(g,w,p))c.notice(p,'La caravane ne possède plus de nourriture admissible pour ce membre.');
@@ -86,5 +88,6 @@ function biteCaravanCorpse590(w:World,g:GroupFoodOwner256,p:Pawn,pile:MaterialPi
  else{markPileContentWrite379(pile.corpse!).consumedParts=bite.consumedParts;after=groupCaravanPileMass256(pile,freight,w.schemaVersion)??before;}
  p.hunger=Math.min(100,p.hunger+bite.nutrition*100);commitHumanIngestion299(p,ingestedAt299);
  for(const kind of thoughts)gainMoodPoolMemory350(p,kind,w.tick);
+ if(human&&thoughts.some(kind=>kind!=='ate-corpse'))noteRawHumanMeat634(w,p,g.members);
  const grams=Math.max(0,before-after);return {massRemovedGrams:grams,removed:grams?[{pawnId:owner,grams}]:[]};
 }

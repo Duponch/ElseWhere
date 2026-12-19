@@ -57,6 +57,9 @@ export interface MedicalRecord {
   parasites306?:import('./parasites-306.ts').Parasites306;
   /** Schema 307: fibrous and sensory mechanites. */
   mechanites307?:import('./mechanites-307.ts').Mechanites307;
+  /** Schema 632: Core LungRotExposure (billionths) and LungRot, one per lung. */
+  rotExposure632?:number;
+  lungRot632?:import('./lung-rot-state-632.ts').LungRot632;
   /** Schema 337: Core PenoxycylineHigh and the penoxycyline take record. */
   penoxycyline337?:import('./penoxycyline-337.ts').PenoxycylineState337;
   /** Absent is the historical human profile. Animal ownership is validated. */
@@ -80,7 +83,7 @@ export interface MedicalRecord {
   malnutrition?:number;
   infections?:InfectionState;
   /** An unrecorded date uses the observation tick for the frozen clinical record. */
-  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'scaria'|'unrecorded'|'resurrection-psychosis'|'surgery-failure';dateUnrecorded391?:true;carcinoma460?:CarcinomaFatalReceipt460};
+  death?:{tick:number;cause:'execution'|'blood-loss'|'vital-failure'|'trauma'|'heatstroke'|'hypothermia'|'downed'|'infection'|'malnutrition'|'flu'|'malaria'|'plague'|'sleeping-sickness'|'animal-flu'|'animal-plague'|'heart-artery-blockage'|'heart-attack'|'toxic-buildup'|'drug-overdose'|'lung-rot'|'scaria'|'unrecorded'|'resurrection-psychosis'|'surgery-failure';dateUnrecorded391?:true;carcinoma460?:CarcinomaFatalReceipt460};
 }
 export interface MedicalContext {
   schemaVersion?:number;

@@ -5,6 +5,7 @@ import { HP_UNIT,isWithinPart } from './injury-rules.ts';
 import type { Injury,MedicalRandom,MedicalRecord } from './injury-types.ts';
 import type { Infection } from './infection-types.ts';
 import { INFECTION_DELAY_MIN_CORE,INFECTION_DELAY_MAX_CORE,INFECTION_TEND_DURATION_CORE,INFECTION_TEND_OVERLAP_CORE,INFECTION_UNIT,injuryInfectionChance } from './infection-rules.ts';
+import {removeLungRotWithin632} from './lung-rot-state-632.ts';
 
 /** Only called for a newly accepted, nonmerged wound; absence is never rerolled. */
 export function initializeInfectionRisk(record:MedicalRecord,injury:Injury,random:MedicalRandom):void {
@@ -15,6 +16,7 @@ export function initializeInfectionRisk(record:MedicalRecord,injury:Injury,rando
 }
 export function removeInfectionsWithin(record:MedicalRecord,part:BodyPartId):void {
   removeScariaInfectionsWithin425(record,part);
+  removeLungRotWithin632(record,part); // Schema 632: a removed or replaced lung.
   if(record.infections)record.infections.cases=record.infections.cases.filter(c=>c.part===null||!isWithinPart(c.part,part,medicalModel(record)));
 }
 export function captureInfectionTendRoom(record:MedicalRecord,injuryId:number,roomFactor:number):boolean {

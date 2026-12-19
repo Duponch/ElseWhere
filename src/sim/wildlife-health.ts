@@ -1,5 +1,6 @@
 import {noteAnimalHarmGuilt613} from './guilt-613.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
+import {noteColonyAnimalKilledTale634} from './thoughts-634.ts';
 import {animalRestingSpot} from './animal-rest.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import { detachCarrier390 } from './visitor-carriers-390.ts';
@@ -149,6 +150,8 @@ export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-
   w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a);
   // Schema 592: the blow's instigator killed it (KilledMyBondedAnimal).
   if(wasAlive&&a.state==='dead')notifyAnimalKilledBy592(w,a,instigator);
+  // Schema 634: KilledColonyAnimal (a slaughter goes through its own transaction).
+  if(wasAlive&&a.state==='dead')noteColonyAnimalKilledTale634(w,a,instigator);
   if(lordId!==null&&lordId!==undefined){if(a.state==='dead'){if(!collapse)receiveHiveMemo256(w,'pawn-lost',core,lordId);}else{const f=hiveInstigatorFaction256(w,instigator);notifyHivePawnHarmed256(w,lordId,f.hasFaction,f.parentFaction,core,()=>healthRandom(random));}w.rng=random.rng;}
 }
 export function delayAnimalImpact(a:WildAnimal,core:number,stun=false,stunDurationCore=45):void {

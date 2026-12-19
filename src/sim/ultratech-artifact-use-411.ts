@@ -10,6 +10,7 @@ import type {MedicalRecord} from './injury-types.ts';
 import {addSchematicResearch391,researchCost,researchPrerequisite,RESEARCH_SCALE} from './research.ts';
 import type {Pawn,World} from './types.ts';
 import type {UltratechArtifact411} from './ultratech-artifacts-411.ts';
+import {LUNG_ROT_SIDES632,LUNG_ROT_UNIT632,lungPart632,removeLungRotWithin632} from './lung-rot-state-632.ts';
 
 type Cure411={priority:number;weight:number;apply():void};
 
@@ -91,6 +92,7 @@ export function worstSerumCondition411(health:MedicalRecord):Cure411|undefined {
  if(health.bloodLoss)offer(health.bloodLoss>=.8*BLOOD_UNIT?0:13,999,()=>{health.bloodLoss=0;});
  if(health.foodPoisoning?.severity)offer(7,999,()=>{delete health.foodPoisoning;});
  if(health.parasites306)offer(7,999,()=>{delete health.parasites306;});
+ for(const side of LUNG_ROT_SIDES632){const rot=health.lungRot632?.[side];if(rot)offer(rot.severity>=.8*LUNG_ROT_UNIT632?0:6,coverage(lungPart632(side)),()=>removeLungRotWithin632(health,lungPart632(side)));}
  return best;
 }
 

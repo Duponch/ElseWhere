@@ -1,3 +1,4 @@
+import {ROT_STINK_WANDER_TRIES632,rotStinkWanderAvoid632} from './rot-stink-632.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import {naturalTerrainCosts256} from './natural-terrain-movement-256.ts';
 import {furnitureDelay} from './furniture-travel.ts';
@@ -276,7 +277,7 @@ export function chooseAnimalWanderDestination304(w:World,a:ActualAnimalMind256,r
  // through admitted regions only: no path search per candidate.
  const graph=regionGraph(w,nav),own=regionAt(w,graph,a),local=!!own&&own===regionAt(w,graph,root),admittedRegions=new Set(regions);
  const doors=graph.cache.portals,fire=new Set((w.fires?.items??[]).filter(groundFire).map(f=>f.z*w.width+f.x));
- const knownTraps=new Set(reader.knowsTraps?filteredStructures(w,'spike-traps',s=>isTrapKind357(s.kind)).filter(s=>!!s.spikeTrap).map(s=>s.z*w.width+s.x):[]),reserved=reservedCells(w,nav);
+ const knownTraps=new Set(reader.knowsTraps?filteredStructures(w,'spike-traps',s=>isTrapKind357(s.kind)).filter(s=>!!s.spikeTrap).map(s=>s.z*w.width+s.x):[]),reserved=reservedCells(w,nav),stinks=rotStinkWanderAvoid632(w,a);
  // CanReach(c, maxDanger): the destination no more dangerous than allowed,
  // and no deadly region crossed unless the animal stands in one.
  const reachable=(c:Cell,maxDanger:number)=>{
@@ -291,6 +292,7 @@ export function chooseAnimalWanderDestination304(w:World,a:ActualAnimalMind256,r
  const valid=(c:Cell,attempt:number)=>{
   if(!inside(c)||!nav.occupy(c)||!reader.allowed(c)||!reachable(c,maxDanger))return false;const i=c.z*w.width+c.x,t=w.tiles[i]!;
   if(knownTraps.has(i))return false;
+  if(attempt<ROT_STINK_WANDER_TRIES632&&stinks?.(i))return false;
   if(attempt<10){
    if(!nav.free(c))return false;
    const terrain=!t.bridge&&!t.floor?naturalTerrainCosts256(t.terrain):undefined,avoid=!!terrain&&(terrain.water||t.terrain==='mud');

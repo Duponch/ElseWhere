@@ -7,6 +7,7 @@ import type { World } from './types.ts';
 import { draftTurretService } from './mini-turret-reload.ts';
 import { validTendShape } from './care-save.ts';
 import { isDraftedRescue } from './rescue.ts';
+import { isHolding633 } from './carry-state-633.ts';
 import { isDraftedEquipment346 } from './drafted-orders-346.ts';
 
 export function validDraftShape(value:unknown,version:number,world:{width:number;height:number;tick:number}):boolean {
@@ -26,6 +27,8 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     const service=draftTurretService(world,p),refuge=world.schemaVersion>=193&&!!p.bombRefuge;
     const clinical=world.schemaVersion>=233&&p.tend?.drafted===true;
     const rescuing=isDraftedRescue(world,p);
+    // Schema 633: a held person keeps every ordinary tactical move and wait.
+    const holding=isHolding633(p),invalidHolding=holding&&!!(p.orders.active!==null||p.melee?.order||p.shooting?.order||p.interruptedCargo);
     // Schema 580: fire stops the jobs but keeps the draft (TryAttachFire); the
     // burning reaction owns route and state (fire-save checks that route).
     const burning580=world.schemaVersion>=580&&!!p.burning;
@@ -52,7 +55,7 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     // Stun acquired after admission pauses the existing mandate and captured
     // edge. Its ordinary shape/clock are still checked before this validator;
     // only new orders apply the stun refusal in rescueReason.
-    if(invalidCasket||invalidService||invalidClinical||invalidRescue||invalidEquipping||p.state==='dead'||p.state==='downed'||p.jobId!==null||p.haul&&!service||p.cooking||p.equipmentTask&&!equipping||p.ward||p.feed||p.tend&&!clinical||p.rescue&&!rescuing||p.recreation.task||p.orders.active!==null&&!service&&!clinical&&!consuming&&!rescuing&&!equipping||p.orders.queue.length&&!service&&!clinical&&!consuming&&!rescuing||p.priorityWork&&!service&&!clinical&&!consuming&&!rescuing||p.need&&!sleep&&!consuming||sleep&&(d.target||d.queue.length)||p.state==='sleeping'&&!sleep||p.path.length&&p.state!=='moving'||!['idle','moving','sleeping',...(service||clinical||casket||equipping||stripping||operating||burning580?['working']:[]),...(consuming?['eating']:[])].includes(p.state))errors.push('Invalid drafted activity.');
+    if(invalidHolding||invalidCasket||invalidService||invalidClinical||invalidRescue||invalidEquipping||p.state==='dead'||p.state==='downed'||p.jobId!==null||p.haul&&!service||p.cooking||p.equipmentTask&&!equipping||p.ward||p.feed||p.tend&&!clinical||p.rescue&&!rescuing&&!holding||p.recreation.task||p.orders.active!==null&&!service&&!clinical&&!consuming&&!rescuing&&!equipping||p.orders.queue.length&&!service&&!clinical&&!consuming&&!rescuing||p.priorityWork&&!service&&!clinical&&!consuming&&!rescuing||p.need&&!sleep&&!consuming||sleep&&(d.target||d.queue.length)||p.state==='sleeping'&&!sleep||p.path.length&&p.state!=='moving'||!['idle','moving','sleeping',...(service||clinical||casket||equipping||stripping||operating||burning580?['working']:[]),...(consuming?['eating']:[])].includes(p.state))errors.push('Invalid drafted activity.');
     if(clinical&&p.path.length&&!sameCell(p.path.at(-1)!,p.tend!.spot))errors.push('Drafted tending path does not reach its contact cell.');
     if(d.target){const key=d.target.z*world.width+d.target.x;if(claims.has(key))errors.push('Conflicting tactical destination.');claims.add(key);}
     if(p.path.length&&!p.melee?.order&&!p.transitExit&&!service&&!refuge&&!clinical&&!consuming&&!rescuing&&!casket&&!equipping&&!stripping&&!operating&&!burning580&&(!d.target||!sameCell(p.path.at(-1)!,d.target)))errors.push('Tactical path does not reach its destination.');

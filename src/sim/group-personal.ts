@@ -38,7 +38,7 @@ export interface GroupPersonalContext {
   resting:boolean;
   infectionChanceFactor:number;
   /** One actual owner/wealth capture for the phase, without a former map room. */
-  mood:Pick<PersonalMoodContext,'people'|'expectation'|'difficultyMood'>;
+  mood:Pick<PersonalMoodContext,'people'|'expectation'|'difficultyMood'|'seed634'>;
   joyToleranceFall:number;
   random():number;
   lostThoughts?(person:Pawn):readonly import('./mood.ts').MoodThought[];

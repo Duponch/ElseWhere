@@ -25,6 +25,7 @@ import { isColonist } from '../sim/affiliation';
 import { pawnShortName } from './pawn-short-name';
 import { animalSpecies } from '../sim/animal-species';
 import { geyserAt256 } from '../sim/local-geyser-state-256';
+import {rotStinkAt632} from '../sim/rot-stink-632';
 
 const lightCache=new LightEnvironmentCache();
 
@@ -123,9 +124,16 @@ export function mapHoverLines(world:World,cell:Cell,lightLevel?:number,scope:'co
   for(const mech of world.mechanoids??[])if(same(mech))lines.push(cap(mechanoidDefinition(mech.mechKind).label));
   if(scope==='complete'){
     const roof=roofKindAt(world,index);if(roof)lines.push(ROOF_LABELS[roof]);
+    // Core MouseoverReadout.DrawGas, after the roof (schema 632 for rot stink).
+    lines.push(...gasLines632(world,index));
   }
   return lines.reverse();
 }
 
+/** « label NN % » of each gas of a cell, density over 255 as Core. */
+export function gasLines632(world:World,index:number):string[] {
+  return ([['Fumée aveuglante',world.blindSmoke402?.[index]??0],['Puanteur de pourriture',rotStinkAt632(world,index)]] as const)
+    .filter(([,density])=>density>0).map(([label,density])=>`${label} ${Math.round(density/255*100)} %`);
+}
 /** Alt already has its own environment rows. Reuse the physical labels. */
 export const mapHoverThings=(world:World,cell:Cell):string[]=>mapHoverLines(world,cell,undefined,'things');
