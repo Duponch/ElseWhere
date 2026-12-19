@@ -48,9 +48,9 @@ import { DANGEROUS_ROOM_COST_635, HARMED_FIGHT_RADIUS_635, HARMED_RECENTLY_CORE_
 import { NPC_MIN_MINING_SPEED_638, SAPPER_COSTS_638, SAP_EXPIRY_638 } from '../../sim/raid-sapper-638.ts';
 import { PICK_DAMAGE, PICK_TICKS } from '../../sim/mining-rules.ts';
 import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
+import { CHEMREACTOR_SPAWN_641, PSYCHIC_EMANATOR_MOOD_641, PSYCHIC_EMANATOR_RADIUS_641, SPECIAL_BUILDINGS_641, VANOMETRIC_GLOW_641 } from '../../sim/special-buildings-data-641.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
-import { CHEMREACTOR_SPAWN_641, PSYCHIC_EMANATOR_MOOD_641, PSYCHIC_EMANATOR_RADIUS_641, SPECIAL_BUILDINGS_641, VANOMETRIC_GLOW_641 } from '../../sim/special-buildings-data-641.ts';
 const CORE_DAY = 60000, CORE_HOUR = CORE_DAY / 24;
 
 const H = 'sante';
@@ -494,9 +494,6 @@ export const POWER_DOMAIN: RuleDomain = {
       ],
       fidelity: 'core', notes: ['docs/gameplay/short-circuit-v266.md'], related: ['batteries', 'climat.feu'],
     }),
-  ],
-};
-
     rule(E, {
       id: 'batiments-speciaux', title: 'Émetteur psychique, cellule vanométrique et chimioréacteur infini',
       text: 'Ces trois bâtiments ne se construisent pas : ils arrivent en paquet comme récompense de quête et s’installent. La cellule d’énergie vanométrique, longue de deux cases, donne {cell} W sans combustible et éclaire sur {glow} cases. L’émetteur psychique consomme {emanatorW} W ; alimenté, il donne +{mood} d’humeur, multiplié par la sensibilité psychique, à toute personne de la carte à {radius} cases ou moins, même à travers les murs. Le chimioréacteur infini, carré de deux cases de côté, consomme {reactorW} W ; alimenté, il pose {count} biocarburant sur une case libre à côté de lui tous les {days} jours, compte à rebours remis à zéro à chaque installation. L’émetteur et le réacteur tombent en panne et s’éteignent à la main ; la cellule jamais.',
@@ -514,3 +511,6 @@ export const POWER_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'Buildings_Special.xml, ThoughtWorker_PsychicEmanatorSoothe, CompPowerPlant, CompGlower et CompSpawner du jeu de base, schéma 641. Écarts : le chimioréacteur n’explose pas quand il est presque détruit ; les marchands exotiques ne rachètent pas ces bâtiments ; seule la récompense du camp de bandits les propose.',
       notes: ['docs/development/batiments-speciaux-641-20261219.md'], related: ['production', 'pannes'],
     }),
+  ],
+};
+

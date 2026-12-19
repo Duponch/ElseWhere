@@ -787,9 +787,9 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command?.kind==='mortar'&&(world.schemaVersion<404||installing||!researchUnlocked(world,'mortars')))return refusal('invalid-command','La recherche Mortiers est nécessaire.');
   if(command?.kind==='mini-turret'&&(world.schemaVersion<193||installing||!gunTurretsUnlocked(world)))return refusal('invalid-command','Recherchez Tourelles automatiques pour construire cet appareil ; minification indisponible.');
   if(command&&isJoyTableKind354(command.kind)){const r=joyTablePlacementRefusal354(world,command as DesignateCommand&{kind:import('./joy-tables-354.ts').JoyTableKind354});if(r)return refusal(r.code,r.reason);}
+  if((command?.kind==='psychic-emanator'||command?.kind==='vanometric-power-cell'||command?.kind==='infinite-chemreactor')&&(!installing||world.schemaVersion<641))return refusal('invalid-command','Ce bâtiment spécial ne se construit pas : il s’obtient en paquet.');
   if(command?.kind==='megascreen-television'&&(!installing||world.schemaVersion<442))return refusal('invalid-command','Cet appareil doit provenir d’un paquet acquis.');
   if(command?.kind==='flatscreen-television'&&(world.schemaVersion<413||!installing&&!researchUnlocked(world,'flatscreen-television')))return refusal('invalid-command','Recherchez Télévision à écran plat pour construire cet appareil.');
-  if((command?.kind==='psychic-emanator'||command?.kind==='vanometric-power-cell'||command?.kind==='infinite-chemreactor')&&(!installing||world.schemaVersion<641))return refusal('invalid-command','Ce bâtiment spécial ne se construit pas : il s’obtient en paquet.');
   if(command?.kind==='moisture-pump'&&!researchUnlocked(world,'moisture-pump'))return refusal('invalid-command','Recherchez Pompe à humidité pour construire cet appareil.');
   if(command?.kind==='tube-television'&&(world.schemaVersion<190||!installing&&!tubeTelevisionUnlocked(world)))return refusal('invalid-command','Recherchez Télévision cathodique pour construire cet appareil.');
   if(command?.kind==='sandbags'&&world.schemaVersion<189)return refusal('invalid-command','Sacs de sable absents de cet ancien schéma.');
@@ -1611,11 +1611,11 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advancePower(world);
     if(world.schemaVersion>=413&&world.tick%25===0)advanceMoisturePumps413(world);
     if(world.schemaVersion>=623)advanceSnowmen623(world);
+    advanceChemreactors641(world);
     advanceHydroponics(world);advanceOrbital(world);
     advanceCropBlight(world);
     if(!world.worldMaps&&!isSecondaryContext(world)&&!world.secondarySite)advanceWorldIncidents(world);
     const beforeElectricalRain=world.structures;
-    advanceChemreactors641(world);
     advanceRainElectrical(world);
     if(beforeElectricalRain!==world.structures)thermal=reconcileTemperature(world);
     advanceBreakdowns(world);
