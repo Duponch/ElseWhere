@@ -1,0 +1,46 @@
+# Carte des lacunes et priorités — 19 décembre 2026
+
+Saf a demandé le 19 décembre de prioriser les plus grosses lacunes de gameplay et de contenu, les branches centrales de l’arbre, plutôt que les restes d’un même domaine. Cette carte vient d’un audit en lecture seule mené le même jour par sept agents, un par grand aspect du jeu. Chacun a comparé le code d’Elsewhere à Core 1.6.4871 (code décompilé et XML). Les détails bruts sont dans le rapport privé `tmp/carte-lacunes-20261219.json`.
+
+Les pourcentages sont des estimations d’agents, pas des mesures. Ils sont plus optimistes que ceux du [13 décembre](avancement-20261213.md), parce que les lots 597 à 643 ont comblé beaucoup de manques et que les agents ont vérifié dans le code ce que le compte de noms ne voyait pas.
+
+## Où en est chaque aspect
+
+| Aspect | Estimation | Plus grosses lacunes |
+|---|---|---|
+| Gestion de la colonie | ~85 % | température des pièces sous la roche épaisse ; échec de construction limité au mur en bois |
+| Combat et santé | ~85 % | personnes à terre qui ne rampent pas (1.6) ; mortier non « servi » ; siège ennemi absent |
+| Animaux et nature | ~85 % | prédateurs qui ne chassent jamais les humains ; errance des animaux d’enclos absente |
+| Colons | ~82 % | journal social et personnel pauvres ; adolescents de 14 à 17 ans jamais générés |
+| Monde | ~70 % | diplomatie presque figée ; colonies étrangères attaquées toujours sur le même plan |
+| Menaces et IA des groupes | ~65 % | siège et sapeurs absents ; ni enlèvement ni vol pendant un raid ; aucun butin porté |
+| Interface | ~65 % | difficulté, conteur et mode Engagement verrouillés ; fiche d’information sans système de statistiques ; pas de désignations de chasse, d’apprivoisement ni d’abattage par rectangle |
+
+## Ordre retenu
+
+Les branches sont classées par ce qu’un joueur de RimWorld remarque vite et qui change sa partie.
+
+1. **Création et réglages de partie** : six difficultés de Core et Personnalisé, Phoebe, mode Engagement, changer de conteur ou de difficulté en cours de partie (lot 646).
+2. **Raids de siège** : camp, sacs de sable, mortiers bâtis avec les ressources larguées, assaut final (lot 644).
+3. **Diplomatie** : bonne volonté gagnée en libérant un prisonnier ou en laissant partir un visiteur soigné, cadeaux, demande de caravane commerciale, retour vers la valeur naturelle, remplacement du chef (lot 645).
+4. **Raids qui enlèvent et volent**, départ après 25 à 35 % de dégâts, butin des pillards, puis stratégie « sapeurs ».
+5. **Prédateurs qui chassent les humains**, errance des animaux d’enclos.
+6. **Personnes à terre qui rampent**, mortier servi par un colon.
+7. **Fiche d’information avec statistiques** (`StatWorker`, explications), désignations par rectangle de chasse, d’apprivoisement, d’abattage et de revendication, catégories Sécurité et Divers de l’Architecte.
+8. **Température sous la roche épaisse**, échec de construction pour tous les cadres.
+9. **Colonies étrangères générées comme Core** (`BaseGen`, défenses selon le niveau technologique).
+10. **Journal de combat et grammaire des interactions** ; adolescents.
+
+Puis l’éditeur de scénario, les superpositions de carte, la reconstruction automatique, les tableaux Animaux et Assignations, et les autres lacunes moyennes de l’audit.
+
+## Anomalies relevées par l’audit
+
+Elles sont corrigées au fil des lots, ou par la session principale quand elles sont petites :
+- soins médicaux par défaut ;
+- libellé « Lieu de f?te » ;
+- seuil d’hostilité de la page des règles ;
+- phrases périmées du guide (neige, construction en argent, vaisseau, couchage double, lits d’animaux) ;
+- commentaire périmé sur la percée ;
+- statut d’enclos qui promet une errance absente ;
+- dispersion et effondrement du toit du mortier ;
+- tableau périmé de l’état d’implémentation.
