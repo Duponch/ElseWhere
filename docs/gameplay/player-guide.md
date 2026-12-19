@@ -157,6 +157,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Faire prendre une drogue (schéma 640).** Un colon qui fait le travail Médecin peut faire prendre une drogue à une personne couchée, colon ou prisonnier (clic droit sur elle). Un abstinent forcé à boire ou à se droguer en veut longtemps au médecin et en souffre quelques jours ; un puriste du corps réagit de même au luciférium. [Règles et limites](../development/drogues-forcees-640-20261219.md).
 
+**Bâtiments spéciaux (schéma 641).** La cellule d’énergie vanométrique (1 000 W gratuits), l’émetteur psychique (humeur +5 pour qui vit à 15 cases) et le chimioréacteur infini (75 biocarburant tous les 10 jours) ne se construisent pas : on les gagne en récompense du camp de bandits, en paquet, puis un colon les installe. [Règles et limites](../development/batiments-speciaux-641-20261219.md).
+
+**Revendre aux comptoirs (schéma 642).** Une caravane peut revendre à un comptoir tout ce qu’il accepte : armes, vêtements, armures, implants, drogues, médicaments, matières, œuvres. Ce qu’elle vend reste dans le stock du comptoir et peut être racheté. Le comptoir civil propose aussi quelques objets exotiques. [Règles et limites](../development/comptoirs-fin-642-20261219.md).
+
+**Poste d’attache (schéma 643).** Un animal d’enclos qui n’a pas d’enclos adapté est mené au poste de caravane le plus proche et y reste attaché, au lieu d’errer. Un colon mobilisé qui porte quelqu’un peut le placer dans un caisson de cryptosommeil vide ou le charger dans une capsule de transport. [Règles et limites](../development/attache-animaux-643-20261219.md).
+
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
 
 
