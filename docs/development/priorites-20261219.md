@@ -33,6 +33,10 @@ Les branches sont classées par ce qu’un joueur de RimWorld remarque vite et q
 
 Puis l’éditeur de scénario, les superpositions de carte, la reconstruction automatique, les tableaux Animaux et Assignations, et les autres lacunes moyennes de l’audit.
 
+## Avancement
+
+- 19 décembre : branches 1 à 3 livrées (lots 644 à 646), avec leurs restes dans les notes. Le changement de conteur en cours de partie reste à faire dans la branche 1.
+
 ## Anomalies relevées par l’audit
 
 Elles sont corrigées au fil des lots, ou par la session principale quand elles sont petites :

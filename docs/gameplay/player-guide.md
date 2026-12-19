@@ -163,6 +163,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Poste d’attache (schéma 643).** Un animal d’enclos qui n’a pas d’enclos adapté est mené au poste de caravane le plus proche et y reste attaché, au lieu d’errer. Un colon mobilisé qui porte quelqu’un peut le placer dans un caisson de cryptosommeil vide ou le charger dans une capsule de transport. [Règles et limites](../development/attache-animaux-643-20261219.md).
 
+**Raids de siège (schéma 644).** À partir de 500 points, des pirates ou une civilisation extérieure peuvent assiéger la colonie : ils installent un camp loin des défenses, reçoivent des matériaux, bâtissent sacs de sable et mortiers, bombardent bâtiments et colons, puis passent à l’assaut s’ils perdent trop de monde, leurs bâtisseurs ou leurs mortiers, ou après quelques jours. Sortir détruire le camp reste la meilleure réponse. [Règles et limites](../development/siege-644-20261219.md).
+
+**Diplomatie (schéma 645).** Libérer un prisonnier en bonne santé améliore les relations avec sa faction, comme laisser repartir un visiteur soigné. La fenêtre d’échange d’un marchand en visite permet d’offrir des cadeaux, et la console de communication de demander une caravane commerciale à une faction alliée. Avec le temps, la bonne volonté revient doucement vers sa valeur naturelle. [Règles et limites](../development/diplomatie-645-20261219.md).
+
+**Conteurs, difficultés et mode Engagement (schéma 646).** À la création, on choisit Cassandra, Phoebe ou Randy, l’une des six difficultés de RimWorld ou une difficulté personnalisée, et le mode Engagement (une seule sauvegarde, impossible de revenir en arrière). La difficulté peut se changer en cours de partie depuis le menu ; le conteur pas encore. [Règles et limites](../development/creation-partie-646-20261219.md).
+
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
 
 
@@ -392,7 +398,7 @@ Choisissez un emplacement extérieur de support lourd, découvert et sans toit s
 
 Les pièces achevées doivent se toucher par un **bord** pour former le même vaisseau. Elles transmettent aussi l'électricité ; le moteur ne demande pas de combustible périodique. Leur inspection compte les pièces réellement reliées et celles qui manquent encore. Une poutre ou un moteur peut relier des réacteurs pour leur démarrage confirmé ; retirer ce pont scinde les prochaines lectures, sans remettre à zéro un réacteur déjà démarré ni effacer les adversaires arrivés.
 
-Vous pouvez déconstruire une pièce pour récupérer une partie de ses matériaux. Le caisson spatial permet désormais de suspendre et de ressortir un occupant. **Ordinateur, capteurs et lancement restent à développer** : la coque partielle ne permet pas encore de quitter la planète. [Règles, coûts et contrôles](ship-parts-v452.md).
+Vous pouvez déconstruire une pièce pour récupérer une partie de ses matériaux. Le caisson spatial permet désormais de suspendre et de ressortir un occupant. L’ordinateur, les capteurs et le lancement sont arrivés au [schéma 298](../development/ship-victory298.md) : un vaisseau complet permet de quitter la planète. [Règles, coûts et contrôles](ship-parts-v452.md).
 
 ### Construire et démarrer un réacteur stellaire
 
@@ -608,7 +614,7 @@ Dans sa fiche, **Demander la fermeture** ou **Demander l’ouverture** attend un
 
 Sur les nouvelles cartes de site, les filons **Minerai d’argent** peuvent produire la monnaie physique déjà utilisée par les marchands : 1500 PV, 40 unités à rendement neutre ; la compétence et les capacités du mineur modulent le produit. Désignez la roche avec **Ordres → Miner**, puis autorisez **Argent** dans une réserve ou une étagère accessible. Le transport est réel. Une pile extraite et disponible dans le foyer ou une réserve peut financer un achat au contact d’un marchand, ou être chargée dans un groupe par les commandes existantes.
 
-Un filon rare n’est pas garanti sur chaque carte. Charger une ancienne carte n’ajoute aucun gisement ; un second site nouvellement créé peut en contenir. L’argent profond et les anciennes piles conservent leurs règles. Construction en argent et banque restent absentes. [Périmètre proposé](silver-surface-v382.md).
+Un filon rare n’est pas garanti sur chaque carte. Charger une ancienne carte n’ajoute aucun gisement ; un second site nouvellement créé peut en contenir. L’argent profond et les anciennes piles conservent leurs règles. Murs, portes et colonnes se construisent aussi en argent, en or, en plastacier, en uranium ou en jade depuis le schéma 553. [Périmètre proposé](silver-surface-v382.md).
 
 ## Les Aulnes actualisées — V381
 
@@ -726,7 +732,7 @@ Inspectez l’emplacement pour choisir **Propriétaire de l’emplacement**. Une
 
 Le retrait est immédiat et libère l’affectation ainsi que les usages concernés ; il peut être refusé s’il n’existe aucune place pour conserver les objets portés. L’emplacement n’a ni matériau, qualité, points de vie, réparation ni paquet : retirez-le puis posez-en un autre pour changer sa position.
 
-Le double couchage au sol et les bedrolls restent absents. La mémoire Core **SleptOnGround** n’est pas encore appliquée, y compris pour le sommeil libre au sol ; les souvenirs existants de chambre ou dortoir suivent leur usage réel. [Contrat, écarts et contrôles V336](human-sleeping-spots-v336.md). Les premières nuits naturelles des trois biomes sont qualifiées avec abri et reprises exactes ; la campagne durable reste à vérifier.
+Les couchages doubles et les sacs de couchage existent depuis le schéma 363, la pensée de sommeil au sol depuis le schéma 343 ; les souvenirs existants de chambre ou dortoir suivent leur usage réel. [Contrat, écarts et contrôles V336](human-sleeping-spots-v336.md). Les premières nuits naturelles des trois biomes sont qualifiées avec abri et reprises exactes ; la campagne durable reste à vérifier.
 
 ## Arrivée des survivants — V335
 
@@ -1048,7 +1054,7 @@ Activez **Médecin** pour un colon libre capable de manipulation et de déplacem
 
 Prévoyez les médicaments et portions compatibles au sol pour les circuits de soins et d’alimentation assistée existants. La santé, faim et vie continuent pendant le portage. Une mobilisation, Doctor0, incapacité ou destination retirée interrompt le secours ; l’animal termine son segment engagé à la position physique capturée. Retirer la marque ou changer son mode libère les liens devenus invalides. Une affectation normale peut survivre à une interruption et se distingue de la place réellement occupée.
 
-Les animaux mobiles cherchent aussi une place normale pour dormir, en respectant leur navigation et enclos. Faim et danger peuvent les réveiller ; sans place accessible, le sommeil au sol reste possible. La marque gratuite garde les valeurs de repos médical au sol : boîtes/lits rembourrés, confort ou qualité hospitalière, chirurgie animale et secours des sauvages restent absents. [Conditions, adaptations et contrôles](animal-rescue-v310.md).
+Les animaux mobiles cherchent aussi une place normale pour dormir, en respectant leur navigation et enclos. Faim et danger peuvent les réveiller ; sans place accessible, le sommeil au sol reste possible. La marque gratuite garde les valeurs de repos médical au sol : les caisses de couchage et lits pour animaux, la chirurgie animale (lot 466) et le secours des animaux sauvages (lot 415) sont arrivés depuis. [Conditions, adaptations et contrôles](animal-rescue-v310.md).
 
 **Schéma courant 220 — V309 : [abattage domestique manuel](slaughter-v309.md).** Les règles et les limites de chaque système restent détaillées dans leurs notes ; les résultats datés ci-dessous décrivent leurs contrôles historiques.
 
@@ -1060,7 +1066,7 @@ Activez **Animaux** dans le travail d’un colon disponible, capable de manipula
 
 L’abattage laisse **une dépouille**, sans donner immédiatement viande ou cuir. Prévoyez une réserve acceptant les dépouilles fraîches, le transport et une facture de boucherie ; la vraie viande peut ensuite entrer dans les factures de cuisine, le cuir dans ses usages existants. Conservez le corps au froid avant sa transformation. Les blessures antérieures continuent d’influencer le rendement : l’abattage ne restaure pas les parties perdues.
 
-Les quotas automatiques et la sélection automatique par âge/sexe/gestation restent absents. Le secours et les emplacements gratuits animaux sont décrits dans le lot V310 en cours ci-dessus ; boîtes et lits rembourrés restent absents. [Règles, adaptations et contrôles](slaughter-v309.md).
+Les quotas automatiques et la sélection automatique par âge/sexe/gestation restent absents. Le secours et les emplacements gratuits animaux sont décrits dans le lot V310 en cours ci-dessus ; les caisses de couchage et lits pour animaux existent depuis. [Règles, adaptations et contrôles](slaughter-v309.md).
 
 **État historique V216, schéma 196 — livré dans le périmètre contrôlé.** Globe et voyage collectif sont reliés aux personnes, provisions et échanges réels. Ciblés finaux : 60/60 cas dans 13 fichiers ; régression hors campagnes longues passée par reprises, 557 fichiers/2 515 réussis/un ignoré. Sonde publique, typage, build, présentation et parcours natif composé sur WebGPU matériel passent. Les résultats initiaux et leurs reprises restent distingués dans la preuve ; campagnes longues et performance générale ne sont pas certifiées. [Contrat](../development/planet-group-v216.md), [contrôles et limites](../history/validation-planet-group-v216.md), avec régression initiale et reprise de l'oracle visiteur distinguées. Proches et couples V214, passé V210, crises V211, défense V212 et Scyther V213 conservent leurs règles.
 
@@ -1585,7 +1591,7 @@ Dans **Architecte → Énergie**, l’**Éolienne** coûte 100 acier, 2 composan
 
 Dans **Travail**, réglez **Incendie**. Peignez une zone **Foyer** couvrant les biens à protéger : les colons libres y recherchent les feux selon leur priorité, puis rejoignent et battent les flammes. Un clic droit avec un colon sélectionné permet de prioriser l’extinction hors de cette zone. Les personnes en feu interrompent leur travail et tentent de s’éteindre ; les blessures peuvent nécessiter des soins. Les biens endommagés perdent réellement des PV ; ceux détruits sont retirés de la carte et leurs pertes restent comptabilisées. Construction répare les ouvrages endommagés inclus dans le foyer. La pluie agit sur les feux exposés ; elle ne remplace pas une défense organisée.
 
-La météo affichée affecte le vent, certains déplacements et tirs exposés. Il n’y a pas encore de couche de neige persistante ni de présentation complète des précipitations. Ce lot ne livre pas tous les biomes, fléaux, espèces ou événements de RimWorld.
+La météo affichée affecte le vent, certains déplacements et tirs exposés. La neige s’accumule en couche persistante, se déblaie par une zone de déneigement et sert au bonhomme de neige (lot 623). Ce lot ne livre pas tous les biomes, fléaux, espèces ou événements de RimWorld.
 
 La colonie de validation conserve quatre habitants de J76,283 à J136,073, par des reprises documentées, jusqu’à une première récolte après l’hiver. Le feu y détruit des arbres, mais aucune extinction par colon n’y est observée : cette action est éprouvée séparément en situation contrôlée. Les [preuves V87](../history/validation-environment-v87.md) distinguent cette partie, les vrais clics, les sauvegardes et les limites de charge ; elles ne garantissent ni autonomie universelle ni vitesse 6×.
 
@@ -1866,7 +1872,7 @@ Le soleil, le ciel, les couleurs et les ombres évoluent avec l'heure affichée.
 
 V87 relie la lumière au calendrier annuel du site adopté et ajoute huit météos de surface avec leurs effets de gameplay . Le périmètre est validé dans les [preuves V87](../history/validation-environment-v87.md). La présentation des précipitations reste partielle. Les anciennes colonies gardent leur cycle historique jusqu'à adoption explicite. Lampes, toits et premiers effets de la lumière sur le travail sont déjà jouables ; cela ne livre pas toutes les conséquences de l'obscurité sur les activités et l'humeur. Arbres, sols et roches gardent une diversité limitée, sans catalogue de biomes complet.
 
-Les rivières forment des cours continus, les rochers pleins des massifs infranchissables et la végétation des groupes. Le départ possède un dégagement et des ressources de premier essai. La carte n'a pas encore de relief navigable ni de ponts. Les massifs peuvent être minés selon les règles ci-dessous.
+Les rivières forment des cours continus, les rochers pleins des massifs infranchissables et la végétation des groupes. Le départ possède un dégagement et des ressources de premier essai. Des ponts se construisent sur l’eau peu profonde. Les massifs peuvent être minés selon les règles ci-dessous.
 
 La convention 3D est de 1 m par case, 1,75 m pour un humain et 2,80 m pour un mur. Les boutons près de l'horloge permettent de couper visuellement les murs ou de masquer le feuillage pour lire la scène. Ces options ne changent ni les obstacles ni les ordres. Le nouveau lit possède une empreinte 1×2 ; les lits d'une ancienne sauvegarde conservent leur emprise 1×1 pour éviter de recouvrir un voisin au chargement.
 
