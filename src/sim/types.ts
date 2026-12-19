@@ -443,6 +443,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'answer-ransom';demandId:number;accept:boolean}
   | import('./game-ender-state-627.ts').GameEnderCommand627
   | import('./bandit-camp-offer-611.ts').BanditCampOfferCommand611
+  | import('./quest-prefs-637.ts').QuestPrefsCommand637
   | {type:'spike-trap-auto-rebuild';structureId:number;on:boolean}
   | {type:'shelf-policy';structureId:number;settings:StorageSettings}
   | import('./blueprint-storage-380.ts').BlueprintStorageCommand380

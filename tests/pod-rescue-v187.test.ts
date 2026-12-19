@@ -41,7 +41,9 @@ test('pod staging opens exactly once, preserving world RNG, identities and check
   const copy=structuredClone(w);at(w,pending.openAt);at(copy,pending.openAt);expect(copy).toEqual(w);
   const p=w.pawns.find(p=>p.podRescue)!;
   expect(p.faction).toBe('outlanders');expect(p.podRescue!.admittedAt).toBeUndefined();expect(p.state).toBe('downed');
-  expect(medicalStatus(p.health!)).toBe('downed');expect(p.health!.death).toBeUndefined();expect(p.health!.injuries).toHaveLength(5);
+  expect(medicalStatus(p.health!)).toBe('downed');expect(p.health!.death).toBeUndefined();
+  // Schema 637: Core's HealthUtility.DamageUntilDowned, not the five local wounds.
+  expect(p.health!.injuries.length).toBeGreaterThan(0);
   expect(Object.values(p.priorities).every(n=>n===0)).toBe(true);expect(p.bedId).toBeNull();
   // Schema 576: Core SpaceRefugee gear, allocated right after the identity.
   const gear=w.piles.filter(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id);

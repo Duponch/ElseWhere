@@ -39,7 +39,9 @@ export type QuestReward611=
 export type QuestRewardChoice611=QuestReward611[];
 
 /** The giver (asker's faction) as RewardsGenerator reads it. */
-export interface RewardGiver611 {factionId:number;goodwill:number;hostile:boolean;permanentEnemy:boolean;canEverGiveGoodwill:boolean}
+export interface RewardGiver611 {factionId:number;goodwill:number;hostile:boolean;permanentEnemy:boolean;canEverGiveGoodwill:boolean;
+ /** Schema 637: Faction.allowGoodwillRewards, absent when true. */
+ allowGoodwillRewards?:false}
 export interface RewardRequest611 {
  /** The slate's rewardValue, before the difficulty factor. */
  rewardValue:number;
@@ -162,7 +164,7 @@ export function generateQuestRewards611(request:RewardRequest611):QuestRewardCho
  const doGenerate=(p:Parms):Draft[]=>{
   if(!(p.rewardValue>0)||p.thingRewardDisallowed&&p.thingRewardRequired)return [];
   const value=Math.max(p.rewardValue,MIN_GENERATED_REWARD_VALUE_611);
-  const goodwillOk=p.allowGoodwill&&!!giver&&giver.canEverGiveGoodwill&&giver.goodwill<=GOODWILL_REWARD_CEILING_611;
+  const goodwillOk=p.allowGoodwill&&!!giver&&giver.canEverGiveGoodwill&&giver.allowGoodwillRewards!==false&&giver.goodwill<=GOODWILL_REWARD_CEILING_611;
   const hostile=!!giver?.hostile;
   let things:boolean,social:boolean;
   if(!p.thingRewardDisallowed&&!goodwillOk){things=true;social=false;}

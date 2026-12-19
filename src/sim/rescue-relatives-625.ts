@@ -27,6 +27,7 @@ import {sendLetter352} from './letters-352.ts';
 import {offeredRelationshipLink,relationshipOfferCandidates} from './relationship-generation.ts';
 import {tryAddRelationship} from './relationship-runtime.ts';
 import {addRomanceMemory} from './romance-memories.ts';
+import {arrivalRelationPlans637,chooseArrivalRelation637,isArrivalRelatives637,REFUGEE_COLONIST_FACTOR_637} from './arrival-relatives-637.ts';
 import type {Pawn,World} from './types.ts';
 import {registeredCampaign} from './world-map-context.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
@@ -45,6 +46,18 @@ const livingColonist=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.visitor&&p
  * the identity of the refugee. Returns the relative, if any. */
 export function generateRescueRelative625(home:World,site:ItemStash263,refugee:Pawn,campaignSeed:number):Pawn|undefined {
   if(!isRescueRelatives625(home.schemaVersion)||!site.rescue447||!refugee.age)return;
+  // Schema 637: Core's BaseGenerationChanceFactor (×0.65 ×0.5 ×20 towards a
+  // colonist) over every known person; only a living colonist is involved.
+  if(isArrivalRelatives637(home.schemaVersion)){
+    const registry=registeredCampaign(home).worldFactions??home.worldFactions;
+    const {plans,nobody}=arrivalRelationPlans637(home,refugee.age,{faction:refugee.worldAffiliation259?.factionId??null,colonistFactor:REFUGEE_COLONIST_FACTOR_637},registry);
+    const relationship=chooseArrivalRelation637(plans,nobody,{rng:((campaignSeed^Math.imul(refugee.id,0x9e3779b1)^0x6250ee1)>>>0)||1});
+    if(!relationship||!tryAddRelationship(home,offeredRelationshipLink(refugee.id,relationship,home.tick)))return;
+    const other=home.pawns.find(p=>p.id===relationship.otherId);
+    if(!other||!livingColonist(other))return;
+    site.rescue447.relative625=other.id;
+    return other;
+  }
   const colonists=home.pawns.filter(livingColonist),byId=new Map(colonists.map(p=>[p.id,p]));
   const plans=relationshipOfferCandidates(home,refugee.age).filter(plan=>byId.has(plan.relationship.otherId));
   if(!plans.length)return;

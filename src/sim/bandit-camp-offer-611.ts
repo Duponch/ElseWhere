@@ -9,6 +9,10 @@ import {ARRIVAL_NAMES} from './arrival-state.ts';
 import {startingPawn} from './starting-pawns.ts';
 import {equipCivilian575} from './civilian-gear-575.ts';
 import {withSpaceRefugeeChemicals621} from './space-refugee-addictions-621.ts';
+import {drawArrivalRelation637,JOINER_COLONIST_FACTOR_637} from './arrival-relatives-637.ts';
+import {allowsGoodwillRewards637} from './quest-prefs-637.ts';
+import {offeredRelationshipLink} from './relationship-generation.ts';
+import {tryAddRelationship} from './relationship-runtime.ts';
 import {combatApparelEnvironment490} from './combat-gear-570.ts';
 import {visitorRandom} from './visitor-state.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
@@ -31,7 +35,7 @@ import {generateQuestRewards611,type QuestReward611,type QuestRewardChoice611,ty
 import type {QuestGenerationRandom447} from './quest-generation-random-447.ts';
 import type {WorldFactionRegistry256} from './world-faction-state.ts';
 import type {CampaignState} from './world-map-state.ts';
-import type {ItemStash263} from './world-sites-state-263.ts';
+import type {ItemStash263,WorldSitesState263} from './world-sites-state-263.ts';
 import {TICKS_PER_DAY,type Cell,type CommandResult,type MaterialPile,type World} from './types.ts';
 
 /* Schema 611: the bandit camp is offered before it is accepted, as in Core.
@@ -85,11 +89,13 @@ export function questRewardDifficultyFactor611(root:Pick<CampaignState,'gameProf
  return f(f(1/Math.min(Math.max(f(threat),f(.3)),10))*1);
 }
 /** Reward giver as RewardsGenerator reads the asker's faction. */
-export function rewardGiver611(registry:WorldFactionRegistry256,factionId:number):RewardGiver611|null {
+export function rewardGiver611(registry:WorldFactionRegistry256,factionId:number,sites?:Pick<WorldSitesState263,'rewardPrefs637'>):RewardGiver611|null {
  const faction=registry.factions.find(x=>x.id===factionId);if(!faction)return null;
  const relation=relationOf(registry,registry.playerFactionId,factionId),def=WORLD_FACTION_DEFINITIONS_256[faction.def];
  const permanentEnemy=!!def?.permanentEnemy,hasGoodwill=!faction.hidden&&!faction.lifecycle259?.temporary;
- return {factionId,goodwill:relation?.goodwill??0,hostile:relation?.kind==='hostile',permanentEnemy,canEverGiveGoodwill:!permanentEnemy&&hasGoodwill};
+ return {factionId,goodwill:relation?.goodwill??0,hostile:relation?.kind==='hostile',permanentEnemy,canEverGiveGoodwill:!permanentEnemy&&hasGoodwill,
+  // Schema 637: Faction.allowGoodwillRewards, the player's reward preference.
+  ...allowsGoodwillRewards637(sites,factionId)?{}:{allowGoodwillRewards:false}};
 }
 /** Quest.IncreasesPopulation for the camps: a pending offer with a person
  * among its choices, or an accepted camp whose chosen person has not come. */
@@ -109,7 +115,7 @@ export interface BanditRewardDraft611 {choices:QuestRewardChoice611[];nextId:num
 export function draftBanditRewards611(root:CampaignState,input:{siteId:number;requesterId:number;rewardValue:number;random:QuestGenerationRandom447;
  populationIntent:number;items:(siteId:number,nextId:number,value:number)=>{items:MaterialPile[];nextId:number}|null}):BanditRewardDraft611 {
  let nextId=root.nextId;
- const random=input.random,version=root.schemaVersion,giver=rewardGiver611(root.worldFactions!,input.requesterId);
+ const random=input.random,version=root.schemaVersion,giver=rewardGiver611(root.worldFactions!,input.requesterId,root.worldSites263);
  const owner={type:'world-site263' as const,siteId:input.siteId};
  const choices=generateQuestRewards611({rewardValue:input.rewardValue,difficultyFactor:questRewardDifficultyFactor611(root),giver,allowGoodwill:true,
   populationIntent:input.populationIntent,autoAccept:false,addCampLoot:true,daysSincePsylink:root.tick*10/60000,random,
@@ -303,8 +309,11 @@ export function prepareBanditExtras611(root:CampaignState,site:ItemStash263,home
   p.hunger=75;p.rest=80;p.foodPolicyId=home.foodPolicies[0].id;
   const gear=withSpaceRefugeeChemicals621(home,p,salt,equipCivilian575(home,p,'space-refugee',home.nextId+1,(r=>()=>visitorRandom(r))({rng:salt^0x5eed611||1}),combatApparelEnvironment490(home)));
   if(!civilianAdmissionFits(home,1,gear.piles.length))return null;
+  // Schema 637: Reward_Pawn's GeneratePawnRelations (no faction, factor 1).
+  const relation637=p.age?drawArrivalRelation637(home,p.age,{faction:null,colonistFactor:JOINER_COLONIST_FACTOR_637},salt^0x637ca11,root.worldFactions):undefined;
   pawnPlan={commit(){
    home.nextId=gear.nextId;home.pawns.push(p);appendPileEntries(home.piles,...gear.piles);notePopulationGain320(home);
+   if(relation637)tryAddRelationship(home,offeredRelationshipLink(p.id,relation637,home.tick));
    home.events.push({tick:home.tick,type:'command',message:`${p.name} rejoint la colonie : la récompense promise pour le camp de bandits est arrivée.`});if(home.events.length>80)home.events.splice(0,home.events.length-80);
   }};
  }

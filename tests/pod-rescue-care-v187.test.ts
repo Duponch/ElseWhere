@@ -122,7 +122,8 @@ test('admitted civilian receives a carried meal and consumed medicine with physi
     const before=serializeWorld(w);expect(applyCommand(w,c).ok).toBe(false);expect(serializeWorld(w)).toBe(before);
   }
   expect(Object.values(p.priorities).every(n=>n===0)).toBe(true);expect(p.draft).toBeUndefined();expect(p.selfTend).toBeUndefined();replay(w);
-  until(w,()=>!treatmentTarget(p)&&medicalStatus(p.health!)==='mobile',2500);
+  // Schema 637: Core's DamageUntilDowned wounds take longer to tend and heal than the old five cuts.
+  until(w,()=>!treatmentTarget(p)&&medicalStatus(p.health!)==='mobile',12000);
   until(w,()=>p.state==='resting'&&p.need?.kind==='sleep'&&p.need.medical==='bedrest',300);
   expect(medicalRestNeeded(p)).toBe(true);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId:bed.id});
   expect(w.pawns).toContain(p);expect(w.podRescues!.departed).toHaveLength(0);replay(w,10);

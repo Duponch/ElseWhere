@@ -17,7 +17,10 @@ const hash=(value:number,salt:number):number=>{
 };
 /** Local stable selection; independent is semantic provenance, not a faction.
  * Neither selection nor the recovery decision consumes simulation RNG. */
-export const selectPodRescueOrigin=(seed:number):PodRescueOrigin=>hash(seed,0x2640c11d)<0x80000000?'independent':'outlander';
+export const selectPodRescueOrigin=(seed:number,version=0):PodRescueOrigin=>hash(seed,0x2640c11d)<(Number(version)>=637?POD_FACTIONLESS_637:0x80000000)?'independent':'outlander';
+/** Schema 637: DownedRefugeeQuestUtility.GetRandomFactionForRefugee gives the
+ * capsule's person a faction with the chance 0.6, so 0.4 of them have none. */
+const POD_FACTIONLESS_637=Math.round(.4*0x100000000);
 /** Adaptation of Core's identity-seeded recovery choice, not its RNG output. */
 export const podRescueIdentityRoll=(pawnId:number):number=>hash(pawnId,0x88f8e4)/0x100000000;
 

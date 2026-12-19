@@ -61,11 +61,11 @@ function ids(w:World):Set<number> {
 
 test('new capsule origin is local, deterministic and preserved through staging and opening',()=>{
   const seeds=Array.from({length:32},(_,i)=>i+1);
-  expect(new Set(seeds.map(selectPodRescueOrigin))).toEqual(new Set(['independent','outlander']));
+  expect(new Set(seeds.map(seed=>selectPodRescueOrigin(seed)))).toEqual(new Set(['independent','outlander']));
   const w=medicalCamp(),rng=w.rng;
   expect(resolveSelectedPodRescue(w,187)).toBe(true);
   const pending=structuredClone(w.podRescues!.pending!);
-  expect(pending.origin).toBe(selectPodRescueOrigin(187));expect(w.rng).toBe(rng);
+  expect(pending.origin).toBe(selectPodRescueOrigin(187,w.schemaVersion));expect(w.rng).toBe(rng);
   const restored=deserializeWorld(serializeWorld(w));expect(restored.podRescues!.pending).toEqual(pending);
   w.tick=pending.openAt;restored.tick=pending.openAt;advancePodRescues(w);advancePodRescues(restored);
   expect(restored).toEqual(w);expect(w.podRescues!.incidents[0]!.origin).toBe(pending.origin);

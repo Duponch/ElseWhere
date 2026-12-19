@@ -549,7 +549,16 @@ export const STORYTELLER_DOMAIN: RuleDomain = {
         table('valeur-bonne-volonte', 'Bonne volonté selon la valeur', ['Valeur', 'Bonne volonté'], REWARD_VALUE_TO_GOODWILL_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'REWARD_VALUE_TO_GOODWILL_CURVE_611')),
         table('poids-personne', 'Poids d’une personne selon l’intention de population', ['Intention', 'Poids'], POP_INCREASING_REWARD_WEIGHT_CURVE_611.map(([x, y]) => [x, y]), sim('quest-rewards-611.ts', 'POP_INCREASING_REWARD_WEIGHT_CURVE_611')),
       ],
-      fidelity: 'core', fidelityNote: 'Le camp de bandits et la demande commerciale passent par ce générateur (cette dernière depuis le schéma 621, sans personne : une caravane n’accueille pas de nouveau membre) ; les préférences de récompense (refuser la bonne volonté) dépendent d’une extension et n’existent pas ; une personne arrivée en capsule apparaît sur place, sans capsule.', notes: ['docs/development/quetes-proposees-611-20261214.md'], related: ['quete-camp'],
+      fidelity: 'core', fidelityNote: 'Le camp de bandits et la demande commerciale passent par ce générateur (cette dernière depuis le schéma 621, sans personne : une caravane n’accueille pas de nouveau membre) ; une personne arrivée en capsule apparaît sur place, sans capsule. La personne d’une récompense naît avec la parenté de RimWorld depuis le schéma 637.', notes: ['docs/development/quetes-proposees-611-20261214.md', 'docs/development/refugies-quetes-637-20261219.md'], related: ['quete-camp', 'onglet-quetes-637'],
+    }),
+    rule(S, {
+      id: 'onglet-quetes-637', title: 'Masquer une quête et choisir les récompenses',
+      text: 'Toute quête qui n’est pas terminée peut être masquée depuis l’onglet des quêtes, qu’elle soit à accepter ou déjà acceptée : elle passe dans l’historique et continue, son délai court toujours, et elle peut être rétablie. Le bouton « Choisir les récompenses » liste chaque faction qui peut donner de la bonne volonté (ni ennemie permanente, ni cachée) ; une faction décochée ne propose plus de bonne volonté en récompense de ses quêtes, ni seule ni en complément des objets, tant que le joueur ne la recoche pas. Bonne volonté acceptée par défaut : {perFaction}. Le choix est gardé dans la sauvegarde.',
+      values: [
+        pinned('perFaction', 'Préférence par faction (bonne volonté acceptée par défaut)', 'oui', sim('quest-prefs-637.ts', 'allowsGoodwillRewards637'), '!sites?.rewardPrefs637?.noGoodwill.includes(factionId)'),
+      ],
+      fidelity: 'core', fidelityNote: 'Masquer une quête acceptée vaut pour les quêtes portées par un site du monde (cache, réfugié, prisonnier, camp de bandits, gisement, vaisseau) et la demande commerciale ; les pourparlers et l’ancienne quête d’asile hors campagne ne se masquent pas encore. La faveur royale demande une extension.',
+      notes: ['docs/development/refugies-quetes-637-20261219.md'], related: ['recompenses-quete'],
     }),
     rule(S, {
       id: 'raids', title: 'Raids',

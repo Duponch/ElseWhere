@@ -49,6 +49,9 @@ const TECH_574:Readonly<Record<string,readonly [chance:number,min:number,max:num
   Villager:[.06,50,600,POOR_SIMPLE],Town_Guard:[.04,200,700,POOR_SIMPLE],Town_Councilman:[.15,600,1500,SIMPLE_ADVANCED],Town_Trader:[.15,600,1500,POOR_TO_ADVANCED],
   // Schema 576: SpaceRefugeeBase (techHediffsChance 0.08, 50~800, Poor/Simple).
   SpaceRefugee:[.08,50,800,['Poor','Simple']],
+  // Schema 637: Colonist (PawnKinds_Player.xml; its PainCauser exclusion
+  // removes no part of this list), for the new wanderers.
+  Colonist:[.03,50,800,POOR_SIMPLE],
   // Schema 580: Slave and WildMan (PawnKinds_Special.xml).
   Slave:[.03,50,800,POOR],WildMan:[.03,50,50,POOR],
   Mercenary_Gunner:[.15,700,1200,SIMPLE_ADVANCED],Mercenary_Heavy:[.15,700,1200,SIMPLE_ADVANCED],

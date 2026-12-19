@@ -14,6 +14,12 @@ import {createStartingCandidateRoster,materializeStartingCandidate,startingParty
 import {startingPossessions370} from './starting-possessions-370.ts';
 import {tempMapModern261} from './temp-map-incidents-261.ts';
 import {isSecondaryContext} from './secondary-site-context.ts';
+import {drawArrivalRelation637,isArrivalRelatives637,REFUGEE_COLONIST_FACTOR_637} from './arrival-relatives-637.ts';
+import {arrivalRandom} from './arrival-state.ts';
+import {coreRandom574} from './combat-gear-570.ts';
+import {drawCoreImplant574} from './raider-gear-574.ts';
+import {offeredRelationshipLink} from './relationship-generation.ts';
+import {tryAddRelationship} from './relationship-runtime.ts';
 import type {Cell,CommandResult,Pawn,World} from './types.ts';
 
 /* Core 1.6.4871: GameEnder (CheckOrUpdateGameOver, GameEndTick,
@@ -140,6 +146,8 @@ export function applyGameEnderWanderers627(world:World,command:unknown):CommandR
     pawn.faction='colony';pawn.state='idle';pawn.path=[];
     if(factions&&!bindBornHumanFaction259({schemaVersion:world.schemaVersion,worldFactions:factions},pawn,factions.playerFactionId))return refuse('Les vagabonds ne peuvent pas rejoindre la faction du joueur.');
     if(!world.foodPolicies.some(p=>p.id===pawn.foodPolicyId))pawn.foodPolicyId=world.foodPolicies[0].id;
+    // Schema 637: a Colonist kind's tech hediffs (GenerateInitialHediffs).
+    if(isArrivalRelatives637(world.schemaVersion))drawCoreImplant574(world,pawn,'Colonist',coreRandom574((r=>()=>arrivalRandom(r))({rng:(seed^Math.imul(index+1,0x637e11d))>>>0||1})));
     pawns.push(pawn);
   }
   // Committed together: the people, their clothes and their possessions.
@@ -147,7 +155,12 @@ export function applyGameEnderWanderers627(world:World,command:unknown):CommandR
   for(const [index,descriptor] of party.selected.entries()){
     const pawn=pawns[index]!;
     if(initializesWorkLikeCore302(world.schemaVersion))enableAndInitializeWork(pawn);
+    // Schema 637: StartingPawnUtility's GeneratePawnRelations (the player's
+    // faction, ColonistRelationChanceFactor 20) with every person known
+    // here, the dead colonists and the wanderers already made included.
+    const relation=pawn.age?drawArrivalRelation637(world,pawn.age,{faction:'player',colonistFactor:REFUGEE_COLONIST_FACTOR_637},(seed^Math.imul(index+1,0x637f00d))>>>0,factions):undefined;
     world.pawns.push(pawn);
+    if(relation)tryAddRelationship(world,offeredRelationshipLink(pawn.id,relation,world.tick));
     addMaterial(world,'apparel',1,{type:'apparel',pawnId:pawn.id},'cloth-shirt');
     for(const {item,quantity} of startingPossessions370(seed,descriptor,pawn,world.schemaVersion))
       addMaterial(world,ITEM_DEFINITIONS[item].kind,quantity,{type:'inventory',pawnId:pawn.id},item);

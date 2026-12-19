@@ -133,6 +133,9 @@ test('commands are exact records',()=>{
 
 test('the payout gives the stacks, the goodwill and the walking person; a goodwill-only choice sends no payment letter',()=>{
  const home=medicalCamp(),camp=medicalCamp(),foe=camp.pawns[0]!;
+ // Schema 637: the reward person draws Core's relations over every known person, so
+ // the camp's people need identities of their own (two fixtures share the same ids).
+ for(const q of camp.pawns){const old=q.id;q.id=home.nextId++;for(const i of camp.piles)if('pawnId' in i.owner&&i.owner.pawnId===old)(i.owner as {pawnId:number}).pawnId=q.id;}
  initialWorldRegistry(home);home.worldFactions=world();
  foe.worldAffiliation259={revision:1,factionId:3,hostFactionId:null,guestStatus:'Guest'};foe.state='downed';
  home.worldMaps!.sites.push({id:1,tile:12,kind:'quest-site',createdAt:home.tick,map:captureLocalMap(camp),visit:null});

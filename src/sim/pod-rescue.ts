@@ -27,6 +27,12 @@ import { equipCivilian575 } from './civilian-gear-575.ts';
 import { combatApparelEnvironment490 } from './combat-gear-570.ts';
 import { SOLO_BIRTH_GEAR_SCHEMA_576 } from './trader-kinds-575.ts';
 import { visitorRandom } from './visitor-state.ts';
+import { ARRIVAL_NAMES,arrivalRandom } from './arrival-state.ts';
+import { drawArrivalRelation637,isArrivalRelatives637,REFUGEE_COLONIST_FACTOR_637 } from './arrival-relatives-637.ts';
+import { cryptosleepDamageUntilDowned271 } from './cryptosleep-removal-271.ts';
+import { offeredRelationshipLink } from './relationship-generation.ts';
+import { tryAddRelationship } from './relationship-runtime.ts';
+import { registeredCampaign } from './world-map-context.ts';
 
 function random(s:{rng:number}):number {let n=s.rng;n^=n<<13;n^=n>>>17;n^=n<<5;s.rng=n>>>0;return s.rng/0x100000000;}
 function emit(w:World,message:string):void {w.events.push({tick:w.tick,type:'need',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
@@ -66,13 +72,17 @@ export function resolveSelectedPodRescue(w:World,seed:number):boolean {
   const s=w.podRescues??={profile:'civilian-pod-rescue-v1',serial:0,incidents:[],departed:[]};
   const id=++s.serial;
   s.pending={id,start:w.tick,landAt:w.tick+POD_RESCUE_FALL_TICKS,openAt:w.tick+POD_RESCUE_FALL_TICKS+POD_RESCUE_OPEN_TICKS,cell:{...cell},seed,
-    ...(w.schemaVersion>=199?{origin:selectPodRescueOrigin(seed)}:{})};
+    ...(w.schemaVersion>=199?{origin:selectPodRescueOrigin(seed,w.schemaVersion)}:{})};
   emit(w,'Une capsule civile descend : une personne blessée pourra être secourue après son ouverture.');return true;
 }
 function openPod(w:World,pending:PodRescuePending):boolean {
   if(!civilianAdmissionFits(w,1,1)||!Number.isSafeInteger(w.nextId+2)||!openingFree(w,pending))return false;
   const factionId=pending.origin==='independent'?null:bornFactionForDef259(w,'OutlanderCivil');if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&factionId===undefined)return false;
-  const rng={rng:pending.seed},p=startingPawn(w.nextId,`Naufragé ${pending.id}`,pending.cell.x,pending.cell.z,0,55,pending.seed,w.tick,w.schemaVersion);
+  // Schema 637: ThingSetMaker_RefugeePod's person has a real name, Core's
+  // DamageUntilDowned and blood relations, on a private stream of the capsule.
+  const core637=isArrivalRelatives637(w.schemaVersion)?{rng:(pending.seed^0x637a0d5)>>>0||1}:undefined;
+  const podName=core637?ARRIVAL_NAMES[Math.floor(arrivalRandom(core637)*ARRIVAL_NAMES.length)]!:`Naufragé ${pending.id}`;
+  const rng={rng:pending.seed},p=startingPawn(w.nextId,podName,pending.cell.x,pending.cell.z,0,55,pending.seed,w.tick,w.schemaVersion);
   p.faction='outlanders';if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&w.worldFactions&&!bindBornHumanFaction259(w,p,factionId!))return false;p.foodPolicyId=w.foodPolicies[0]!.id;p.podRescue={incidentId:pending.id};
   delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
   // Historical capsules keep their exact generation; new people retain their
@@ -89,16 +99,34 @@ function openPod(w:World,pending:PodRescuePending):boolean {
   // private stream of the capsule.
   const gear=w.schemaVersion>=SOLO_BIRTH_GEAR_SCHEMA_576?equipCivilian575(w,p,'space-refugee',w.nextId+1,(r=>()=>visitorRandom(r))({rng:(pending.seed^0x7e7f5aa1)>>>0||1}),combatApparelEnvironment490(w)):undefined;
   if(gear&&!civilianAdmissionFits(w,1,gear.piles.length))return false;
+  // Schema 637: HealthUtility.DamageUntilDowned (bleeding wounds allowed),
+  // the person regenerated up to ten times until downed; the local profile
+  // stays as the last resort so that an opening never waits forever.
+  let downed637=false;
+  if(core637){
+    const healthy=p.health;
+    for(let attempt=0;attempt<10&&!downed637;attempt++){
+      p.health=cryptosleepDamageUntilDowned271(healthy,()=>arrivalRandom(core637),true).record;
+      downed637=medicalStatus(p.health)==='downed';
+    }
+    if(!downed637)p.health=healthy;
+  }
   // Local adult injury profile: real recoverable pain shock, no imposed state
   // independent of physiology and no world/combat RNG consumed at generation.
-  for(const part of ['left-arm','right-arm','left-leg','right-leg'] as const)
-    addResolvedInjury(p.health,part,'cut',(15+Math.floor(random(rng)*2))*HP_UNIT,()=>random(rng));
-  addResolvedInjury(p.health,'torso','bruise',8*HP_UNIT,()=>random(rng));
+  if(!downed637){
+    for(const part of ['left-arm','right-arm','left-leg','right-leg'] as const)
+      addResolvedInjury(p.health,part,'cut',(15+Math.floor(random(rng)*2))*HP_UNIT,()=>random(rng));
+    addResolvedInjury(p.health,'torso','bruise',8*HP_UNIT,()=>random(rng));
+  }
   if(medicalStatus(p.health)!=='downed')return false;
   p.state='downed';
+  // GeneratePawnRelations (relationWithColonistWeight 20), before the person
+  // exists in the graph: it is never its own candidate.
+  const relation637=core637&&p.age?drawArrivalRelation637(w,p.age,{faction:p.worldAffiliation259?.factionId??null,colonistFactor:REFUGEE_COLONIST_FACTOR_637},(pending.seed^0x637be1a)>>>0,registeredCampaign(w).worldFactions??w.worldFactions):undefined;
   const items:MaterialPile[]=gear?gear.piles:[{id:w.nextId+1,kind:'apparel',item:'cloth-shirt',quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState('cloth-shirt',undefined,w.schemaVersion)}];
   const s=w.podRescues!;
   w.nextId=gear?gear.nextId:w.nextId+2;w.pawns.push(p);appendPileEntries(w.piles,...items);
+  if(relation637)tryAddRelationship(w,offeredRelationshipLink(p.id,relation637,w.tick));
   s.incidents.push({id:pending.id,start:pending.start,openedAt:w.tick,pawnId:p.id,
     ...(pending.origin===undefined?{}:{origin:pending.origin})});delete s.pending;
   emit(w,`${p.name} est à terre après l’ouverture de sa capsule. Un secours direct peut le conduire vers un lit.`);return true;

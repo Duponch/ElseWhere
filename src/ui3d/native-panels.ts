@@ -1,4 +1,5 @@
 import {animalSterilizeChoice556} from '../sim/animal-sterilize-request-556';
+import {activeSiteQuest637,allowsGoodwillRewards637,canEverGiveGoodwillRewards637,isQuestPrefs637} from '../sim/quest-prefs-637.ts';
 import {ROTATABLE_TOOLS} from '../ui/placement-rotation.ts';
 import {PAINT_COLORS_438,type PaintColor438} from '../sim/surface-paint-state-438';
 import {CORE_MESSAGES_407,HISTORY_SERIES_407} from '../sim/history-core-defs-407.ts';
@@ -993,7 +994,10 @@ function questsPanel(state:NativeUiState):NativePage {
    },{disabled:!available||!selected}));
    controls.push(narrativeButton('trade-request-'+id+'-dismiss',request.dismissed?'Réafficher la lettre':'Masquer la lettre',fresh=>{const current=freshTradeRequest(fresh,id);if(current&&current.request.status==='offered'&&current.source.tick*10<current.request.offerExpiresAtCore)return send({type:'trade-request-dismiss',requestId:id,dismissed:!current.request.dismissed});}));
   }
-  const status=request.status==='offered'?(request.dismissed?'Offre masquée · délai maintenu':'Offre à accepter'):request.status==='accepted'?'Acceptée':request.status==='succeeded'?'Livraison effectuée':request.status==='failed'?'Échouée':'Expirée';
+  // Schema 637: an accepted request can be dismissed too; it keeps running.
+  if(request.status==='accepted'&&Number(source.schemaVersion)>=637)controls.push(narrativeButton('trade-request-'+id+'-dismiss',request.dismissed?'Rétablir la quête':'Masquer la quête',fresh=>{const current=freshTradeRequest(fresh,id);if(current&&current.request.status==='accepted')return send({type:'trade-request-dismiss',requestId:id,dismissed:!current.request.dismissed});},
+   {hint:request.dismissed?'Ramener la quête parmi les quêtes actives.':'Ranger la quête dans l’historique ; elle continue et son délai court toujours.'}));
+  const status=request.status==='offered'?(request.dismissed?'Offre masquée · délai maintenu':'Offre à accepter'):request.status==='accepted'?(request.dismissed?'Acceptée · quête masquée':'Acceptée'):request.status==='succeeded'?'Livraison effectuée':request.status==='failed'?'Échouée':'Expirée';
   const timing=request.status==='accepted'?'Livrer avec une caravane sous '+tradeDurationCore((request.expiresAtCore??source.tick*10)-source.tick*10)+'.':offered?'Accepter sous '+tradeDurationCore(request.offerExpiresAtCore-source.tick*10)+' ; puis '+tradeDurationCore(request.durationCore)+' pour livrer.':request.closed?.reason==='fulfilled'?'Récompense remise à la caravane qui a livré.':'Aucune récompense acquise par cette offre.';
   const demand=String(request.quantity)+' '+family;
   target.push({...row('trade-request-'+id,quest580?.title??demand,request.settlementName+' · case '+request.tile+' · '+status,timing,controls),presentation:'plain',compact:true});
@@ -1020,7 +1024,7 @@ function questsPanel(state:NativeUiState):NativePage {
     narrativeFact(`trade-request-${id}-receipt-goodwill`,'Relations appliquées',`${goodwill.before} → ${goodwill.afterReward}`,`Après le bonus : ${goodwill.afterBonus} ; récompense demandée ${goodwill.rewardRequested}.`));
   }
   // Core: a dismissed offer leaves Available for the Historical tab, where it can be restored.
-  add('trade-request-'+id,request.status==='offered'?(request.dismissed?'history':'available'):request.status==='accepted'?'active':'history','Demandes commerciales',target);
+  add('trade-request-'+id,request.status==='offered'?(request.dismissed?'history':'available'):request.status==='accepted'?(request.dismissed&&Number(source.schemaVersion)>=637?'history':'active'):'history','Demandes commerciales',target);
  }
  // Schema 611: Core's NotYetAccepted bandit camp, with its "accept for"
  // choices (QuestPart_Choice) and the dismiss toggle; an expired offer stays
@@ -1120,6 +1124,30 @@ function questsPanel(state:NativeUiState):NativePage {
      ...(site.closed?.lost??[]).map(p=>narrativeFact(id+'-lost-'+p.id,ITEM_DEFINITIONS[p.item].label,String(p.quantity),'Non récupéré'))]);
   }
   const paid=nativePaidAiSiteFacts298(site,effectiveCore297(source));if(paid&&site.kind==='item-stash')add('paid-ai-site-'+site.id,site.closed?'history':'active','Informations de sites acquises',[{...row('paid-ai-site-'+site.id,paid.title,'Case '+site.tile+' · '+paid.status,paid.deadline+'. '+paid.detail,[narrativeButton('paid-ai-site-'+site.id+'-world','Inspecter sur le globe',async()=>{await host?.panel('world');focusNativePaidAiSite298(site.id);})]),presentation:'plain',compact:true},narrativeFact('paid-ai-site-'+site.id+'-risk','Risque',paid.risk)]);
+ }
+ // Schema 637: a running site quest can be dismissed (Core's Quest.dismissed):
+ // it moves to the history tab and keeps running until it is restored.
+ if(isQuestPrefs637(source.schemaVersion))for(const entry of entries){
+  const match=/^(?:rescue|bandit|mineral|escape-ship|stash|paid-ai-site)-(\d+)$/.exec(entry.id);if(!match)continue;
+  const site=source.worldSites263?.entries.find(s=>s.id===Number(match[1]));
+  if(site?.kind!=='item-stash'||!activeSiteQuest637(site))continue;
+  if(site.dismissed637)entry.tab='history';
+  entry.rows.push({...row(entry.id+'-dismiss-637',site.dismissed637?'Quête masquée · elle continue':'Quête en cours',undefined,undefined,[narrativeButton(entry.id+'-dismiss-637-action',site.dismissed637?'Rétablir la quête':'Masquer la quête',fresh=>{
+   const live=(fresh.world??fresh.campaign)?.worldSites263?.entries.find(s=>s.id===site.id);
+   if(live?.kind==='item-stash'&&activeSiteQuest637(live))return send({type:'quest-dismiss',siteId:site.id,dismissed:!live.dismissed637});
+  },{hint:site.dismissed637?'Ramener la quête parmi les quêtes actives.':'Ranger la quête dans l’historique ; elle continue et son délai court toujours.'})]),presentation:'plain',compact:true});
+ }
+ // Schema 637: Dialog_RewardPrefsConfig, one goodwill checkbox per faction that can give goodwill.
+ const prefsRegistry=source.worldFactions;
+ if(isQuestPrefs637(source.schemaVersion)&&prefsRegistry){
+  const prefRows=prefsRegistry.factions.filter(f=>canEverGiveGoodwillRewards637(prefsRegistry,f.id)).map(f=>{
+   const allowed=allowsGoodwillRewards637(source.worldSites263,f.id);
+   return {...row('reward-prefs-'+f.id,f.name,allowed?'Bonne volonté acceptée':'Bonne volonté refusée',undefined,[narrativeButton('reward-prefs-'+f.id+'-toggle',allowed?'Refuser':'Accepter',fresh=>{
+    const live=fresh.world??fresh.campaign;if(!live?.worldFactions||!canEverGiveGoodwillRewards637(live.worldFactions,f.id))return;
+    return send({type:'quest-reward-prefs',factionId:f.id,allowGoodwill:!allowsGoodwillRewards637(live.worldSites263,f.id)});
+   },{active:allowed,hint:allowed?'Les quêtes de cette faction ne proposeront plus de bonne volonté en récompense.':'Les quêtes de cette faction pourront de nouveau proposer de la bonne volonté.'})]),presentation:'plain' as const,compact:true};
+  });
+  if(prefRows.length)add('reward-prefs-637','available','Choisir les récompenses',[narrativeFact('reward-prefs-637-intro','Accepter de la bonne volonté en récompense des quêtes de chaque faction.'),...prefRows],true);
  }
  const questOutcome={Success:'Réussie',Fail:'Échouée',InvalidPreAcceptance:'Invalidée avant acceptation',Unknown:'Clôturée'} as const;
  for(const q of source.history407?.quests408??[]){

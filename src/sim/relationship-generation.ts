@@ -25,7 +25,7 @@ function agedPeople(w:World):Map<number,Pawn> {
 }
 /** All candidates precede the family draws. A fresh owner has no ancestry or
  * partner yet; the existing sibling component supplies at most two parents. */
-export function relationshipOfferCandidates(w:World,age:HumanAge):WeightedOfferedRelationship[] {
+export function relationshipOfferCandidates(w:World,age:HumanAge,baseFactor?:(other:Pawn)=>number):WeightedOfferedRelationship[] {
   if(w.schemaVersion<RELATIONSHIP_VERSION||age===undefined||!validHumanAge(age,w.schemaVersion)
     ||!Number.isSafeInteger(w.nextId+2)||(w.relationships?.links.length??0)>=MAX_RELATIONSHIP_LINKS)return [];
   const index=relationshipIndex(w),people=agedPeople(w),candidateAge=ageYears(age),plans:WeightedOfferedRelationship[]=[];
@@ -33,7 +33,9 @@ export function relationshipOfferCandidates(w:World,age:HumanAge):WeightedOffere
     const otherAge=ageYears(other.age!),parents=index.parents(other.id);
     // Core's existing faction distinction is represented; request/technology,
     // fertility and orientation factors absent locally stay explicitly neutral.
-    const base=factionOf(other)==='colony'?1:factionOf(other)==='outlaws'?.65*.7:.65;
+    // Schema 637: a Core producer gives its own BaseGenerationChanceFactor.
+    const base=baseFactor?baseFactor(other):factionOf(other)==='colony'?1:factionOf(other)==='outlaws'?.65*.7:.65;
+    if(!(base>0))continue;
     const parent=parentAgeFactor(otherAge,candidateAge),child=parents.length<2?parentAgeFactor(candidateAge,otherAge):0;
     if(parent>0)plans.push({relationship:{kind:'parent',otherId:other.id},weight:base*parent});
     if(child>0)plans.push({relationship:{kind:'child',otherId:other.id},weight:base*child});

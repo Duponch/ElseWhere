@@ -58,6 +58,11 @@ export function validTradeRequestCommand284(value:unknown):value is TradeRequest
 export function answerTradeRequest284(root:CampaignState,command:Exclude<TradeRequestCommand284,{type:'trade-request-fulfill'}>):CommandResult {
  if(!isSchema284OrLater(root.schemaVersion)||!root.worldFactions||!root.tradeRequests284||!canLogTradeRequest284(root))return no('Cette demande commerciale est absente ou non modifiable.');
  const request=root.tradeRequests284.entries.find(q=>q.id===command.requestId),core=root.tick*10;
+ // Schema 637: an accepted request can be dismissed too (Quest.dismissed of any non-historical quest).
+ if(command.type==='trade-request-dismiss'&&request?.status==='accepted'&&Number(root.schemaVersion)>=637){
+  if(!assignable(request,'dismissed'))return no('Cette demande n’est pas modifiable.');
+  request.dismissed=command.dismissed;return {ok:true};
+ }
  if(!request||request.status!=='offered'||core>=request.offerExpiresAtCore)return no('Cette offre n’est plus disponible.');
  if(command.type==='trade-request-dismiss'){
   if(!assignable(request,'dismissed'))return no('Cette offre n’est pas modifiable.');

@@ -25,6 +25,8 @@ export interface ItemStash263 extends WorldSiteHeader263 {
  kind:'item-stash';expiresAtCore:number|null;heldAtCore:number;items:MaterialPile[];
  /** Schema 621: the faction leader who reported this quest (Core's asker); absent when nobody did. */
  asker621?:import('./quest-asker-621.ts').QuestAsker621;
+ /** Schema 637: the quest is dismissed (Core's Quest.dismissed): listed in the history, still running. */
+ dismissed637?:true;
  aiCoreInformation298?:AiCoreInformationReceipt298;
  bandit411?:import('./bandit-camp-411.ts').BanditCamp411;
  mineral412?:import('./local-ore-scattering-256.ts').LocalOre256;
@@ -49,4 +51,6 @@ export interface WorldQuestCalendar263 {
 export interface WorldSitesState263 {revision:1;nextId:number;entries:WorldSite263[];quest?:WorldQuestCalendar263;
  /** Schema 611: bandit camps offered and not yet accepted (Core's unspawned
   * site of a NotYetAccepted quest), and the expired offers of the history. */
- offers611?:import('./bandit-camp-offer-611.ts').BanditCampOffer611[]}
+ offers611?:import('./bandit-camp-offer-611.ts').BanditCampOffer611[];
+ /** Schema 637: the reward preferences of the Quests tab (Faction.allowGoodwillRewards). */
+ rewardPrefs637?:import('./quest-prefs-637.ts').RewardPrefs637}

@@ -27,6 +27,7 @@ import {VerseRand,roundToInt} from './verse-rand.ts';
 import {drawStartingHumanAge446} from './starting-candidate-age-446.ts';
 import {birthFactionDef370,backstoryFiltersFor370,drawAdmittedCoreBackground370} from './core-backstory-draw-370.ts';
 import {prepareJoinerThreat446,finishJoinerThreat446,joinerEnemyFactions446} from './joiner-threat-444.ts';
+import {arrivalRelationPlans637,chooseArrivalRelation637,isArrivalRelatives637,JOINER_COLONIST_FACTOR_637} from './arrival-relatives-637.ts';
 
 export const questsSupported=(w:World):boolean=>storytellerIncidents347(w)&&w.raids?.profile==='cassandra-raids-v1';
 const offMap=(w:World)=>w.scout&&(w.scout.phase==='travelling'||w.scout.phase==='awaiting-entry')?w.scout:w.commercialTrip&&'pawn' in w.commercialTrip?w.commercialTrip:undefined;
@@ -76,7 +77,11 @@ export function offerPursuedJoiner446(w:World,random:VerseRand):boolean {
   const pinned=[w.raids?.active?.originQuestId,w.raids?.last?.originQuestId],old=s.entries.findIndex(q=>!pinned.includes(q.id));
   if(old<0)return false;s.entries.splice(old,1);
  }
- const adapted={rng:random.int>>>0||1},relationship=chooseOfferedRelationship(relationshipOfferCandidates(w,age),adapted);
+ // Schema 637: QuestNode_GeneratePawn (Util_JoinerWalkIn) draws Core's
+ // relations (no faction, ColonistRelationChanceFactor 1) on the same draw.
+ const adapted={rng:random.int>>>0||1},relationship=isArrivalRelatives637(w.schemaVersion)
+  ?(({plans,nobody})=>chooseArrivalRelation637(plans,nobody,adapted))(arrivalRelationPlans637(w,age,{faction:null,colonistFactor:JOINER_COLONIST_FACTOR_637}))
+  :chooseOfferedRelationship(relationshipOfferCandidates(w,age),adapted);
  if(relationship)q.relationship=relationship;
  s.serial=q.id;s.entries.push(q);s.nextCheck=w.tick+8*TICKS_PER_DAY;
  const pursuit=describeJoinerThreat444(w,coreThreat444);
