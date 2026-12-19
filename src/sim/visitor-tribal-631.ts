@@ -4,7 +4,7 @@ import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {weaponBecomesArt561,outsiderArtInscription570} from './weapon-art-kind-561.ts';
 import {caravanSources332,CARAVAN_FAMILY_BY_DEF_332,type CaravanSource332} from './trader-caravans-332.ts';
-import {integer,random,traderQuality,VISITOR_SHORT_BOW_INDEX316,VISITOR_RANGED_ITEMS326,type VisitorStockPlan} from './trade-stock.ts';
+import {integer,random,select,traderQuality,VISITOR_RANGED_POOL,VISITOR_SHORT_BOW_INDEX316,VISITOR_RANGED_ITEMS326,type VisitorStockPlan} from './trade-stock.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
 import {COMMERCIAL_ARMS_SCHEMA_636,drawTribalVisitorArms636,postUnitState636} from './commercial-arms-636.ts';
 
@@ -71,7 +71,8 @@ export function generateTribalVisitorStock631(seed:number,pawnId:number,nextId:n
     add(item,units-lo>.5||units-lo===.5&&lo%2!==0?lo+1:lo);
   }
   if(integer(state,0,1)){
-    const index=NEOLITHIC_RANGED[Math.min(NEOLITHIC_RANGED.length-1,Math.floor(random(state)*NEOLITHIC_RANGED.length))]!,quality=traderQuality(state);
+    // StockGenerator_MarketValue: one weighted draw by Core's market value curve (lot 639; it was uniform before).
+    const index=VISITOR_RANGED_POOL.indexOf(select(state,NEOLITHIC_RANGED.map(i=>VISITOR_RANGED_POOL[i]!))),quality=traderQuality(state);
     const item:ItemId|undefined=index===VISITOR_SHORT_BOW_INDEX316?'short-bow':index===20?'pila':VISITOR_RANGED_ITEMS326[index];
     if(item)add(item,1,quality);
   }

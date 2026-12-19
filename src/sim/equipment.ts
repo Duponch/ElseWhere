@@ -25,7 +25,6 @@ import { clearQueuedOrders } from './player-orders.ts';
 import { dropIncapacitatedEquipment } from './equipment-state.ts';
 import { releaseDraftForOrder346 } from './drafted-orders-346.ts';
 import { dressReason633,processDress633 } from './dress-633.ts';
-import { administerReason640,processAdminister640 } from './administer-drug-640.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell,CommandResult,MaterialPile,Pawn,World } from './types.ts';
 
@@ -131,7 +130,7 @@ export function reconcileEquipmentTasks(world:World):void {
   }
   for(const pawn of world.pawns)if(pawn.equipmentTask){
     const t=pawn.equipmentTask,pile=pileById(world,t.itemId);
-    if(!allowedAreaWorkAllowed(world,pawn)||(t.action==='dress'?dressReason633(world,pawn,world.pawns.find(p=>p.id===t.targetId),pile,true):t.action==='administer640'?administerReason640(world,pawn,world.pawns.find(p=>p.id===t.targetId),pile,true):equipmentReason(world,pawn,pile,t.action,true)))release(world,pawn);
+    if(!allowedAreaWorkAllowed(world,pawn)||(t.action==='dress'?dressReason633(world,pawn,world.pawns.find(p=>p.id===t.targetId),pile,true):equipmentReason(world,pawn,pile,t.action,true)))release(world,pawn);
   }
 }
 /** At contact the new gun leaves the floor and the old gun can use that freed
@@ -156,7 +155,6 @@ function exchange(world:World,pawn:Pawn,pile:MaterialPile):boolean {
 export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void {
   const task=pawn.equipmentTask;if(!task)return;
   if(task.action==='dress'){if(!allowedAreaWorkAllowed(world,pawn))release(world,pawn);else processDress633(world,pawn,context);return;}
-  if(task.action==='administer640'){if(!allowedAreaWorkAllowed(world,pawn))release(world,pawn);else processAdminister640(world,pawn,context);return;}
   const pile=pileById(world,task.itemId);
   if(!allowedAreaWorkAllowed(world,pawn)||equipmentReason(world,pawn,pile,task.action,true)){release(world,pawn);return;}
   if(task.action==='wear'||task.action==='remove'){processApparel(world,pawn,pile!,context);return;}

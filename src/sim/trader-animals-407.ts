@@ -13,10 +13,10 @@ import type {CaravanTraderKind332} from './trader-caravans-332.ts';
 import type {Cell,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 
-type SaleSpecies407=keyof typeof TRADER_ANIMAL_RACES_407;
+export type SaleSpecies407=keyof typeof TRADER_ANIMAL_RACES_407;
 export const isTradeAnimal407=(id:unknown):id is SaleSpecies407=>
   typeof id==='string'&&Object.hasOwn(TRADER_ANIMAL_RACES_407,id)&&isAnimalSpecies256(id);
-interface AnimalOffer407 {species:SaleSpecies407;sex:'female'|'male'}
+export interface AnimalOffer407 {species:SaleSpecies407;sex:'female'|'male'}
 
 function selectionWeight(wildness:number):number {
   const weights=[100,60,30,12,2],x=wildness*4,i=Math.min(3,Math.floor(x));
@@ -28,14 +28,22 @@ export function drawLiveStock407(world:World,kind:CaravanTraderKind332,seed:numb
   if(world.schemaVersion<407||!(kind in CARAVAN_ANIMAL_STOCK_407))return [];
   const config=CARAVAN_ANIMAL_STOCK_407[kind as keyof typeof CARAVAN_ANIMAL_STOCK_407];
   const rng={rng:((seed>>>0)^0x407b1f65)>>>0||1};
-  const season=seasonalOutdoorTemperature(world),outdoors=outdoorTemperature(world);
+  return drawAnimalOffers407(world,config,rng,true);
+}
+/** One StockGenerator_Animals block: kindCountRange, countRange, maxWildness,
+ * tradeTagsSell and createMatingPair. `checkTemperature` false (the orbital
+ * traders, schema 639) skips SeasonAndOutdoorTemperatureAcceptableFor. */
+export interface AnimalStockConfig407 {kindCount:readonly [number,number];count:readonly [number,number];maxWildness:number;sold:readonly string[];pairs:readonly string[]}
+export function drawAnimalOffers407(world:World,config:AnimalStockConfig407,rng:{rng:number},checkTemperature:boolean):AnimalOffer407[] {
+  const season=checkTemperature?seasonalOutdoorTemperature(world):0,outdoors=checkTemperature?outdoorTemperature(world):0;
   const candidates=Object.keys(TRADER_ANIMAL_RACES_407).filter((id):id is SaleSpecies407=>{
     if(!isAnimalSpeciesInVersion(id,world.schemaVersion))return false;
     if(!isTradeAnimal407(id)||!isAnimalSpecies256(id))return false;
     const facts=TRADER_ANIMAL_RACES_407[id],tags:readonly string[]=facts.tags;
+    if(facts.wildness>config.maxWildness||!config.sold.some(x=>tags.includes(x)))return false;
+    if(!checkTemperature)return true;
     const {minimum,maximum}=animalComfyRange256(id);
-    return facts.wildness<=config.maxWildness&&config.sold.some(x=>tags.includes(x))
-      &&season>minimum&&season<maximum&&outdoors>minimum&&outdoors<maximum;
+    return season>minimum&&season<maximum&&outdoors>minimum&&outdoors<maximum;
   });
   const kindCount=integer(rng,config.kindCount[0],config.kindCount[1]),count=integer(rng,config.count[0],config.count[1]),animals:AnimalOffer407[]=[];
   const pick=(pool:SaleSpecies407[],forPair:boolean)=>{

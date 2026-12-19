@@ -152,6 +152,13 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     // Schema 626: the slaves of a slaver caravan, bought as free colonists.
     for(const good of localStock?.slaveGoods626??[])result.push({key:`slave:${good.pawn.id}`,id:good.pawn.id,packed:false,side:'buy',available:1,unitPrice:good.unitPrice,
       label:`${good.pawn.name} · esclave`,detail:'Rejoint la colonie avec ses vêtements ; le reste est jeté.',...good.refusal?{refusal:good.refusal}:{}});
+    // Schema 639: the people and animals a ship in orbit sells, delivered by capsule.
+    for(const good of (stock as {shipPawns639?:import('../sim/orbital-pawns-639').OrbitalPawnGood639[]}).shipPawns639??[]){
+      const spec=good.spec;
+      result.push(spec.kind==='slave'
+        ?{key:`slave:${spec.id}`,id:spec.id,packed:false,side:'buy',available:1,unitPrice:good.unitPrice,label:good.label,detail:'Arrive en capsule et rejoint la colonie.',...good.refusal?{refusal:good.refusal}:{}}
+        :{key:`animal:${spec.id}`,id:spec.id,packed:false,side:'buy',available:1,unitPrice:good.unitPrice,label:`${animalSpecies(spec.species).label} · ${spec.sex==='female'?'Femelle':'Mâle'}`,detail:'Arrive en capsule et rejoint la colonie.',...good.refusal?{refusal:good.refusal}:{}});
+    }
     // Schema 615: the colony's prisoners and animals the merchant may buy.
     // Schema 636: a ship in orbit is shown them too (orbital-pawn-sale-636.ts).
     for(const good of stock.pawnGoods??[])result.push(good.kind==='prisoner'

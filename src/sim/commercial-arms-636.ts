@@ -106,12 +106,27 @@ function meleeCategory(state:{rng:number},defs:readonly OrbitalMeleeDef631[],def
     }
   }
 }
+/** Schema 639: the Core headgear and robe of the clothing pool that the posts
+ * and tribal visitors now stock (same draws): Apparel_TribalHeaddress (pool 2)
+ * and Apparel_WarVeil (5) of Fabric, Apparel_WarMask (4) of Woody (wood only),
+ * Apparel_HatHood (8) and Apparel_Robe (21) of Fabric or Leathery. All are of
+ * the base game (no MayRequire); a stuff this game does not make yields none. */
+export const COMMERCIAL_CLOTHING_SCHEMA_639=639;
+const POST_CLOTHING_639:Readonly<Partial<Record<number,(roll:number,version:number)=>ItemId|undefined>>>=Object.freeze({
+  2:(roll,version)=>{const m=visitorClothingStuff314(roll,true,version);return m?`${m}-tribal-headdress` as ItemId:undefined;},
+  4:()=>'wood-war-mask' as ItemId,
+  5:(roll,version)=>{const m=visitorClothingStuff314(roll,true,version);return m?`${m}-war-veil` as ItemId:undefined;},
+  8:(roll,version)=>{const m=visitorClothingStuff314(roll,false,version);return m?`${m}-hood` as ItemId:undefined;},
+  21:(roll,version)=>{const m=visitorClothingStuff314(roll,false,version);return m?`${m}-robe` as ItemId:undefined;},
+});
 /** `StockGenerator_MarketValue` over the represented clothing pool entries. */
 function clothing(state:{rng:number},pool:readonly number[],count:number,version:number,out:PostUnit636[]):void {
   const candidates=pool.map(i=>VISITOR_CLOTHING_POOL[i]!);
   for(let i=0;i<count;i++){
-    const candidate=select(state,candidates),roll=random(state),quality=traderQuality(state),family=visitorClothingFamily(VISITOR_CLOTHING_POOL.indexOf(candidate),version);
-    const material=family?visitorClothingStuff314(roll,family==='tuque',version):undefined,item=material?`${material}-${family}` as ItemId:undefined;
+    const candidate=select(state,candidates),index=VISITOR_CLOTHING_POOL.indexOf(candidate),candidate639=version>=COMMERCIAL_CLOTHING_SCHEMA_639?POST_CLOTHING_639[index]:undefined;
+    const roll=random(state),quality=traderQuality(state),family=candidate639?undefined:visitorClothingFamily(index,version);
+    const material=family?visitorClothingStuff314(roll,family==='tuque',version):undefined;
+    const item=candidate639?candidate639(roll,version):material?`${material}-${family}` as ItemId:undefined;
     if(stockable(item,version))out.push({item,quality});
   }
 }

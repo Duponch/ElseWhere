@@ -42,7 +42,6 @@ import { SADISTIC_RAGE_MAX_HITS, TARGETED_TANTRUM_MIN_VALUE } from '../../sim/ta
 import { CATATONIC_MAX_CORE, CATATONIC_MIN_CORE } from '../../sim/catatonic-state.ts';
 import { SLAUGHTER_MAX, SLAUGHTER_PAUSE_CORE } from '../../sim/malicious-state.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
-import { ADMINISTERED_DRUG_ITEMS_640, ADMINISTERED_DRUGS_640, drugLabel640 } from '../../sim/administer-drug-640.ts';
 import { THOUGHTS_620 } from '../../sim/thoughts-audit-620.ts';
 import { NAKED_MOOD_634, PRISON_BARRACKS_THOUGHTS_634, PRISON_CELL_THOUGHTS_634, LOVE_READING_MOODS_634, TEXTBOOK_MOODS_634 } from '../../sim/thoughts-634.ts';
 import { RAW_HUMAN_DAYS_634, RAW_HUMAN_OPINION_634, TALE_DAYS_634, TALE_OPINIONS_634 } from '../../sim/tale-opinions-634.ts';
@@ -507,7 +506,7 @@ export const MOOD_DOMAIN: RuleDomain = {
       ],
       tables: [table('souvenirs-romance-620', 'Souvenirs de mariage, de divorce et de demande refusée', ['Souvenir', 'Valeur', 'Durée (jours)', 'Cumul au plus'],
         ROMANCE_KINDS_620.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
-      fidelity: 'core', fidelityNote: 'Les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux retire ses souvenirs de mariage comme sa mort (schéma 625). La puanteur de pourriture (schéma 632) et les drogues forcées (schéma 640) ont leurs propres règles.',
+      fidelity: 'core', fidelityNote: 'La puanteur de pourriture, les drogues forcées, les grappes mécaniques, le chef ennemi vaincu et le vêtement sexué sont absents ; la vente ou l’enlèvement d’un époux retire ses souvenirs de mariage comme sa mort (schéma 625).',
       notes: ['docs/development/pensees-audit-620-20261215.md'], related: ['souvenirs', 'rancunes'],
     }),
     rule(M, {
@@ -531,25 +530,8 @@ export const MOOD_DOMAIN: RuleDomain = {
           IMPRESSION_LABELS.map((label, i) => [label, PRISON_CELL_THOUGHTS_634[i] ? signed(PRISON_CELL_THOUGHTS_634[i]![1]) : '—', PRISON_BARRACKS_THOUGHTS_634[i] ? signed(PRISON_BARRACKS_THOUGHTS_634[i]![1]) : '—']),
           sim('thoughts-634.ts', 'PRISON_CELL_THOUGHTS_634')),
       ],
-      fidelity: 'core', fidelityNote: 'Le souvenir de la chair crue est donné aux colons et aux prisonniers de la colonie. Le chef ennemi vaincu, les grappes mécaniques et le vêtement sexué restent absents ; les drogues forcées ont leur règle (schéma 640).',
+      fidelity: 'core', fidelityNote: 'Le souvenir de la chair crue est donné aux colons et aux prisonniers de la colonie. Les drogues forcées, le chef ennemi vaincu, les grappes mécaniques et le vêtement sexué restent absents.',
       notes: ['docs/development/pensees-restantes-634-20261217.md'], related: ['pensees-audit-620', 'souvenirs', 'culpabilite'],
-    }),
-    rule(M, {
-      id: 'drogues-forcees-640', title: 'Faire prendre une drogue à quelqu’un',
-      text: 'Un colon libre dont le travail Médecin est actif peut faire prendre une drogue à un autre colon ou à un prisonnier détenu, couché dans un lit (endormi, alité ou à terre dans un lit) : clic droit sur la personne, « Faire prendre une drogue à… », puis la drogue, prise dans la pile atteignable la plus proche. Il va chercher une dose, l’apporte au chevet et travaille le temps d’ingestion de la drogue, sans vitesse de travail ni expérience, puis la personne l’ingère avec tous ses effets (euphorie, tolérance, dépendance, surdose, nourriture). L’administration ne rate jamais et ne coûte aucune relation. Un abstinent forcé à prendre une drogue non médicale garde « m’a forcé à prendre de la drogue » ({drugsOpinion} d’opinion envers le médecin pendant {drugsDays} jours, un par médecin) et « forcé à prendre de la drogue » ({drugsMood} d’humeur pendant {moodDays} jours) ; à défaut, un puriste du corps forcé à prendre du luciférium garde « m’a forcé à prendre du luciférium » ({lucOpinion} pendant {lucDays} jours) et son humeur ({lucMood}). Le menu le signale avant l’ordre.',
-      values: [
-        code('drugsOpinion', 'M’a forcé à prendre de la drogue', GRUDGE_RULES['forced-me-drugs'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
-        code('drugsDays', 'Durée de ce souvenir (jours)', GRUDGE_RULES['forced-me-drugs'].days, sim('grudge-rules.ts', 'GRUDGE_RULES')),
-        code('drugsMood', 'Forcé à prendre de la drogue', MOOD_POOL_MEMORIES_350['forced-drugs-mood'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
-        code('moodDays', 'Durée de l’humeur (jours)', MOOD_POOL_MEMORIES_350['forced-drugs-mood'].duration / TICKS_PER_DAY, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
-        code('lucOpinion', 'M’a forcé à prendre du luciférium', GRUDGE_RULES['forced-me-luciferium'].offset, sim('grudge-rules.ts', 'GRUDGE_RULES')),
-        code('lucDays', 'Durée de ce souvenir (jours)', GRUDGE_RULES['forced-me-luciferium'].days, sim('grudge-rules.ts', 'GRUDGE_RULES')),
-        code('lucMood', 'Forcé à prendre du luciférium', MOOD_POOL_MEMORIES_350['forced-luciferium-mood'].offset, sim('mood-pool-memories-350.ts', 'MOOD_POOL_MEMORIES_350')),
-      ],
-      tables: [table('drogues-640', 'Drogues que l’on peut faire prendre', ['Drogue', 'Catégorie', 'Travail (secondes de jeu)'],
-        ADMINISTERED_DRUG_ITEMS_640.map(item => [drugLabel640(item), ADMINISTERED_DRUGS_640[item].category === 'medical' ? 'médicale' : ADMINISTERED_DRUGS_640[item].category === 'hard' ? 'dure' : 'sociale', formatNumber(ADMINISTERED_DRUGS_640[item].workTicks * 10 / CORE_TICKS_PER_SECOND)]), sim('administer-drug-640.ts', 'ADMINISTERED_DRUGS_640'))],
-      fidelity: 'adaptation', fidelityNote: 'Dans RimWorld, c’est une opération de l’onglet Santé que le médecin fait de lui-même quand le patient s’est couché ; ici c’est un ordre direct, refusé tant que la personne n’est pas couchée dans un lit, et la dose reste dans les mains du médecin pendant le travail. Les invités et les animaux ne peuvent pas en recevoir.',
-      notes: ['docs/development/drogues-forcees-640-20261219.md'], related: ['rancunes', 'pensees-audit-620'],
     }),
     rule(M, {
       id: 'romance-625', title: 'Romance, liaisons et parenté d’un réfugié',

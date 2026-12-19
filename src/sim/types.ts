@@ -491,7 +491,6 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'order-rescue';pawnId:number;patientId:number;queue:boolean}
   | import('./carry-633.ts').CarryCommand633
   | import('./dress-633.ts').DressCommand633
-  | import('./administer-drug-640.ts').AdministerCommand640
   | import('./doors.ts').DoorCommand
   | ({type:'install';structureId:number;orientation:Orientation} & Cell)
   | import('./player-orders.ts').OrderCommand

@@ -23,6 +23,7 @@ import type { TradeLine } from './trade-state.ts';
 import type { OrbitalShip } from './orbital-state.ts';
 import type { Cell,MaterialPile,Pawn,Structure,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
+import { isOrbitalPawns639,orbitalShipPawnGoods639,type OrbitalPawnGood639 } from './orbital-pawns-639.ts';
 
 export function orbitalConsoleSpot(s:Structure):Cell {return s.orientation===0?{x:s.x,z:s.z+2}:s.orientation===1?{x:s.x+2,z:s.z}:s.orientation===2?{x:s.x,z:s.z-2}:{x:s.x-2,z:s.z};}
 export function orbitalPoweredBeacon(w:World):boolean {return w.structures.some(s=>s.kind==='orbital-beacon'&&isPowerActive(s));}
@@ -78,7 +79,8 @@ export function orbitalItemRefusal(pile:MaterialPile,side:'buy'|'sell',w:World,s
   if(!orbitalNovelCatalogue295(w.schemaVersion,ship.kind,pile.item)&&!orbitalBeerCatalogue265(w.schemaVersion,ship.kind,pile.item)&&!ORBITAL_STOCK[ship.kind].some(([item])=>item===pile.item)&&!(side==='sell'&&ship.kind==='bulk'&&ORBITAL_BULK_EXTRAS.has(pile.item)))return 'Ce profil orbital ne commerce pas cette catégorie.';
 }
 /** `pawnGoods` (schema 636): the colony's prisoners and animals this ship is shown. */
-export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[];pawnGoods:PawnTradeGood615[]} {
+/** `shipPawns639` (schema 639): the people and animals the ship sells. */
+export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeGood[];silver:MaterialPile[];merchantSilver:MaterialPile[];pawnGoods:PawnTradeGood615[];shipPawns639:OrbitalPawnGood639[]} {
   const covered=orbitalCoverage(w),improvement=tradeImprovement(p,tradePriceInspirationOffset360(p)),goods:TradeGood[]=[],silver:MaterialPile[]=[],merchantSilver:MaterialPile[]=[];
   for(const pile of w.piles){const o=pile.owner,held=o.type==='orbital-ship'&&o.shipId===ship.id,ground=o.type==='ground'&&covered.has(o.z*w.width+o.x);if(!held&&!ground)continue;
     const available=held?pile.quantity:Math.max(0,pile.quantity-reservedSource(w,pile.id));if(!available)continue;
@@ -86,17 +88,24 @@ export function orbitalTradeGoods(w:World,p:Pawn,ship:OrbitalShip):{goods:TradeG
     const side=held?'buy':'sell',unitPrice=tradeUnitPrice(pile,side,improvement,0,w.schemaVersion),refusal=orbitalItemRefusal(pile,side,w,ship)??(unitPrice===undefined?'Objet non négociable.':undefined);
     goods.push({pile,side,available,unitPrice:unitPrice??0,...refusal?{refusal}:{}});
   }
-  return {goods,silver,merchantSilver,pawnGoods:orbitalPawnGoods636(w,ship,improvement)};
+  return {goods,silver,merchantSilver,pawnGoods:orbitalPawnGoods636(w,ship,improvement),shipPawns639:orbitalShipPawnGoods639(w,ship,improvement)};
 }
 export function quoteOrbitalTrade(w:World,pawnId:number,shipId:number,lines:TradeLine[]) {
   const fail=(reason:string)=>({ok:false as const,reason}),p=w.pawns.find(p=>p.id===pawnId),ship=w.orbital?.ships.find(s=>s.id===shipId);
   if(!p||!ship||!orbitalAtContact(w,p,ship))return fail('Le négociateur doit rejoindre la console alimentée et rester disponible.');
   // Schema 636: a line may also sell a colony prisoner or animal (quantity -1).
   const pawnLine=(l:TradeLine)=>w.schemaVersion>=ORBITAL_PAWN_SALE_SCHEMA_636&&('prisonerId' in l||'animalId' in l)&&Object.keys(l).length===2&&l.quantity===-1&&Number.isSafeInteger('prisonerId' in l?l.prisonerId:l.animalId);
-  if(!Array.isArray(lines)||!lines.length||lines.length>128||lines.some(l=>!l||!pawnLine(l)&&(Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!('pileId' in l)||!Number.isSafeInteger(l.pileId)||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000))
-    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'animalId' in l?`animal:${l.animalId}`:`pile:${l.pileId}`)).size!==lines.length)return fail('Panier orbital invalide.');
-  const stock=orbitalTradeGoods(w,p,ship),selected:{good:TradeGood;quantity:number}[]=[],selectedPawns:PawnTradeGood615[]=[];let net=0;
+  // Schema 639: a line may also buy one of the ship's people (slaveId) or animals (animalId), quantity 1.
+  const shipLine=(l:TradeLine)=>isOrbitalPawns639(w.schemaVersion)&&('slaveId' in l||'animalId' in l)&&Object.keys(l).length===2&&l.quantity===1&&Number.isSafeInteger('slaveId' in l?l.slaveId:l.animalId);
+  if(!Array.isArray(lines)||!lines.length||lines.length>128||lines.some(l=>!l||!pawnLine(l)&&!shipLine(l)&&(Object.keys(l).some(k=>!['pileId','quantity'].includes(k))||!('pileId' in l)||!Number.isSafeInteger(l.pileId)||!Number.isSafeInteger(l.quantity)||l.quantity===0||Math.abs(l.quantity)>250000))
+    ||new Set(lines.map(l=>'prisonerId' in l?`prisoner:${l.prisonerId}`:'slaveId' in l?`slave:${l.slaveId}`:'animalId' in l?`animal:${l.animalId}:${l.quantity}`:`pile:${l.pileId}`)).size!==lines.length)return fail('Panier orbital invalide.');
+  const stock=orbitalTradeGoods(w,p,ship),selected:{good:TradeGood;quantity:number}[]=[],selectedPawns:PawnTradeGood615[]=[],selectedShipPawns:OrbitalPawnGood639[]=[];let net=0;
   for(const line of lines){
+    if(shipLine(line)){
+      const id='slaveId' in line?line.slaveId:line.animalId,offer=stock.shipPawns639.find(g=>g.spec.id===id&&g.spec.kind===('slaveId' in line?'slave':'animal'));
+      if(!offer||offer.refusal)return fail(offer?.refusal??('slaveId' in line?'Cette personne n’est plus à vendre.':'Cet animal n’est plus à vendre.'));
+      selectedShipPawns.push(offer);net+=offer.unitPrice;continue;
+    }
     if('prisonerId' in line||'animalId' in line){
       const offer=stock.pawnGoods.find(g=>'prisonerId' in line?g.kind==='prisoner'&&g.pawn.id===line.prisonerId:g.kind==='animal'&&g.animal.id===line.animalId);
       if(!offer||offer.refusal)return fail(offer?.refusal??('prisonerId' in line?'Ce prisonnier n’est plus disponible.':'Cet animal n’est plus disponible.'));
@@ -110,6 +119,7 @@ export function quoteOrbitalTrade(w:World,pawnId:number,shipId:number,lines:Trad
   if(net>silver)return fail('La colonie ne dispose pas d’assez d’argent couvert par les balises.');
   const forgone=Math.max(0,-net-merchantSilver),paid=Math.max(net,-merchantSilver);
   const signature=JSON.stringify([pawnId,shipId,p.orbitalTrade!.consoleId,selected.map(({good:g,quantity})=>[g.pile.id,g.pile.item,g.available,quantity,g.unitPrice,g.pile.damage,g.pile.rot,g.pile.foodPoison,...g.pile.book?[g.pile.book]:[]]),stock.silver.map(s=>[s.id,s.quantity]),stock.merchantSilver.map(s=>[s.id,s.quantity]),net,forgone,
-    ...selectedPawns.length?[selectedPawns.map(g=>g.kind==='prisoner'?['prisoner',g.pawn.id,g.unitPrice]:['animal',g.animal.id,g.unitPrice])]:[]]);
-  return {ok:true as const,p,ship,stock,selected,selectedPawns,net,paid,forgone,signature};
+    ...selectedPawns.length?[selectedPawns.map(g=>g.kind==='prisoner'?['prisoner',g.pawn.id,g.unitPrice]:['animal',g.animal.id,g.unitPrice])]:[],
+    ...selectedShipPawns.length?[selectedShipPawns.map(g=>[g.spec.kind,g.spec.id,g.unitPrice])]:[]]);
+  return {ok:true as const,p,ship,stock,selected,selectedPawns,selectedShipPawns,net,paid,forgone,signature};
 }
