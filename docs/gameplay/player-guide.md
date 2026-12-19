@@ -145,6 +145,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Pensées de Core complétées (schéma 634).** Être nu pèse sur l’humeur (sauf les nudistes) ; un prisonnier juge l’allure de sa cellule ; les colons passionnés d’intellect aiment lire ; exécuter un prisonnier, tuer un colon ou un animal de la colonie et vendre un prisonnier laissent un souvenir aux autres, qui s’efface avec le temps ; manger de la chair humaine crue fâche les autres colons. [Règles et limites](../development/pensees-restantes-634-20261217.md).
 
+**Raids de percée à travers la roche (schéma 635).** Une base creusée dans la montagne n’est plus à l’abri : les briseurs d’un raid de percée attaquent aussi la roche naturelle, et les explosions et les balles l’abîment partout. Le tracé contourne l’eau, la boue et les incendies quand c’est moins cher, et évite les pièces piégées encore dans le brouillard (ruches, caissons anciens, machines endormies). [Règles et limites](../development/raids-percee-fin-635-20261219.md).
+
+**Armes et vêtements des comptoirs (schéma 636).** Les comptoirs des colonies vendent désormais armes, vêtements, armures, implants et artefacts, chacun avec sa qualité, sa matière et son état ; les comptoirs tribaux vendent leurs armes et vêtements néolithiques. Depuis la console, on peut vendre un prisonnier au vaisseau d’esclavagistes et des animaux aux vaisseaux qui en veulent. [Règles et limites](../development/commerce-biens-personnes-636-20261219.md).
+
+**Arrivants et quêtes (schéma 637).** Un naufragé de capsule, un réfugié, une personne poursuivie ou une récompense de quête peut être le parent, l’enfant, le frère ou la sœur d’un colon, même mort. Le naufragé arrive grièvement blessé. Dans l’onglet Quêtes, on peut masquer une quête en cours et la rétablir, et refuser la bonne volonté d’une faction en récompense. [Règles et limites](../development/refugies-quetes-637-20261219.md).
+
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
 
 
