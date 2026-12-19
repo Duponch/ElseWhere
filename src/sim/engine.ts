@@ -36,6 +36,8 @@ import {toolCabinetWorkSpeedOffset355} from './tool-cabinet-355.ts';
 import {noteBondedAnimalDeaths350} from './mood-pool-memories-350.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {applyTutorialCommand347,isTutorialCommand347} from './tutorial-347.ts';
+import {applySetDifficulty646,isSetDifficultyCommand646} from './storyteller-settings-646.ts';
+import {buildAllowedByDifficulty646} from './game-profile.ts';
 import {advanceTutorialDownRaider349,applyTutorialLessonCommand349,isTutorialLessonCommand349} from './tutorial-lessons-349.ts';
 import {withPileIndexScope} from './pile-index.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
@@ -720,6 +722,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
     if(project==='electricity'&&!electricityUnlocked382(world))return refusal('invalid-command','Recherchez Électricité avant de construire cet appareil.');
     if(project==='passive-cooler'&&!passiveCoolerUnlocked382(world))return refusal('invalid-command','Recherchez Refroidisseur passif avant de construire cet appareil.');
   }
+  // Schema 646: Designator_Build reads Difficulty.AllowedToBuild (traps, turrets, mortars).
+  if(!installing&&command&&!buildAllowedByDifficulty646(world,command.kind))return refusal('invalid-command','La difficulté de la partie interdit de construire cela.');
   if(command&&isShipComputerSensorsKind298(command.kind)){
     if(installing||!isSchema298OrLater(Number(world.schemaVersion))||!victoryResearchUnlocked298(world,command.kind))return refusal('invalid-command','Recherchez cette pièce fixe du vaisseau avant de la construire.');
     if((command.orientation??0)!==0||command.material!==undefined&&command.material!=='steel')return refusal('invalid-command','Cette pièce fixe utilise son orientation et ses matériaux propres.');
@@ -1020,6 +1024,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='pawn-execute-guilty616')return applyGuiltyExecutionMark616(world,command);
   // Schema 347: the tutorial's forced content and its storyteller handover.
   if(isTutorialCommand347(command))return applyTutorialCommand347(world,command);
+  // Schema 646: Page_SelectStorytellerInGame, the difficulty changed in game.
+  if(isSetDifficultyCommand646(command))return applySetDifficulty646(world,command);
   // Schema 349: the chain of the tutorial lessons.
   if(isTutorialLessonCommand349(command))return applyTutorialLessonCommand349(world,command);
   if(command.type==='firefoam-auto-rebuild')return applyFirefoamAutoRebuild290(world,command);

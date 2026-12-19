@@ -15,6 +15,8 @@ export interface StoredSaveMetadata {
   readonly schemaVersion?: number;
   readonly scenario?: string;
   readonly profile?: true;
+  /** Schema 646: the game is in Commitment mode (gameProfile.saveMode). */
+  readonly commitment?: true;
 }
 
 interface StoredSaveEnvelope {
@@ -50,6 +52,7 @@ function metadataFromValue(value: unknown): StoredSaveMetadata | null {
     ...(value.schemaVersion === undefined ? {} : { schemaVersion: value.schemaVersion }),
     ...(scenarioValue === undefined ? {} : { scenario: scenarioValue }),
     ...(value.gameProfile === undefined ? {} : { profile: true as const }),
+    ...(object(value.gameProfile) && value.gameProfile.saveMode === 'commitment' ? { commitment: true as const } : {}),
   };
   return metadata;
 }
@@ -57,13 +60,14 @@ function metadataFromValue(value: unknown): StoredSaveMetadata | null {
 function validMetadata(value: unknown): value is StoredSaveMetadata {
   if (!object(value)) return false;
   const keys = ['tick', ...(value.campaignOnly===undefined?['width','height']:['campaignOnly']), ...(value.schemaVersion === undefined ? [] : ['schemaVersion']),
-    ...(value.scenario === undefined ? [] : ['scenario']), ...(value.profile === undefined ? [] : ['profile'])];
+    ...(value.scenario === undefined ? [] : ['scenario']), ...(value.profile === undefined ? [] : ['profile']), ...(value.commitment === undefined ? [] : ['commitment'])];
   return onlyKeys(value, keys)
     && nonNegativeSafeInteger(value.tick)
     && (value.campaignOnly===true?Number.isSafeInteger(value.schemaVersion)&&Number(value.schemaVersion)>=255: value.campaignOnly===undefined&&positiveInteger(value.width)&&positiveInteger(value.height))
     && (value.schemaVersion === undefined || nonNegativeSafeInteger(value.schemaVersion))
     && (value.scenario === undefined || typeof value.scenario === 'string' && value.scenario.length > 0 && value.scenario.length <= 64)
-    && (value.profile === undefined || value.profile === true);
+    && (value.profile === undefined || value.profile === true)
+    && (value.commitment === undefined || value.commitment === true && value.profile === true);
 }
 
 function parseStoredValue(stored: string): unknown {

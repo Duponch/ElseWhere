@@ -64,7 +64,9 @@ export function adoptRwsProfile382({w,save,notes}:Pick<ImportContext,'w'|'save'|
   return;
  }
  const narrator=save.storyteller==='Cassandra'?'cassandra-partial':save.storyteller==='Phoebe'?'phoebe-partial':save.storyteller==='Randy'&&w.schemaVersion>=629?'randy-partial':undefined;
- const difficulty=save.difficulty==='Medium'?'adventure-story':save.difficulty==='Easy'?'community-builder':save.difficulty==='Rough'?'strive-to-survive':undefined;
+ // Schema 646: Peaceful, Hard and Extreme exist too (a Custom game keeps the Medium profile).
+ const difficulty=save.difficulty==='Medium'?'adventure-story':save.difficulty==='Easy'?'community-builder':save.difficulty==='Rough'?'strive-to-survive':
+  w.schemaVersion>=646&&save.difficulty==='Peaceful'?'peaceful':w.schemaVersion>=646&&save.difficulty==='Hard'?'blood-and-dust':w.schemaVersion>=646&&save.difficulty==='Extreme'?'losing-is-fun':undefined;
  if(w.schemaVersion>=382&&narrator)w.gameProfile.storyteller=narrator;
  if(w.schemaVersion>=382&&difficulty)w.gameProfile.difficulty=difficulty;
  if(save.storyteller)notes.def('world',`Conteur : ${save.storyteller}`,narrator?'adapted':'dropped',w.gameProfile.storyteller,narrator?'Profil et cycles de menaces Core repris ; les tirages globaux, agendas et incidents incomplets restent adaptés.':'Conteur absent du modèle actuel ; le profil Cassandra existant est utilisé.',1,narrator?'both':'model');

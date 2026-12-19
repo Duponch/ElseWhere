@@ -15,7 +15,7 @@ import {colonyWealth} from './colony-wealth.ts';
 import {isColonist} from './affiliation.ts';
 import {drawRaidFaction331,chooseRaidComposition331} from './raid-factions-331.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
-import {tutorialMode347} from './game-profile.ts';
+import {tutorialMode347,bigThreatsAllowed646} from './game-profile.ts';
 import type {World} from './types.ts';
 
 export interface ShipReactorRaidSource275 {revision:1;mapId:number;tile:number|null;atCore:number;cycle:number;points:number;factionId:number|null}
@@ -114,6 +114,6 @@ export function advanceShipReactorThreats275(w:World,starting:boolean):void {
  if(!state){if(!starting)return;const map=shipReactorThreatMap275(w);if(!map)return;const seed=shipReactorThreatSeed275(w,map.mapId);state=w.shipReactorThreats275={revision:1,...map,adoptedAtCore:now,active:true,seed,rng:mix(seed^0x275e77),checkedAtCore:Math.floor((now-1)/1000)*1000,opportunities:0,spawned:0,recent:[]};}
  state.active=starting;if(now%1000||now<=state.checkedAtCore)return;state.checkedAtCore=now;if(!starting)return;
  const interval=Math.floor(now/1000)-shipReactorGenerationInterval275(state.generationAtCore);if(interval<0)return;
- const cycle=Math.floor(interval/90),within=interval%90,hits=w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565&&tutorialMode347(w)?[]:shipReactorCycleHits275(state.seed,cycle,shipReactorThreatScale565(w));
+ const cycle=Math.floor(interval/90),within=interval%90,hits=w.schemaVersion>=SHIP_BEACON_RAIDS_SCHEMA_565&&(tutorialMode347(w)||!bigThreatsAllowed646(w))?[]:shipReactorCycleHits275(state.seed,cycle,shipReactorThreatScale565(w));
  for(const hit of hits)if(hit===within){const random={rng:state.rng},event=admit(w,state,points(w),cycle,random);state.rng=random.rng;state.opportunities++;if(event.result!=='failed')state.spawned++;state.recent.push(event);if(state.recent.length>32)state.recent.shift();}
 }

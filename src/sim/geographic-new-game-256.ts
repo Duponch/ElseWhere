@@ -1,7 +1,7 @@
 import {validGeographicCreationSize262,validGeographicCreationSeason262,type GeographicCreationSize262,type GeographicCreationSeason262} from './geographic-creation-options-262.ts';
 import {giveCrashlandedStartThoughts343} from './crashlanded-start-343.ts';
 import {initializeGeographicRenewal262} from './geographic-renewal-state-262.ts';
-import {crashlandedProfile,isSchema347OrLater,tutorialProfile347} from './game-profile.ts';
+import {isSchema347OrLater,tutorialProfile347,creationProfile646,validCreationChoices646,difficultyValues347,type CreationChoices646} from './game-profile.ts';
 import {createTutorialLessons349,isSchema349OrLater} from './tutorial-lessons-state-349.ts';
 import {violentWorkRefusal} from './colonist-backgrounds.ts';
 import {constructAncientCasketGroupIds256,type AncientCasketGroupIds256} from './ancient-casket-group-ids-256.ts';
@@ -70,8 +70,11 @@ export interface GeographicNewGameInput256 {draft:GeographicWorldDraft256;geogra
  /** Confirmed native colony creation. Terrain reconstruction for an import
   * supplies its own historical incident state. */
  startQuests?:true;
- /** Schema 629: the storyteller chosen at creation (absent is Cassandra). It is born with the profile, so every calendar adopted afterwards is Randy's. */
- storyteller?:'randy';
+ /** Schema 629: the storyteller chosen at creation (absent is Cassandra). It is born with the profile, so every calendar adopted afterwards is Randy's.
+  * Schema 646: Phoebe too. */
+ storyteller?:'randy'|'phoebe';
+ /** Schema 646: Page_SelectStoryteller's difficulty, Custom values and Commitment mode (absent: Medium, reloadable). */
+ choices646?:CreationChoices646;
  /** Schema 347: Core "Learn to play" (scenario Tutorial, child of Crashlanded;
   * storyteller Tutor at Easy). */
  tutorial?:true}
@@ -91,7 +94,8 @@ export function requireGeographicNewGameInputs256(input:GeographicNewGameInput25
  const selection='scenario436'in input.startingParty?input.startingParty.scenario436:'crashlanded';
  if(selection!==input.scenario)throw Error('The starting roster belongs to another scenario');
  if(input.startQuests!==undefined&&(input.startQuests!==true||input.tutorial))throw Error('Invalid original colony quest calendar request');
- if(input.storyteller!==undefined&&(input.storyteller!=='randy'||input.tutorial))throw Error('Invalid storyteller request');
+ if(input.storyteller!==undefined&&(input.storyteller!=='randy'&&input.storyteller!=='phoebe'||input.tutorial))throw Error('Invalid storyteller request');
+ if(input.choices646!==undefined&&(input.tutorial||!validCreationChoices646(input.choices646)))throw Error('Invalid difficulty request');
  if(input.tutorial!==undefined&&(input.tutorial!==true||input.scenario!=='crashlanded'||!isSchema347OrLater(SCHEMA_VERSION)))throw Error('Unknown tutorial request');
  const {draft,geography,tile}=input;
  if(!draft||draft.revision!==1||!isCampaignGeography256(geography)||geography.surface!==draft.surface||geography.roads!==draft.roads||draft.factions.generatedAt!==0||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1||!Number.isSafeInteger(tile)||tile<0||tile>=geography.surface.tiles.length)throw Error('Actual confirmed geographic draft/owner/frontier required');
@@ -128,7 +132,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  // This factory exposes only the same supported Crashlanded preset. Establish
  // it here before750 difficulty consumers; never infer it in a reader/load.
  // Schema 349: the tutorial's lessons record (Tutor and TutorialState) is born with it.
- w.gameProfile=input.tutorial?tutorialProfile347(isSchema349OrLater(Number(w.schemaVersion))?createTutorialLessons349():undefined):{...crashlandedProfile(),...input.storyteller==='randy'?{storyteller:'randy-partial' as const}:{}};
+ w.gameProfile=input.tutorial?tutorialProfile347(isSchema349OrLater(Number(w.schemaVersion))?createTutorialLessons349():undefined):creationProfile646(input.storyteller,input.choices646);
  // Core PlaySettings is born with the game too: the simple Work tab (344).
  if(isSchema344OrLater(w.schemaVersion))w.simpleWorkTab344=true;
  attachStartingOriginalRoster256(w,roster);
@@ -166,9 +170,9 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  yield {phase:'RockChunks970',completed:14,total};
  const chunks=populateGeographicRockChunks256(physical,working,stream(ROCK_CHUNKS_SEED_PART_256));working.adjacentPermutation=[...chunks.adjacentPermutation];working.adjacentUses+=chunks.adjacentUses;
  yield {phase:'CaveHives1120',completed:15,total};
- const retained=roster.worldPawns.owners.flatMap(row=>row.kind==='animal'?[row.actor]:[]),hiveContext={...working,unspawnedAnimals:retained,runtimeWildlifeRng:runtimeRng,enemyReproductionRateFactor:hiveReproductionFactor256(w),lordIds,allowCaveHives:true};
- // Medium inherits allowCaveHives=true from current DifficultyDef; no biome
- // flag or unconditional alias is invented. Insect absence remains Core early exit.
+ const retained=roster.worldPawns.owners.flatMap(row=>row.kind==='animal'?[row.actor]:[]),hiveContext={...working,unspawnedAnimals:retained,runtimeWildlifeRng:runtimeRng,enemyReproductionRateFactor:hiveReproductionFactor256(w),lordIds,allowCaveHives:difficultyValues347(w)?.allowCaveHives??true};
+ // Schema 646: GenStep_CaveHives reads Difficulty.allowCaveHives (false only for
+ // Peaceful and a Custom choice). Insect absence remains Core early exit.
  const hives=populateGeographicCaveHives256(physical,hiveContext,stream(349641510));if(hives.status==='blocked')throw Error('Actual1120 refused: '+hives.reason);
  working.adjacentPermutation=[...hives.adjacentPermutation];working.adjacentUses=hives.adjacentUses;
  yield {phase:'Snow1150',completed:16,total};initializeGeographicInitialSnow256(w,stream(INITIAL_SNOW_SEED_PART_256));

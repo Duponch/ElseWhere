@@ -21,6 +21,9 @@ export interface WorldCreationCallbacks256 {
  generate(request:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}):Promise<WorldCreationPreview256>;
  confirmSite(request:WorldCreationSiteRequest256):Promise<WorldCreationTicket256>;
  /** Resolves after the actual new colony snapshot is accepted, not merely a command sent. */
- /** Schema 629: `storyteller` is Randy Random when chosen; absent is Cassandra. */
- start(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void;storyteller?:'randy'}):Promise<void>;
+ /** Schema 629: `storyteller` is Randy Random when chosen; absent is Cassandra.
+  * Schema 646: Phoebe too, and `choices646` carries the difficulty, Custom values and Commitment mode. */
+ start(ticket:WorldCreationTicket256,startingParty:StartingOriginalRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void}&StoryChoices646):Promise<void>;
 }
+/** Schema 646: Page_SelectStoryteller's choices sent with the start (absent: Cassandra, Récit d’aventure, reloadable). */
+export interface StoryChoices646 {storyteller?:'randy'|'phoebe';choices646?:import('../sim/game-profile.ts').CreationChoices646}

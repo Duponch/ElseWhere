@@ -1,3 +1,4 @@
+import {difficultyValues347,bigThreatsAllowed646} from './game-profile.ts';
 import {isAnimalSpecies256,animalCore256} from './animal-core-v256.ts';
 import {journalLetter352,actors352,cell352} from './letter-producers-352.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -33,14 +34,12 @@ export function animalRevengeChances348(species:AnimalSpeciesId):{onDamage:numbe
   if(isAnimalSpecies256(species)){const race=animalCore256(species).race;return {onDamage:race.manhunterOnDamageChance,onTameFail:race.manhunterOnTameFailChance};}
   return LEGACY_REVENGE_348[species]??{onDamage:0,onTameFail:0};
 }
-/** DifficultyDef.manhunterChanceOnDamageFactor: the Difficulty default 1,
- * only Peaceful lowers it to 0.25. allowBigThreats: true except Peaceful. */
-const DAMAGE_FACTOR_348:Readonly<Record<string,number>>=Object.freeze({peaceful:.25});
+/** Difficulty.manhunterChanceOnDamageFactor (schema 646: every Core
+ * difficulty and Custom; Peaceful .25, the others 1) and allowBigThreats. */
 export function manhunterChanceOnDamageFactor348(w:Pick<World,'gameProfile'>):number {
-  const difficulty:string|undefined=w.gameProfile?.difficulty;
-  return difficulty!==undefined&&Object.hasOwn(DAMAGE_FACTOR_348,difficulty)?DAMAGE_FACTOR_348[difficulty]!:1;
+  return difficultyValues347(w)?.manhunterChanceOnDamageFactor??1;
 }
-const allowBigThreats348=(w:Pick<World,'gameProfile'>):boolean=>(w.gameProfile?.difficulty as string|undefined)!=='peaceful';
+const allowBigThreats348=(w:Pick<World,'gameProfile'>):boolean=>bigThreatsAllowed646(w);
 const clamp01=(value:number)=>Math.max(0,Math.min(1,value));
 /** PawnUtility.GetManhunterOnDamageChance(pawn) without an instigator: the
  * Wildlife table value (species chance x difficulty, +0.5 with scaria). */

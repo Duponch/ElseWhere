@@ -39,18 +39,20 @@ export const corpseFresh=(p:MaterialPile,tick:number):boolean=>p.kind==='corpse'
 
 /** Before worker/spot efficiency and stochastic integer rounding. Missing whole
  * subtrees lose their coverage once; ordinary wounds have one global penalty. */
-export function corpseYield(p:Pick<MaterialPile,'corpse'>):{meat:number;leather:number} {
+export function corpseYield(p:Pick<MaterialPile,'corpse'>,butcherYieldFactor=1):{meat:number;leather:number} {
   const c=p.corpse;if(!c)return {meat:0,leather:0};
   const definition=actualAnimalProfile256(c);
   const h=c.health,coverage=corpseCoverage(c);
   const injury=h.injuries.some(i=>!corpsePartAbsent(c,i.part)&&i.kind!=='execution-cut'&&(!i.scar||i.scar.threshold!==i.severity))?.66:1;
   const size=bodySizeAtAge(c.species,c.ageTicks??adultAgeTicks(c.species),c.growthTracker?.value)/definition.bodySize;
   const curve=(raw:number)=>raw<=5?raw*14/5:raw<=40?14+(raw-5)*26/35:raw;
-  return {meat:curve(definition.rawMeat*size*coverage*injury),leather:curve(definition.rawLeather*size*coverage*injury)};
+  // Schema 646: StatPart_Difficulty_ButcherYield multiplies MeatAmount and LeatherAmount before their postProcessCurve.
+  const difficulty=butcherYieldFactor;
+  return {meat:curve(definition.rawMeat*size*coverage*injury*difficulty),leather:curve(definition.rawLeather*size*coverage*injury*difficulty)};
 }
-export function corpseProducts(p:Pick<MaterialPile,'corpse'>):{meat:{item:AnimalMeatItem;quantity:number};leather:{item:AnimalLeatherItem|null;quantity:number}}|undefined {
+export function corpseProducts(p:Pick<MaterialPile,'corpse'>,butcherYieldFactor=1):{meat:{item:AnimalMeatItem;quantity:number};leather:{item:AnimalLeatherItem|null;quantity:number}}|undefined {
   if(!p.corpse)return;
-  const definition=actualAnimalProfile256(p.corpse),yielded=corpseYield(p);
+  const definition=actualAnimalProfile256(p.corpse),yielded=corpseYield(p,butcherYieldFactor);
   return {meat:{item:definition.meatItem,quantity:yielded.meat},leather:{item:definition.leatherItem,quantity:yielded.leather}};
 }
 export const animalCorpseItem=(species:AnimalSpeciesId)=>animalSpecies(species).corpseItem;

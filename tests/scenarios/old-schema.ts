@@ -524,6 +524,12 @@ function strip(value:unknown,version:number):void {
     const held=o.rescue as {pod643?:number}|undefined;
     if(held?.pod643!==undefined){delete held.pod643;(o.orders as {active:unknown}).active=null;o.path=[];o.state='idle';}
   }
+  // Schema 646 (creation-partie-646): a game profile's Custom difficulty, the
+  // new difficulties and Commitment mode; a game profile had none before.
+  if(version<646&&typeof o.saveMode==='string'&&typeof o.storyteller==='string'){
+    delete o.customDifficulty646;if(o.saveMode==='commitment')o.saveMode='reloadable';
+    if(!['community-builder','adventure-story','strive-to-survive'].includes(String(o.difficulty)))o.difficulty='adventure-story';
+  }
   // Schema 640 (administer-drug-640): a drug administration task, the forced-drug
   // opinions of the doctor and their moods; none existed before.
   if(version<640){

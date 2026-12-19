@@ -13,6 +13,8 @@ import {CARPET_COLORS_355,CARPET_FLOORS_355,carpetColor355,isCarpetFloor355} fro
 import {LETTER_CLASSES_352,isSchema352OrLater} from '../sim/letters-352';
 import {DEFAULT_PLAN_COLOR_369,PLAN_COLORS_369,PLAN_COLOR_DEFS_369,planColorHex369} from '../sim/plans-369';
 import {storytellerIncidents347,tutorialMode347} from '../sim/game-profile';
+import {DIFFICULTY_LABELS_646,isDifficultySchema646} from '../sim/difficulty-646';
+import {STORYTELLER_LABELS_646,difficultyRows646} from './native-difficulty-646';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
 import {BOOK_EFFECTS_560,BOOK_KINDS_560,BOOK_KIND_LABELS_560,effectiveReadingPolicies560,isReadingPolicySchema560,pawnReadingPolicy560,type BookEffect560} from '../sim/reading-policy-560';
@@ -1191,10 +1193,10 @@ function questsPanel(state:NativeUiState):NativePage {
   contentKey:JSON.stringify([navigationKey,selected?.id]),rows,onClose:()=>void host?.panel(null)};
 }
 
-const menuView={identity:'',legacy:false,copies:false};
+const menuView={identity:'',legacy:false,copies:false,custom:false};
 function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
  const identity=narrativeIdentity(state);if(menuView.identity!==identity){menuView.identity=identity;menuView.legacy=false;menuView.copies=false;}
- const world=state.world,legacy:NativeRow[]=[],rows:NativeRow[]=[];
+ const world=state.world,legacy:NativeRow[]=[],rows:NativeRow[]=[],commitment=world?.gameProfile?.saveMode==='commitment';
  const compact=(id:string,label:string,controls?:NativeControl[],detail?:string):NativeRow=>({...row(id,label,undefined,detail,controls),presentation:'plain',compact:true});
  const menuAction=(id:string,label:string,run:(fresh:NativeUiState)=>void|Promise<unknown>,disabled=false):NativeControl=>narrativeButton(id,label,run,{disabled});
  if(world){
@@ -1205,8 +1207,9 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
  }
  rows.push({...compact('menu-game','',[
   {...menuAction('menu-resume','Reprendre',fresh=>{if(!fresh.fault)return host?.panel(null);},state.busy||!!state.fault),active:true},
-  menuAction('menu-save','Sauvegarder',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.save();},state.busy||!state.hasGame||!!state.fault),
-  menuAction('menu-load','Charger',()=>host?.front('load'),state.busy),
+  menuAction('menu-save',commitment?'Sauvegarder (Engagement)':'Sauvegarder',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.save();},state.busy||!state.hasGame||!!state.fault),
+  // Schema 646: Core's main menu offers no loading during a Commitment game.
+  ...commitment?[]:[menuAction('menu-load','Charger',()=>host?.front('load'),state.busy)],
  ]),region:'navigation'});
  if(state.fault)rows.push({...compact('menu-fault',state.fault),region:'navigation'});
  // Schema 347 tutorial: Core's ChooseStoryteller step (Options, storyteller
@@ -1214,19 +1217,24 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
  if(world&&tutorialMode347(world))rows.push(compact('menu-storyteller','Narrateur : Tuteur (tutoriel)',[
   menuAction('menu-choose-storyteller','Choisir Cassandra Classique · Récit d’aventure',fresh=>{if(fresh.world&&tutorialMode347(fresh.world))return send({type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'adventure-story'});},state.busy),
  ],'Pendant le tutoriel, aucun incident ni alerte, difficulté Bâtisseur de communauté. Choisir le narrateur termine le tutoriel : raids, visiteurs, maladies et autres événements commencent à partir de maintenant.'));
- else if(world?.gameProfile&&(world.gameProfile.storyteller==='phoebe-partial'||world.gameProfile.storyteller==='randy-partial'||world.gameProfile.difficulty!=='adventure-story')){
-  const narrator=world.gameProfile.storyteller==='phoebe-partial'?'Phoebe la relax':world.gameProfile.storyteller==='randy-partial'?'Randy Aléatoire':'Cassandra Classique',difficulty=world.gameProfile.difficulty==='community-builder'?'Bâtisseur de communauté':world.gameProfile.difficulty==='strive-to-survive'?'Lutte pour la survie':'Récit d’aventure';
-  rows.push(compact('menu-storyteller',`Narrateur : ${narrator}`,[],`${difficulty} · Paramètres actifs de la partie.`));
+ else if(world?.gameProfile){
+  // Schema 646: Page_SelectStorytellerInGame, the difficulty can change at any time (Commitment too).
+  const profile=world.gameProfile,narrator=profile.storyteller==='phoebe-partial'?STORYTELLER_LABELS_646.phoebe:profile.storyteller==='randy-partial'?STORYTELLER_LABELS_646.randy:STORYTELLER_LABELS_646.cassandra;
+  rows.push(compact('menu-storyteller',`Narrateur : ${narrator}`,[],`${DIFFICULTY_LABELS_646[profile.difficulty]}${commitment?' · Engagement':''} · Paramètres actifs de la partie.`));
+  if(isDifficultySchema646(world.schemaVersion))for(const entry of difficultyRows646({prefix:'menu',choice:{difficulty:profile.difficulty,...profile.customDifficulty646?{custom:profile.customDifficulty646}:{}},
+   disabled:state.busy,expanded:menuView.custom,toggle:()=>{menuView.custom=!menuView.custom;back();},
+   apply:next=>send({type:'set-difficulty-646',difficulty:next.difficulty,...next.difficulty==='custom'?{custom:next.custom!}:{}})}))
+   rows.push({...entry,presentation:'plain',compact:true});
  }
  const saved=state.saves,named=saved.filter(save=>save.kind==='named').length,automatic=saved.filter(save=>save.kind==='auto').length;
  rows.push({...compact('menu-saves','Sauvegardes',[
   ...(actions.openSaveManager?[menuAction('native-manage-saves','Gérer les sauvegardes',()=>host?.openSaveManager?.(),state.busy)]:[]),
   menuAction('menu-copies-toggle',menuView.copies?'Masquer les copies':'Copies disponibles ('+saved.length+')',()=>{menuView.copies=!menuView.copies;back();},state.busy),
-  menuAction('menu-export','Exporter',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.exportSave();},state.busy||!state.hasGame||!!state.fault),
+  ...commitment?[]:[menuAction('menu-export','Exporter',fresh=>{if(fresh.hasGame&&!fresh.fault)return host?.exportSave();},state.busy||!state.hasGame||!!state.fault)],
  ],String(named)+' nommée'+(named===1?'':'s')+' · '+automatic+' automatique'+(automatic===1?'':'s')+' · '+saved.length+' au total'),presentation:'summary'});
  if(menuView.copies){
   if(!saved.length)rows.push(compact('menu-copies-empty','Aucune copie disponible.'));
-  for(const save of saved)rows.push({...row('menu-save-'+save.key,save.label,({manual:'Manuelle',recovery:'Colonie précédente',named:'Nommée',auto:'Automatique'} as const)[save.kind],save.detail),presentation:'plain',compact:true});
+  for(const save of saved)rows.push({...row('menu-save-'+save.key,save.label,({manual:'Manuelle',recovery:'Colonie précédente',named:'Nommée',auto:'Automatique',commitment:'Engagement'} as const)[save.kind],save.detail),presentation:'plain',compact:true});
  }
  const settings=[
   ...(actions.openOptions?[menuAction('native-options','Options',()=>host?.openOptions?.(),state.busy)]:[]),

@@ -9,6 +9,7 @@ import {initializeGeographicRenewal262} from './geographic-renewal-state-262.ts'
 import {generateActualShrines750256} from './ancient-temple-orchestration-256.ts';
 import {populateGeographicCaveHives256} from './geographic-cave-hives-256.ts';
 import {hiveReproductionFactor256} from './cave-hive-profile-256.ts';
+import {difficultyValues347} from './game-profile.ts';
 import {wakeUnfoggedTempleMechs256} from './temple-mech-duty-256.ts';
 import {adoptWind} from './wind.ts';
 import {ensureFireState} from './fire-rules.ts';
@@ -208,7 +209,7 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
   generateLocalGeysers256(w,{waterCovered:description.waterCovered,biomeFactor:rules.scalars.geyserCountFactor,mutatorFactors:[],layoutRects,usedRects,ancientCaskets:!settlement?[]:[...structuresOfKind(w,'ancient-cryptosleep-casket')].map(s=>{const cells=footprintCells(s),xs=cells.map(c=>c.x),zs=cells.map(c=>c.z);return {id:s.id,x:Math.min(...xs),z:Math.min(...zs),width:Math.max(...xs)-Math.min(...xs)+1,height:Math.max(...zs)-Math.min(...zs)+1};}),mapInitializing:true,
    planEdificeRemoval(cell){const mineable=w.tiles[cell]?.mineable;if(mineable)return planVanishMineable256(w,cell,mineable.id,true);const owners=w.structures.filter(s=>footprintCells(s).some(p=>p.z*w.width+p.x===cell));if(owners.length!==1)return null;const plan=input.planOtherGeyserEdificeRemoval?input.planOtherGeyserEdificeRemoval(w,cell):planVanishGeneratedAncient256(w,cell,true);return plan?.id===owners[0]!.id?plan:null;}},geysers);steps.push({phase,random:geysers.state});
   phase='chunks970';yield {phase};const chunksRandom=stream(ROCK_CHUNKS_SEED_PART_256),chunks=populateGeographicRockChunks256(physical,working,chunksRandom);working.adjacentPermutation=[...chunks.adjacentPermutation];working.adjacentUses+=chunks.adjacentUses;steps.push({phase,random:chunksRandom.state});
-  if(settlement&&'settlement'in input){phase='hives1120';yield {phase};const hives=populateGeographicCaveHives256(physical,{...working,unspawnedAnimals:input.animals.unspawned,runtimeWildlifeRng:input.animals.runtimeRng,enemyReproductionRateFactor:hiveReproductionFactor256(w),lordIds:input.settlement.lordIds,allowCaveHives:true},stream(349641510));if(hives.status==='blocked')throw Error(hives.reason);working.adjacentPermutation=[...hives.adjacentPermutation];working.adjacentUses=hives.adjacentUses;steps.push({phase});}
+  if(settlement&&'settlement'in input){phase='hives1120';yield {phase};const hives=populateGeographicCaveHives256(physical,{...working,unspawnedAnimals:input.animals.unspawned,runtimeWildlifeRng:input.animals.runtimeRng,enemyReproductionRateFactor:hiveReproductionFactor256(w),lordIds:input.settlement.lordIds,allowCaveHives:difficultyValues347(w)?.allowCaveHives??true},stream(349641510));if(hives.status==='blocked')throw Error(hives.reason);working.adjacentPermutation=[...hives.adjacentPermutation];working.adjacentUses=hives.adjacentUses;steps.push({phase});}
   phase='snow1150';yield {phase};const snow=stream(INITIAL_SNOW_SEED_PART_256);initializeGeographicInitialSnow256(w,snow);steps.push({phase,random:snow.state});
   phase='animals1200';yield {phase};const animalRandom=stream(INITIAL_ANIMALS_SEED_PART_256);
   if(!c.worldPawns)throw Error('Actual Camp1200 WorldPawns owner is absent');

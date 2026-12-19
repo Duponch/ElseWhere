@@ -164,7 +164,7 @@ test('V81 migration is strictly neutral and rejects future profile/calendar inje
     const bad=structuredClone(old);mutate(bad);expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow(/^(Invalid version 81 save|Invalid historical save):/);
   }
   const current=createScenarioWorld(42,32,'crashlanded');
-  for(const mutate of [(w:any)=>delete w.gameProfile,(w:any)=>w.gameProfile.difficulty='peaceful',(w:any)=>w.gameProfile.other=true,
+  for(const mutate of [(w:any)=>delete w.gameProfile,(w:any)=>w.gameProfile.difficulty='hard',(w:any)=>w.gameProfile.difficulty='custom',(w:any)=>w.gameProfile.other=true,
     (w:any)=>w.scenario.id='survivors',(w:any)=>w.raids.cassandra.pending=[INTRO_RAID_TICK+1],(w:any)=>w.raids.cassandra.rng=0,
     (w:any)=>w.raids.cassandra.cycle=0,(w:any)=>w.raids.nextCheck++,(w:any)=>delete w.raids,
     (w:any)=>w.heatwaves=world.heatwaves,(w:any)=>w.arrivals=world.arrivals]) {

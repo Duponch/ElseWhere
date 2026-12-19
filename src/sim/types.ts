@@ -529,7 +529,8 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./auto-home-578.ts').AutoHomeCommand578
   | import('./world-features-607.ts').WorldFeaturesCommand607
   | import('./letters-352.ts').LetterCommand352
-  | import('./tutorial-347.ts').TutorialCommand347;
+  | import('./tutorial-347.ts').TutorialCommand347
+  | import('./storyteller-settings-646.ts').SetDifficultyCommand646;
 export type RefusalCode = 'invalid-command' | 'out-of-bounds' | 'occupied' | 'incompatible-resource' | 'missing-target' | 'invalid-priority' | 'invalid-storage';
 export interface CommandResult { ok: boolean; reason?: string; code?: RefusalCode; affected?: number; skipped?: number; /** Schema 369: the plan the Planifier tool now holds. */ planId369?: number }
 export interface JobDiagnostic { code: 'clearing' | 'blocked' | 'working' | 'ready' | 'delivering' | 'missing-materials' | 'waiting-worker'; reason: string; delivered: number; required: number }

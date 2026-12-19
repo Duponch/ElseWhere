@@ -5,7 +5,7 @@ export interface SaveManagerEntry {
   key: string;
   label: string;
   detail: string;
-  kind: 'manual' | 'recovery' | 'named' | 'auto';
+  kind: 'manual' | 'recovery' | 'named' | 'auto' | 'commitment';
   savedAt?: number;
   revision?: string;
 }

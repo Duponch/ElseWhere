@@ -1,3 +1,4 @@
+import {butcherYieldFactor646} from './game-profile.ts';
 import {pileById,appendPileEntries} from './pile-identity-directory.ts';
 import {planAnimalBodyRetirement256} from './animal-body-retirement-256.ts';
 import { butcherStationEfficiency } from './food-workstations.ts';
@@ -37,7 +38,9 @@ export function finishButchery(world:World,pawn:Pawn,bill:CookingBill,context:Pr
   const size=health?.humanHealthScale===Math.fround(.9)?.8:1;
   const edible=coverage*woundFactor*size,multiplier=1-.6*(health?.malnutrition??0)/MALNUTRITION_UNIT;
   const yieldCurve=(amount:number)=>amount<=5?amount*14/5:amount<=40?14+(amount-5)*26/35:amount;
-  const raw=person?{meat:{item:'human-meat' as const,quantity:yieldCurve(140*edible*multiplier)},leather:{item:'humanleather' as const,quantity:yieldCurve(75*edible)}}:corpseProducts(corpse);if(!raw)return false;
+  // Schema 646: Difficulty.butcherYieldFactor (StatPart_Difficulty_ButcherYield), before the stat's curve.
+  const difficulty=butcherYieldFactor646(world);
+  const raw=person?{meat:{item:'human-meat' as const,quantity:yieldCurve(140*edible*multiplier*difficulty)},leather:{item:'humanleather' as const,quantity:yieldCurve(75*edible*difficulty)}}:corpseProducts(corpse,difficulty);if(!raw)return false;
   const factor=butcheryEfficiency(worker)*butcherStationEfficiency(station),random={rng:world.rng};
   const meat=roundYield(raw.meat.quantity*factor,()=>healthRandom(random)),leather=roundYield(raw.leather.quantity*factor,()=>healthRandom(random));
   const meatItem=raw.meat.item as ItemId,leatherItem=raw.leather.item,primaryQuantity=Math.min(meat,ITEM_DEFINITIONS[meatItem].stackLimit);

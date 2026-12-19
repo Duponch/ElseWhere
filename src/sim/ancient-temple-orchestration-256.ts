@@ -1,5 +1,5 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
-import {supportedCoreProfile347} from './game-profile.ts';
+import {supportedCoreProfile347,difficultyValues347} from './game-profile.ts';
 /** Core-only750 composition on the SAME unpublished map and step Rand.
  * No generic symbol interpreter or external outcome callback. Human population
  * is the declared existing-NPC adaptation, not native PawnGenerator parity.
@@ -38,6 +38,8 @@ function admitted(w:World,owners:ActualTempleOwners256,random:WorldGenerationRan
  * peacefulTemples=false. The .65 draw still occurs if Mechanoid is absent. */
 export function chooseActualTempleThreat256(w:World,random:WorldGenerationRandom):ActualTempleThreat256 {
  const factions=w.worldFactions;if(!factions)throw Error('Actual Temple factions required before threat choice');
+ // Schema 646: SymbolResolver_Interior_AncientTemple guards nothing under peacefulTemples (Peaceful), without a draw.
+ if(difficultyValues347(w)?.peacefulTemples)return null;
  if(random.value()<Math.fround(.65)&&factions.factions.some(f=>f.def==='Mechanoid'))return {kind:'mechs',count:random.integer(1,6)};
  if(factions.factions.some(f=>f.def==='Insect'))return {kind:'hives',count:random.integer(1,3)};
  return null;

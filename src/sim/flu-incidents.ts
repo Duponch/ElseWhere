@@ -3,7 +3,7 @@ import {acquireOrganDecay457,eligibleOrganDecayParts457} from './organ-decay-457
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import { isPenoxycyline337,penoxycylineImmuneTo337 } from './penoxycyline-337.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
-import {storytellerIncidents347,isPhoebe382,isRandy629,diseaseIntervalFactor382} from './game-profile.ts';
+import {storytellerIncidents347,isPhoebe382,isRandy629,diseaseIntervalFactor382,diseasesDisabled646} from './game-profile.ts';
 import {BIOME_DISEASE_FACTS_256,biomeDiseaseChoice256} from './biome-disease-facts-256.ts';
 import { isPlayerPatient } from './affiliation.ts';
 import { acquireFlu } from './flu-state.ts';
@@ -304,6 +304,8 @@ export function advanceFluIncidents(world:World):void {
   const first=fluFirstCheck382(world);
   if(world.tick<first){state.nextCheck=Math.max(state.nextCheck,first);return;}
   state.nextCheck=world.tick+FLU_CHECK_INTERVAL;
+  // Schema 646: StorytellerComp_Disease draws nothing at diseaseIntervalFactor >= 100 (Custom).
+  if(diseasesDisabled646(world))return;
   state.checks++;
   const site=world.site;
   const biome=site?.revision===3?BIOME_DISEASE_FACTS_256[site.biome]:BIOMES[site?.biome??'temperate-forest'];

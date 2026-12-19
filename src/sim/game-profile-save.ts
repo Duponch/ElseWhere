@@ -2,6 +2,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {isClassicScenario436} from './classic-start-436.ts';
 import {validTutorialLessonsShape349,validateTutorialLessons349} from './tutorial-lessons-state-349.ts';
 import type { World } from './types.ts';
+import {isDifficultySchema646,isDifficultyId646,validCustomDifficulty646} from './difficulty-646.ts';
 
 const record=(v:unknown):v is Record<string,unknown>=>typeof v==='object'&&v!==null&&!Array.isArray(v);
 const dataKeys=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[]):boolean=>
@@ -26,14 +27,26 @@ export function validGameProfile(value:unknown,version:number,scenario:unknown,e
   // no replayed arrival scenario; its actual birth/registry supplies this fact.
   const later=version>=259&&nonStartingSettlement&&scenario===undefined;
   if(version<82||!record(value)||!(expedition&&version>=240)&&!later&&!classic&&(!record(scenario)||scenario.id!=='crashlanded'))return false;
-  if(value.revision!==1||value.saveMode!=='reloadable'||version<347&&Object.hasOwn(value,'tutorial347'))return false;
+  // Schema 646: the Commitment mode (GameInfo.permadeathMode), never for the tutorial.
+  const schema646=isDifficultySchema646(version);
+  if(value.revision!==1||!(value.saveMode==='reloadable'||schema646&&value.saveMode==='commitment'&&!Object.hasOwn(value,'tutorial347'))||version<347&&Object.hasOwn(value,'tutorial347'))return false;
   // Schema 347: the Core tutorial profile, then the same game after its
   // handover to Cassandra. Older saves only ever had the normal profile.
   if(version>=347&&Object.hasOwn(value,'tutorial347')){
     if(classic)return false;
-    if(!dataKeys(value,['revision','storyteller','difficulty','saveMode','tutorial347']))return false;
-    const tutor=value.storyteller==='tutor'&&value.difficulty==='community-builder',handed=value.storyteller==='cassandra-partial'&&value.difficulty==='adventure-story';
+    // Schema 646: after the handover the storyteller and difficulty may be changed in game.
+    const custom=schema646&&value.difficulty==='custom';
+    if(!dataKeys(value,['revision','storyteller','difficulty','saveMode','tutorial347',...custom?['customDifficulty646']:[]]))return false;
+    const tutor=value.storyteller==='tutor'&&value.difficulty==='community-builder',handed=schema646?
+      (value.storyteller==='cassandra-partial'||value.storyteller==='phoebe-partial'||value.storyteller==='randy-partial')&&isDifficultyId646(value.difficulty)&&(!custom||validCustomDifficulty646(value.customDifficulty646)):
+      value.storyteller==='cassandra-partial'&&value.difficulty==='adventure-story';
     return (tutor||handed)&&validTutorialState347(value.tutorial347,handed,tick,version);
+  }
+  // Schema 646: every Core difficulty, Custom with its whole value record.
+  if(schema646){
+    const custom=value.difficulty==='custom';
+    return dataKeys(value,['revision','storyteller','difficulty','saveMode',...custom?['customDifficulty646']:[]])&&
+      (value.storyteller==='cassandra-partial'||value.storyteller==='phoebe-partial'||value.storyteller==='randy-partial')&&isDifficultyId646(value.difficulty)&&(!custom||validCustomDifficulty646(value.customDifficulty646));
   }
   return Object.keys(value).length===4&&Object.keys(value).every(k=>['revision','storyteller','difficulty','saveMode'].includes(k))&&
     (version>=382?(value.storyteller==='cassandra-partial'||value.storyteller==='phoebe-partial'||version>=629&&value.storyteller==='randy-partial')&&(value.difficulty==='adventure-story'||value.difficulty==='community-builder'||value.difficulty==='strive-to-survive'):value.storyteller==='cassandra-partial'&&value.difficulty==='adventure-story');

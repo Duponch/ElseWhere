@@ -22,9 +22,9 @@ export interface NativeSaveManager {
 }
 type Confirmation={action:'overwrite'|'delete';entry:SavedColony};
 const kindLabels:Readonly<Record<SavedColony['kind'],string>>={
-  manual:'Sauvegarde manuelle',recovery:'Colonie précédente',named:'Sauvegarde nommée',auto:'Copie automatique',
+  manual:'Sauvegarde manuelle',recovery:'Colonie précédente',named:'Sauvegarde nommée',auto:'Copie automatique',commitment:'Partie en Engagement',
 };
-const shortKinds:Readonly<Record<SavedColony['kind'],string>>={manual:'Manuelle',recovery:'Précédente',named:'Nommée',auto:'Automatique'};
+const shortKinds:Readonly<Record<SavedColony['kind'],string>>={manual:'Manuelle',recovery:'Précédente',named:'Nommée',auto:'Automatique',commitment:'Engagement'};
 const message=(cause:unknown):string=>cause instanceof Error?cause.message:String(cause);
 const same=(a:SavedColony,b:SavedColony):boolean=>a.key===b.key&&a.label===b.label&&a.detail===b.detail&&a.kind===b.kind&&a.savedAt===b.savedAt&&a.revision===b.revision;
 const metadata=(entry:SavedColony):string=>[kindLabels[entry.kind],entry.savedAt===undefined?'':new Date(entry.savedAt).toLocaleString('fr-FR')].filter(Boolean).join(' · ');

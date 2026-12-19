@@ -1,3 +1,4 @@
+import {bigThreatsAllowed646} from './game-profile.ts';
 import {fireRandyMisc629} from './cassandra-misc.ts';
 import {isRandy629} from './game-profile.ts';
 import {threatsBlocked627} from './game-ender-state-627.ts';
@@ -72,6 +73,8 @@ function fireCategory(world:World,state:RandyMain629,category:number,draw:()=>nu
   switch(category){
     case MISC:return fireRandyMisc629(world,RANDY_MIN_POPULATION_FACTOR);
     case THREAT_BIG:{
+      // Schema 646: IncidentWorker.CanFireNow refuses every ThreatBig without allowBigThreats; the category is skipped.
+      if(!bigThreatsAllowed646(world))return false;
       if(!fireRandyThreatBig629(world,scaledPoints(world,draw),draw))return false;
       state.lastThreatBigTick=world.tick;return true;
     }

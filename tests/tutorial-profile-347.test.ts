@@ -140,7 +140,11 @@ describe('a tutorial game: Tutor, Easy, scenario Tutorial',()=>{
   const w=deserializeWorld(serializeWorld(tutorialGame));
   openPods(w);
   refused(w,{type:'choose-storyteller',storyteller:'tutor',difficulty:'community-builder'},/non disponible/);
-  refused(w,{type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'community-builder'},/non disponible/);
+  // Schema 646: Page_SelectStoryteller offers every difficulty at this step; a Custom choice needs its whole record.
+  refused(w,{type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'custom'},/non disponible/);
+  const peaceful=deserializeWorld(serializeWorld(tutorialGame));openPods(peaceful);
+  ok(peaceful,{type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'peaceful'});
+  expect(peaceful.gameProfile?.difficulty).toBe('peaceful');expect(tutorialMode347(peaceful)).toBe(false);roundTrip(peaceful);
   const core=w.tick*10+(w.phaseCore297??0);
   ok(w,{type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'adventure-story'});
   expect(w.gameProfile).toEqual({...crashlandedProfile(),tutorial347:{revision:1,endedAtCore:core,lessons349:{revision:1,introDone:true,startingItems:[]}}});

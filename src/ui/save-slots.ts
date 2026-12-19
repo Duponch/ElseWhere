@@ -3,8 +3,11 @@ import { MAX_DECOMPRESSED_SAVE_BYTES, storedSaveMetadata } from './save-storage-
 /** Application storage records; never part of the simulation or its schema. */
 export const NAMED_SAVE_KEYS = Object.freeze(Array.from({length:12},(_,i)=>`lisiere.named.v1.${i+1}`));
 export const AUTO_SAVE_KEYS = Object.freeze(Array.from({length:3},(_,i)=>`lisiere.auto.v1.${i+1}`));
-export const MANAGED_SAVE_KEYS = Object.freeze([...NAMED_SAVE_KEYS,...AUTO_SAVE_KEYS]);
+/** Schema 646: one file per game in Commitment mode (Core GameInfo.permadeathModeUniqueName), overwritten by every save. */
+export const COMMITMENT_SAVE_KEYS = Object.freeze(Array.from({length:6},(_,i)=>`lisiere.commitment.v1.${i+1}`));
+export const MANAGED_SAVE_KEYS = Object.freeze([...NAMED_SAVE_KEYS,...AUTO_SAVE_KEYS,...COMMITMENT_SAVE_KEYS]);
 export const isNamedSaveKey = (key:string):boolean => NAMED_SAVE_KEYS.includes(key);
+export const isCommitmentSaveKey = (key:string):boolean => COMMITMENT_SAVE_KEYS.includes(key);
 export const isManagedSaveKey = (key:string):boolean => MANAGED_SAVE_KEYS.includes(key);
 
 export interface SaveSlotRecord {format:'elsewhere-save-slot';version:1;label:string;savedAt:number;sequence:number;data:string}

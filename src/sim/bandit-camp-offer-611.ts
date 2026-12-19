@@ -1,3 +1,4 @@
+import {difficultyValues347} from './game-profile.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {giveBornTraits361} from './trait-generation-361.ts';
 import {notePopulationGain320} from './population-intent-320.ts';
@@ -87,8 +88,9 @@ const relationOf=(registry:WorldFactionRegistry256,a:number,b:number)=>registry.
  * Rough read 0.3, 0.6 and 1; a campaign without a creation profile reads
  * the Medium scale, as its threat points do. */
 export function questRewardDifficultyFactor611(root:Pick<CampaignState,'gameProfile'>):number {
- const d=root.gameProfile?.difficulty,threat=d==='community-builder'?.3:d==='strive-to-survive'?1:.6;
- return f(f(1/Math.min(Math.max(f(threat),f(.3)),10))*1);
+ // Schema 646: every Core difficulty and Custom (threatScale and questRewardValueFactor read from the profile).
+ const v=difficultyValues347(root),threat=v?.threatScale??.6;
+ return f(f(1/Math.min(Math.max(f(threat),f(.3)),10))*f(v?.questRewardValueFactor??1));
 }
 /** Reward giver as RewardsGenerator reads the asker's faction. */
 export function rewardGiver611(registry:WorldFactionRegistry256,factionId:number,sites?:Pick<WorldSitesState263,'rewardPrefs637'>):RewardGiver611|null {

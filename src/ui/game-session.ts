@@ -5,7 +5,7 @@ import { TICKS_PER_DAY } from '../sim/types';
 import { type SiteOptions } from '../sim/site';
 import { decodeStoredSave,encodeStoredSave,storedSaveMetadata } from './save-storage-codec';
 import { LocalSaveRepository, SAVE_KEY, PREVIOUS_KEY, type SaveRepository, type SessionStorage } from './save-repository';
-import { AUTO_SAVE_KEYS,MANAGED_SAVE_KEYS,NAMED_SAVE_KEYS,encodeSaveSlot,isManagedSaveKey,isNamedSaveKey,nextAutosaveKey,nextAutosaveSequence,parseSaveSlot,saveLabel } from './save-slots';
+import { AUTO_SAVE_KEYS,COMMITMENT_SAVE_KEYS,MANAGED_SAVE_KEYS,NAMED_SAVE_KEYS,encodeSaveSlot,isCommitmentSaveKey,isManagedSaveKey,isNamedSaveKey,nextAutosaveKey,nextAutosaveSequence,parseSaveSlot,saveLabel } from './save-slots';
 export { SAVE_KEY, PREVIOUS_KEY } from './save-repository';
 
 interface SessionClient {
@@ -13,7 +13,9 @@ interface SessionClient {
   load(data: string): Promise<unknown>;
   save(): Promise<string | undefined>;
 }
-export interface SavedColony { key: string; label: string; detail: string;kind:'manual'|'recovery'|'named'|'auto';savedAt?:number;revision?:string }
+export interface SavedColony { key: string; label: string; detail: string;kind:'manual'|'recovery'|'named'|'auto'|'commitment';savedAt?:number;revision?:string }
+const COMMITMENT_LABEL='Partie en Engagement';
+const commitmentRefusal='Partie en Engagement : une seule sauvegarde, réécrite à chaque fois ; aucune copie ni retour en arrière.';
 
 /** One operation at a time. An accepted world and its recovery copy survive a
  * later graphics error. A refused world restores the previous recovery slot. */
@@ -22,6 +24,8 @@ export class GameSession {
   hasWorld = false;
   generation = 0;
   private simulationStopped = false;
+  /** Schema 646: the Commitment slot of the open game (Core permadeathModeUniqueName), bound on load or first save. */
+  private commitmentKey:string|null=null;
   private readonly listed=new Map<string,{stored:string;entry:SavedColony}>();
   readonly repository: SaveRepository;
   constructor(private readonly client: SessionClient,
@@ -45,8 +49,8 @@ export class GameSession {
       if (stored === null){this.listed.delete(key);continue;}
       const cached=this.listed.get(key);
       if(cached?.stored===stored){result.push({...cached.entry});continue;}
-      const kind:SavedColony['kind']=key===SAVE_KEY?'manual':key===PREVIOUS_KEY?'recovery':isNamedSaveKey(key)?'named':'auto';
-      let label=kind==='manual'?'Sauvegarde manuelle':kind==='recovery'?'Colonie précédente':kind==='auto'?'Autosauvegarde':'Sauvegarde nommée';
+      const kind:SavedColony['kind']=key===SAVE_KEY?'manual':key===PREVIOUS_KEY?'recovery':isNamedSaveKey(key)?'named':isCommitmentSaveKey(key)?'commitment':'auto';
+      let label=kind==='manual'?'Sauvegarde manuelle':kind==='recovery'?'Colonie précédente':kind==='auto'?'Autosauvegarde':kind==='commitment'?COMMITMENT_LABEL:'Sauvegarde nommée';
       let data=stored,savedAt:number|undefined,valid=true;
       if(isManagedSaveKey(key)){
         try{const slot=parseSaveSlot(stored);label=slot.label;data=slot.data;savedAt=slot.savedAt;}
@@ -63,7 +67,7 @@ export class GameSession {
       this.listed.set(key,{stored,entry});result.push({...entry});
     }
     return result.sort((a,b)=>{
-      const rank={manual:0,recovery:1,named:2,auto:3};
+      const rank={commitment:0,manual:1,recovery:2,named:3,auto:4};
       return rank[a.kind]-rank[b.kind]||(b.savedAt??0)-(a.savedAt??0)||a.key.localeCompare(b.key);
     });
   }
@@ -87,9 +91,23 @@ export class GameSession {
     return this.exclusive(async () => {
       const data = await this.capture();
       const stored = await encodeStoredSave(data);
+      if(storedSaveMetadata(stored)?.commitment){await this.writeCommitment(stored);return;}
       await this.repository.setItem(SAVE_KEY, stored);
     });
   }
+  /** Schema 646: Commitment (Core permadeath) writes only its own slot. The
+   * first save takes a free slot; every later save replaces it. */
+  private async writeCommitment(stored:string):Promise<void> {
+    const bound=this.commitmentKey,value=encodeSaveSlot(stored,COMMITMENT_LABEL,Date.now());
+    const written=await this.repository.selectAndSet(bound?[bound]:COMMITMENT_SAVE_KEYS,values=>{
+      const target=bound??COMMITMENT_SAVE_KEYS.find(candidate=>values.get(candidate)===null);
+      if(!target)throw new Error('Les six emplacements des parties en Engagement sont occupés. Supprimez une ancienne partie en Engagement pour sauvegarder celle-ci.');
+      return {key:target,value};
+    });
+    this.commitmentKey=written;
+  }
+  /** True when the open game is in Commitment mode, read from its own save. */
+  get commitmentSlot():string|null {return this.commitmentKey;}
   private async capture():Promise<string> {
     if(!this.hasWorld)throw new Error('Aucune colonie à sauvegarder.');
     if(this.simulationStopped)throw new Error('Le dernier tick peut être incomplet. Chargez une colonie validée pour reprendre.');
@@ -101,7 +119,9 @@ export class GameSession {
     const name=saveLabel(label);
     if(key!==undefined&&!isNamedSaveKey(key))throw new Error('Cet emplacement ne peut pas être remplacé par une sauvegarde nommée.');
     return this.exclusive(async()=>{
-      const data=await encodeStoredSave(await this.capture()),value=encodeSaveSlot(data,name,Date.now());
+      const data=await encodeStoredSave(await this.capture());
+      if(storedSaveMetadata(data)?.commitment)throw new Error(commitmentRefusal);
+      const value=encodeSaveSlot(data,name,Date.now());
       await this.repository.selectAndSet(key?[key]:NAMED_SAVE_KEYS,values=>{
         const target=key??NAMED_SAVE_KEYS.find(candidate=>values.get(candidate)===null);
         if(!target)throw new Error('Les douze emplacements nommés sont occupés. Remplacez une sauvegarde choisie ou supprimez-en une.');
@@ -114,6 +134,8 @@ export class GameSession {
   async autosave():Promise<void> {
     return this.exclusive(async()=>{
       const data=await encodeStoredSave(await this.capture()),savedAt=Date.now();
+      // Core Autosaver in permadeath mode saves over the game's unique file.
+      if(storedSaveMetadata(data)?.commitment){await this.writeCommitment(data);return;}
       await this.repository.selectAndSet(AUTO_SAVE_KEYS,values=>({key:nextAutosaveKey(values),
         value:encodeSaveSlot(data,'Autosauvegarde',savedAt,nextAutosaveSequence(values))}));
     });
@@ -128,9 +150,14 @@ export class GameSession {
     });
   }
   /** An acknowledged capture can be exported even if local storage is full. */
-  exportSave():Promise<string> { return this.exclusive(()=>this.capture()); }
+  exportSave():Promise<string> { return this.exclusive(async()=>{
+    const data=await this.capture();
+    // Schema 646: a copy outside the slot would allow a later reload.
+    if(storedSaveMetadata(data)?.commitment)throw new Error(commitmentRefusal);
+    return data;
+  }); }
 
-  private async replace(replaceWorld: () => Promise<unknown>): Promise<void> {
+  private async replace(replaceWorld: () => Promise<unknown>,commitmentKey:string|null): Promise<void> {
     const storage = this.repository;
     let preserved = false;
     const olderBackup = await storage.getItem(PREVIOUS_KEY);
@@ -138,8 +165,10 @@ export class GameSession {
       const previous = await this.client.save();
       if (!previous) throw new Error('Impossible de préserver la colonie actuelle.');
       const stored = await encodeStoredSave(previous);
-      await storage.setItem(PREVIOUS_KEY, stored);
-      preserved = true;
+      // Schema 646: leaving a Commitment game saves it in its own slot (Core
+      // "save and quit"), never as a recovery copy that could be reloaded.
+      if(storedSaveMetadata(stored)?.commitment)await this.writeCommitment(stored);
+      else{await storage.setItem(PREVIOUS_KEY, stored);preserved = true;}
     }
     try { await replaceWorld(); }
     catch (error) {
@@ -155,6 +184,7 @@ export class GameSession {
       throw error;
     }
     this.hasWorld = true;
+    this.commitmentKey = commitmentKey;
     this.simulationStopped = false;
     this.generation++;
     // The validated checkpoint and acknowledgement establish the new World.
@@ -164,10 +194,10 @@ export class GameSession {
   }
 
   /** Same recovery/rollback/accepted-checkpoint path, with an already confirmed worker draft. */
-  createConfirmedDraft(operation:()=>Promise<unknown>):Promise<void> {return this.exclusive(()=>this.replace(operation));}
+  createConfirmedDraft(operation:()=>Promise<unknown>):Promise<void> {return this.exclusive(()=>this.replace(operation,null));}
 
   create(seed: number, size: number, scenario: ScenarioId,site?:SiteOptions,startingParty?:StartingParty,startingWorld?:StartingWorld): Promise<void> {
-    return this.exclusive(() => this.replace(() => this.client.init(seed, size, scenario, true,site,startingParty,startingWorld,'snow-phased-v1')));
+    return this.exclusive(() => this.replace(() => this.client.init(seed, size, scenario, true,site,startingParty,startingWorld,'snow-phased-v1'),null));
   }
 
   /** External copies never occupy the manual slot. Read/decode/check the file
@@ -175,19 +205,21 @@ export class GameSession {
   loadExternal(read: () => Promise<string>): Promise<void> {
     return this.exclusive(async () => {
       const data = await read();
-      await this.replace(() => this.client.load(data));
+      await this.replace(() => this.client.load(data),null);
     });
   }
 
   load(key: string): Promise<void> {
     return this.exclusive(async () => {
       if (key !== SAVE_KEY && key !== PREVIOUS_KEY&&!isManagedSaveKey(key)) throw new Error('Emplacement de sauvegarde inconnu.');
+      // Schema 646: the open Commitment game cannot go back to its last save.
+      if(this.hasWorld&&key===this.commitmentKey)throw new Error(commitmentRefusal);
       // Read before preserving the active colony: loading the recovery slot may
       // itself replace that slot, but must restore the originally selected data.
       const data = await this.repository.getItem(key);
       if (data === null) throw new Error('Cette sauvegarde n’est plus disponible.');
       const decoded = await decodeStoredSave(isManagedSaveKey(key)?parseSaveSlot(data).data:data);
-      await this.replace(() => this.client.load(decoded));
+      await this.replace(() => this.client.load(decoded),isCommitmentSaveKey(key)?key:null);
     });
   }
 }

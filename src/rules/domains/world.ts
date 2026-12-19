@@ -52,7 +52,8 @@ import { GEOGRAPHIC_CREATION_SIZES_262 } from '../../sim/geographic-creation-opt
 import { DEFAULT_MAP_SIZE } from '../../sim/map-config.ts';
 import { POPULATION_MULTIPLIERS } from '../../sim/world-climate-settings.ts';
 import { listedScenarioEntries } from '../../sim/scenario-definitions.ts';
-import { difficultyValues347 } from '../../sim/game-profile.ts';
+import { CORE_DIFFICULTIES_646, DIFFICULTY_FIELDS_646, DIFFICULTY_FIELD_LABELS_646, DIFFICULTY_LABELS_646, type PresetDifficultyId646 } from '../../sim/difficulty-646.ts';
+import { COMMITMENT_SAVE_KEYS } from '../../ui/save-slots.ts';
 import { MAX_SAVE_UTF8_BYTES } from '../../sim/save-text-limit.ts';
 import { AUTOSAVE_MINUTES, DEFAULT_AUTOSAVE_MINUTES } from '../../ui/autosave.ts';
 import { CARAVAN_ANIMAL_ARRIVAL_RADIUS_589 } from '../../sim/caravan-animals-exit-589.ts';
@@ -682,8 +683,7 @@ export const DIFFICULTY_LABELS: Readonly<Record<string, string>> = Object.freeze
   mineYieldFactor: 'Rendement du minage', adaptationGrowthRateFactorOverZero: 'Adaptation du conteur', scariaRotChance: 'Pourriture des animaux à scarie',
   enemyReproductionRateFactor: 'Reproduction des ennemis',
 });
-const medium = difficultyValues347({ gameProfile: { difficulty: 'adventure-story' } } as unknown as World)!;
-const easy = difficultyValues347({ gameProfile: { difficulty: 'community-builder' } } as unknown as World)!;
+const PRESETS_646 = Object.keys(CORE_DIFFICULTIES_646) as PresetDifficultyId646[];
 type ShipPartRow = { readonly ingredients: readonly { readonly item: string; readonly quantity: number }[]; readonly coreWork: number; readonly constructionSkill: number };
 const SHIP_PART_CONTENT: Readonly<Record<typeof SHIP_REQUIREMENTS_276[number]['id'], ShipPartRow>> = Object.freeze({
   beam: SHIP_BEAM_CONTENT_276, engine: SHIP_ENGINE_CONTENT_276,
@@ -779,11 +779,16 @@ export const WORLD_DOMAIN: RuleDomain = {
       fidelity: 'adaptation', fidelityNote: 'Le jeu de base ne lance ces passes de génération qu’avec l’extension Ideology et ses cartes de référence n’en contiennent aucune : Elsewhere les ajoute par-dessus la carte, avec les graines, les listes et les probabilités de Core, sans jamais remplacer un bâtiment ni toucher une carte déjà générée. Les caisses, appareils et machines sont inertes et vides comme dans Core. La caisse hermétique et le nœud de carburant existent avec leur ouverture, leur contenu, leur mèche et leur explosion, mais Core ne les place qu’avec Ideology, Biotech ou Odyssey (temple ancien, complexes) : aucune passe de génération n’en pose sur une carte du jeu de base, pas plus que les tourelles anciennes, les bâtiments utilitaires, les plateformes d’atterrissage, les pipelines et les amas de ferraille, tous réservés à l’extension Ideology.', notes: ['docs/development/ruines-anciennes-decor-628-20261215.md', 'docs/development/ruines-conteneurs-630-20261215.md'], related: ['partie'],
     }),
     rule(M, {
-      id: 'difficulte', title: 'Difficulté',
-      text: 'Le niveau de difficulté règle plusieurs facteurs du jeu.',
-      tables: [table('difficulte', 'Facteurs de difficulté', ['Facteur', 'Aventure', 'Bâtisseur'],
-        (Object.keys(medium) as (keyof typeof medium)[]).map(key => [DIFFICULTY_LABELS[key] ?? key, medium[key] as number, easy[key] as number]), sim('game-profile.ts', 'difficultyValues347'))],
-      fidelity: 'core', notes: ['docs/gameplay/tutorial-profile-v347.md'], related: ['partie'],
+      id: 'difficulte', title: 'Conteur, difficulté et mode de sauvegarde',
+      text: 'À la création, on choisit le conteur (Cassandra Classique, Phoebe Amicale ou Randy Aléatoire), l’un des six niveaux de difficulté ou une difficulté personnalisée, et le mode de sauvegarde. Le tableau donne les valeurs de chaque niveau ; « Personnalisé » part des valeurs de Lutte pour la survie et laisse régler chaque ligne. Sans grandes menaces, ni raid d’introduction, ni grande menace, ni attaque de vengeance d’un animal ne surviennent, et le réacteur du vaisseau n’attire aucun raid. Sans essaims des grottes, la carte de départ n’en reçoit pas ; avec les temples paisibles, le temple ancien n’a pas de gardiens. Sans pièges, tourelles ou mortiers, ils ne se construisent plus (on peut encore installer un objet déjà démonté). Un intervalle de maladies au maximum ({diseaseCutoff} fois ou plus) supprime les maladies. Le facteur de boucherie multiplie viande et cuir. En partie, le menu change la difficulté à tout moment, même en Engagement. En Engagement, la partie n’a qu’une sauvegarde (au plus {commitmentSlots} parties en Engagement à la fois), réécrite par chaque sauvegarde, chaque autosauvegarde et en quittant ; ni copie nommée, ni export, ni chargement en cours de partie.',
+      values: [
+        pinned('diseaseCutoff', 'Intervalle de maladies qui les supprime', 100, sim('game-profile.ts', 'diseasesDisabled646'), '>=100'),
+        code('commitmentSlots', 'Parties en Engagement enregistrées', COMMITMENT_SAVE_KEYS.length, at('src/ui/save-slots.ts', 'COMMITMENT_SAVE_KEYS')),
+      ],
+      tables: [table('difficulte', 'Valeurs des niveaux de difficulté', ['Réglage', ...PRESETS_646.map(id => DIFFICULTY_LABELS_646[id])],
+        DIFFICULTY_FIELDS_646.map(field => [DIFFICULTY_FIELD_LABELS_646[field], ...PRESETS_646.map(id => { const v = CORE_DIFFICULTIES_646[id][field]; return typeof v === 'boolean' ? (v ? 'oui' : 'non') : v; })]), sim('difficulty-646.ts', 'CORE_DIFFICULTIES_646'))],
+      fidelity: 'adaptation', fidelityNote: 'Valeurs de DifficultyDefs.xml. Le conteur ne se change pas encore en cours de partie (seule la difficulté), et plusieurs réglages sont gardés sans effet faute du système concerné : perte sur les prix du commerce, prédateurs chassant les humains, quêtes violentes, butin des raids, richesse fixe, mort instantanée, prisonniers inébranlables, vieillissement, mortiers classiques, entretien des tourelles ; sans menaces d’introduction, Core remplace les premières menaces par un autre incident, Elsewhere les supprime seulement.',
+      notes: ['docs/gameplay/tutorial-profile-v347.md', 'docs/development/creation-partie-646-20261219.md'], related: ['partie'],
     }),
     rule(M, {
       id: 'vaisseau', title: 'Le vaisseau du départ',

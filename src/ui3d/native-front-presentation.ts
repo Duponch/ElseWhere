@@ -34,16 +34,19 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
     const rows:NativeRow[]=[...notices];
     if(narrator){
       const choice=(id:string,label:string,disabled:boolean,active=false):NativeRow=>({id,region:'catalogue',label:'',controlStyle:'button',controls:[{...context.button(id==='narrator-choice'?'narrator-current':id,label,()=>undefined,disabled,active),icon:'people',caption:disabled?'Indisponible':'Disponible'}]});
-      // Schema 629: Cassandra and Randy are chosen here, Phoebe stays unavailable.
+      // Schema 646: Cassandra, Phoebe and Randy are all chosen here.
       const pick=(id:string,row:string)=>{const found=narrator.controls?.find(control=>control.id===id);return {id:row,region:'catalogue' as const,label:'',controlStyle:'button' as const,controls:[{...found!,icon:'people' as const,caption:'Disponible'}]} satisfies NativeRow;};
-      if(narrator.controls?.length)rows.push(pick('narrator-current','narrator-choice'),choice('narrator-phoebe','Phoebe Amicale',true),pick('narrator-randy','narrator-randy'));
+      if(narrator.controls?.length)rows.push(pick('narrator-current','narrator-choice'),pick('narrator-phoebe','narrator-phoebe'),pick('narrator-randy','narrator-randy'));
       else rows.push(choice('narrator-choice',narrator.label,false,true),choice('narrator-phoebe','Phoebe Amicale',true),choice('narrator-randy','Randy Aléatoire',true));
       const {controls:_controls,...description}=narrator;rows.push({...description,region:'details'});
     }
     for(const [row,column]of [[difficulty,0],[saving,1]] as const){
       if(!row)continue;rows.push({id:row.id+'-heading',label:row.label,region:'details',setupColumn:column,emphasis:'heading'});
       for(const [index,control]of (row.controls??[]).entries())rows.push({id:row.id+'-choice-'+index,label:'',region:'details',setupColumn:column,controlStyle:'button',controls:[{...control,presentation:'radio'}]});
+      if(row.detail)rows.push({id:row.id+'-detail',label:row.detail,region:'details',setupColumn:column,emphasis:'muted'});
     }
+    // Schema 646: the Custom difficulty's settings (StorytellerUI), under the save mode.
+    for(const row of content)if(row.id.startsWith('difficulty-custom-'))rows.push({...row,region:'details',setupColumn:1,dense:true});
     page.rows=rows;page.actions=page.actions?.map(control=>control.id==='story-next'?{...control,disabled:!!control.disabled||!selectedDifficulty||!selectedSaving}:control);
   }else if(screen==='tests'){
     page.setupCatalogueWidth=460;

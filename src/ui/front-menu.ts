@@ -31,6 +31,9 @@ import { DEFAULT_SHADOW_SETTINGS, type ShadowSettings } from '../render/shadow-s
 import { DEFAULT_ANIMATION_SETTINGS, type AnimationSettings } from '../render/animation-settings';
 import {normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,DEFAULT_PASTEL_STYLE_CONTROLS,activeStyleControls,origamiStyleDisplayScale,formatOrigamiStyleValue,type OrigamiStyleControl,type GraphicsStylePreferences} from '../ui3d/native-preferences';
 import {developerPageUrl,type DeveloperPage} from './developer-pages';
+import { DIFFICULTY_DESCRIPTIONS_646, DIFFICULTY_IDS_646, DIFFICULTY_LABELS_646, customStartingValues646, type DifficultyId646 } from '../sim/difficulty-646';
+import type { StoryChoices646 } from './world-creation-contract';
+const STORYTELLER_NAMES_646 = { cassandra: 'Cassandra Classique', phoebe: 'Phoebe Amicale', randy: 'Randy Aléatoire' } as const;
 
 export interface FrontMenuDraft {
   seed: number;
@@ -45,7 +48,7 @@ export interface FrontMenuSave {
   label: string;
   detail: string;
   disabled?: boolean;
-  kind?:'manual'|'recovery'|'named'|'auto';
+  kind?:'manual'|'recovery'|'named'|'auto'|'commitment';
   savedAt?:number;
 }
 
@@ -244,6 +247,8 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
   let pawnsPage:StartingPawnsConfiguration|undefined;
   let difficultyChosen = false;
   let reloadChosen = false;
+  /** Schema 646: the three storytellers, every Core difficulty (Custom starts from Rough) and Commitment. */
+  let storyChoice:{narrator:'cassandra'|'phoebe'|'randy';difficulty:DifficultyId646;commitment:boolean}={narrator:'cassandra',difficulty:'adventure-story',commitment:false};
   let selectedSave: string | undefined;
   let homeResume: HTMLButtonElement | undefined;
   let homeStart: HTMLButtonElement | undefined;
@@ -756,11 +761,18 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     return input;
   }
 
+  function storyRequest646():StoryChoices646 {
+    const {narrator,difficulty,commitment}=storyChoice;
+    return {...narrator==='cassandra'?{}:{storyteller:narrator},
+      ...difficulty!=='adventure-story'||commitment?{choices646:{difficulty,...difficulty==='custom'?{custom:customStartingValues646()}:{},...commitment?{commitment:true as const}:{}}}:{}};
+  }
   function renderStory(): void {
     const split = element('div', 'front-story-layout');
     const list=element('div','front-choice-list front-storytellers');list.setAttribute('aria-label','Narrateurs');
-    const cassandra=action('Cassandra Classique',()=>{} ,'front-scenario-selected');cassandra.setAttribute('aria-pressed','true');
-    list.append(cassandra,unavailable('Phoebe Amicale'),unavailable('Randy Aléatoire'));
+    for(const id of ['cassandra','phoebe','randy'] as const){
+      const button=action(STORYTELLER_NAMES_646[id],()=>{storyChoice={...storyChoice,narrator:id};navigate('story');},storyChoice.narrator===id?'front-scenario-selected':undefined);
+      button.setAttribute('aria-pressed',String(storyChoice.narrator===id));list.append(button);
+    }
     const narrator = element('article', 'front-card front-narrator');
     narrator.innerHTML=`<svg class="front-storyteller-illustration" viewBox="0 0 300 310" aria-hidden="true"><path fill="#cde7dc" d="M12 10h276v284H12z"/><path fill="#8faa9c" d="m12 242 42-42 34 29 59-58 71 63 34-25 36 34v51H12z"/><path fill="#554338" d="m95 87 17-42 57-12 43 38-7 80-37 27-68-36z"/><path fill="#e5bf99" d="m118 68 63 4 15 59-39 29-40-23-16-36z"/><path fill="#554338" d="m100 97 23-15 17-21 24 17 33 13-11-37-40-9-33 15z"/><path fill="#775c4d" d="m126 99 11-1 1 8-11 1zm39 1 10 1-1 8-10-1z"/><path fill="#dda691" d="m147 127 18-1-8 8z"/><path fill="#6f8f7b" d="m111 150-37 22-17 100 170 3-13-109-36-19-21 18z"/><path fill="#eee3bc" d="m132 150 21 25 20-27-8 74-30-5z"/><path fill="#e6cdb1" d="m89 224 23-16 34 27-11 16-31-11zm115-3-31-10-15 28 17 13 27-15z"/><path fill="#8d7160" stroke="#3b3e45" stroke-width="4" d="m103 211 50 14 48-9-9 44-42 7-41-17z"/><path fill="#f2e6c9" d="m111 218 40 12 38-6-6 29-33 8-33-15z"/><path fill="none" stroke="#897766" stroke-width="3" d="m150 230 1 29m-29-28 16 6m-15 4 14 6m30-10 12-3m-14 11 12-4"/></svg>`;
     narrator.insertAdjacentHTML('beforeend', `<p class="front-kicker">NARRATEUR</p><h2>Cassandra Classique</h2><span class="front-tag">Introduction partielle</span><p>Une installation, des rencontres et des menaces : Cassandra donne un rythme au début de la colonie.</p><p class="front-small">La suite du narrateur et la variété de ses événements restent incomplètes.</p>`);
@@ -768,21 +780,20 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     const difficulty = element('fieldset', 'front-fieldset');
     difficulty.append(element('legend', '', 'Niveau d’aventure'));
     let difficultyInput: HTMLInputElement | undefined;
-    for (const label of ['Pacifique', 'Bâtisseur de communauté', 'Récit d’aventure', 'Lutte pour la survie', 'De sang et de poussière', 'Perdre est amusant', 'Personnalisation en détail']) {
-      const available = label === 'Récit d’aventure';
-      const input = radioChoice(difficulty, 'front-difficulty', label, available && difficultyChosen, !available, () => { difficultyChosen = true; clearError(); });
-      if (available) difficultyInput = input;
+    for (const id of DIFFICULTY_IDS_646) {
+      const input = radioChoice(difficulty, 'front-difficulty', DIFFICULTY_LABELS_646[id], difficultyChosen && storyChoice.difficulty === id, false, () => { difficultyChosen = true; storyChoice={...storyChoice,difficulty:id}; clearError(); });
+      if (!difficultyInput || difficultyChosen && storyChoice.difficulty === id) difficultyInput = input;
     }
-    const help = element('p', 'front-choice-help', 'Récit d’aventure laisse de la marge pour établir votre colonie, tout en conservant des dangers. Les réglages s’appliquent aux systèmes présents ; le jeu de référence reste plus complet.');
+    const help = element('p', 'front-choice-help', DIFFICULTY_DESCRIPTIONS_646[storyChoice.difficulty]+(storyChoice.difficulty==='custom'?' Ici, les valeurs de Lutte pour la survie ; chaque réglage se change depuis le menu de la partie.':''));
     help.id = 'front-difficulty-help';
     difficultyInput!.setAttribute('aria-describedby', help.id);
     difficulty.append(help);
     const saving = element('fieldset', 'front-fieldset');
     saving.append(element('legend', '', 'Mode de sauvegarde'));
-    const reloadInput = radioChoice(saving, 'front-save-mode', 'Rechargeable à tout moment', reloadChosen, false, () => { reloadChosen = true; clearError(); });
+    const reloadInput = radioChoice(saving, 'front-save-mode', 'Rechargeable à tout moment', reloadChosen && !storyChoice.commitment, false, () => { reloadChosen = true; storyChoice={...storyChoice,commitment:false}; clearError(); });
     reloadInput.setAttribute('aria-describedby', 'front-save-help');
-    radioChoice(saving, 'front-save-mode', 'Engagement', false, true);
-    const saveHelp = element('p', 'front-choice-help', 'Vous pouvez sauvegarder et revenir à une partie enregistrée dans ce navigateur.');
+    radioChoice(saving, 'front-save-mode', 'Engagement', reloadChosen && storyChoice.commitment, false, () => { reloadChosen = true; storyChoice={...storyChoice,commitment:true}; clearError(); });
+    const saveHelp = element('p', 'front-choice-help', 'Rechargeable : sauvegardez et revenez à une partie enregistrée dans ce navigateur. Engagement : une seule sauvegarde, réécrite à chaque fois, sans retour en arrière.');
     saveHelp.id = 'front-save-help';
     saving.append(saveHelp);
     choices.append(difficulty, saving);
@@ -790,7 +801,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     content.append(split);
     addNavigation(() => navigate('scenario'), 'Suivant', () => {
       if (!difficultyChosen || !reloadChosen) {
-        showError(!difficultyChosen && !reloadChosen ? 'Choisissez Récit d’aventure et le mode de sauvegarde pour continuer.' : !difficultyChosen ? 'Choisissez un niveau d’aventure pour continuer.' : 'Choisissez le mode de sauvegarde pour continuer.');
+        showError(!difficultyChosen && !reloadChosen ? 'Choisissez une difficulté et le mode de sauvegarde pour continuer.' : !difficultyChosen ? 'Choisissez un niveau d’aventure pour continuer.' : 'Choisissez le mode de sauvegarde pour continuer.');
         (!difficultyChosen ? difficultyInput : reloadInput)?.focus();
         return;
       }
@@ -865,7 +876,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
         try{await worldCreation.start(startingParty,p=>{
           const phases:Record<string,string>={'physical10-220':'Terrain et reliefs',Roads390:'Routes',ScatterShrines750:'Sites anciens',ScatterRuinsSimple750:'Ruines',FindPlayerStartSpot850:'Lieu d’arrivée',ScenParts875:'Personnages et possessions',Plants900:'Végétation',SteamGeysers950:'Geysers',RockChunks970:'Roches et débris',CaveHives1120:'Grottes',Snow1150:'Neige',Animals1200:'Faune',Fog1500:'Exploration',MutatorFinal1600:'Finitions','validated-private-candidate':'Vérification de la colonie'};
           status.textContent=`${phases[p.phase]??'Préparation de la colonie'}…`;progressBar.max=Math.max(1,p.total);progressBar.value=p.completed;
-        });}catch(cause){worldCreation.cancel();selectedTile=null;throw cause;}finally{cancel.remove();progressBar.remove();}
+        },storyRequest646());}catch(cause){worldCreation.cancel();selectedTile=null;throw cause;}finally{cancel.remove();progressBar.remove();}
       },'Génération de la carte et préparation de la colonie…').then(()=>{if(!root.hidden&&!worldCreation.ticket){const failure=error.hidden?undefined:error.textContent;navigate('world');showError(failure??'Le monde préparé n’est plus disponible. Générez-le à nouveau.');}});
       const missing=startingPartyMissingWork(teamSeed,startingParty.selected);
       if(missing.length)confirmDraft(`Personne dans cette équipe ne peut assurer : ${missing.map(work=>BACKGROUND_WORK_LABELS[work]).join(', ')}. Commencer malgré ces incapacités ?`,launch);
@@ -989,6 +1000,7 @@ export function createFrontMenu(host: HTMLElement, options: FrontMenuOptions): F
     origin = 'home';
     difficultyChosen = false;
     reloadChosen = false;
+    storyChoice={narrator:'cassandra',difficulty:'adventure-story',commitment:false};
     seed = '';
     worldCreation?.cancel();selectedTile=null;
     try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }

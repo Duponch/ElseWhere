@@ -28,6 +28,8 @@ import { STARTING_POSSESSION_ITEMS_501 } from '../sim/starting-possession-defs-5
 import {startingBookItem513} from '../sim/starting-books-513.ts';
 import {startingPackedPossessionLabel514} from '../sim/starting-packed-content-514.ts';
 import {startingExtraPossessionLabel507} from '../sim/starting-loose-content-507.ts';
+import {DIFFICULTY_DESCRIPTIONS_646,DIFFICULTY_IDS_646,DIFFICULTY_LABELS_646} from '../sim/difficulty-646.ts';
+import {STORYTELLER_DESCRIPTIONS_646,STORYTELLER_LABELS_646,customValues646,difficultyRows646,type DifficultyChoice646} from './native-difficulty-646.ts';
 import {startingLooseApparelLabel512} from '../sim/starting-loose-apparel-512.ts';
 import { ITEM_DEFINITIONS,type ItemId } from '../sim/items';
 import { biologicalYears, chronologicalYears } from '../sim/human-age';
@@ -81,8 +83,10 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let origin:FrontMenuOrigin='home';
   let externalPage=false;
   let error = '', status = '', generation = 0, difficultyChosen = false, reloadChosen = false;
-  /** Schema 629: Cassandra by default, Randy Random on request (never for the tutorial). */
-  let narratorChoice:'cassandra'|'randy'='cassandra';
+  /** Schema 629: Cassandra by default, Randy Random on request (never for the tutorial).
+   * Schema 646: Phoebe too, every Core difficulty or Custom, and Commitment mode. */
+  let narratorChoice:'cassandra'|'phoebe'|'randy'='cassandra';
+  let difficultyChoice:DifficultyChoice646={difficulty:'adventure-story'},commitmentChoice=false,customOpen=false;
   /** Core "Learn to play" (MainMenuDrawer.InitLearnToPlay): scenario Tutorial,
    * storyteller Tutor at Easy; the scenario and storyteller pages are skipped. */
   let tutorial = false;
@@ -266,7 +270,9 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   async function start(): Promise<void> {
     if (!flow?.preview || !flow.ticket) throw Error('Confirmez le lieu de départ avant de démarrer.');
     const request = startingOriginalRequestFromRoster256(teamSeed, roster, classicScenario);
-    const accepted = await run(() => flow.start(request, progress, tutorial || narratorChoice === 'cassandra' ? undefined : 'randy'), 'Génération de la carte et préparation de la colonie…');
+    const story=tutorial?{}:{...narratorChoice==='cassandra'?{}:{storyteller:narratorChoice},
+      ...difficultyChoice.difficulty!=='adventure-story'||commitmentChoice?{choices646:{difficulty:difficultyChoice.difficulty,...difficultyChoice.difficulty==='custom'?{custom:customValues646(difficultyChoice)}:{},...commitmentChoice?{commitment:true as const}:{}}}:{}};
+    const accepted = await run(() => flow.start(request, progress, story), 'Génération de la carte et préparation de la colonie…');
     if (accepted) hide();
     else if (open) { const reason = error; invalidateDraft(); navigate('world'); error = reason; paint(); }
   }
@@ -901,8 +907,8 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
   function renderLoad():NativePage {
     let saves:ReturnType<FrontMenuOptions['getSaves']>=[];try{saves=options.getSaves();}catch(cause){error=errorMessage(cause);}
     const scope=loadSearch;
-    const kinds={manual:'Sauvegarde manuelle',recovery:'Colonie précédente',named:'Sauvegarde nommée',auto:'Copie automatique'} as const;
-    const shortKinds={manual:'Manuelle',recovery:'Précédente',named:'Nommée',auto:'Automatique'} as const;
+    const kinds={manual:'Sauvegarde manuelle',recovery:'Colonie précédente',named:'Sauvegarde nommée',auto:'Copie automatique',commitment:'Partie en Engagement'} as const;
+    const shortKinds={manual:'Manuelle',recovery:'Précédente',named:'Nommée',auto:'Automatique',commitment:'Engagement'} as const;
     const entries=saves.map(save=>{
       const caption=[save.kind?kinds[save.kind]:'Colonie enregistrée',save.savedAt===undefined?'':new Date(save.savedAt).toLocaleString('fr-FR')].filter(Boolean).join(' · ');
       // Keep the former load control and its fresh repository lookup intact.
@@ -978,13 +984,17 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       details.push({id:'knowledge',label:count===1?'Une personne parmi huit candidats':`${count} personnes parmi huit candidats`,detail:knowledge});
       return {id:'',title:'Scénario',rows:[...choices,...details],actions:navigation(control('scenario-next','Suivant',()=>navigate('story')))};
     }
-    if (page === 'story') return { id: '', title: 'Narrateur et aventure', rows: [
-      narratorChoice==='randy'
-        ? { id: 'narrator', label: 'Randy Aléatoire', detail: 'Les événements arrivent sans courbe de tension : tantôt rien pendant des jours, tantôt une grande menace dès le deuxième jour. Aucune introduction ; au moins une grande menace tous les 13 jours.', controls: [control('narrator-current', 'Cassandra Classique', () => { narratorChoice = 'cassandra'; }), control('narrator-randy', 'Randy Aléatoire', () => {}, false, true)] }
-        : { id: 'narrator', label: 'Cassandra Classique', detail: 'Introduction partielle : installation, rencontres et menaces. La variété des événements reste incomplète.', controls: [control('narrator-current', 'Cassandra Classique', () => {}, false, true), control('narrator-randy', 'Randy Aléatoire', () => { narratorChoice = 'randy'; })] },
-      { id: 'difficulty', label: 'Niveau d’aventure', controls: ['Pacifique', 'Bâtisseur de communauté', 'Récit d’aventure', 'Lutte pour la survie', 'De sang et de poussière', 'Perdre est amusant', 'Personnalisation en détail'].map(label => control(`difficulty-${label}`, label, () => { difficultyChosen = true; }, label !== 'Récit d’aventure', difficultyChosen && label === 'Récit d’aventure')) },
-      { id: 'saving', label: 'Mode de sauvegarde', controls: [control('reloadable', 'Rechargeable à tout moment', () => { reloadChosen = true; }, false, reloadChosen), control('commitment', 'Engagement', () => {}, true)] },
-    ], actions: navigation(control('story-next', 'Suivant', () => { if (!difficultyChosen || !reloadChosen) throw Error('Choisissez Récit d’aventure et le mode de sauvegarde pour continuer.'); navigate('world'); })) };
+    if (page === 'story') {
+      const narrators=(['cassandra','phoebe','randy'] as const).map(id=>control(id==='cassandra'?'narrator-current':`narrator-${id}`,STORYTELLER_LABELS_646[id],()=>{narratorChoice=id;},false,narratorChoice===id));
+      const custom=difficultyChosen&&difficultyChoice.difficulty==='custom'?difficultyRows646({prefix:'story',choice:difficultyChoice,disabled:busy||pending,expanded:customOpen,
+        toggle:()=>{customOpen=!customOpen;paint();},apply:next=>{difficultyChoice=next;paint();}}).slice(1):[];
+      return { id: '', title: 'Narrateur et aventure', rows: [
+      { id: 'narrator', label: STORYTELLER_LABELS_646[narratorChoice], detail: STORYTELLER_DESCRIPTIONS_646[narratorChoice], controls: narrators },
+      { id: 'difficulty', label: 'Niveau d’aventure', detail: difficultyChosen?DIFFICULTY_DESCRIPTIONS_646[difficultyChoice.difficulty]:undefined, controls: DIFFICULTY_IDS_646.map(id => control(`difficulty-${id}`, DIFFICULTY_LABELS_646[id], () => { difficultyChosen = true; difficultyChoice = id==='custom'?{difficulty:'custom',custom:customValues646({difficulty:'custom'})}:{difficulty:id}; }, false, difficultyChosen && difficultyChoice.difficulty === id)) },
+      { id: 'saving', label: 'Mode de sauvegarde', detail: reloadChosen?(commitmentChoice?'Engagement : une seule sauvegarde, réécrite à chaque fois. Impossible de revenir en arrière.':'Rechargeable à tout moment : sauvegardes nommées, copies et chargement libres.'):undefined, controls: [control('reloadable', 'Rechargeable à tout moment', () => { reloadChosen = true; commitmentChoice = false; }, false, reloadChosen && !commitmentChoice), control('commitment', 'Engagement', () => { reloadChosen = true; commitmentChoice = true; }, false, reloadChosen && commitmentChoice)] },
+      ...custom.map(row=>({...row,id:`difficulty-custom-${row.id}`})),
+    ], actions: navigation(control('story-next', 'Suivant', () => { if (!difficultyChosen || !reloadChosen) throw Error('Choisissez une difficulté et le mode de sauvegarde pour continuer.'); navigate('world'); })) };
+    }
     if (page === 'tests') {
       const rows: NativeRow[] = [];
       for (const save of tests ?? []) {
@@ -1009,7 +1019,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (busy || pending) return;
     origin='home';
     if(learn)options.tutorialLessons?.begin();else if(tutorial)options.tutorialLessons?.end();
-    tutorial = learn; classicScenario='crashlanded';narratorChoice='cassandra';difficultyChosen = reloadChosen = learn; invalidateDraft();
+    tutorial = learn; classicScenario='crashlanded';narratorChoice='cassandra';difficultyChoice={difficulty:'adventure-story'};commitmentChoice=false;customOpen=false;difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
     startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();

@@ -47,7 +47,7 @@ import { computeThreatPoints,summaryHealthPercent } from './threat-points.ts';
 import { cancelShooting } from './shooting-state.ts';
 import { cancelMelee,dropTrashJob581 } from './melee-state.ts';
 import { TICKS_PER_DAY,type World,type Pawn } from './types.ts';
-import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,isRandy629,threatModifiers382} from './game-profile.ts';
+import {tutorialMode347,tutorialOrigin347,homeThreatCycle382,isRandy629,threatModifiers382,bigThreatsAllowed646,introThreatsAllowed646} from './game-profile.ts';
 import {threatsBlocked627} from './game-ender-state-627.ts';
 
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
@@ -173,7 +173,9 @@ export function advanceRaids(w:World):void {
   // Schema 347: while the Tutor tells the story (no storyteller comps) the
   // agenda still runs, so a due opportunity is consumed and never fires.
   // Schema 629: the agenda still consumes its opportunities for Randy, whose RandomMain sends his raids.
-  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!tutorialMode347(w)&&!isRandy629(w);
+  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!tutorialMode347(w)&&!isRandy629(w)&&
+    // Schema 646: Storyteller drops a ThreatBig without allowBigThreats; ClassicIntro sends no raid without allowIntroThreats (its Misc substitute is absent).
+    (w.tick===INTRO_RAID_TICK?introThreatsAllowed646(w):bigThreatsAllowed646(w));
   // Schema 341: an ongoing raid no longer swallows Cassandra's opportunity.
   const concurrent=cassandra&&isConcurrentRaids341(w.schemaVersion);
   restoreShipFreeAgenda275(w);

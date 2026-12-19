@@ -66,7 +66,10 @@ test('Home and Scenario keep distinct navigation, four available starts and the 
 test('Story keeps the supported difficulty and save-mode guards before World, including retained callbacks during busy',async()=>{
   const f=fixture();f.menu.showCreation();await f.click('scenario-next');
   expect(f.page).toMatchObject({id:'front-story',layout:'setup',setupProfile:'story',width:1020,height:764,setupCatalogueWidth:NATIVE_CREATION.storytellerWidth});expect(f.page.rows.find(row=>row.id==='narrator-choice')?.region).toBe('catalogue');
-  expect(f.control('narrator-current').active).toBe(true);expect(f.control('narrator-phoebe').disabled).toBe(true);await f.control('narrator-phoebe').onActivate();
+  expect(f.control('narrator-current').active).toBe(true);
+  // Schema 646: Phoebe Amicale is a real choice too.
+  expect(f.control('narrator-phoebe').disabled).not.toBe(true);await f.control('narrator-phoebe').onActivate();expect(f.control('narrator-phoebe').active).toBe(true);
+  await f.control('narrator-current').onActivate();
   // Schema 629: Randy Aléatoire is a real choice; Cassandra stays the default and either can be picked again.
   expect(f.control('narrator-randy').disabled).toBe(false);expect(f.control('narrator-randy').active).toBe(false);
   await f.control('narrator-randy').onActivate();expect(f.control('narrator-randy').active).toBe(true);expect(f.control('narrator-current').active).toBe(false);
@@ -75,15 +78,16 @@ test('Story keeps the supported difficulty and save-mode guards before World, in
   expect(story.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual([130,130,130]);
   expect(story.rows.filter(row=>row.row.id.startsWith('difficulty-choice-')||row.row.id.startsWith('saving-choice-')).every(row=>row.controls[0]!.style==='radio'&&row.height===NATIVE_FRONT_SPACING.storyRadioHeight)).toBe(true);
   expect(f.control('story-next').disabled).toBe(true);await f.control('story-next').onActivate();expect(f.page.id).toBe('front-story');
-  const unsupported=f.control('difficulty-Pacifique');expect(unsupported.disabled).toBe(true);await unsupported.onActivate();expect(f.control('story-next').disabled).toBe(true);
-  await f.click('difficulty-Récit d’aventure');expect(f.control('story-next').disabled).toBe(true);
-  const commitment=f.control('commitment');expect(commitment.disabled).toBe(true);await commitment.onActivate();expect(f.control('story-next').disabled).toBe(true);
+  // Schema 646: every Core difficulty, Custom and Commitment are choices; both choices are still required.
+  await f.click('difficulty-peaceful');expect(f.control('difficulty-peaceful').active).toBe(true);expect(f.control('story-next').disabled).toBe(true);
+  await f.click('difficulty-adventure-story');expect(f.control('story-next').disabled).toBe(true);
+  const commitment=f.control('commitment');expect(commitment.disabled).not.toBe(true);await commitment.onActivate();expect(f.control('commitment').active).toBe(true);expect(f.control('story-next').disabled).not.toBe(true);
   await f.click('reloadable');expect(f.control('story-next').disabled).not.toBe(true);
   expect(f.page.rows.filter(row=>row.id.startsWith('difficulty-choice-')).every(row=>row.region==='details'&&row.setupColumn===0)).toBe(true);
   expect(f.page.rows.filter(row=>row.id.startsWith('saving-choice-')).every(row=>row.region==='details'&&row.setupColumn===1)).toBe(true);
   const retained=f.control('story-next');f.menu.setBusy(true);await retained.onActivate();expect(f.page.id).toBe('front-story');f.menu.setBusy(false);
   await f.click('story-next');expect(f.page.id).toBe('front-world');f.untouchedBackend();
-  await f.click('front-back');expect(f.page.id).toBe('front-story');expect(f.control('difficulty-Récit d’aventure').active).toBe(true);expect(f.control('reloadable').active).toBe(true);
+  await f.click('front-back');expect(f.page.id).toBe('front-story');expect(f.control('difficulty-adventure-story').active).toBe(true);expect(f.control('reloadable').active).toBe(true);
 });
 
 test('Test catalogue searches and inspects separately, keeping the original exact Load and Download handlers',async()=>{
