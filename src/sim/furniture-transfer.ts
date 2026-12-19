@@ -1,3 +1,4 @@
+import {newChemreactorCountdown641} from './special-buildings-data-641.ts';
 import {expandHomeAroundBuilding578} from './auto-home-578.ts';
 import {appendStructureEntries} from './structure-navigation.ts';
 import {isIedTrapKind357} from './ied-traps-357.ts';
@@ -68,6 +69,8 @@ function detach(world:World,job:Job,owner:PackedFurniture['owner']):PackedFurnit
   if(building.spikeTrap)building.spikeTrap.touching=[];
   // CompExplosive.PostDeSpawn stops a burning wick.
   delete building.iedWick357;
+  // Schema 641: CompSpawner resets its countdown at the next spawn, never after a move.
+  delete building.chemfuelSpawn641;
   if(building.firefoam290)delete building.firefoam290.wick;
   for(const p of world.pawns)if(p.need?.kind==='eat'&&p.need.dining?.tableId===building.id)p.need.dining.tableId=null;
   if(building.power){building.power.parentId=null;building.power.on=false;}
@@ -112,6 +115,7 @@ export function advanceFurniture(world:World,pawn:Pawn,job:Job,move:(target:Cell
     Object.assign(pack.building,{x:job.x,z:job.z,orientation:job.orientation});resumeGlowPod256(world,pack.building);
     if(pack.building.kind==='spike-trap'||isIedTrapKind357(pack.building.kind))pack.building.spikeTrap=initialSpikeTrapState(world,pack.building);
     if(pack.building.kind==='firefoam-popper')initializeFirefoamPopper290(world,pack.building);
+    if(pack.building.kind==='infinite-chemreactor'&&Number(world.schemaVersion)>=641)pack.building.chemfuelSpawn641=newChemreactorCountdown641();
     world.packed=world.packed.filter(p=>p!==pack);appendStructureEntries(world,pack.building);expandHomeAroundBuilding578(world,pack.building);clearSnowForStructure(world,pack.building);normalizeBillWorkersAtInstall283(world,pack.building);
     bedOwnership?.commit();
   } else {release();return false;}

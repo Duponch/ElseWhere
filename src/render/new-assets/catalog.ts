@@ -187,6 +187,10 @@ const MODELS:Readonly<Partial<Record<Structure['kind'],NewModel>>>={
   'ship-cryptosleep-casket':{build:R.buildCryptosleepCasket},
   // Ruins and impacts found on the map.
   'snowman':{build:C.buildSnowman},
+  // Schema 641: special buildings of Core, original models.
+  'psychic-emanator':{build:C.buildPsychicEmanator},
+  'vanometric-power-cell':{build:C.buildVanometricPowerCell},
+  'infinite-chemreactor':{build:C.buildInfiniteChemreactor},
   'crater-small':{build:C.buildCrater(2)},
   'crater-medium':{build:C.buildCrater(3)},
   'crater-large':{build:C.buildCrater(5)},

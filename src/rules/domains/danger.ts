@@ -50,6 +50,7 @@ import { PICK_DAMAGE, PICK_TICKS } from '../../sim/mining-rules.ts';
 import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
+import { CHEMREACTOR_SPAWN_641, PSYCHIC_EMANATOR_MOOD_641, PSYCHIC_EMANATOR_RADIUS_641, SPECIAL_BUILDINGS_641, VANOMETRIC_GLOW_641 } from '../../sim/special-buildings-data-641.ts';
 const CORE_DAY = 60000, CORE_HOUR = CORE_DAY / 24;
 
 const H = 'sante';
@@ -496,3 +497,20 @@ export const POWER_DOMAIN: RuleDomain = {
   ],
 };
 
+    rule(E, {
+      id: 'batiments-speciaux', title: 'Émetteur psychique, cellule vanométrique et chimioréacteur infini',
+      text: 'Ces trois bâtiments ne se construisent pas : ils arrivent en paquet comme récompense de quête et s’installent. La cellule d’énergie vanométrique, longue de deux cases, donne {cell} W sans combustible et éclaire sur {glow} cases. L’émetteur psychique consomme {emanatorW} W ; alimenté, il donne +{mood} d’humeur, multiplié par la sensibilité psychique, à toute personne de la carte à {radius} cases ou moins, même à travers les murs. Le chimioréacteur infini, carré de deux cases de côté, consomme {reactorW} W ; alimenté, il pose {count} biocarburant sur une case libre à côté de lui tous les {days} jours, compte à rebours remis à zéro à chaque installation. L’émetteur et le réacteur tombent en panne et s’éteignent à la main ; la cellule jamais.',
+      values: [
+        code('cell', 'Production de la cellule', SPECIAL_BUILDINGS_641['vanometric-power-cell'].powerWatts, sim('special-buildings-data-641.ts', 'SPECIAL_BUILDINGS_641'), 'W'),
+        code('glow', 'Rayon de lumière de la cellule', VANOMETRIC_GLOW_641.radius, sim('special-buildings-data-641.ts', 'VANOMETRIC_GLOW_641'), 'cases'),
+        code('emanatorW', 'Consommation de l’émetteur', SPECIAL_BUILDINGS_641['psychic-emanator'].powerWatts, sim('special-buildings-data-641.ts', 'SPECIAL_BUILDINGS_641'), 'W'),
+        code('mood', 'Humeur', PSYCHIC_EMANATOR_MOOD_641, sim('special-buildings-data-641.ts', 'PSYCHIC_EMANATOR_MOOD_641')),
+        code('radius', 'Rayon de l’émetteur', PSYCHIC_EMANATOR_RADIUS_641, sim('special-buildings-data-641.ts', 'PSYCHIC_EMANATOR_RADIUS_641'), 'cases'),
+        code('reactorW', 'Consommation du réacteur', SPECIAL_BUILDINGS_641['infinite-chemreactor'].powerWatts, sim('special-buildings-data-641.ts', 'SPECIAL_BUILDINGS_641'), 'W'),
+        code('count', 'Biocarburant produit', CHEMREACTOR_SPAWN_641.count, sim('special-buildings-data-641.ts', 'CHEMREACTOR_SPAWN_641')),
+        code('days', 'Intervalle', CHEMREACTOR_SPAWN_641.intervalCore / CORE_DAY, sim('special-buildings-data-641.ts', 'CHEMREACTOR_SPAWN_641'), 'jours'),
+      ],
+      sources: [sim('special-buildings-641.ts', 'psychicEmanatorThought641'), sim('special-buildings-641.ts', 'advanceChemreactors641'), sim('world-site-goods-263.ts', 'draftRewardItems263')],
+      fidelity: 'core', fidelityNote: 'Buildings_Special.xml, ThoughtWorker_PsychicEmanatorSoothe, CompPowerPlant, CompGlower et CompSpawner du jeu de base, schéma 641. Écarts : le chimioréacteur n’explose pas quand il est presque détruit ; les marchands exotiques ne rachètent pas ces bâtiments ; seule la récompense du camp de bandits les propose.',
+      notes: ['docs/development/batiments-speciaux-641-20261219.md'], related: ['production', 'pannes'],
+    }),

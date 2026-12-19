@@ -32,7 +32,9 @@ export const GOODWILL_REWARD_CEILING_611=92;
 export interface RewardPawn611 {name:string;profile:0|1|2;age:HumanAge;background:ColonistBackground;arrival:'walk-in'|'drop-pod'}
 /** One reward of a QuestPart_Choice.Choice. */
 export type QuestReward611=
- |{kind:'items';items:MaterialPile[]}
+ |{kind:'items';items:MaterialPile[];
+  /** Schema 641: special buildings of the RewardStandardCore option, minified (owner a placeholder ground cell). */
+  packed641?:import('./furniture-rules.ts').PackedFurniture[]}
  |{kind:'goodwill';factionId:number;amount:number}
  |{kind:'pawn';pawn:RewardPawn611}
  |{kind:'camp-loot'};
@@ -60,7 +62,7 @@ export interface RewardRequest611 {
  daysSincePsylink:number;
  random:QuestGenerationRandom447;
  /** ThingSetMakerDefOf.Reward_ItemsStandard for a value: the stacks and their market value. */
- items(value:number):{items:MaterialPile[];value:number};
+ items(value:number):{items:MaterialPile[];value:number;packed641?:import('./furniture-rules.ts').PackedFurniture[]};
  /** One stack count of a market value filler (stacks split at the stack limit). */
  filler(item:ItemId,count:number):{items:MaterialPile[];value:number};
  /** PawnGenerator.GeneratePawn(SpaceRefugee) for Reward_Pawn. */
@@ -121,7 +123,7 @@ export function generateQuestRewards611(request:RewardRequest611):QuestRewardCho
   const chance=simpleCurveEvaluate(NEUROFORMER_CHANCE_CURVE_611,request.daysSincePsylink);
   if(chance>0&&chance<1)random.draw();
   const made=request.items(value);
-  return {reward:{kind:'items',items:made.items},used:f(made.value)};
+  return {reward:{kind:'items',items:made.items,...made.packed641?{packed641:made.packed641}:{}},used:f(made.value)};
  };
  const pawnReward=(value:number):{reward:Draft;used:number}=>{
   const person=request.pawn();

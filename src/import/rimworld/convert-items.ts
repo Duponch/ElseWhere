@@ -348,6 +348,7 @@ export function placeRwsPacked(ctx:ImportContext,t:RwsThing,owner:PackedFurnitur
  if(!placed||placed.x<0||placed.z<0)return failure('Emprise intérieure non représentable.');
  const building=buildStructure(ctx,inner,spec.kind,placed);if(!building)return failure('Bâtiment emballé non représentable.');
  if(building.power)building.power={...building.power,on:false,parentId:null};
+ delete building.chemfuelSpawn641;
  if(building.kind==='urn'&&w.worldFactions)building.factionId=inner.faction===ctx.save.playerFaction?w.worldFactions.playerFactionId:null;
  let target=owner;
  if(owner.type==='ground'){

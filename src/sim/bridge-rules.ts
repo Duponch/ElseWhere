@@ -23,7 +23,7 @@ export function validBridgeTile(tile:{terrain?:unknown;floor?:unknown;snowDepth?
  * these explicit Stuff rows; furniture does not become Heavy just by stone. */
 export const BUILDING_SUPPORT:Readonly<Record<StructureKind,'Light'|'Medium'|'Heavy'|'Diggable'|'WaterproofConduitable'|'Stuff'|'None'>>={
  ...decorTable628(()=>'Light' as const),
- 'snowman':'Light','crater-small':'Light','crater-medium':'Light','crater-large':'Light',
+ 'snowman':'Light','psychic-emanator':'Light','vanometric-power-cell':'Medium','infinite-chemreactor':'Medium','crater-small':'Light','crater-medium':'Light','crater-large':'Light',
  'defoliator-ship-part':'Light','psychic-droner-ship-part':'Light',
  'active-mech-drop-pod':'None',
  'firefoam-popper':'Light',

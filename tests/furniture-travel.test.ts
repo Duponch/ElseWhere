@@ -44,9 +44,9 @@ test('point queries keep complete rotated and historical footprints, job targets
   const squares:Partial<Record<StructureKind,number>>={
     'crater-small':2,'crater-medium':3,'crater-large':5,'ship-chunk':2,'stele-large':2,'ship-computer':2,'ship-sensors':2,
     'wood-generator':2,'chemfuel-generator':2,mortar:2,'autocannon-turret':2,'uranium-slug-turret':2,'rocket-swarm-turret':2,
-    'poker-table':2,'grand-sculpture':2,'geothermal-generator':6,'solar-generator':4,
+    'poker-table':2,'grand-sculpture':2,'geothermal-generator':6,'solar-generator':4,'infinite-chemreactor':2,
   };
-  const flickable=new Set<StructureKind>(['vent','machining-table','hi-tech-research-bench','multi-analyzer','fabrication-bench','power-switch','wood-generator','standing-lamp','cooler','heater','electric-stove']);
+  const flickable=new Set<StructureKind>(['vent','machining-table','hi-tech-research-bench','multi-analyzer','fabrication-bench','power-switch','wood-generator','standing-lamp','cooler','heater','electric-stove','psychic-emanator','infinite-chemreactor']);
   const w=createWorld(42,16,16);w.tiles=w.tiles.map(()=>({terrain:'grass'}));w.resources=[];w.piles=[];w.jobs=[];
   const points=Array.from({length:121},(_,i)=>({x:4+i%11,z:4+Math.floor(i/11)}));points.push({x:-20,z:8},{x:8,z:-20},{x:100,z:8},{x:8,z:100});
   for(const kind of Object.keys(STRUCTURE_DEFINITIONS) as StructureKind[])for(const orientation of [0,1,2,3] as const)for(const footprint of ['standard','legacy-single'] as const){
@@ -77,8 +77,8 @@ test('point queries keep complete rotated and historical footprints, job targets
       :['table-square','multi-analyzer','double-bed','double-bedroll','double-sleeping-spot','royal-bed'].includes(kind)?turned([0,1],[0,1])
       :kind==='table-long'?[0,1,2,3].flatMap(a=>[0,1].map(b=>[direction[0]!*a+side[0]!*b,direction[1]!*a+side[1]!*b]))
       :['shelf','bookcase','marriage-spot','couch','tool-cabinet','ornate-door','flatscreen-television'].includes(kind)?[[0,0],side]
-      :kind==='dresser'?pair[orientation]!
-      :footprint!=='legacy-single'&&['bedroll','sleeping-spot','bed','hospital-bed','table','battery','grave'].includes(kind)?pair[orientation]!:[[0,0]];
+      :kind==='dresser'||kind==='ancient-hermetic-crate'?pair[orientation]!
+      :footprint!=='legacy-single'&&['bedroll','sleeping-spot','bed','hospital-bed','table','battery','vanometric-power-cell','grave'].includes(kind)?pair[orientation]!:[[0,0]];
     const cells=offsets.map(([x,z])=>({x:8+x!,z:8+z!})),keys=new Set(cells.map(c=>`${c.x},${c.z}`)),expected=points.map(c=>keys.has(`${c.x},${c.z}`));
     const shape={x:8,z:8,orientation,footprint},structure={...shape,id:1,kind};
     const targets:Parameters<typeof footprintContains>[0][]=[structure];

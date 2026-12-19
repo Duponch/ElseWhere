@@ -1,3 +1,4 @@
+import {VANOMETRIC_GLOW_641} from './special-buildings-data-641.ts';
 import {lampColor434} from './advanced-lights-434.ts';
 import {ancientCrateLit630,ANCIENT_CRATE_GLOW_630} from './ancient-crate-630.ts';
 import {ANCIENT_LAMP_GLOW_628} from './ancient-decor-data-628.ts';
@@ -15,7 +16,7 @@ export interface LightSource {cell:number;radius:number;red:number;green:number;
 
 /** Core 1.6.4871 glower channels. Warm sources share a red maximum, allowing
  * the scalar fast path; the powered machining table is blue-dominant. */
-const memberKinds=new Set<Structure['kind']>(['ancient-lamp','glow-pod','torch-lamp','wall-torch','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','flood-light','sun-lamp','machining-table','ancient-hermetic-crate']);
+const memberKinds=new Set<Structure['kind']>(['ancient-lamp','glow-pod','torch-lamp','wall-torch','campfire','electric-crematorium','electric-smelter','wood-generator','chemfuel-generator','standing-lamp','wall-lamp','flood-light','sun-lamp','machining-table','ancient-hermetic-crate','vanometric-power-cell']);
 export const isStructureLightMember=(kind:Structure['kind']):boolean=>memberKinds.has(kind);
 /** Same predicates and stable source ordering, with already selected members. */
 function structureLightSources(world:World,members:readonly Structure[]):LightSource[] {
@@ -35,6 +36,8 @@ function structureLightSources(world:World,members:readonly Structure[]):LightSo
     if(s.kind==='machining-table'&&isPowerActive(s))return [{cell,radius:5,red:73,green:123,blue:138}];
     // Schema 630: the hermetic crate's IThingGlower, lit while it holds any Thing.
     if(s.kind==='ancient-hermetic-crate'&&ancientCrateLit630(s))return [{cell,...ANCIENT_CRATE_GLOW_630}];
+    // Schema 641: the vanometric cell's CompGlower, lit while its plant is on.
+    if(s.kind==='vanometric-power-cell'&&isPowerActive(s))return [{cell,...VANOMETRIC_GLOW_641}];
     return [];
   });
 }

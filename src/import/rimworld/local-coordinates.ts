@@ -51,6 +51,8 @@ const FIXED_IMPORT_ORIENTATION=new Set<StructureKind>([
  'orbital-beacon','multi-analyzer','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','hopper',
  'transport-pod','caravan-packing-spot','party-spot','egg-box','column','urn','stele-large','stele-grand','ship-chunk','insect-hive','glow-pod','ancient-road-lamp','ship-computer','ship-sensors',
  'defoliator-ship-part','psychic-droner-ship-part',
+ // Schema 641: the emanator and the chemreactor do not rotate (the vanometric cell does).
+ 'psychic-emanator','infinite-chemreactor',
  // Schema 628: a ruin that cannot turn keeps its single orientation.
  ...ANCIENT_RUIN_KINDS_630.filter(kind=>!ANCIENT_RUINS_630[kind].rotatable),
 ]);

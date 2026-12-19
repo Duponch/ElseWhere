@@ -14,7 +14,7 @@ const x=(why:string)=>drop<BuildingSpec>(why);
 
 export const BUILDING_MAP:Readonly<Record<string,DefMapping<BuildingSpec>>>={
  DefoliatorShipPart:b('defoliator-ship-part',6,3),PsychicDronerShipPart:b('psychic-droner-ship-part',6,3),
- Snowman:b('snowman'),CraterSmall:b('crater-small',2,2),CraterMedium:b('crater-medium',3,3),CraterLarge:b('crater-large',5,5),
+ Snowman:b('snowman'),PsychicEmanator:b('psychic-emanator'),VanometricPowerCell:b('vanometric-power-cell',1,2),InfiniteChemreactor:b('infinite-chemreactor',2,2),CraterSmall:b('crater-small',2,2),CraterMedium:b('crater-medium',3,3),CraterLarge:b('crater-large',5,5),
  Wall:b('wall'),Door:b('door'),Autodoor:b('autodoor'),Fence:b('fence'),FenceGate:b('fence-gate'),PenMarker:b('pen-marker'),Sandbags:b('sandbags'),
  Barricade:b('barricade'),AnimalFlap:b('animal-flap'),
  Bed:b('bed',1,2),DoubleBed:b('double-bed',2,2),HospitalBed:b('hospital-bed',1,2),RoyalBed:b('royal-bed',2,2),

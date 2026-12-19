@@ -1,3 +1,4 @@
+import {specialBuildingInspection641} from '../sim/special-buildings-641';
 import {isConduitKind} from '../sim/conduit-kinds-382.ts';
 import { PowerTopologyCache, connectedPowerGroups } from '../sim/power-topology';
 import { isElectrical, isPowerActive, isPowerTrader, powerWatts, powerDemand } from '../sim/power-rules';
@@ -91,6 +92,8 @@ export function powerInspection(world: World, structure: Structure, compact=fals
     detail=deepDrillingInspection(world,structure);
   } else if (structure.kind === 'hydroponics-basin') {
     detail=hydroponicsPowerInspection(structure);
+  } else if (structure.kind === 'psychic-emanator' || structure.kind === 'vanometric-power-cell' || structure.kind === 'infinite-chemreactor') {
+    detail=specialBuildingInspection641(structure);
   } else if (structure.kind === 'ship-reactor') {
     detail='Production électrique : 1 000 W · disponible dès la construction, indépendamment du démarrage stellaire';
   } else if (structure.kind === 'ship-cryptosleep-casket' || structure.kind === 'ship-beam' || structure.kind === 'ship-engine') {

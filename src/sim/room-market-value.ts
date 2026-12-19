@@ -71,7 +71,9 @@ const def = (stuff: number, work: number, passability: Passability,
 const BUILDINGS: Readonly<Record<StructureKind, BuildingValueDef>> = Object.freeze({
  // Schema 628: Core Ancient* Defs have no cost list; only WorkToBuild feeds the value.
  ...decorTable628(f=>def(0,f.coreWork,f.impassable?'impassable':'pass-through')),
- 'snowman':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-small':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-medium':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-large':{...def(0,0,'pass-through'),baseMarketValue:0},
+ 'snowman':{...def(0,0,'pass-through'),baseMarketValue:0},
+ // Schema 641: Buildings_Special.xml states MarketValue directly.
+ 'psychic-emanator':{...def(0,2000,'pass-through',{steel:50,'advanced-component':6}),baseMarketValue:1300},'vanometric-power-cell':{...def(0,0,'pass-through',{steel:100,'advanced-component':6}),baseMarketValue:1200},'infinite-chemreactor':{...def(0,8000,'impassable',{steel:200,'advanced-component':6}),baseMarketValue:1500},'crater-small':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-medium':{...def(0,0,'pass-through'),baseMarketValue:0},'crater-large':{...def(0,0,'pass-through'),baseMarketValue:0},
  'active-mech-drop-pod':{...def(0,0,'standable'),baseMarketValue:0},
  'firefoam-popper':def(0,1500,'pass-through',{steel:75,component:1}),
  'tool-cabinet':def(0,1800,'pass-through',{steel:200}),

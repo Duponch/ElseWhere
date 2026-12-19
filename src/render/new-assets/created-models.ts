@@ -386,6 +386,47 @@ export function buildCrater(size:number):(b:ModelBuilder)=>void {
     }
   };
 }
+/** Psychic emanator (1x1 drawn over 2x2, schema 641): a squat steel plinth,
+ * three slanted fins holding a lavender crystal that glows while powered,
+ * and a thin halo ring around it. Original low-poly shapes. */
+export function buildPsychicEmanator(b:ModelBuilder):void {
+  const STEEL = 0x5d6670, PALE = 0x9aa4ae, LILAC = 0xc6b4e8;
+  b.cyl(0.42, 0.48, 0.16, 8, STEEL, { pos: [0, 0.08, 0], mat: 'metal' });
+  b.cyl(0.16, 0.22, 0.52, 6, PALE, { pos: [0, 0.42, 0], mat: 'metal' });
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3;
+    b.box(0.06, 0.62, 0.22, STEEL, { pos: [Math.sin(a) * 0.26, 0.62, Math.cos(a) * 0.26], rot: [0, a, Math.sin(a) * 0.25 - 0.05], mat: 'metal' });
+  }
+  b.oct(0.2, LILAC, { pos: [0, 1.02, 0], mat: 'emissive' });
+  b.tor(0.34, 0.025, 4, 12, PALE, { pos: [0, 1.02, 0], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+}
+/** Vanometric power cell (1x2, schema 641): a low capsule cradle, a long
+ * pale cell with three bright bands that glow, and two capped ends. */
+export function buildVanometricPowerCell(b:ModelBuilder):void {
+  const CRADLE = 0x48525c, SHELL = 0xd9dccf, GLOW = 0xe3e9a8;
+  b.box(0.8, 0.14, 1.84, CRADLE, { pos: [0, 0.07, 0], mat: 'metal' });
+  for (const z of [-0.62, 0.62]) b.box(0.66, 0.36, 0.14, CRADLE, { pos: [0, 0.3, z], mat: 'metal' });
+  b.cyl(0.28, 0.28, 1.5, 8, SHELL, { pos: [0, 0.5, 0], rot: [Math.PI / 2, 0, 0] });
+  for (const z of [-0.4, 0, 0.4]) b.cyl(0.3, 0.3, 0.1, 8, GLOW, { pos: [0, 0.5, z], rot: [Math.PI / 2, 0, 0], mat: 'emissive' });
+  for (const z of [-0.8, 0.8]) b.cyl(0.2, 0.26, 0.12, 8, CRADLE, { pos: [0, 0.5, z], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+}
+/** Infinite chemreactor (2x2, schema 641): a hazard-edged base, two upright
+ * reaction drums in pastel orange, a squat condenser block, linking pipes
+ * and a short vent stack; a green lamp shows it is running. */
+export function buildInfiniteChemreactor(b:ModelBuilder):void {
+  const BASE = 0x3a4047, DRUM = 0xe0915a, BLOCK = 0x6d7a86, PIPE = 0x2e343a;
+  b.box(1.84, 0.14, 1.84, BASE, { pos: [0, 0.07, 0], mat: 'metal' });
+  b.box(1.86, 0.06, 0.04, 0xffffff, { pos: [0, 0.08, 0.93], mat: 'hazard' });
+  for (const x of [-0.46, 0.08]) {
+    b.cyl(0.32, 0.34, 1.2, 10, DRUM, { pos: [x, 0.74, -0.38] });
+    b.cyl(0.24, 0.32, 0.16, 10, DRUM, { pos: [x, 1.42, -0.38] });
+  }
+  b.box(0.62, 0.72, 0.7, BLOCK, { pos: [0.5, 0.5, 0.42], mat: 'metal' });
+  b.cyl(0.07, 0.07, 1.0, 6, PIPE, { pos: [-0.19, 1.0, -0.38], rot: [0, 0, Math.PI / 2], mat: 'metal' });
+  b.cyl(0.07, 0.07, 0.9, 6, PIPE, { pos: [0.3, 0.86, 0.02], rot: [Math.PI / 2, 0, 0], mat: 'metal' });
+  b.cyl(0.1, 0.12, 0.7, 7, PIPE, { pos: [0.62, 1.2, 0.56], mat: 'metal' });
+  b.box(0.22, 0.06, 0.04, 0x52ff9b, { pos: [0.5, 0.7, 0.78], mat: 'emissive' });
+}
 /** Snowman (1x1, schema 623): three packed snowballs, a carrot nose, two lumps
  * of coal for eyes, a row of coal buttons and two twig arms. */
 export function buildSnowman(b:ModelBuilder):void {

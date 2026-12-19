@@ -25,6 +25,9 @@ const PACKS:Readonly<Partial<Record<PackedFurniture['building']['kind'],number>>
 /** The original inner building supplies mass. No wrapper/quality/HP multiplier. */
 export function groupPackedMassGrams258(pack:PackedFurniture,version:number):number|undefined {
  if(pack.building.kind==='megascreen-television')return version>=442?10000:undefined;
+ // Schema 641: Buildings_Special.xml Mass 15, 15 and 35 kg.
+ if(pack.building.kind==='psychic-emanator'||pack.building.kind==='vanometric-power-cell')return version>=641?15000:undefined;
+ if(pack.building.kind==='infinite-chemreactor')return version>=641?35000:undefined;
  if(pack.building.kind==='flatscreen-television')return version>=413?8000:undefined;
  if(pack.building.kind==='firefoam-popper')return (version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))?10000:undefined;
  if(pack.building.kind==='fueled-smithy'||pack.building.kind==='electric-smithy')return version>=267?20000:undefined;

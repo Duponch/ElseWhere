@@ -26,6 +26,8 @@ import {worldBiomeCanSettle} from './world-biome-properties.ts';
 import {questPopulationIntent446} from './natural-quests-446.ts';
 import {biologicalYears} from './human-age.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
+import {SPECIAL_BUILDINGS_641,type SpecialBuildingKind641} from './special-buildings-data-641.ts';
+import type {PackedFurniture} from './furniture-rules.ts';
 import {QUALITY_LABELS} from './equipment-rules.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {AI_CORE_MARKET_VALUE_559} from './ai-core-reward-559.ts';
@@ -108,12 +110,14 @@ export function banditCampPopulationQuests611(registry:CampaignState['worldSites
 }
 const marketValue=(pile:MaterialPile,version:number)=>pile.item==='ai-core'?AI_CORE_MARKET_VALUE_559*pile.quantity:f((tradeCatalogueEntry(pile.item,version)?.baseMarketValue??0)*pile.quantity);
 
+/** Schema 641: the MarketValue of the minified special buildings of a reward. */
+const packedValue641=(packed:readonly PackedFurniture[]|undefined)=>{let sum=0;for(const p of packed??[])sum=f(sum+(SPECIAL_BUILDINGS_641[p.building.kind as SpecialBuildingKind641]?.marketValue??0));return sum;};
 export interface BanditRewardDraft611 {choices:QuestRewardChoice611[];nextId:number}
 /** QuestNode_GiveRewards of Script_BanditCamp (allowGoodwill, royal favor
  * impossible, camp loot added), drawing on the quest's stream. Item stacks
  * are the existing Reward_ItemsStandard adaptation (draftRewardItems263). */
 export function draftBanditRewards611(root:CampaignState,input:{siteId:number;requesterId:number;rewardValue:number;random:QuestGenerationRandom447;
- populationIntent:number;items:(siteId:number,nextId:number,value:number)=>{items:MaterialPile[];nextId:number}|null}):BanditRewardDraft611 {
+ populationIntent:number;items:(siteId:number,nextId:number,value:number)=>{items:MaterialPile[];nextId:number;packed641?:PackedFurniture[]}|null}):BanditRewardDraft611 {
  let nextId=root.nextId;
  const random=input.random,version=root.schemaVersion,giver=rewardGiver611(root.worldFactions!,input.requesterId,root.worldSites263);
  const owner={type:'world-site263' as const,siteId:input.siteId};
@@ -123,7 +127,7 @@ export function draftBanditRewards611(root:CampaignState,input:{siteId:number;re
    const made=input.items(input.siteId,nextId,value);
    if(!made)return {items:[],value:0};
    nextId=made.nextId;
-   return {items:made.items,value:made.items.reduce((sum,p)=>f(sum+marketValue(p,version)),0)};
+   return {items:made.items,...made.packed641?{packed641:made.packed641}:{},value:made.items.reduce((sum,p)=>f(sum+marketValue(p,version)),packedValue641(made.packed641))};
   },
   filler:(item,count)=>{
    const limit=ITEM_DEFINITIONS[item].stackLimit,items:MaterialPile[]=[];
@@ -187,10 +191,10 @@ export function acceptBanditCampOffer611(root:CampaignState,offerId:number,choic
  if(registry.entries.length>=256)return refuse('La planète compte déjà trop de sites.');
  const tile=relocatedTile611(root,offer);if(tile===undefined)return refuse('Aucune case libre n’accueille le camp près du lieu annoncé.');
  const expires=core+offer.durationCore;if(!Number.isSafeInteger(expires))return refuse('L’échéance dépasse les limites de la campagne.');
- const items=choice.find((r):r is Extract<QuestReward611,{kind:'items'}>=>r.kind==='items')?.items??[];
+ const itemReward=choice.find((r):r is Extract<QuestReward611,{kind:'items'}>=>r.kind==='items'),items=itemReward?.items??[];
  const site:ItemStash263={kind:'item-stash',id:offer.id,tile,factionId:offer.factionId,threat:{kind:'outpost',factionId:offer.factionId,points:offer.points},
   createdAtCore:offer.offeredAtCore,heldAtCore:offer.offeredAtCore,expiresAtCore:expires,mapId:null,items,
-  bandit411:{requesterId:offer.requesterId,rewardMapId:offer.rewardMapId,accepted611:{atCore:core,askerName:offer.askerName,rewards:choice.filter((r):r is BanditReward611=>r.kind!=='items')}}};
+  bandit411:{requesterId:offer.requesterId,rewardMapId:offer.rewardMapId,...itemReward?.packed641?{packedRewards:itemReward.packed641}:{},accepted611:{atCore:core,askerName:offer.askerName,rewards:choice.filter((r):r is BanditReward611=>r.kind!=='items')}}};
  registry.offers611=registry.offers611!.filter(o=>o!==offer);
  registry.entries.push(site);
  log(root,`Quête acceptée : ${banditCampQuestName(site)}. Le camp est signalé sur la planète ; il se déplacera dans ${questPeriodText611(offer.durationCore)}.`);
@@ -234,7 +238,7 @@ export function expireBanditCampOffers611(root:CampaignState):void {
 
 /** Reward.GetDescription of each reward, in French. */
 export function questRewardLine611(reward:QuestReward611,registry?:Pick<WorldFactionRegistry256,'factions'>):string {
- if(reward.kind==='items')return reward.items.map(p=>{const quality=p.apparel?.quality??p.weapon?.quality;return `${ITEM_DEFINITIONS[p.item].label}${quality?` (${QUALITY_LABELS[quality]})`:''}${p.quantity>1?` × ${p.quantity}`:''}`;}).join(', ');
+ if(reward.kind==='items')return [...(reward.packed641??[]).map(p=>`${SPECIAL_BUILDINGS_641[p.building.kind as SpecialBuildingKind641]?.label??p.building.kind} (en paquet)`),...reward.items.map(p=>{const quality=p.apparel?.quality??p.weapon?.quality;return `${ITEM_DEFINITIONS[p.item].label}${quality?` (${QUALITY_LABELS[quality]})`:''}${p.quantity>1?` × ${p.quantity}`:''}`;})].join(', ');
  if(reward.kind==='goodwill')return `vos relations avec ${registry?.factions.find(x=>x.id===reward.factionId)?.name??'la faction'} s’amélioreront de ${reward.amount}`;
  if(reward.kind==='pawn')return `${reward.pawn.name}, ${biologicalYears(reward.pawn.age)} ans, ${reward.pawn.arrival==='walk-in'?'arrivera à pied et rejoindra la colonie':'arrivera en capsule de transport et rejoindra la colonie'}`;
  return 'vous pourrez piller tout le camp';
@@ -263,7 +267,7 @@ export function banditCampOfferDescription611(offer:Pick<BanditCampOffer611,'ask
 /** Reward.TotalMarketValue of a choice, as the Quests tab sums it: the stacks
  * only (goodwill, a person's place and the camp loot count as zero here). */
 export function questChoiceValue611(choice:QuestRewardChoice611,version:number):number {
- let sum=0;for(const r of choice)if(r.kind==='items')for(const p of r.items)sum=f(sum+marketValue(p,version));
+ let sum=0;for(const r of choice)if(r.kind==='items'){sum=f(sum+packedValue641(r.packed641));for(const p of r.items)sum=f(sum+marketValue(p,version));}
  return sum;
 }
 

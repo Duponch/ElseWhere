@@ -1,3 +1,4 @@
+import {psychicEmanatorThought641} from './special-buildings-641.ts';
 import {expireGuilt613} from './guilt-613.ts';
 import {coreDrugThoughts395} from './drug-clinical-395.ts';
 import {localAuroraThought305} from './misc-incidents-305.ts';
@@ -161,7 +162,7 @@ export function moodThoughts(world:World,pawn:Pawn,topology?:RelationshipTopolog
     ...isOutdoors359(world.schemaVersion)?{outdoors359:outdoorsThought359(world,pawn)}:{},
     ...isMoodPool350(world.schemaVersion)?{moodPool350:[psychicDroneThought350(world,pawn,worn),hospitalPatientThought350(world,pawn),opinionOfLoverThought350(world,pawn)].filter((t):t is MoodThought=>!!t)}:{},
     ...isTraitsSchema361(world.schemaVersion)&&holdsCoreTrait361(pawn)?{traits361:traitMapThoughts361(world,pawn)}:{},
-    ...(situations620=>situations620.length?{situations620}:{})([...situationThoughts620(world,pawn),...mapThoughts634(world,pawn)]),
+    ...(situations620=>situations620.length?{situations620}:{})([...situationThoughts620(world,pawn),...mapThoughts634(world,pawn),...(t=>t?[t]:[])(psychicEmanatorThought641(world,pawn,worn))]),
     ...(rotStink632=>rotStink632?{rotStink632}:{})(rotStinkThought632(world,pawn))});
 }
 export function personalMoodThoughts(pawn:Pawn,c:PersonalMoodContext):readonly MoodThought[] {

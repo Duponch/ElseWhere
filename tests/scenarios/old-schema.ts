@@ -465,6 +465,16 @@ function strip(value:unknown,version:number):void {
     joy!.task=null;p.path=[];p.state='idle';
   }
   if(version<618&&o.history407&&Array.isArray((o.history407 as {tales?:unknown}).tales)){const history=o.history407 as {tales:{def?:unknown}[]};history.tales=history.tales.filter(t=>t?.def!=='VisitedGrave');}
+  // Schema 641 (special-buildings-641): no psychic emanator, vanometric cell or
+  // infinite chemreactor, built, packed, under installation or offered.
+  if(version<641){
+    const special641=(k:unknown)=>k==='psychic-emanator'||k==='vanometric-power-cell'||k==='infinite-chemreactor';
+    delete o.chemfuelSpawn641;delete o.packed641;
+    if(Array.isArray(o.structures))o.structures=(o.structures as {kind?:unknown}[]).filter(s=>!special641(s?.kind));
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as {kind?:unknown}[]).filter(j=>!special641(j?.kind));
+    if(Array.isArray(o.packed))o.packed=(o.packed as {building?:{kind?:unknown}}[]).filter(p=>!special641(p?.building?.kind));
+    if(Array.isArray(o.packedRewards)){o.packedRewards=(o.packedRewards as {building?:{kind?:unknown}}[]).filter(p=>!special641(p?.building?.kind));if(!(o.packedRewards as unknown[]).length)delete o.packedRewards;}
+  }
   // Schema 623 (snowman-623): a snowman builder under way, the snowmen and the BuiltSnowman tales.
   if(version<623&&Array.isArray(o.pawns))for(const p of o.pawns as Record<string,unknown>[]){
     const joy=p?.recreation as {task?:{activity?:unknown}|null}|undefined;

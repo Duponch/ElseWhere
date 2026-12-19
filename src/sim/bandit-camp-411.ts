@@ -16,6 +16,7 @@ import {BANDIT_CAMP_ROOT_MIN_POINTS,banditCampOwners,banditCampPaymentLetter,ban
 import {sendLetter352} from './letters-352.ts';
 import type {World} from './types.ts';
 import {campaignAiCoreRewardChance559,isTribalFactionDef559} from './ai-core-reward-559.ts';
+import {rewardCoreOptionChance641} from './special-buildings-data-641.ts';
 import type {ItemStash263} from './world-sites-state-263.ts';
 import {BANDIT_OFFER_EXPIRE_DAYS_611,BANDIT_OFFER_PENDING_MAX_611,QUEST_OFFER_SCHEMA_611,banditPaymentLetters611,banditPopulationIntent611,draftBanditRewards611,prepareBanditExtras611,type BanditCampOffer611} from './bandit-camp-offer-611.ts';
 
@@ -73,7 +74,8 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  // QuestNode_GiveRewards at the inflated reward value.
  const rewardValue=banditCampRewardValue(sitePoints);
  const items=(siteId:number,nextId:number,value:number)=>{
-  const made=draftRewardItems263(siteId,nextId,value,root.tick,stream.rng,root.schemaVersion,questRandom,campaignAiCoreRewardChance559(root,value*1.3,isTribalFactionDef559(askerFaction.def)));
+  const made=draftRewardItems263(siteId,nextId,value,root.tick,stream.rng,root.schemaVersion,questRandom,campaignAiCoreRewardChance559(root,value*1.3,isTribalFactionDef559(askerFaction.def)),
+   rewardCoreOptionChance641(Number(root.schemaVersion),isTribalFactionDef559(askerFaction.def)));
   if(made)stream.rng=made.rng;return made;
  };
  const site:ItemStash263={kind:'item-stash',id,tile,factionId,threat:{kind:'outpost',factionId,points:sitePoints},
@@ -92,6 +94,7 @@ export function prepareBanditCamp411(root:CampaignState,points:number,chooseTile
  const reward=items(id,root.nextId,rewardValue);
  if(!reward)return;
  site.items=reward.items;
+ if(reward.packed641)site.bandit411!.packedRewards=reward.packed641;
  return {site,asker,commit(){root.rng=stream.rng;root.nextId=reward.nextId;registry.nextId++;registry.entries.push(site);}};
 }
 

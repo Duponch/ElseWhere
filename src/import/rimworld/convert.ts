@@ -1,3 +1,4 @@
+import {CHEMREACTOR_SPAWN_641} from '../../sim/special-buildings-data-641.ts';
 import {isSarcophagusSchema561} from '../../sim/sarcophagus-561.ts';
 import {additionalStuff553} from '../../sim/stuff-buildings-553.ts';
 import {metalFlakHelmetFromCoreStuff503} from '../../sim/metal-flak-helmet-503.ts';
@@ -485,6 +486,13 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
   s.moistureProgress413=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(progress)));
   const exact=progress===s.moistureProgress413;
   ctx.notes.def('building-state','MoisturePump',exact?'exact':'adapted','moisture-pump',exact?undefined:'Durée de pompage ramenée à la plage admissible.');
+ }
+ // Schema 641: CompSpawner saves ticksUntilSpawn flat in the thing.
+ if(kind==='infinite-chemreactor'&&w.schemaVersion>=641){
+  const left=num(t.node,'ticksUntilSpawn')??CHEMREACTOR_SPAWN_641.intervalCore;
+  s.chemfuelSpawn641=Math.max(0,Math.min(CHEMREACTOR_SPAWN_641.intervalCore,Math.trunc(left)));
+  const exact=left===s.chemfuelSpawn641;
+  ctx.notes.def('building-state','InfiniteChemreactor',exact?'exact':'adapted','infinite-chemreactor',exact?undefined:'Compte à rebours ramené à la plage admissible.');
  }
  if(kind==='wind-turbine')s.wind=newWindTurbineState();
  if(kind==='mini-turret'||kind==='autocannon-turret'||kind==='uranium-slug-turret')s.turret=newMiniTurretState(kind);

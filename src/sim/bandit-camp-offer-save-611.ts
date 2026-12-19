@@ -7,6 +7,9 @@ import {QUEST_SITE_TIMEOUT_DAYS} from './quest-site-parts.ts';
 import type {NumericMembershipSink} from './numeric-membership.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {MaterialPile} from './types.ts';
+import type {PackedFurniture} from './furniture-rules.ts';
+import {validatePackedFurnitureRecords} from './furniture-transfer-save.ts';
+import {SPECIAL_BUILDINGS_SCHEMA_641,isSpecialBuilding641} from './special-buildings-data-641.ts';
 
 /* Schema 611: strict save contract of the bandit camp offers and of the
  * rewards kept by an accepted camp. */
@@ -63,7 +66,14 @@ export function validateBanditCampOffers611(value:unknown,root:OfferContext,site
    for(const r of choice){
     if(!record(r)||kinds.has(r.kind))return ['Invalid bandit camp reward.'];kinds.add(r.kind);
     if(r.kind!=='items'){if(!validBanditReward611(r,version,o.requesterId))return ['Invalid bandit camp reward.'];continue;}
-    if(!keys(r,['kind','items'])||!list(r.items)||r.items.length>64)return ['Invalid bandit camp item reward.'];
+    if(!keys(r,['kind','items'],version>=SPECIAL_BUILDINGS_SCHEMA_641?['packed641']:[])||!list(r.items)||r.items.length>64)return ['Invalid bandit camp item reward.'];
+    if(Object.hasOwn(r,'packed641')){
+     // Schema 641: minified special buildings of the RewardStandardCore option.
+     const packs=r.packed641,ids=new Set<number>();
+     if(!list(packs)||!packs.length||packs.length>3||packs.some(p=>!record(p)||!record(p.owner)||p.owner.type!=='ground'||p.owner.x!==0||p.owner.z!==0||!record(p.building)||!isSpecialBuilding641(p.building.kind))
+      ||validatePackedFurnitureRecords(packs as unknown as PackedFurniture[],{width:1,height:1,tick:holderTick,nextId:root.nextId},version,ids).length)return ['Invalid bandit camp special building reward.'];
+     for(const id of ids){if(globalIds.has(id))return ['Duplicate bandit camp special building reward.'];globalIds.add(id);}
+    }
     for(const p of r.items){
      if(!record(p)||!int(p.id,1,root.nextId-1)||globalIds.has(p.id)||!record(p.owner)||p.owner.type!=='world-site263'||p.owner.siteId!==o.id||!keys(p.owner,['type','siteId']))return ['Duplicate or invalid bandit camp reward stack.'];
      if(validatePileRecordShape(p,{width:1,height:1,tick:holderTick,nextId:root.nextId,climate:undefined},version,holderTick,undefined,o.id).length)return ['Invalid bandit camp reward stack payload.'];
