@@ -488,6 +488,24 @@ function strip(value:unknown,version:number):void {
       o.path=[];o.state='idle';
     }
   }
+  // Schema 640 (administer-drug-640): a drug administration task, the forced-drug
+  // opinions of the doctor and their moods; none existed before.
+  if(version<640){
+    const task=o.equipmentTask as {action?:string}|undefined;
+    if(task?.action==='administer640'){
+      delete o.equipmentTask;
+      const orders=o.orders as {active:unknown}|undefined;if(orders)orders.active=null;
+      o.path=[];o.state='idle';
+    }
+    if(Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='forced-drugs-mood'&&m?.kind!=='forced-luciferium-mood');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
+    if(o.social&&typeof o.social==='object'){
+      const social=o.social as Record<string,unknown>;
+      if(Array.isArray(social.memories)&&social.memories.some(m=>{const k=(m as {kind?:unknown})?.kind;return k==='forced-me-drugs'||k==='forced-me-luciferium';})){
+        social.memories=(social.memories as {kind?:unknown}[]).filter(m=>m?.kind!=='forced-me-drugs'&&m?.kind!=='forced-me-luciferium');
+        if(!(social.memories as unknown[]).length&&Object.keys(social).every(k=>k==='rng'||k==='memories'))delete o.social;
+      }
+    }
+  }
   // Schema 634 (thoughts-634): the opinion about a raw human flesh eater.
   if(version<634&&o.social&&typeof o.social==='object'){
     const social=o.social as Record<string,unknown>;

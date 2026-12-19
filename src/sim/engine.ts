@@ -375,6 +375,7 @@ import { applyRescue,processRescue,reconcileRescues,isDraftedRescue } from './re
 import { applyCarryCommand633 } from './carry-633.ts';
 import { isHolding633 } from './carry-state-633.ts';
 import { applyDress633,dressedTargets633,dressHeld633 } from './dress-633.ts';
+import { applyAdminister640 } from './administer-drug-640.ts';
 import { applyMedicalBed } from './medical-beds.ts';
 import { carrierOf,withHumanCarrierReadScope } from './rescue-state.ts';
 import { exitPrisoner } from './prisoner-exit.ts';
@@ -1146,6 +1147,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-strip')return applyStripOrder351(world,command);
   if(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633')return applyCarryCommand633(world,command);
   if(command.type==='order-dress633')return applyDress633(world,command);
+  if(command.type==='order-administer640')return applyAdminister640(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
   if(command.type==='service-order')return applyServiceOrder439(world,command);
   if(command.type==='surface-paint')return applySurfacePaint438(world,command);
