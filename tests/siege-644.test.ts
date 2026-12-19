@@ -124,6 +124,8 @@ test('644: a mortar shot lands on a cell of the GenRadial pattern and brings dow
   addMaterial(w,'shell',1,{type:'ground',x:p.x+1,z:p.z},'shell-smoke');
   expect(applyCommand(w,{type:'mortar-load',structureId:mortar.id,item:'shell-smoke'}).ok).toBe(true);
   mortar.mortar404!.cooldownUntilCore=0;
+  // Schema 649: only a manned mortar fires (JobDriver_ManTurret).
+  expect(applyCommand(w,{type:'mortar-man',structureId:mortar.id,pawnId:p.id}).ok).toBe(true);
   expect(applyCommand(w,{type:'mortar-fire',structureId:mortar.id,target}).ok).toBe(true);
   advanceUntil(w,()=>w.projectiles?.some(q=>q.mortarShell404==='shell-smoke'&&!q.arrival)===true,40);
   const {destination}=w.projectiles!.find(q=>q.mortarShell404==='shell-smoke'&&!q.arrival)!.flight,hit={x:Math.floor(destination.x),z:Math.floor(destination.z)};

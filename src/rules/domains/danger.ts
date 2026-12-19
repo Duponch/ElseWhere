@@ -2,6 +2,10 @@ import type { RuleDomain } from '../rules-types.ts';
 import { CRYPTOSLEEP_ENTER_CORE_271 } from '../../sim/cryptosleep-state-271.ts';
 import { POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
 import { STRIP_GOODWILL_351 } from '../../sim/strip-state-351.ts';
+import { CRAWL_CORE_649 } from '../../sim/crawl-649.ts';
+import { CRAWL_SPEED_649 } from '../../sim/crawl-speed-649.ts';
+import { MORTAR_MAN_CORE_649 } from '../../sim/mortar-man-649.ts';
+import { MORTAR_BARREL_SHOTS_404, MORTAR_COOLDOWN_404, MORTAR_WARMUP_404 } from '../../sim/mortar-shells-404.ts';
 import { code, days, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
 import type { Structure } from '../../sim/types.ts';
 import { INJURY_RULES, HEAL_INTERVAL } from '../../sim/injury-rules.ts';
@@ -193,6 +197,24 @@ export const HEALTH_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_CarryPawn, _CarryingPawn, _DressOtherPawn et JobDriver_ForceTargetWear du jeu de base, schéma 633 ; caisson (JobDriver_CarryToCryptosleepCasket) et capsule (HaulToTransporter) depuis les bras au schéma 643. Écarts : le caisson d’Elsewhere n’accepte qu’un colon adulte libre (le jeu de base y met aussi prisonniers et animaux) ; porter un animal mobilisé reste absent.',
       notes: ['docs/development/gestes-autrui-633-20261217.md', 'docs/development/attache-animaux-643-20261219.md'],
     }),
+    rule(H, {
+      id: 'ramper', title: 'Ramper à terre',
+      text: 'Une personne à terre mais consciente rampe si elle a au moins {age} ans et une manipulation d’au moins {manipulation} ; sinon elle attend sur place. Elle avance couchée à {speed} case par seconde multiplié par sa manipulation, un tiers seulement si elle est entravée, moins vite sous la pluie ou la neige. Elle rampe par reprises de {crawlMin} à {crawlMax} tics, séparées de pauses de {breakMin} à {breakMax} tics, et la première chose qu’elle fait après sa chute est une pause. Elle s’éloigne d’abord d’un feu ou d’un ennemi visible à moins de {danger} cases, vers une case à au moins {flee} cases du danger ; à défaut, un colon du joueur (ni prisonnier, ni invité) rampe vers le lit libre le plus proche, médical d’abord pour un blessé, et s’y couche, sauf pendant ses heures de travail ou de loisir s’il est assez reposé et n’a pas besoin de soins. Quand quelqu’un vient la porter, elle s’arrête.',
+      values: [
+        code('age', 'Âge minimal', CRAWL_CORE_649.age, sim('crawl-649.ts', 'CRAWL_CORE_649'), 'ans'),
+        code('manipulation', 'Manipulation minimale', CRAWL_CORE_649.manipulation, sim('crawl-649.ts', 'CRAWL_CORE_649')),
+        code('speed', 'Vitesse en rampant', CRAWL_SPEED_649, sim('crawl-speed-649.ts', 'CRAWL_SPEED_649'), 'c/s'),
+        code('crawlMin', 'Reprise minimale', CRAWL_CORE_649.crawlTicks[0], sim('crawl-649.ts', 'CRAWL_CORE_649'), 'tics'),
+        code('crawlMax', 'Reprise maximale', CRAWL_CORE_649.crawlTicks[1], sim('crawl-649.ts', 'CRAWL_CORE_649'), 'tics'),
+        code('breakMin', 'Pause minimale', CRAWL_CORE_649.breakTicks[0], sim('crawl-649.ts', 'CRAWL_CORE_649'), 'tics'),
+        code('breakMax', 'Pause maximale', CRAWL_CORE_649.breakTicks[1], sim('crawl-649.ts', 'CRAWL_CORE_649'), 'tics'),
+        code('danger', 'Distance d’un danger', CRAWL_CORE_649.dangerDistance, sim('crawl-649.ts', 'CRAWL_CORE_649'), 'cases'),
+        code('flee', 'Distance de fuite', CRAWL_CORE_649.fleeDistance, sim('crawl-649.ts', 'CRAWL_CORE_649'), 'cases'),
+      ],
+      sources: [sim('crawl-649.ts', 'processCrawl649'), sim('crawl-speed-649.ts', 'crawlSpeedFactor649')],
+      fidelity: 'core', fidelityNote: 'Pawn_HealthTracker.CanCrawl, ThinkNode_CrawlInterrupt, JobGiver_FleeDanger et JobGiver_PatientGoToBed du jeu de base, schéma 649. Écarts : la fin d’une reprise tombe à l’échéance exacte au lieu du tic de hachage, le choix de la case de fuite parcourt un carré de 24 cases au lieu de 20 régions, et une personne qui rampe en saignant ne laisse pas encore de traînée de sang.',
+      notes: ['docs/development/ramper-mortier-649-20261219.md'],
+    }),
   ],
 };
 
@@ -201,9 +223,25 @@ const RANGED = Object.freeze(Object.keys(ITEM_DEFINITIONS).filter(isRangedWeapon
 export const RULES_RANGED_WEAPONS = RANGED;
 export const COMBAT_DOMAIN: RuleDomain = {
   id: K, label: 'Combat', coverage: 'partial',
-  missing: ['Couverture et angle de tir en détail', 'Pièges, tir des tourelles et mortiers', 'Outils de mêlée de chaque arme', 'Choix des cibles et des positions de tir en détail'],
+  missing: ['Couverture et angle de tir en détail', 'Pièges et tir des tourelles en détail', 'Outils de mêlée de chaque arme', 'Choix des cibles et des positions de tir en détail'],
   summary: 'Tir, mêlée, armures et dégâts ; saccage des pillards, évitement des tourelles, mille-pattes et termite, ce que lâchent les blessés et les morts.',
   rules: [
+    rule(K, {
+      id: 'mortier-servi', title: 'Servir un mortier',
+      text: 'Un mortier du joueur ne tire que servi : clic droit d’un colon capable de violence, mobilisé ou non, sur le mortier, « Servir le mortier ». Si le canon est usé, le servant va chercher le canon renforcé le plus proche à moins de {radius} cases du mortier, l’apporte et le pose en {refuel} tics ({shots} tirs) ; il se rend ensuite à la case de service. Tant que la chambre est vide, il va chercher l’obus autorisé le plus proche dans le même rayon (par défaut tous sauf l’obus à mousse et l’ogive antigrain), le charge, puis revient servir. S’il ne trouve rien, il s’arrête et un message le dit. Servi, le mortier vise la cible imposée par le joueur, sinon un ennemi visible hors d’un toit épais, entre {minRange} et {range} cases, tiré au hasard parmi les meilleurs (un ennemi proche de {minRange} cases compte plus), puis tire après {warmup} tics de préparation ; le temps de recharge ({cooldown} tics) ne s’écoule que pendant le service. La cible imposée se fixe et s’annule même sans servant ; « Cesser le feu » l’empêche de tirer. Un obus chargé que le filtre n’autorise plus est extrait et posé à côté. Démobiliser un servant mobilisé, le mettre à terre ou lui donner un autre ordre arrête le service.',
+      values: [
+        code('radius', 'Rayon de recherche', MORTAR_MAN_CORE_649.searchRadius, sim('mortar-man-649.ts', 'MORTAR_MAN_CORE_649'), 'cases'),
+        code('refuel', 'Pose du canon', MORTAR_MAN_CORE_649.refuelTicks, sim('mortar-man-649.ts', 'MORTAR_MAN_CORE_649'), 'tics'),
+        code('shots', 'Tirs d’un canon', MORTAR_BARREL_SHOTS_404, sim('mortar-shells-404.ts', 'MORTAR_BARREL_SHOTS_404')),
+        code('minRange', 'Portée minimale', MORTAR_MAN_CORE_649.minRange, sim('mortar-man-649.ts', 'MORTAR_MAN_CORE_649'), 'cases'),
+        code('range', 'Portée maximale', MORTAR_MAN_CORE_649.range, sim('mortar-man-649.ts', 'MORTAR_MAN_CORE_649'), 'cases'),
+        code('warmup', 'Préparation du tir', MORTAR_WARMUP_404, sim('mortar-shells-404.ts', 'MORTAR_WARMUP_404'), 'tics'),
+        code('cooldown', 'Recharge entre deux tirs', MORTAR_COOLDOWN_404, sim('mortar-shells-404.ts', 'MORTAR_COOLDOWN_404'), 'tics'),
+      ],
+      sources: [sim('mortar-man-649.ts', 'processMortarMan649'), sim('mortar-man-649.ts', 'findMortarTarget649'), sim('mortar-404.ts', 'advanceMortar404')],
+      fidelity: 'core', fidelityNote: 'CompMannable, JobDriver_ManTurret, Building_TurretGun (cible imposée, cesser le feu, TryFindNewTarget) et CompChangeableProjectile du jeu de base, schéma 649. Écarts : la pile la plus proche est choisie à vol d’oiseau puis vérifiée atteignable, au lieu du parcours des régions ; une tentative de tir revient à chaque tic d’Elsewhere au lieu de tous les 15 tics ; le réglage de difficulté « mortiers classiques » ne retire pas encore le canon.',
+      notes: ['docs/development/ramper-mortier-649-20261219.md', 'docs/development/siege-644-20261219.md'],
+    }),
     rule(K, {
       id: 'tir', title: 'Précision du tir',
       text: 'La précision par case d’un tireur vient de son niveau de Tir, de sa vue et de sa manipulation ; elle est élevée à la puissance de la distance, puis multipliée par la précision de l’arme à cette distance, la météo et la couverture de la cible.',

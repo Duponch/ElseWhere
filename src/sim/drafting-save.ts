@@ -1,4 +1,5 @@
 import {rocketOperators415} from './rocket-swarm-414.ts';
+import {mortarOperators649} from './mortar-man-649.ts';
 import {isSchema277OrLater} from './schema-compatibility-257.ts';
 import {isDraftedStrip351} from './strip-state-351.ts';
 import { hasForcedConsumeMarker,validForcedConsumePawnShape } from './consume-save.ts';
@@ -19,10 +20,10 @@ export function validDraftShape(value:unknown,version:number,world:{width:number
 }
 export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):string[] {
   const errors:string[]=[],claims=new Set<number>();
-  const rocketOperators=rocketOperators415(world);
+  const rocketOperators=rocketOperators415(world),mortarOperators=mortarOperators649(world);
   for(const p of world.pawns)if(p.draft) {
     if(onlyPawnIds&&!onlyPawnIds.has(p.id))continue;
-    const operating=rocketOperators?.has(p.id)||!!p.utilityApparelJob416;
+    const operating=rocketOperators?.has(p.id)||!!p.utilityApparelJob416||!!mortarOperators?.has(p.id);
     const d=p.draft,sleep=p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId===null;
     const service=draftTurretService(world,p),refuge=world.schemaVersion>=193&&!!p.bombRefuge;
     const clinical=world.schemaVersion>=233&&p.tend?.drafted===true;

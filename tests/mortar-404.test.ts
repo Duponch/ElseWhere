@@ -34,6 +34,10 @@ function camp(){
   Object.assign(p,mortarContact404(mortar),{path:[],state:'idle'});
   delete p.motion;
   expect(applyCommand(w,{type:'draft',pawnIds:[p.id],enabled:true}).ok).toBe(true);
+  // Schema 649: the mortar fires only while a colonist mans it (JobDriver_ManTurret);
+  // every shell is allowed here so the manual load keeps its chamber.
+  expect(applyCommand(w,{type:'mortar-man',structureId:mortar.id,pawnId:p.id}).ok).toBe(true);
+  expect(applyCommand(w,{type:'mortar-shells',structureId:mortar.id,shells:Object.keys(MORTAR_SHELLS_404) as (keyof typeof MORTAR_SHELLS_404)[]}).ok).toBe(true);
   return {w,p,mortar};
 }
 

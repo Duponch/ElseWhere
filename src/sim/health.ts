@@ -80,6 +80,8 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     if(pawn.mental?.crisis?.kind==='confused-wander')recoverHumanConfusion256(pawn);else finishMentalBreak(world,pawn,status!=='dead');
     // Schema 580: MakeDowned undrafts through Pawn_DraftController (followers notified).
     if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
+    // Schema 649: death ends the crawl (crawl-649.ts).
+    if(status==='dead'&&pawn.crawl649){if(pawn.crawl649.job!=='wait')pawn.path=[];delete pawn.crawl649;}
     delete pawn.draft;delete pawn.shooting;delete pawn.flee;delete pawn.melee;resetTactics(pawn);if(pawn.raid){pawn.raid.goal=null;delete pawn.raid.trash581;delete pawn.raid.sap638;}delete pawn.stun;delete pawn.combatDrugIngest574;
     if(pawn.state!==status) {
       notifyKidnapLordHarm261(world,pawn);
@@ -120,6 +122,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     // Schema 596: a person lying in a bed keeps lying there (MakeUndowned).
     // Otherwise this releases the medical use of a bed; ordinary needs may
     // seek it again.
+    if(pawn.crawl649){if(pawn.crawl649.job!=='wait')pawn.path=[];delete pawn.crawl649;}
     if(keepLyingWhenUndowned596(world,pawn)){pawn.planCooldown=0;pawn.needCooldown=0;}
     else {pawn.need=null;delete pawn.medicalSleep;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;}
     announce(world,`${pawn.name} peut de nouveau se relever.`);

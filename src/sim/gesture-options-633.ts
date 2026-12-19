@@ -15,6 +15,7 @@ import {groundPilesAt} from './ground-placement.ts';
 import {dressGoodwillWarning633} from './strip-351.ts';
 import {blockedCells,reachableCells,type Reachability} from './pathfinding.ts';
 import {visitorHostile384} from './visitor-hostility-384.ts';
+import {mortarManReason649} from './mortar-man-649.ts';
 import type {OrderOption} from './player-orders.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
@@ -55,6 +56,9 @@ export function queryGestureOptions633(world:World,pawn:Pawn,cell:Cell,queue:boo
         carryReason633(world,pawn,patient)??(carryPath633(world,pawn,patient,reach())?undefined:'Aucun trajet praticable.'));
     }
   }
+  // Schema 649: CompMannable.CompFloatMenuOptions, "Servir" on a player mortar.
+  const mortar=Number(world.schemaVersion)>=649?world.structures.find(s=>s.kind==='mortar'&&!!s.mortar404&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
+  if(mortar){const reason=mortarManReason649(world,pawn,mortar);if(reason!==null)add({type:'mortar-man',pawnId:pawn.id,structureId:mortar.id},'Servir le mortier',reason);}
   // Core DressOtherPawn: one "force wear" entry per garment of the cell; the
   // targeter then picks among the people ForForceWear accepts.
   for(const pile of groundPilesAt(world,cell))if(pile.kind==='apparel'&&pile.apparel){

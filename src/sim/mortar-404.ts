@@ -20,6 +20,14 @@ export interface Mortar404 {
   shell:MortarShell404|null;
   cooldownUntilCore:number;
   order?:{pawnId:number;target:Cell;readyCore:number};
+  /** Schema 649 (mortar-man-649.ts): the forced target (Building_TurretGun.forcedTarget). */
+  forced649?:Cell;
+  /** Schema 649: hold fire (Building_TurretGun.holdFire). */
+  holdFire649?:true;
+  /** Schema 649: allowed shells when not Core's default (allowedShellsSettings). */
+  shells649?:MortarShell404[];
+  /** Schema 649: the colonist manning it (JobDriver_ManTurret). */
+  man649?:import('./mortar-man-649.ts').MortarMan649;
 }
 export type MortarCommand404=
   |{type:'mortar-load';structureId:number;item:MortarShell404|typeof MORTAR_BARREL_404}
@@ -40,10 +48,13 @@ const siegeOperator644=(w:World,p:Pawn,s:Structure):boolean=>!!p.raid&&!p.raid.e
   &&(g=>g?.siege644?.factionId===s.factionId&&g.siege644.toil==='siege'&&g.siege644.builders.includes(p.id))(raidGroup261(w,p.raid.group));
 function capable(p:Pawn,w:World,s:Structure):boolean {
   const c=mortarContact404(s);
-  return p.x===c.x&&p.z===c.z&&(foreignMortar644(w,s)?siegeOperator644(w,p,s):!!p.draft&&isColonist(p)&&!violentWorkRefusal(p))&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
+  // Schema 649: the colonist manning it, drafted or not (mortar-man-649.ts).
+  const manning=s.mortar404?.man649?.pawnId===p.id&&s.mortar404.man649.phase==='man';
+  return p.x===c.x&&p.z===c.z&&(foreignMortar644(w,s)?siegeOperator644(w,p,s):(!!p.draft||manning)&&isColonist(p)&&!violentWorkRefusal(p))&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
     &&p.state!=='downed'&&p.state!=='dead'&&(p.motion?.end??0)<=w.tick&&p.path.length===0&&!p.shooting?.order&&!p.melee?.order;
 }
 export const mortarOperator404=(w:World,s:Structure)=>w.pawns.find(p=>capable(p,w,s));
+export const mortarCapable404=(w:World,s:Structure,pawnId:number):boolean=>(p=>!!p&&capable(p,w,s))(w.pawns.find(q=>q.id===pawnId));
 const inMap=(w:World,c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height;
 const roofAtMortar=(w:World,s:Structure)=>{
   const index=s.z*w.width+s.x;
@@ -58,7 +69,16 @@ export function applyMortarCommand404(w:World,command:MortarCommand404):CommandR
   const s=structureById(w,command.structureId),m=s?.mortar404;
   if(w.schemaVersion<404||s?.kind!=='mortar'||!m)return reject('Mortier indisponible.');
   if(foreignMortar644(w,s))return reject('Ce mortier n’appartient pas à la colonie.');
-  if(command.type==='mortar-cancel'){delete m.order;return {ok:true};}
+  if(command.type==='mortar-cancel'){delete m.order;if(w.schemaVersion>=649)delete m.forced649;return {ok:true};}
+  // Schema 649: Building_TurretGun.OrderAttack sets the forced target, manned
+  // or not; the operator fires at it while he mans the mortar.
+  if(command.type==='mortar-fire'&&w.schemaVersion>=649){
+    if(!inMap(w,command.target)||!inRange(s,command.target))return reject('La cible doit être sur la carte, entre 29,9 et 500 cases.');
+    const changed=!m.forced649||m.forced649.x!==command.target.x||m.forced649.z!==command.target.z;
+    m.forced649={x:command.target.x,z:command.target.z};
+    if(changed&&m.order){const core=effectiveCore297(w);m.order={pawnId:m.order.pawnId,target:{...m.forced649},readyCore:core+MORTAR_WARMUP_404};}
+    return {ok:true};
+  }
   const p=mortarOperator404(w,s),core=effectiveCore297(w);
   if(!p)return reject('Placez un colon mobilisé à la case de service du mortier.');
   if(m.order)return reject('Le mortier prépare déjà un tir.');
@@ -121,7 +141,7 @@ export function mortarAdjustedMiss404(radius:number,v:Cell):number {
 export function validMortar404(w:World,s:Structure,version:number):boolean {
   const m=s.mortar404;
   if(s.kind!=='mortar')return !Object.hasOwn(s,'mortar404');
-  if(version<404||!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).some(k=>!['barrelShots','shell','cooldownUntilCore','order'].includes(k))
+  if(version<404||!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).some(k=>!['barrelShots','shell','cooldownUntilCore','order',...(version>=649?['forced649','holdFire649','shells649','man649']:[])].includes(k))
     ||!Number.isInteger(m.barrelShots)||m.barrelShots<0||m.barrelShots>MORTAR_BARREL_SHOTS_404
     ||m.shell!==null&&!isMortarShell404(m.shell)||!Number.isSafeInteger(m.cooldownUntilCore)||m.cooldownUntilCore<0)return false;
   const o=m.order;

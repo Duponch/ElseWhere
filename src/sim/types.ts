@@ -101,6 +101,8 @@ export interface Pawn extends Cell {
   marriageName506?:import('./marriage-name-506.ts').MarriageName506;
   /** Schema 632: Pawn_MindState.lastRotStinkTick, in local ticks (lung-rot-632.ts). */
   rotStinkAt632?:number;
+  /** Schema 649: the Downed think tree of a person who crawls (crawl-649.ts). */
+  crawl649?:import('./crawl-649.ts').Crawl649;
   stepsUntilClamor545?:number;
   lastSleepClamorCore545?:number;
   /** Prospective custom title and banishment receipt. */
@@ -451,6 +453,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | AllowedAreaCommand
   | import('./rocket-swarm-414.ts').RocketSwarmCommand414
   | import('./mortar-404.ts').MortarCommand404
+  | import('./mortar-man-649.ts').MortarManCommand649
   | import('./mini-turret-state.ts').TurretCommand
   | import('./utility-apparel-416.ts').UtilityApparelCommand416
   | import('./animal-defense-415.ts').ReleaseTrainedAnimals415

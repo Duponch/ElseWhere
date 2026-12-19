@@ -17,6 +17,8 @@ import {designateMineVeinCells437,contiguousMineVeinJobIds437} from './mine-vein
 import {autoFirefoam417,applyUtilityApparel416,cancelUtilityApparel417,processUtilityApparel416} from './utility-apparel-416.ts';
 import {changeTrainedAnimalsRelease415} from './animal-defense-415.ts';
 import {applyRocketSwarm414,processRocketOperator415,rocketOperators415,stopOperatingRockets415} from './rocket-swarm-414.ts';
+import {processCrawl649} from './crawl-649.ts';
+import {applyMortarMan649,mortarOperators649,processMortarMan649,stopManningMortar649,tickPlayerMortars649} from './mortar-man-649.ts';
 import {watermillPlacementReason414} from './watermill-414.ts';
 import {advanceMoisturePumps413} from './moisture-pump-413.ts';
 import {advanceSnowmen623} from './snowman-623.ts';
@@ -1033,6 +1035,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='firefoam-auto-rebuild')return applyFirefoamAutoRebuild290(world,command);
   if(command.type==='rocket-swarm-fire'||command.type==='rocket-swarm-cancel')return applyRocketSwarm414(world,command);
   if(command.type==='mortar-load'||command.type==='mortar-fire'||command.type==='mortar-cancel')return applyMortarCommand404(world,command);
+  if(command.type==='mortar-man'||command.type==='mortar-hold-fire'||command.type==='mortar-shells')return applyMortarMan649(world,command);
   if(command.type==='utility-use'||command.type==='utility-reload'||command.type==='utility-cancel')return applyUtilityApparel416(world,command);
   if(command.type==='firefoam-trigger')return applyFirefoamTrigger290(world,command);
   if(command.type==='trade-request-answer'||command.type==='trade-request-dismiss'||command.type==='trade-request-fulfill')return applyTradeRequestCommand284(world,command);
@@ -1653,6 +1656,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     expireStaggers(world);advanceFilth(world,weatherRainRate(world));
     // Schema 632: rot stink gas, then who breathes it.
     advanceRotStink632(world);advanceRotExposure632(world);
+    // Schema 649: player mortars (cooldown frozen unmanned, filtered shells).
+    tickPlayerMortars649(world);
     scheduleGrowing(world);
     if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
     scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
@@ -1737,6 +1742,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     const candidateContext={...needsContext,candidates,blocked:getBlocked};
     const handlingContext={...candidateContext,searchWith:(grid:Uint8Array,goals?:ReadonlySet<number>)=>search(world,decidingPawn,grid,occupied,budget,goals)};
     const rocketOperators=rocketOperators415(world);
+    const mortarOperators=mortarOperators649(world);
     // Schema 633: a person being dressed waits in place (Core ForceWait).
     const dressed633=dressedTargets633(world);
     const closeThreatCandidates379=beginHumanThreatCandidates379(world);
@@ -1790,7 +1796,10 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       const rocket=rocketOperators?.get(pawn.id);
       if(pawn.state==='downed'||carrierOf(world,pawn.id)||isStunned(pawn,world.tick*10)||dressHeld633(dressed633,pawn)){
         if(rocket)stopOperatingRockets415(world,pawn.id);
+        if(mortarOperators?.has(pawn.id))stopManningMortar649(world,pawn.id);
         if(pawn.utilityApparelJob416)cancelUtilityApparel417(world,pawn);
+        // Schema 649: a downed person who can crawls (crawl-649.ts).
+        if(pawn.state==='downed')processCrawl649(world,pawn,getBlocked,getLight);
         continue;
       }
       if(!pawn.offerHelp447&&!pawn.utilityApparelJob416&&!isDraftedTending(pawn)&&!isDraftedRescue(world,pawn)&&!isForcedConsuming(pawn)&&!isDraftedEquipment346(world,pawn)&&!isHolding633(pawn)&&(hasAdversary||pawn.meleeThreat&&world.tick*10-pawn.meleeThreat.atCore<=400)&&!pawn.prisoner&&!pawn.mental?.crisis&&!(pawn.burning&&Number(world.schemaVersion)>=580)){considerAutomaticCombat(world,pawn,budget,animalThreats);considerFlee(world,pawn,getThreats());}
@@ -1800,13 +1809,15 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       // Schema 592: Core's BurningResponse heads the humanlike think tree, so a
       // burning raider or helper acquires no target on the move.
       if(pawn.moveCooldown>0&&world.schemaVersion>=570&&!(pawn.burning&&world.schemaVersion>=SCHEMA_592)){if(pawn.raid)reviewRaiderOnTheMove570(world,pawn,getBlocked,budget);else if(pawn.assist482!==undefined)reviewAssistRoute570(world,pawn,getBlocked,budget);}
-      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
+      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || mortarOperators?.has(pawn.id) || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
       if(processBurning(world,pawn,needsContext))continue;
       if(bombDanger(world,pawn,getBlocked,budget,getLight,bombSources))continue;
       if(pawn.coupleTask285&&processHeatRefuge(world,pawn,needsContext,thermal))continue;
       if(processCouple285(world,pawn))continue;
       if(pawn.utilityApparelJob416&&processUtilityApparel416(world,pawn,needsContext))continue;
       if(rocket&&processRocketOperator415(world,pawn,rocket,needsContext))continue;
+      const mortar649=mortarOperators?.get(pawn.id);
+      if(mortar649&&processMortarMan649(world,pawn,mortar649,needsContext))continue;
       // An explicit clinical mandate keeps its mobilisation. Physiology,
       // captured travel, stun and immediate fire/bomb danger ran above it.
       if(isForcedConsuming(pawn)){

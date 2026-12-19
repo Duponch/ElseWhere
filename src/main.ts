@@ -1,3 +1,5 @@
+import {crawlLabel649} from './sim/crawl-649';
+import {mortarManLabel649} from './sim/mortar-man-649';
 import {autoHomeActive578} from './sim/auto-home-578';
 import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
 let nativePaintColor438:PaintColor438='Structure_Red';
@@ -2592,11 +2594,14 @@ function actionLabel(pawn: Pawn, carriedPatients: ReadonlySet<number>) {
   if(pawn.faction==='outlaws'&&pawn.tactics&&activeThreat(pawn)&&pawn.state==='moving')return 'Hors-la-loi · rejoint sa position de combat';
   if(pawn.faction==='outlaws'&&activeThreat(pawn))return pawn.shooting?.stance?.phase==='aim'?'Hors-la-loi · vise':pawn.shooting?'Hors-la-loi · récupération après tir':'Hors-la-loi · surveille les alentours';
   if(pawn.shipCasketTask277){const task=pawn.shipCasketTask277;return task.phase==='closing'?`Prépare le cryptosommeil spatial · ${Math.floor(task.progressCore/500*100)} %`:task.phase==='carry'?'Porte un patient vers le caisson spatial':task.action==='carry'?'Va chercher le patient pour le caisson spatial':'Rejoint le caisson spatial pour y entrer';}
+  // Schema 649: the colonist manning a mortar, drafted or not.
+  {const mortar=snapshot?.structures.find(s=>s.mortar404?.man649?.pawnId===pawn.id);if(mortar)return mortarManLabel649(mortar);}
   if(pawn.draft)return draftLabel(pawn);
   if(pawn.shooting)return pawn.shooting.stance?.phase==='cooldown'?'Récupération après tir':pawn.shooting.stance?.phase==='aim'?'Riposte · vise':'Riposte · rejoint sa position';
   if(pawn.equipmentTask)return ({equip:'Va équiper son arme',drop:'Dépose son arme',wear:pawn.state==='working'?'Enfile un vêtement':'Va chercher un vêtement',remove:'Retire un vêtement','use-neurotrainer':pawn.state==='working'?'Utilise un neurotrainer':'Rejoint un neurotrainer','use-pulser':pawn.state==='working'?'Active un pulsateur psychique':'Rejoint le pulsateur psychique','use-artifact411':pawn.state==='working'?'Utilise un artefact':'Rejoint un artefact',dress:pawn.equipmentTask.phase==='pickup'?'Va chercher un vêtement':pawn.equipmentTask.phase==='carry'?'Apporte un vêtement':'Habille quelqu’un',administer640:pawn.equipmentTask.phase==='pickup'?'Va chercher une drogue':pawn.equipmentTask.phase==='carry'?'Apporte une drogue':'Fait prendre une drogue'})[pawn.equipmentTask.action];
   const pasteLabel=pasteTaskLabel(snapshot!,pawn);if(pasteLabel)return pasteLabel;
   if(pawn.ward||pawn.prisoner||pawn.feed||pawn.tend||pawn.surgery||pawn.state==='resting'||pawn.rescue||carriedPatients.has(pawn.id))return queryPawnStatus(snapshot!,pawn,confirmedFoodReadability()).reason;
+  if(pawn.state==='downed'&&pawn.crawl649)return crawlLabel649(pawn);
   if(pawn.state==='downed'||pawn.state==='dead')return stateLabels[pawn.state];
   if(pawn.interruptedCargo)return pawn.state==='sleeping'?'Se repose · cargaison à déposer':'Cargaison à déposer · sol proche encombré';
   if(pawn.animalHandling)return ({tame:'Apprivoisement',maintain:'Entretien de la familiarité',train:'Dressage animal','gather-training-food':'Prépare la nourriture de dressage',lead:pawn.animalHandling.hitch643?'Mène un animal au poste d’attache':'Conduit un animal vers son enclos',unrope643:'Détache un animal',milk:'Trait un dromadaire',shear:'Tond un mufalo',slaughter:'Abattage domestique',release:pawn.animalHandling.phase==='carry'?'Porte un animal hors de la colonie':'Relâche un animal dans la nature'})[pawn.animalHandling.kind];

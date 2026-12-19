@@ -405,6 +405,9 @@ function strip(value:unknown,version:number):void {
   // Schema 644 (siege-644): a raid group's siege Lord; a siege camp's faction
   // mortar or barricade (none existed before) loses its faction field.
   if(version<644){delete o.siege644;if((o.kind==='mortar'||o.kind==='barricade')&&'factionId' in o&&'footprint' in o)delete o.factionId;}
+  // Schema 649 (ramper-mortier-649): a crawling downed person (its route is
+  // dropped with it), the manning job, forced target and shell filter of a mortar.
+  if(version<649){if(o.crawl649){o.path=[];delete o.crawl649;}delete o.forced649;delete o.man649;delete o.shells649;delete o.holdFire649;}
   if(version<638&&Array.isArray(o.duties)&&'perlinSeed' in o)
     for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'&&d.shot&&typeof d.shot==='object'&&'shots' in (d.shot as object))delete d.shot;
   // Schema 635 (raids-percee-fin-635): natural rock as a breaching target (a

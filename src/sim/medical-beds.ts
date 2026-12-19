@@ -30,7 +30,9 @@ export function rescueBedAvailable(world:World,bed:Structure,patient:Pawn,carrie
   return isBedKind(bed.kind)&&!deconstructionReserved(world,bed.id,carrierId)
     &&!!bed.prisoner===(!!patient.prisoner||capture)&&(!bed.prisoner||prisonBedValid(world,bed))
     &&!world.pawns.some(p=>p.id!==patient.id&&(p.need?.kind==='sleep'&&p.need.bedId===bed.id||!bed.medical&&p.bedId===bed.id))
-    &&!world.pawns.some(p=>p.id!==carrierId&&p.rescue?.bedId===bed.id);
+    &&!world.pawns.some(p=>p.id!==carrierId&&p.rescue?.bedId===bed.id)
+    // Schema 649: the bed a crawler is heading for is reserved by it (LayDown).
+    &&!world.pawns.some(p=>p.id!==patient.id&&p.crawl649?.bedId===bed.id);
 }
 /** Candidate places are enumerated before the actor's area/path ranking. A
  * forbidden head0 must not hide an admissible head1 in an otherwise empty bed. */

@@ -62,6 +62,7 @@ export function validatePawnHealthRecord(p:Pawn,world:Pick<World,'tick'|'width'|
     const status=equippedMedicalStatus402(world,p),stopped=status!=='mobile';
     if(stopped?p.state!==status:p.state==='downed'||p.state==='dead')errors.push('Inconsistent medical state.');
     if((stopped||pawnBody(p).capacities.manipulation===0)&&(p.firefighting||p.hunting||p.research||p.equipmentTask||p.jobId!==null||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.haul||p.cooking||p.orders.active!==null||p.orders.queue.length||p.priorityWork))errors.push('Incapacitated pawn still owns work.');
-    if(stopped&&(p.heatRefuge||p.path.length||p.recreation.task||p.transitExit||p.collapsePending||p.restZeroTicks||p.need&&(status==='dead'||p.need.kind!=='sleep'||p.need.phase!=='sleep'||p.need.bedId===null)))errors.push('Invalid incapacitated activity.');
+    // Schema 649: a crawling downed person keeps its route (crawl-649.ts).
+    if(stopped&&(p.heatRefuge||p.path.length&&!(Number(world.schemaVersion)>=649&&status==='downed'&&p.crawl649)||p.recreation.task||p.transitExit||p.collapsePending||p.restZeroTicks||p.need&&(status==='dead'||p.need.kind!=='sleep'||p.need.phase!=='sleep'||p.need.bedId===null)))errors.push('Invalid incapacitated activity.');
   return errors;
 }

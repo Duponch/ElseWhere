@@ -20,7 +20,8 @@ import {moistureRadius413} from '../sim/moisture-pump-content-413.ts';
 import {artDescription408} from '../sim/art-tales-408.ts';
 import {adjustedCount} from './native-quantity';
 import {MEDICAL_PARTS_405,isNonReplacingImplant405,isOrgan405,type OrganSite405} from '../sim/medical-parts-405';
-import {mortarOperator404} from '../sim/mortar-404';
+import {foreignMortar644,mortarOperator404} from '../sim/mortar-404';
+import {allowedShells649,mannedBy649} from '../sim/mortar-man-649';
 import {MORTAR_SHELLS_404,isMortarShell404} from '../sim/mortar-shells-404';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
 import {canFollowPawn} from '../render/pawn-camera-follow';
@@ -1076,7 +1077,26 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
       else if(use&&structure.fuel?.ticks===ROCKET_SWARM_414.capacity)
         rows.push({id:'rocket-swarm-fire',label:'Cible',controls:[control('rocket-swarm-target','Fixer la cible',()=>owner.targetMortar?.(structure.id))]});
     }
-    if(structure.mortar404){
+    if(structure.mortar404&&Number(world.schemaVersion)>=649&&!foreignMortar644(world,structure)){
+      // Schema 649: the mortar is manned (JobDriver_ManTurret) and keeps a forced target.
+      const m=structure.mortar404,job=m.man649,p=job?world.pawns.find(q=>q.id===job.pawnId):undefined,manned=mannedBy649(world,structure);
+      const side=['sud','ouest','nord','est'][structure.orientation??0];
+      const phase=!job?'':manned?' · en service':job.phase==='fetch'?' · va chercher de quoi charger':job.phase==='carry'?' · apporte de quoi charger':job.phase==='refuel'?' · remplace le canon':' · se rend au mortier';
+      const shells=allowedShells649(structure).map(id=>MORTAR_SHELLS_404[id].label).join(', ')||'Aucun';
+      rows.push(row('mortar-operator','Service',p?`${p.name}${phase}`:'Personne : clic droit d’un colon, « Servir le mortier »',`Case de service côté ${side}.`),
+        row('mortar-barrel','Canon renforcé',`${m.barrelShots} / 20 tirs`),
+        row('mortar-shell','Chambre',m.shell?MORTAR_SHELLS_404[m.shell].label:'Vide'),
+        row('mortar-cooldown','Recharge',m.cooldownUntilCore>effectiveCore297(world)?`${((m.cooldownUntilCore-effectiveCore297(world))/60).toFixed(1)} s${manned?'':' (à l’arrêt sans servant)'}`:'Prêt'),
+        row('mortar-forced','Cible imposée',m.forced649?`${m.forced649.x}, ${m.forced649.z}`:'Aucune : cibles choisies par le servant'),
+        row('mortar-shells','Obus autorisés',shells));
+      if(use){
+        rows.push({id:'mortar-fire',label:'Cible',controls:[control('mortar-target','Fixer la cible',()=>owner.targetMortar?.(structure.id)),...(m.forced649||m.order?[command('mortar-cancel','Annuler la cible',{type:'mortar-cancel',structureId:structure.id})]:[])]});
+        rows.push(booleanRow('mortar-hold-fire','Cesser le feu',!!m.holdFire649,enabled=>send({type:'mortar-hold-fire',structureId:structure.id,enabled})));
+        const allowed=allowedShells649(structure);
+        for(const id of Object.keys(MORTAR_SHELLS_404) as (keyof typeof MORTAR_SHELLS_404)[])
+          rows.push(booleanRow(`mortar-shell-${id}`,`Autoriser : ${MORTAR_SHELLS_404[id].label}`,allowed.includes(id),enabled=>send({type:'mortar-shells',structureId:structure.id,shells:enabled?[...allowed,id]:allowed.filter(x=>x!==id)})));
+      }
+    }else     if(structure.mortar404){
       const m=structure.mortar404,p=mortarOperator404(world,structure);
       const side=['sud','ouest','nord','est'][structure.orientation??0];
       rows.push(row('mortar-operator','Service',p?.name??'Colon mobilisé requis',`Case de service côté ${side}.`),

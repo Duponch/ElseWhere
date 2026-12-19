@@ -2,6 +2,7 @@ import {isDoubleBedKind} from './bed-kinds.ts';
 import {hasPersonalCivilTask,MAP_NEED_CADENCE_SCHEMA_467} from './map-need-cadence-467.ts';
 import {stopUtilityApparel416} from './utility-apparel-416.ts';
 import {stopOperatingRockets415} from './rocket-swarm-414.ts';
+import {stopManningMortar649} from './mortar-man-649.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {releaseIdleWander300} from './idle-wander-300.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -214,6 +215,7 @@ export function releaseAssignments(world:World,pawn:Pawn,despawning=false,ownerL
   if(isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285)prepareCoupleRelease285(world,new Set([pawn.id])).commit();
   if(pawn.utilityApparelJob416)stopUtilityApparel416(pawn);
   stopOperatingRockets415(world,pawn.id);
+  stopManningMortar649(world,pawn.id);
   if(pawn.offerHelp447!==undefined)delete pawn.offerHelp447;
   releaseAllowedAreaReturn(pawn);
   releaseAnimalRescue(world,pawn);

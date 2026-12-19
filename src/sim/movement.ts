@@ -1,4 +1,5 @@
 import {roperSpeedFactor377} from './animal-leading-377.ts';
+import {crawlSpeedFactor649} from './crawl-speed-649.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {crisisWalks350} from './mood-pool-memories-350.ts';
 import {remainingBreakWalks608} from './remaining-breaks-state.ts';
@@ -51,6 +52,8 @@ export function startTravel(world:World,pawn:Pawn,next:Cell,getLight?:LightReade
   if(door&&isCorePhysicalSchema297(Number(world.schemaVersion))&&isDoorToDoorSchema303(Number(world.schemaVersion))&&doorToDoorSurcharge303(doorAt(world,pawn),door))terrainDelay=withDoorToDoorDelay303(terrainDelay);
   let speedFactor=isCorePhysicalSchema297(Number(world.schemaVersion))?humanMoveSpeedFactor297(world,pawn,getLight):(getLight?.()??new LightEnvironmentCache().read(world)).speedAt(pawn)*pawnBody(pawn).capacities.moving*apparelMoveFactor(world,pawn)*weatherMoveFactor(world,pawn);
   if(world.schemaVersion>=86&&!isCorePhysicalSchema297(Number(world.schemaVersion))){if(pawn.prisoner)speedFactor*=.35;if(pawn.rescue?.phase==='carry'||cryptosleepCarrying271(pawn)||shipCasketCarrying277(pawn)||groupHumanCarrying257(world,pawn.id)||kidnapCarrying261(pawn))speedFactor*=.6;}
+  // Schema 649: a downed person crawls at CrawlSpeed (crawl-649.ts).
+  if(pawn.state==='downed'&&pawn.crawl649)speedFactor=crawlSpeedFactor649(world,pawn);
   const coreMove297=isCorePhysicalSchema297(Number(world.schemaVersion)),walk297=((pawn.mental?.crisis?.kind==='sad-wander'||pawn.mental?.crisis?.kind==='food-binge')&&!pawn.need)||crisisWalks350(pawn)||remainingBreakWalks608(pawn)||(isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move');
   if(!coreMove297&&walk297)speedFactor=Math.min(speedFactor/2,TRAVEL_TICKS/5);
   // Schema 377: a handler leading animals keeps its trail and their pace.
