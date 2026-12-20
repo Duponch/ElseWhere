@@ -1,3 +1,4 @@
+import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
 import {noteHarmGuilt613} from './guilt-613.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
@@ -37,6 +38,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   const impact=resolveBombImpact(p.health??createMedicalRecord(w.tick),{damage:toughDamage361(p,amount)},()=>healthRandom(random),guard.protect,soft);
   guard.commit();harm();w.rng=random.rng;p.health=impact.record;
   noteHarm574(w,p,core);
+  noteColonyPawnDamage647(w,p,impact.layers);
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
   reconcilePawnHealth(w,p,undefined,true,false,deathSource,instigator);
   if(amount>0)notifyHarmedMe(w,p,instigator);

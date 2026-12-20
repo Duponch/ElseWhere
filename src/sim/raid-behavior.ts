@@ -7,6 +7,7 @@ import {raidStagePoint333} from './raid-arrival-333.ts';
 import {raidGroup261} from './temp-map-raids-261.ts';
 import {processKidnapDuty261} from './caravan-kidnap-lord-261.ts';
 import {processPhysicalKidnap261} from './caravan-kidnap-261.ts';
+import {processPhysicalSteal647,processStealDuty647} from './raid-steal-647.ts';
 import { isBarrier } from './barriers.ts';
 import {lordInDanger574,takeCombatDrug574} from './raider-gear-574.ts';
 import {advanceTrash581,endTrash581,trashStanceBusy582,trashTracker582,keepTrash581,lazyAccess581,markTrashDue581,raidTrash581,sameTrashJob581,startTrash581,thinkTrash581,trashOverrideDue581,type RaidTrash581} from './raid-trash-581.ts';
@@ -39,10 +40,13 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   // Schema 574: a combat drug being taken finishes first (JobDriver_Ingest).
   if(p.combatDrugIngest574&&takeCombatDrug574(w,p,()=>true))return;
   processKidnapDuty261(w,p);
-  // Schema 581: a Lord toil change (kidnap, exit) ends a held trash job.
-  if(r.trash581&&(r.kidnap261||r.exiting))endTrash581(p);
-  if(r.sap638&&(r.kidnap261||r.exiting))endSap638(p);
+  // Schema 647: LordToil_StealCover's Steal duty (JobGiver_Steal, then ExitMapBest).
+  processStealDuty647(w,p);
+  // Schema 581: a Lord toil change (kidnap, steal, exit) ends a held trash job.
+  if(r.trash581&&(r.kidnap261||r.steal647||r.exiting))endTrash581(p);
+  if(r.sap638&&(r.kidnap261||r.steal647||r.exiting))endSap638(p);
   if(processPhysicalKidnap261(w,p,getBlocked,budget,getLight)==='handled')return;
+  if(processPhysicalSteal647(w,p,getBlocked,budget,getLight)==='handled')return;
   const owner=raidGroup261(w,r.group),caravan=owner?.caravan261;
   if(!r.exiting&&caravan?.kind==='defend-caravan'){
     // The original provisional non-fighters explicitly serve as carriers;
@@ -157,7 +161,7 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
 /** Schema 570: between two decisions a raider is walking its assault route
  * (staging, caravan guard and kidnap duties keep their own controllers). */
 export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget):void {
-  const r=p.raid;if(!r||r.exiting||r.kidnap261)return;
+  const r=p.raid;if(!r||r.exiting||r.kidnap261||r.steal647)return;
   // Schema 581: a trash job expires or is overridden on the move too; the
   // current edge completes and the next decision thinks the duty again.
   if(r.trash581){if(!r.trash581.due&&(budget.remaining||trashTracker582(w.schemaVersion))&&trashOverrideDue581(w,p,r.trash581,getBlocked))markTrashDue581(p);return;}

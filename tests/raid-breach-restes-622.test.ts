@@ -74,6 +74,8 @@ function walledColony(material:'wood'|'steel'='wood'):{w:World;bed:Structure} {
 }
 function dropRegistry(w:World):void {
  delete w.worldFactions;
+ // Schema 647: the assault Lord names a faction instance, gone with the registry.
+ for(const g of [w.raids?.active,...(w.raids?.extraActive261??[])])if(g)delete g.assault647;
  for(const p of w.pawns)delete p.worldAffiliation259;
  for(const m of w.mechanoids??[])delete m.worldFaction259;
  const errors=validateWorld(w);if(errors.length)throw Error(errors.join('; '));

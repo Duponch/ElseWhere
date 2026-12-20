@@ -1,6 +1,7 @@
 import {noteAssistLoss489} from './assist-panic-489.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {notifyColonistKidnapped336} from './colony-economy.ts';
+import {journalLetter352} from './letter-producers-352.ts';
 import {spouseDeathThoughts620} from './romance-thoughts-620.ts';
 import {preparePartyRelease292} from './party-release-292.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
@@ -58,7 +59,9 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
  const source=raidSource261(w,group),assist=assistExit?assistGroupOf482(w,carrier):undefined;
  const escape=prisonExit?prisonBreakLordFor538(w,carrier):undefined,factionId=carrier.worldAffiliation259?.factionId;
  const validEscape=w.schemaVersion>=PRISON_BREAK_RWS_SCHEMA_547&&escape?.rwsSource547&&escape.phase==='exit'&&escape.memberIds.includes(carrier.id)&&carrier.prisoner?.rwsCapture547&&carrier.prisoner.escape&&typeof factionId==='number';
- const captor=assist?{factionId:assist.factionId}:validEscape?{factionId}:source?.caravan261??source?.tempIncident261??source?.rwsAssault480;
+ // Schema 647: a home assault's kidnapper leaves only with its victim (the others use exitRaider).
+ const home647=patient?active?.assault647:undefined;
+ const captor=assist?{factionId:assist.factionId}:validEscape?{factionId}:source?.caravan261??source?.tempIncident261??source?.rwsAssault480??home647;
  if((Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion))))||(Number(root.schemaVersion)!==261&&(Number(root.schemaVersion)!==262&&!isSchema263OrLater(Number(root.schemaVersion))))||!w.pawns.includes(carrier)||mapId===undefined||registeredMap(root,mapId)!==w||w.tick!==root.tick||!root.worldMaps?.sites.some(s=>s.id===mapId)||!state||!factions||!captor||(assistExit?assist?.phase!=='exit'&&assist?.phase!=='panic'||carrier.prisoner:prisonExit?!validEscape:group===undefined||active?.id===group&&!active.members?.includes(carrier.id)))return no('La sortie ne possède pas ses vrais propriétaires de carte, de faction et de groupe.');
  if('kind'in captor&&captor.kind==='pressure'&&captor.sourceMapId!==mapId)return no('La pression ne provient pas de cette vraie carte Battlefield.');
  const released=!!carrier.prisoner&&carrier.prisoner.mode==='release'&&carrier.prisoner.releasedAt!==undefined&&carrier.prisoner.releasedAt<=root.tick&&!!carrier.prisoner.escape;
@@ -122,6 +125,8 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
   }
   commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);root.rng=random.rng;
   const ids=new Set(originals.map(p=>p.id)),movedItems=new Set(prepared.flatMap(p=>p.items)),movedPacks=new Set(prepared.flatMap(p=>p.packed));
+  // Schema 647: KidnappedPawnsTracker.Kidnap's NegativeEvent letter for a colonist taken from the colony map.
+  if(patient&&home647){const f=factions.factions.find(x=>x.id===captor.factionId);w.events.push({tick:w.tick,type:'command',message:`${patient.name} a été enlevé par ${f?.name??'une faction hostile'}.`.slice(0,240)});if(w.events.length>80)w.events.shift();journalLetter352(w,'negative',`Enlèvement : ${patient.name}`.slice(0,60));}
   if(patient){notifyColonistKidnapped336(w,patient);
    // Schema 625 (Pawn_RelationsTracker.Notify_PawnKidnapped): the living spouses of a kidnapped person lose their GotMarried and HoneymoonPhase memories.
    spouseDeathThoughts620(w,patient);}

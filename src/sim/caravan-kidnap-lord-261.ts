@@ -78,7 +78,16 @@ function advanceLord(w:World,a:RaidGroup):void {
 /** Damage/loss/arrest producers call this on their actual adopted World. A
  * fresh object protects transaction drafts which share the old raid header. */
 export function notifyKidnapLordHarm261(w:World,p:Pawn):void {
- const a=raidGroup261(w,p.raid?.group),s=source(w,p);if(!s?.kidnapLord261||!a?.members.includes(p.id))return;
+ const a=raidGroup261(w,p.raid?.group);
+ // Schema 647: the home assault Lord keeps its own Lord.lastPawnHarmTick (its
+ // steal trigger reads it too), with or without a kidnap subgraph.
+ if(a?.assault647&&a.members.includes(p.id)){
+  // A thief downed, killed or captured ends JobDriver_Steal (its carried item is dropped by interruptWork).
+  if(p.raid?.steal647){delete p.raid.steal647;if(a.phase!=='withdraw'&&!a.assault647.steal647?.exitJobs.some(j=>j.pawnId===p.id)){p.raid.exiting=false;p.raid.goal=null;}}
+  const l=a.assault647,core=w.tick*10,next={...a,assault647:{...l,lastPawnHarmCore:core,...l.kidnapLord261?{kidnapLord261:{...l.kidnapLord261,lastPawnHarmCore:core}}:{}}};
+  w.raids={...w.raids!,...w.raids!.active===a?{active:next}:{extraActive261:w.raids!.extraActive261!.map(g=>g===a?next:g)}};return;
+ }
+ const s=source(w,p);if(!s?.kidnapLord261||!a?.members.includes(p.id))return;
  const data={...s,kidnapLord261:{...s.kidnapLord261,lastPawnHarmCore:w.tick*10}},next={...a,...a.tempIncident261?{tempIncident261:data as NonNullable<RaidGroup['tempIncident261']>}:{caravan261:data as NonNullable<RaidGroup['caravan261']>}};
  w.raids={...w.raids!,...w.raids!.active===a?{active:next}:{extraActive261:w.raids!.extraActive261!.map(g=>g===a?next:g)}};
 }

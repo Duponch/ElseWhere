@@ -404,6 +404,8 @@ function strip(value:unknown,version:number):void {
   if(version<638)delete o.sap638;
   // Schema 644 (siege-644): a raid group's siege Lord; a siege camp's faction
   // mortar or barricade (none existed before) loses its faction field.
+  // Schema 647 (raids-enlevement-647): a home raid's assault Lord and a raider's steal job.
+  if(version<647){delete o.assault647;delete o.steal647;}
   if(version<644){delete o.siege644;if((o.kind==='mortar'||o.kind==='barricade')&&'factionId' in o&&'footprint' in o)delete o.factionId;}
   // Schema 649 (ramper-mortier-649): a crawling downed person (its route is
   // dropped with it), the manning job, forced target and shell filter of a mortar.

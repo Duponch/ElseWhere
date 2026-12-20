@@ -1,6 +1,7 @@
 import {ornateDoorHitPoints414} from './ornate-door-414.ts';
 import {structureMaxHp} from './thing-damage-rules.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
+import {noteColonyBuildingDamage647} from './raid-assault-647.ts';
 import {BARRICADE_382,barricadeStuff382} from './barricade-382.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { coolerSalvage } from './cooler-salvage.ts';
@@ -36,8 +37,9 @@ export interface DestructionLedger { natural?:import('./cave-hive-loss-256.ts').
  * Record only destroyed material, independently of deconstruction losses. */
 export function damageBarrier(world:World,s:Structure,amount:number,rng=world.rng):boolean {
   if(!isBarrier(s)||!world.structures.includes(s)||!Number.isSafeInteger(amount)||amount<1)return false;
-  const damage=(s.damage??0)+amount;
-  if(damage<barrierMaxHp(s)){s.damage=damage;structureDamageChanged379(world,s);world.rng=rng;return true;}
+  const damage=(s.damage??0)+amount,prior647=s.damage??0;
+  // Schema 647: DamageWatcher for a home assault Lord's satisfied exit.
+  if(damage<barrierMaxHp(s)){s.damage=damage;structureDamageChanged379(world,s);world.rng=rng;noteColonyBuildingDamage647(world,s,amount);return true;}
   const salvage=(s.kind==='cooler'||s.kind==='vent')||s.kind==='sandbags'||s.kind==='barricade'?coolerSalvage(world,s,rng):undefined;if(salvage===null)return false;
   const ledger=world.destroyed??{count:0,lost:{}};
   const lost={...ledger.lost};
@@ -55,6 +57,7 @@ export function damageBarrier(world:World,s:Structure,amount:number,rng=world.rn
   }
   world.jobs=world.jobs.filter(j=>!removed.has(j.id));
   if(delivered.length)world.piles=filterPileEntries(world.piles,p=>!delivered.includes(p));
+  noteColonyBuildingDamage647(world,s,Math.max(0,barrierMaxHp(s)-prior647));
   world.structures=world.structures.filter(b=>b!==s);
   releaseStructureMelee(world,s.id);
   // A door job loses ownership immediately; its committed strike keeps the

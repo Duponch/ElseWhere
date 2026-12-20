@@ -170,6 +170,7 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
 /** Damage installed or packed furniture. Salvage is preflighted before a fatal hit.
  * Quarter raw-material restitution follows the existing cooler adaptation. */
 import {preparePodRetirement409} from './transport-pods-409.ts';
+import {noteColonyBuildingDamage647} from './raid-assault-647.ts';
 import {podLauncherPort409} from './transport-pod-content-409.ts';
 
 export type StructureDamageCause='fire'|'melee'|'bullet'|'bomb'|'roof'|'roof-thick'|'rot';
@@ -203,8 +204,10 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const emits=detonates||foamDetonates;
   if(foam&&(!Number.isSafeInteger(core+150)||foamDetonates&&(world.firefoam290?.waves.length??0)>=world.width*world.height))return false;
   if((explosive||rocket)&&!Number.isSafeInteger(core+240)||detonates&&(!Number.isSafeInteger(core+5)||world.bombWaves&&world.bombWaves.length>=world.width*world.height))return false;
-  const damage=emits?max:(s.damage??0)+amount;
+  const damage=emits?max:(s.damage??0)+amount,prior647=s.damage??0;
   if(damage<max){markPileContentWrite379(s).damage=damage;structureDamageChanged379(world,s);if(cause!=='fire')world.rng=rng;
+    // Schema 647: DamageWatcher for a home assault Lord's satisfied exit.
+    if(installed)noteColonyBuildingDamage647(world,s,damage-prior647);
     if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey);
     // IED: startWickOnDamageTaken Bullet/Arrow, then the 20 % hit-point threshold.
     if(ied){if(cause==='bullet'||max-damage<=IED_COMMON_357.startWickHitPoints)startIedWick357(s,core,external?.instigatorKey);}
@@ -266,6 +269,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   podRelease?.commit();
   if(s.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,s);
   if(world.wildlife?.petRescues415)retirePetRescueBed415(world,s.id);
+  if(installed)noteColonyBuildingDamage647(world,s,Math.max(0,max-prior647));
   world.structures=world.structures.filter(b=>b!==s);world.packed=world.packed.filter(p=>p!==packed);
   if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey,true);
   bedOwnership?.commit();

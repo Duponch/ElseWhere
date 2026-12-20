@@ -1,3 +1,4 @@
+import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
 import {noteHarmGuilt613} from './guilt-613.ts';
 import {toughDamage361} from './traits.ts';
@@ -65,7 +66,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     target.sleepUntilCore=Math.max(target.sleepUntilCore??0,core+1000);
     delete target.meal;delete target.flee;target.path=[];target.state=target.motion&&target.motion.end>w.tick?'moving':'idle';target.nextDecision=w.tick;
   }
-  let stun=false,injured=false;
+  let stun=false,injured=false,layers647:readonly {severity:number}[]=[];
   if(outcome==='hit'){
     const damage=Math.max(1,tool.damage*(.8+random()*.4));
     w.rng=randomState.rng;
@@ -86,7 +87,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
       }
     }
     if(w.schemaVersion>=256&&tool.kind==='toxic-bite'&&!isMechanoidTarget(target)){applyToxicBite256(impact.record,impact.totalDamageDealt,isAnimalTarget(target)?animalBodySize(target):1,toxicResistance256(target),random,!!options.huntingForFood);reconcileMedicalDeath(impact.record);}
-    protection?.commit();harm?.();injured=impact.layers.length>0;stun=impact.stun;
+    protection?.commit();harm?.();injured=impact.layers.length>0;layers647=impact.layers;stun=impact.stun;
     if(isAnimalTarget(target)){
       commitAnimalImpact(w,target,impact.record,randomState,core,combatTargetKey(attacker));
       // Schema 348, Notify_DamageTaken: a landed blow (even deflected) may enrage a wild animal.
@@ -100,7 +101,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     options.surprise&&options.surpriseStun?Math.max(45,Math.round(options.surpriseStun*30)):meleeStunCore318(w.schemaVersion));
   else if(isMechanoidTarget(target))delayMechanoidImpact(w,target,core,stun);
   else {
-    if(outcome==='hit'){noteHarmGuilt613(w,target,combatTargetKey(attacker));noteHarm574(w,target,core);reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined,combatTargetKey(attacker));notifyHarmedMe(w,target,combatTargetKey(attacker));if(injured){if(target.assist482!==undefined)noteAssistHarm482(w,target,core);disturbance.damage(target,core,immobile);}}
+    if(outcome==='hit'){noteHarmGuilt613(w,target,combatTargetKey(attacker));noteHarm574(w,target,core);noteColonyPawnDamage647(w,target,layers647);reconcilePawnHealth(w,target,undefined,true,false, target.visitor&&isAnimalTarget(attacker)&&!attacker.domestic&&!attacker.manhunter&&!attacker.hive?'unaffiliated':undefined,combatTargetKey(attacker));notifyHarmedMe(w,target,combatTargetKey(attacker));if(injured){if(target.assist482!==undefined)noteAssistHarm482(w,target,core);disturbance.damage(target,core,immobile);}}
     applyBulletStagger(w,target,core,1);if(stun)applyMeleeStun(w,target,core);
     if(target.shooting?.stance?.phase==='aim'&&(w.schemaVersion<198||!isStunned(target,core)))cancelShooting(target);
   }

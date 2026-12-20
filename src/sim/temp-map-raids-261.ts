@@ -17,11 +17,14 @@ import {healthRandom} from './health.ts';
 import {isColonist} from './affiliation.ts';
 import type {World} from './types.ts';
 import type {RaidGroup,RaidResult} from './raid-state.ts';
+import {raidStaging330} from './raid-state.ts';
 export interface TempRaidSource261 {revision:1;mapId:number;tile:number;atCore:number;factionId:number;kidnapLord261:KidnapLord261}
 export const raidGroups261=(w:World):RaidGroup[]=>[...w.raids?.active?[w.raids.active]:[],...w.raids?.extraActive261??[]];
 export const raidGroup261=(w:World,id:number|undefined):RaidGroup|undefined=>id===undefined?undefined:w.raids?.active?.id===id?w.raids.active:w.raids?.extraActive261?.find(a=>a.id===id);
 export const raidSource261=(w:World,id:number|undefined):RaidGroup|RaidResult|undefined=>raidGroup261(w,id)??raidResult261(w,id);
-export const raidKidnapSource261=(a:RaidGroup|undefined)=>a?.caravan261?.kind==='assault'?a.caravan261:a?.tempIncident261;
+/** Schema 647: a home assault's Lord kidnaps from its assault toil (not
+ * while staging, nor once its steal subgraph began), when it can. */
+export const raidKidnapSource261=(a:RaidGroup|undefined)=>a?.caravan261?.kind==='assault'?a.caravan261:a?.tempIncident261??(a?.assault647?.kidnapLord261&&!a.assault647.steal647&&!raidStaging330(a)?a.assault647:undefined);
 function factions(w:World):CaravanFactionCapture261[]|undefined {
  const r=registeredCampaign(w).worldFactions;if(!r)return;const rows:CaravanFactionCapture261[]=[];
  for(const f of r.factions){const relation=f.id===r.playerFactionId?undefined:r.relations.find(x=>x.aId===Math.min(f.id,r.playerFactionId)&&x.bId===Math.max(f.id,r.playerFactionId));if(f.id!==r.playerFactionId&&!relation)return;

@@ -1,3 +1,5 @@
+import {bornAssaultLord647,raidAssault647} from './raid-assault-647.ts';
+import {pirateRoleCost571} from './pirate-raids-571.ts';
 import {drawCoreImplant574} from './raider-gear-574.ts';
 import {smartRaidWeight477} from './raid-smart-477.ts';
 import {BREACH_GIVE_UP_MIN_614,BREACH_GIVE_UP_SPAN_614,breachNotice614,newBreachLord614} from './raid-breach-614.ts';
@@ -235,6 +237,13 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   if(final)group.composition=final;
   // Schema 644: RaidStrategyWorker_Siege.MakeLordJob from the arrival's spawn center.
   if(siegeDrawn&&chosen)group.siege644=newSiegeLord644(w,chosen.factionId,arrival?.centers[0]??finalSites[0]!,final?.budget??0,()=>raidRandom(random));
+  // Schema 647: LordJob_AssaultColony (ImmediateAttack, Smart, StageThenAttack,
+  // Breaching) can kidnap, steal and leave satisfied; a siege, the ship
+  // reactor's countdown raids and the tutorial's raid keep their own Lords.
+  if(raidAssault647(w.schemaVersion)&&chosen&&!group.siege644&&!independent&&!options.walkInNow347){
+    const roster=final?.roster;
+    group.assault647=bornAssaultLord647(w,id,chosen.factionId,group.members.map((_,i)=>{const role=roster?.[i];const cost=role?pirateRoleCost571(role):NaN;return Number.isFinite(cost)?cost:100;}));
+  }
   if((classicIntro||options.forceOneDowned347)&&group.members.length)group.forcedDowned347=group.members[0]!;
   if(arrival)group.arrival333=arrival;
   if(independent)group.shipReactor275={...options.shipReactor275!};

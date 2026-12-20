@@ -1,3 +1,4 @@
+import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
 import {noteHarmGuilt613} from './guilt-613.ts';
 import {receiveShieldHit396} from './shield-belt-396.ts';
@@ -36,6 +37,8 @@ export function damageUnarmoredPawnWithBullet(world:World,pawn:Pawn,hit:Unarmore
   if(!impact.selected){harm();notifyHarmedMe(world,pawn,source?.launcherKey);return impact;}
   protection.commit();harm();world.rng=randomState.rng;pawn.health=impact.record;
   noteHarm574(world,pawn,source?.core??effectiveCore297(world));
+  // Schema 647: DamageWatcher for a home assault Lord's satisfied exit.
+  noteColonyPawnDamage647(world,pawn,impact.layers);
   if(pawn.assist482!==undefined&&impact.layers.length)noteAssistHarm482(world,pawn,source?.core??effectiveCore297(world));
   const deathSource=source&&notifyVisitorImpact389(world,pawn,tough,source.core,source.launcherKey,source.intendedKey);
   reconcilePawnHealth(world,pawn,undefined,true,false,deathSource,source?.launcherKey);

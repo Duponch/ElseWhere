@@ -53,6 +53,8 @@ import { BREACH_GIVE_UP_MIN_614, BREACH_MAX_RANGE_614, BREACH_UPDATE_TICKS_614 }
 import { DANGEROUS_ROOM_COST_635, HARMED_FIGHT_RADIUS_635, HARMED_RECENTLY_CORE_635, NATURAL_WALL_EXTRA_635 } from '../../sim/raid-breach-635.ts';
 import { NPC_MIN_MINING_SPEED_638, SAPPER_COSTS_638, SAP_EXPIRY_638 } from '../../sim/raid-sapper-638.ts';
 import { SIEGE_CORE_644 } from '../../sim/raid-siege-644.ts';
+import { SATISFIED_FRACTION_647, SATISFIED_MIN_DAMAGE_647 } from '../../sim/raid-assault-647.ts';
+import { STEAL_CHECK_CORE_647, STEAL_COVER_CORE_647, STEAL_HARM_CORE_647, STEAL_MIN_VALUE_647, STEAL_RADIUS_INITIAL_647, STEAL_RADIUS_ONGOING_647 } from '../../sim/raid-steal-647.ts';
 import { PICK_DAMAGE, PICK_TICKS } from '../../sim/mining-rules.ts';
 import { MECH_BUTCHER_PRODUCTS } from '../../sim/corpse-market-value.ts';
 import { CHEMREACTOR_SPAWN_641, PSYCHIC_EMANATOR_MOOD_641, PSYCHIC_EMANATOR_RADIUS_641, SPECIAL_BUILDINGS_641, VANOMETRIC_GLOW_641 } from '../../sim/special-buildings-data-641.ts';
@@ -429,6 +431,30 @@ export const COMBAT_DOMAIN: RuleDomain = {
       sources: [sim('raid-siege-644.ts', 'siegeSelectionWeight644'), sim('raid-siege-644.ts', 'placeSiegeBlueprints644'), sim('raid-siege-644.ts', 'advanceSiegeLord644'), sim('raid-siege-644.ts', 'processSiegeRaider644'), sim('raid-spawn.ts', 'createRaidGroup')],
       fidelity: 'adaptation', fidelityNote: 'Siege du jeu de base depuis le schéma 644 (RaidStrategyWorker_Siege, LordJob_Siege, LordToil_Siege, SiegeBlueprintPlacer, RCellFinder.FindSiegePositionFrom). Adaptations : les plans et chantiers du camp ne sont pas des objets de la carte (le joueur ne les voit ni ne les détruit avant qu’ils soient bâtis), les capsules de ravitaillement posent leur contenu sans chute visible, une perte de membre ne compte qu’au tic suivant, la défense du camp suit le contrôleur de combat des raids.',
       notes: ['docs/development/siege-644-20261219.md'], related: ['percee', 'arrivee-sape', 'conteur.raids'],
+    }),
+    rule(K, {
+      id: 'enlevement-vol', title: 'Raids qui enlèvent, volent ou repartent satisfaits',
+      text: 'Un raid d’une faction humaine qui attaque la colonie (assaut direct, assaut intelligent, attente puis assaut, percée) repart satisfait dès que les dégâts subis par la colonie dépassent une part tirée entre {fracMin} et {fracMax} de sa santé au début du raid (points de vie des bâtiments de la colonie plus {perColonist} par colon libre en pleine santé), et jamais moins de {minDamage} points. Après {harm} tics de jeu sans blessure dans le groupe, il regarde tous les {check} tics s’il peut enlever un colon à terre à moins de {kidnapRadius} cases d’un membre : ses membres vont alors le prendre (jusqu’à {kidnapJob} cases) et l’emportent par le bord ; un colon emporté hors de la carte appartient désormais à la faction des pillards. Il se met aussi à voler quand la valeur des objets les plus chers à moins de {stealRadius} cases de ses membres (au moins {minValue} d’argent chacun) dépasse un seuil tiré à sa naissance, entre {factorMin} et {factorMax} fois la somme des puissances de combat de ses membres ({powerFloor} au moins chacune) ; chaque voleur prend la pile entière ou ce qu’il peut porter, à moins de {stealJob} cases, et s’en va par le bord. Pendant {cover} tics, seuls ceux qui ont une cible hors de combat dangereux s’en chargent ; ensuite tous. Un raid dont la faction cesse d’être hostile s’en va aussitôt. Les sièges, les raids du réacteur du vaisseau et le raid du tutoriel ne le font pas ; un raid de mécanoïdes n’enlève ni ne vole.',
+      values: [
+        code('fracMin', 'Part des dégâts, au moins', SATISFIED_FRACTION_647[0] * 100, sim('raid-assault-647.ts', 'SATISFIED_FRACTION_647'), '%'),
+        code('fracMax', 'Part des dégâts, au plus', SATISFIED_FRACTION_647[1] * 100, sim('raid-assault-647.ts', 'SATISFIED_FRACTION_647'), '%'),
+        code('minDamage', 'Dégâts les plus bas', SATISFIED_MIN_DAMAGE_647, sim('raid-assault-647.ts', 'SATISFIED_MIN_DAMAGE_647')),
+        code('harm', 'Délai depuis la dernière blessure', STEAL_HARM_CORE_647, sim('raid-steal-647.ts', 'STEAL_HARM_CORE_647'), 'tics'),
+        code('check', 'Intervalle des contrôles', STEAL_CHECK_CORE_647, sim('raid-steal-647.ts', 'STEAL_CHECK_CORE_647'), 'tics'),
+        pinned('kidnapRadius', 'Rayon de la victime au déclenchement', 8, sim('caravan-kidnap-lord-261.ts', 'advanceKidnapLord261'), 'findKidnapVictim261(w,p,8)', 'cases'),
+        pinned('kidnapJob', 'Rayon de recherche de l’enlèvement', 18, sim('caravan-kidnap-lord-261.ts', 'processKidnapDuty261'), 'findKidnapVictim261(w,p,18)', 'cases'),
+        code('stealRadius', 'Rayon du déclenchement du vol', STEAL_RADIUS_INITIAL_647, sim('raid-steal-647.ts', 'STEAL_RADIUS_INITIAL_647'), 'cases'),
+        code('stealJob', 'Rayon de recherche du voleur', STEAL_RADIUS_ONGOING_647, sim('raid-steal-647.ts', 'STEAL_RADIUS_ONGOING_647'), 'cases'),
+        code('minValue', 'Valeur la plus basse volée', STEAL_MIN_VALUE_647, sim('raid-steal-647.ts', 'STEAL_MIN_VALUE_647')),
+        pinned('powerFloor', 'Puissance de combat comptée au moins', 100, sim('raid-assault-647.ts', 'stealThreshold647'), 'Math.max(power,100)'),
+        code('cover', 'Durée de la couverture', STEAL_COVER_CORE_647, sim('raid-steal-647.ts', 'STEAL_COVER_CORE_647'), 'tics'),
+        pinned('perColonist', 'Santé comptée par colon en pleine santé', 100, sim('raid-assault-647.ts', 'colonyHealthTotal647'), '*100'),
+        pinned('factorMin', 'Facteur du seuil de vol, au moins', 2, sim('raid-assault-647.ts', 'stealThreshold647'), 'rangeFloat(2,10)'),
+        pinned('factorMax', 'Facteur du seuil de vol, au plus', 10, sim('raid-assault-647.ts', 'stealThreshold647'), 'rangeFloat(2,10)'),
+      ],
+      sources: [sim('raid-assault-647.ts', 'bornAssaultLord647'), sim('raid-assault-647.ts', 'colonySatisfied647'), sim('raid-steal-647.ts', 'stealTriggered647'), sim('raid-steal-647.ts', 'findStealTarget647'), sim('raid-steal-647.ts', 'processPhysicalSteal647'), sim('raids.ts', 'advanceHumanRaidGroup')],
+      fidelity: 'adaptation', fidelityNote: 'LordJob_AssaultColony du jeu de base depuis le schéma 647 (Trigger_FractionColonyDamageTaken, Trigger_KidnapVictimPresent, Trigger_HighValueThingsAround, Trigger_BecameNonHostileToPlayer, LordJob_Kidnap, LordJob_Steal, StealAIUtility, KidnapAIUtility, KidnappedPawnsTracker). Adaptations : les tics sont comptés par pas de dix ; seuls les dégâts aux bâtiments de la colonie et aux colons (balles, explosions, mêlée) comptent, pas ceux des animaux ni du feu sur les colons ; les cadavres ne sont pas volés ; le butin des pillards (raidLootMaker) n’est pas encore porté.',
+      notes: ['docs/development/raids-enlevement-647-20261219.md'], related: ['siege', 'percee', 'conteur.raids'],
     }),
     rule(K, {
       id: 'arrivee-sape', title: 'Arrivée des raids et sape',

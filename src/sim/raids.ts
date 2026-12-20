@@ -42,6 +42,11 @@ import {chooseMechBreachComposition614,chooseMechStrategy614} from './raid-breac
 import {updateHumanBreachLord614} from './raid-breach-behavior-614.ts';
 import {advanceSiegeLord644,cleanupSiegeToil644,siegeActive644,siegeMemberLost644,startSiegeAssault644} from './raid-siege-644.ts';
 import {shipReactorBeacon275} from './ship-reactor-threats-275.ts';
+import {assaultFactionLabel647,assaultFactionPeaceful647,assaultToil647,colonySatisfied647} from './raid-assault-647.ts';
+import {advanceStealLord647,stolenCargo647} from './raid-steal-647.ts';
+import {kidnapping261} from './caravan-kidnap-261.ts';
+import {ITEM_DEFINITIONS} from './items.ts';
+import {registeredCampaign} from './world-map-context.ts';
 import type {RaidGroup} from './raid-state.ts';
 import {rwsAssaultDeadline480,rwsAssaultRelation480} from './raid-rws-assault-480.ts';
 import { computeThreatPoints,summaryHealthPercent } from './threat-points.ts';
@@ -128,7 +133,8 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
  if(a.arrival333?.pods)advanceRaidPods333(w,a);
  const s=w.raids!,cassandra=s.profile==='cassandra-raids-v1',members=[...w.pawns,...shipCasketHumanReferences277(w)].filter(p=>a.members.includes(p.id)),terminal=a.members.flatMap(id=>{const r=shipCasketTerminalParticipant277(w,id,'human',a.id);return r?[r]:[];}),destroyed=terminal.filter(r=>r.destroyed).length;
  const source=a.rwsAssault480,priorLosses=a.lost.length;
- const nonHostile=source&&a.phase==='assault'&&rwsAssaultRelation480(w,source.factionId)?.kind!=='hostile';
+ // Schema 647: Trigger_BecameNonHostileToPlayer of a home assault Lord, from any of its toils.
+ const nonHostile=a.phase==='assault'&&(source?rwsAssaultRelation480(w,source.factionId)?.kind!=='hostile':assaultFactionPeaceful647(w,a));
  for(const p of members)if((p.state==='dead'||p.state==='downed'||p.prisoner||p.recruitment?.raidGroup===a.id)&&!a.lost.includes(p.id))a.lost.push(p.id);a.lost.sort((a,b)=>a-b);
  if(a.stage330&&raidStaging330(a)&&!nonHostile&&(source
   ? effectiveCore297(w)>=a.stage330.untilCore||a.lost.length>priorLosses&&Math.fround(source.violentLosses+a.lost.length)>=Math.fround(source.everGained*Math.fround(.3))
@@ -144,12 +150,18 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
   startSiegeAssault644(w,a);
   log(w,'Les assiégeants passent à l’assaut.');
  }
+ // Schema 647: LordJob_Steal's trigger and toils (the kidnap Lord advances in advanceKidnapLord261).
+ if(a.assault647&&!nonHostile&&advanceStealLord647(w,a)==='started')log(w,`Les assaillants${assaultFactionLabel647(w,a)} se mettent à voler des objets de valeur et couvrent leur retrait.`);
  if(a.phase==='assault'&&(!raidStaging330(a)&&!siegeActive644(a)||nonHostile)){
   const importedDeadline=source?rwsAssaultDeadline480(source,a.stage330?.endedAtCore):undefined;
   const reason=source
    ?nonHostile?'non-hostile':importedDeadline!==undefined&&effectiveCore297(w)>=importedDeadline?'timeout':undefined
-   :a.lossPermille!==null&&a.lost.length*1000>=a.members.length*a.lossPermille?'losses':a.deadline!==null&&w.tick>=a.deadline?'timeout':!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed')?'colony-down':undefined;
-  if(reason){if(source&&a.stage330&&raidStaging330(a))a.stage330.endedAtCore=effectiveCore297(w);a.phase='withdraw';a.reason=reason;for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;stopRaidEngagement(p);}log(w,reason==='losses'?'Les assaillants battent en retraite après leurs pertes.':reason==='timeout'?'Les assaillants abandonnent et cherchent une sortie.':reason==='non-hostile'?'Les anciens assaillants cherchent une sortie après la fin des hostilités.':'La défense est tombée. Les assaillants se retirent ; les victimes restent sur place.');}
+   :nonHostile?'non-hostile':a.lossPermille!==null&&a.lost.length*1000>=a.members.length*a.lossPermille?'losses'
+   // Schema 647: the give-up timer and the satisfied exit leave only the assault (or breaching) toil.
+   :a.deadline!==null&&w.tick>=a.deadline&&(!a.assault647||assaultToil647(a))?'timeout':colonySatisfied647(a)?'satisfied'
+   // Core has no such exit: a home assault Lord (schema 647) goes on to kidnap the downed and steal.
+   :!a.assault647&&!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'&&p.state!=='downed')?'colony-down':undefined;
+  if(reason){if(a.stage330&&raidStaging330(a))a.stage330.endedAtCore=source?effectiveCore297(w):w.tick*10;a.phase='withdraw';a.reason=reason;for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;stopRaidEngagement(p);if(p.raid.steal647?.phase==='approach')delete p.raid.steal647;}log(w,reason==='losses'?'Les assaillants battent en retraite après leurs pertes.':reason==='timeout'?'Les assaillants abandonnent et cherchent une sortie.':reason==='satisfied'?`Les assaillants${assaultFactionLabel647(w,a)} sont satisfaits des dégâts et repartent.`:reason==='non-hostile'?'Les anciens assaillants cherchent une sortie après la fin des hostilités.':'La défense est tombée. Les assaillants se retirent ; les victimes restent sur place.');}
  }
  // Schema 333: raiders still in their falling or closed pods keep the raid on.
  if(!members.some(p=>p.state!=='dead'&&p.state!=='downed'&&!p.prisoner&&!isColonist(p))&&!raidPodsPending333(a.arrival333)){
@@ -157,8 +169,8 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
   if(a.siege644?.toil==='siege')cleanupSiegeToil644(w,a.siege644);
   const captured=members.filter(p=>p.state!=='dead'&&(p.prisoner||p.recruitment?.raidGroup===a.id)).length;
   const escaped=a.members.length-members.length-terminal.length;
-  s.last={id:a.id,tick:w.tick,reason:a.reason==='colony-down'?'colony-down':(a.rwsAssault480?escaped>0:s.departed.some(d=>a.members.includes(d.pawnId)))?'withdrawn':'defended',killed:members.filter(p=>p.state==='dead').length+terminal.filter(r=>!r.destroyed&&r.actor.health?.death).length,...destroyed?{destroyed277:destroyed}:{},downed:members.filter(p=>p.state==='downed'&&!p.prisoner&&!p.recruitment).length,escaped,...captured?{captured}:{},...a.composition?{composition:a.composition}:{},...a.originQuestId!==undefined?{originQuestId:a.originQuestId}:{},...a.caravan261?{caravan261:a.caravan261,memberCount261:a.members.length}:{},...a.shipReactor275?{shipReactor275:{...a.shipReactor275}}:{},...a.concurrent341?{concurrent341:true as const}:{},...a.rwsAssault480?{rwsAssault480:{...a.rwsAssault480},memberCount261:a.members.length}:{}};
-  for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;stopRaidEngagement(p);}
+  s.last={id:a.id,tick:w.tick,reason:a.reason==='colony-down'?'colony-down':(a.rwsAssault480?escaped>0:s.departed.some(d=>a.members.includes(d.pawnId))||!!a.assault647&&!!registeredCampaign(w).worldPawns?.owners.some(r=>a.members.includes(r.actor.id)))?'withdrawn':'defended',killed:members.filter(p=>p.state==='dead').length+terminal.filter(r=>!r.destroyed&&r.actor.health?.death).length,...destroyed?{destroyed277:destroyed}:{},downed:members.filter(p=>p.state==='downed'&&!p.prisoner&&!p.recruitment).length,escaped,...captured?{captured}:{},...a.composition?{composition:a.composition}:{},...a.originQuestId!==undefined?{originQuestId:a.originQuestId}:{},...a.caravan261?{caravan261:a.caravan261,memberCount261:a.members.length}:{},...a.shipReactor275?{shipReactor275:{...a.shipReactor275}}:{},...a.concurrent341?{concurrent341:true as const}:{},...a.rwsAssault480?{rwsAssault480:{...a.rwsAssault480},memberCount261:a.members.length}:{}};
+  for(const p of members)if(p.raid&&!p.prisoner){p.raid.exiting=true;stopRaidEngagement(p);delete p.raid.steal647;}
   retainRaidResult261(w);s.completed++;if(independent)s.extraActive261=s.extraActive261!.filter(g=>g!==a);else delete s.active;
   // A concurrent group (schema 341) may end while the primary raid goes on.
   if(!a.shipReactor275&&!tempMapModern261(w)&&!s.active&&!mechRaidGroups261(w).length&&!s.extraActive261?.length)s.nextCheck=s.profile==='camp-pressure-v1'?null:cassandra?s.cassandra!.pending[0]!:w.tick+Math.floor(TICKS_PER_DAY*(6+raidRandom(s)*2));
@@ -337,12 +349,15 @@ export function exitRaider(w:World,p:Pawn):boolean {
   if(source?.tempIncident261||source?.caravan261||source?.rwsAssault480)return false; // True WorldPawn exit follows the global pass.
   if(isColonist(p)||p.prisoner&&!p.prisoner.escape||carrierOf(w,p.id))return false;
   if(!p.raid?.exiting||!atMapEdge(w,p)||p.moveCooldown>0||(p.motion?.end??0)>w.tick||p.melee?.strike||p.shooting?.stance||p.need||p.state==='sleeping'||(p.stun?.untilCore??0)>w.tick*10||p.state==='dead'||p.state==='downed')return false;
+  // Schema 647: a kidnapper leaves with its victim through the WorldPawns exit; a thief takes its loot along.
+  if(kidnapping261(p))return false;
+  const loot=stolenCargo647(w,p);
   const items=w.piles.filter(i=>(i.owner.type==='apparel'||i.owner.type==='equipment'||w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529&&i.owner.type==='inventory')&&i.owner.pawnId===p.id);
   if(w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||p.interruptedCargo||p.equipmentDropPending)return false;
   const released=p.prisoner?.releasedAt!==undefined?{reason:'released' as const,capturedAt:p.prisoner.capturedAt,releasedAt:p.prisoner.releasedAt}:{};
   w.raids!.departed.push({group:p.raid.group,pawnId:p.id,name:p.name,cell:{x:p.x,z:p.z},tick:w.tick,items,...released});w.piles=filterPileEntries(w.piles,i=>!items.includes(i));w.pawns=w.pawns.filter(q=>q!==p);
   for(const q of w.pawns)if(q.shooting?.order?.targetId===p.id||q.melee?.order?.targetId===p.id||q.tactics?.targetId===p.id){stopRaidEngagement(q);if((q.motion?.end??0)<=w.tick&&q.state==='moving')q.state='idle';}
-  log(w,p.prisoner?.releasedAt!==undefined?`${p.name} quitte librement la carte après sa libération, avec ses objets portés.`:p.prisoner?`${p.name} s'est échappé au bord de la carte avec ses objets portés.`:`${p.name} quitte la carte avec son équipement porté.`);return true;
+  log(w,p.prisoner?.releasedAt!==undefined?`${p.name} quitte librement la carte après sa libération, avec ses objets portés.`:p.prisoner?`${p.name} s'est échappé au bord de la carte avec ses objets portés.`:loot?`${p.name} quitte la carte en emportant ${loot.quantity>1?`${loot.quantity} × `:''}${(ITEM_DEFINITIONS[loot.item]?.label??loot.item).toLowerCase()} (volé).`:`${p.name} quitte la carte avec son équipement porté.`);return true;
 }
 /** Developer mode only (dev-actions.ts): a home raid right now with the given
  * threat points, through the same functions as a due storyteller opportunity (the

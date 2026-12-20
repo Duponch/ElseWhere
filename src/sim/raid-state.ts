@@ -8,7 +8,9 @@ export interface RaiderState { group:number; exiting:boolean; goal:Cell|null; ki
   /** Schema 581: the trash job of an assaulting raider (raid-trash-581.ts). */
   trash581?:import('./raid-trash-581.ts').RaidTrash581;
   /** Schema 638: JobGiver_AISapper's mining of natural rock (raid-sapper-638.ts). */
-  sap638?:import('./raid-sapper-638.ts').RaidSap638 }
+  sap638?:import('./raid-sapper-638.ts').RaidSap638;
+  /** Schema 647: JobGiver_Steal's job, the item and its count (raid-steal-647.ts). */
+  steal647?:import('./raid-steal-647.ts').RaidSteal647 }
 export interface RaidDeparture { group:number; pawnId:number; name:string; cell:Cell; tick:number; items:MaterialPile[];reason?:'released';capturedAt?:number;releasedAt?:number }
 /** Available pirate projections only; these are Core pawn-kind combatPower
  * costs, not the market prices of their limited local equipment. */
@@ -46,11 +48,13 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
   breach614?:import('./raid-breach-614.ts').BreachLord614;
   /** Schema 644: LordJob_Siege (raid-siege-644.ts). */
   siege644?:import('./raid-siege-644.ts').SiegeLord644;
+  /** Schema 647: LordJob_AssaultColony's kidnap, steal, satisfied and peace exits (raid-assault-647.ts). */
+  assault647?:import('./raid-assault-647.ts').AssaultLord647;
   rwsAssault480?:RwsAssault480Source;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and
    * drop pods (raiders of an unopened pod are only reserved member IDs). */
-  arrival333?:import('./raid-arrival-333.ts').RaidArrival333; reason?:'losses'|'timeout'|'colony-down'|'trader-lost'|'non-hostile'|'source-exit'; composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;
+  arrival333?:import('./raid-arrival-333.ts').RaidArrival333; reason?:'losses'|'timeout'|'colony-down'|'trader-lost'|'non-hostile'|'source-exit'|'satisfied'; composition?:RaidComposition; originQuestId?:number;caravan261?:CaravanRaidProvenance261;
   /** Schema 341: a Cassandra home raid that arrived while another raid group
    * held the map; it lives in extraActive261 (concurrent-raids-341.ts). */
   concurrent341?:true;
