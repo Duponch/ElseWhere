@@ -353,7 +353,7 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
       else s.mechanoid!.rng=mechRandom!.rng;
       return;
     }
-    if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside,undefined,points))s.lastFaction331=pick.factionId;
+    if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside,undefined,points,plan))s.lastFaction331=pick.factionId;
     return;
   }
   const composition=intro?undefined:pick.family==='pirate'?pirateComposition571(w.schemaVersion,points,random,chooseRaidComposition):chooseRaidComposition331(points,pick.family,random);
@@ -410,12 +410,12 @@ export function exitRaider(w:World,p:Pawn):boolean {
  * raiders really arrived. */
 export function startDevRaid(w:World,points:number):boolean {
   const s=w.raids;if(!s||s.profile!=='cassandra-raids-v1'||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'))return false;
-  const before=w.pawns.length,random={rng:s.rng},beside=raidSlotTaken341(w);
+  const before=s.serial,random={rng:s.rng},beside=raidSlotTaken341(w);
   if(w.schemaVersion>=331&&w.worldFactions){
     startFactionRaid331(w,points,random,s.mechanoid?{rng:s.mechanoid.rng}:undefined,false,beside);
   }else{
     const composition=chooseRaidComposition(points,random),count=composition.roster.length,sites=raidEntries(w,s.rng,count);
     if(sites)createRaidGroup(w,{count,sites,random,composition,recompose333:chooseRaidComposition,...beside?{concurrent341:true}:{}});
   }
-  return w.pawns.length>before;
+  return s.serial>before;
 }
