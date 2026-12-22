@@ -43,7 +43,7 @@ export function preparePlanetHydration256(value:unknown,version:number):{planet:
  if(!int(version,256)||!validGeographicPlanetHeader256(value))throw Error('Invalid prospective planet header');
  if(!geographyGeometryAllowed256(value.geography,version))throw Error('Future planet geometry revision in a historical save');
  if(!geographyFeaturesAllowed607(value.geography,version))throw Error('Future planet regions in a historical save');
- const known=ownedCampaignGeography256(value.geography),owner=known??restoreCampaignGeography256(value.geography);
+ const known=ownedCampaignGeography256(value.geography),owner=known??restoreCampaignGeography256(value.geography,true);
  if(owner.surface.generationSeed!==value.generationSeed)throw Error('Planet/geography generation seed disagreement');
  const count=owner.surface.tiles.length;if(value.homeTile>=count||value.civilianTile!==null&&value.civilianTile>=count)throw Error('Planet index outside actual geography');
  return {planet:{revision:3,adoptedAt:value.adoptedAt,generationSeed:value.generationSeed,geography:owner.definition,homeTile:value.homeTile,civilianTile:value.civilianTile,nextGroupId:value.nextGroupId},owner};

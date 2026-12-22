@@ -79,17 +79,19 @@ function constructionTransport379(raw:unknown,version:number,ordinaryLeaf?:((val
   };return visit(raw);
  }catch{return false;}finally{immutable?.end();}
 }
-export function validateConstructionForbid379(w:World,version:number):string[] {
- return constructionWorld379(w,version,validConstructionTransport379);
+/** `transported`: the caller has just checked the transport of this same object
+ * at this version, with no write in between; it is not walked a second time. */
+export function validateConstructionForbid379(w:World,version:number,transported=false):string[] {
+ return constructionWorld379(w,version,validConstructionTransport379,undefined,transported);
 }
 /** Only for the private graph made by JSON.parse and the save migrations.
  * Public object/transport validation keeps its original descriptor walk. */
 export const decodedSaveConstruction379={
  transport:(raw:unknown,version:number)=>constructionTransport379(raw,version,undefined,undefined,undefined,true),
- world:(w:World,version:number):string[]=>constructionWorld379(w,version,decodedSaveConstruction379.transport),
+ world:(w:World,version:number,transported=false):string[]=>constructionWorld379(w,version,decodedSaveConstruction379.transport,undefined,transported),
 };
-function constructionWorld379(w:World,version:number,transport:TransportCheck,storageGeometry?:StorageGeometry):string[] {
- if(!transport(w,version))return ['Invalid or future construction permission/material provenance.'];
+function constructionWorld379(w:World,version:number,transport:TransportCheck,storageGeometry?:StorageGeometry,transported=false):string[] {
+ if(!transported&&!transport(w,version))return ['Invalid or future construction permission/material provenance.'];
  // Older worlds have no construction-batch ownership. In particular, a
  // pre-20 pawn has no manual order queue for the semantic readers to inspect.
  if(version<379)return [];

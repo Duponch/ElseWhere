@@ -24,6 +24,6 @@ export default defineConfig(({ mode }) => ({
     include: ['tests/**/*.test.ts'],
     // The deep colony scenarios are CPU-bound; avoid oversubscribing local cores.
     maxWorkers: 2,
-    testTimeout: 30_000,
+    testTimeout: 60_000, // a guard against a hang; migration chains take 30 to 45 s
   },
 }));

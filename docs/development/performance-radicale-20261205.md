@@ -601,7 +601,8 @@ Plus tard, seulement si les mesures le demandent : colonnes partagées en mémoi
 - **Coûts de terrain** (`furniture-travel.ts`). Quand les recherches de chemin alternaient entre un marcheur, un canard et un canard en vol, chaque couche refaisait toute la carte à chaque changement de case. Chaque couche garde maintenant la liste des cases changées depuis sa dernière lecture (au plus 8 192, sinon relecture complète). Profil de Yes à ×1, 20 s de jeu : 669 ms avant, 3 ms après.
 - **Climatiseurs** (`cooler.ts`). La case bloquée devant et derrière l’appareil se lit dans l’index des bâtiments au lieu de reconstruire toutes les emprises à chaque pas.
 - **Comparaison des publications** (`snapshots.ts`). Les champs simples des piles et des bâtiments se comparent sur place, sans appel récursif ni contrôle de présence en double.
-- Résultats identiques : ces changements ne touchent aucune règle. Le gain d’ensemble n’a pas encore été mesuré par paires sur une machine au repos.
+- **Chargement d’une partie** : Yes au schéma courant passe d’environ 3,6 s à 2,3 s (moteur seul, passages alternés, sauvegarde réécrite identique au bit près). Le gel en profondeur des 1,3 million d’objets de la planète reste dans les tests, où il attrape une écriture interdite ; en partie, seuls les conteneurs sont gelés. Les colonnes de la planète et l’étape d’origine d’une ancienne sauvegarde passent par la lecture réservée aux textes décodés, le parcours des chantiers n’est plus refait deux fois sur le même objet, et un couchage d’animal ne reconstruit plus l’emprise de tous les bâtiments.
+- Résultats identiques : ces changements ne touchent aucune règle. Le gain d’ensemble en jeu n’a pas encore été mesuré par paires sur une machine au repos.
 
 ## 5. Refaire les mesures
 

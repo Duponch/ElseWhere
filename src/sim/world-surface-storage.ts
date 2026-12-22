@@ -32,7 +32,10 @@ function record(value:unknown,keys:readonly string[]):value is Record<string,unk
  const prototype=Object.getPrototypeOf(value);if(prototype!==null&&prototype!==Object.prototype)return false;
  const own=Reflect.ownKeys(value);return own.length===keys.length&&own.every(k=>typeof k==='string'&&keys.includes(k)&&enumerableData(Object.getOwnPropertyDescriptor(value,k)));
 }
-function dense(value:unknown):value is unknown[]{
+/** `decoded`: an array made by JSON.parse has no accessor, hidden or missing
+ * element; its descriptors are not read one by one. */
+function dense(value:unknown,decoded=false):value is unknown[]{
+ if(decoded)return Array.isArray(value);
  if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||Reflect.ownKeys(value).length!==value.length+1)return false;
  for(let i=0;i<value.length;i++)if(!enumerableData(Object.getOwnPropertyDescriptor(value,String(i))))return false;return true;
 }
@@ -55,20 +58,20 @@ export function storeWorldSurface(surface:WorldPhysicalSurface,roads:readonly (r
 /** Strict shape/range validation comes before allocating any globe geometry.
  * Unbounded/nullable swampiness is not invented: actual stored values must be
  * finite float32, and may exceed1 because the generator can produce them. */
-export function validStoredWorldSurface(value:unknown):value is StoredWorldSurface {
+export function validStoredWorldSurface(value:unknown,decoded=false):value is StoredWorldSurface {
  if(!record(value,['revision','geometryRevision','floatEncoding','seedText','generationSeed','settings','biome','relief','elevation','temperature','rainfall','swampiness','riverDistance','rivers','roads']))return false;
  if(value.revision!==3||value.geometryRevision!==1&&value.geometryRevision!==2||value.floatEncoding!=='ieee754-bits'||typeof value.seedText!=='string'||!integer(value.generationSeed,0xffffffff)||value.generationSeed!==(stableWorldSeedHash(value.seedText)>>>0))return false;
  if(!record(value.settings,['coverage','rainfall','temperature','population'])||!validateWorldClimateSettings(value.settings))return false;
- if(!dense(value.biome)||value.biome.length<12||value.biome.length>590492)return false;
+ if(!dense(value.biome,decoded)||value.biome.length<12||value.biome.length>590492)return false;
  const count=value.biome.length;
- for(const key of ['relief','elevation','temperature','rainfall','swampiness','riverDistance'] as const)if(!dense(value[key])||value[key].length!==count)return false;
+ for(const key of ['relief','elevation','temperature','rainfall','swampiness','riverDistance'] as const)if(!dense(value[key],decoded)||(value[key] as unknown[]).length!==count)return false;
  for(let id=0;id<count;id++){
   if(!integer(value.biome[id],BIOMES.length-1)||!integer((value.relief as unknown[])[id],RELIEF.length-1)||!integer((value.riverDistance as unknown[])[id],count))return false;
   for(const key of ['elevation','temperature','rainfall','swampiness'] as const)if(!finiteBits((value[key] as unknown[])[id]))return false;
   const rain=(value.rainfall as number[])[id]!;if((rain>>>31)!==0&&(rain&0x7fffffff)!==0)return false;
  }
- for(const [key,definitions] of [['rivers',RIVERS],['roads',ROADS]] as const){const list=value[key];if(!dense(list)||list.length>count)return false;let last=-1;
-  for(const row of list){if(!dense(row)||row.length<3||row.length>13||row.length%2!==1||!integer(row[0],count-1)||(row[0] as number)<=last)return false;last=row[0] as number;
+ for(const [key,definitions] of [['rivers',RIVERS],['roads',ROADS]] as const){const list=value[key];if(!dense(list,decoded)||list.length>count)return false;let last=-1;
+  for(const row of list){if(!dense(row,decoded)||row.length<3||row.length>13||row.length%2!==1||!integer(row[0],count-1)||(row[0] as number)<=last)return false;last=row[0] as number;
    const neighbours=new Set<number>();for(let at=1;at<row.length;at+=2){if(!integer(row[at],count-1)||row[at]===row[0]||neighbours.has(row[at] as number)||!integer(row[at+1],definitions.length-1))return false;neighbours.add(row[at] as number);}
   }
  }

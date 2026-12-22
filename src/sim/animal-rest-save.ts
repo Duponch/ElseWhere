@@ -11,7 +11,7 @@ import { autoSlaughterTargets,slaughterIntent } from './auto-slaughter.ts';
 import { animalCarrier,animalClaimed,animalSpotClaimed } from './animal-rest-state.ts';
 import { medicalWorkRefusal,pawnBody } from './health-rules.ts';
 import { workPriority } from './work-types.ts';
-import { footprintCells } from './definitions.ts';
+import { footprintContains } from './definitions.ts';
 import { sharesConstructionLayer } from './power-grid.ts';
 import { isConstruction } from './construction-rules.ts';
 import { veterinaryCareSpeciesAllowed } from './veterinary-rules.ts';
@@ -71,8 +71,8 @@ function validSpot(w:World,s:Structure,version:number):boolean {
     &&id(s.id,w.nextId-1)&&Number.isSafeInteger(s.x)&&s.x>=0&&s.x<w.width&&Number.isSafeInteger(s.z)&&s.z>=0&&s.z<w.height
     &&s.orientation===0&&s.footprint==='standard'&&(!Object.hasOwn(s,'medical')||s.medical===true)
     &&!['rock','water'].includes(w.tiles[s.z*w.width+s.x]!.terrain)&&!w.resources.some(r=>same(r,s)&&r.kind==='rock')
-    &&!w.structures.some(other=>other!==s&&!isConduitKind(other.kind)&&(version<382||sharesConstructionLayer(other.kind,s.kind,version,other.orientation,s.orientation))&&footprintCells(other).some(c=>same(c,s)))
-    &&!w.jobs.some(j=>isConstruction(j)&&sharesConstructionLayer(j.furniture?.kind??j.kind,s.kind,version,j.orientation,s.orientation)&&footprintCells(j).some(c=>same(c,s)));
+    &&!w.structures.some(other=>other!==s&&!isConduitKind(other.kind)&&(version<382||sharesConstructionLayer(other.kind,s.kind,version,other.orientation,s.orientation))&&footprintContains(other,s))
+    &&!w.jobs.some(j=>isConstruction(j)&&sharesConstructionLayer(j.furniture?.kind??j.kind,s.kind,version,j.orientation,s.orientation)&&footprintContains(j,s));
 }
 function actorExclusive(w:World,p:Pawn):boolean {
   return isColonist(p)&&!p.prisoner&&!p.visitor&&!p.raid&&!p.podRescue&&!p.draft&&!p.mental?.crisis&&!p.flee&&!p.burning

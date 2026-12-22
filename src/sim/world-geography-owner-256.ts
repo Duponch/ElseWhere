@@ -29,17 +29,28 @@ function record(v:unknown,keys:readonly string[]):v is Record<string,unknown> {
  * restorations or generator outputs, whose only objects frozen beforehand are
  * empty constant arrays: the result is the same as freezing children first. */
 function freezeTree<T>(value:T):T {
- if(value!==null&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);for(const child of Object.values(value))if(child!==null&&typeof child==='object')freezeTree(child);}return value;
+ if(value!==null&&typeof value==='object'&&!Object.isFrozen(value)){
+  Object.freeze(value);
+  // A column holds up to 590 492 numbers: read in place, never copied.
+  if(Array.isArray(value)){for(let i=0;i<value.length;i++){const child:unknown=value[i];if(child!==null&&typeof child==='object')freezeTree(child);}}
+  else for(const child of Object.values(value))if(child!==null&&typeof child==='object')freezeTree(child);
+ }return value;
 }
-export function validCampaignGeographyShape256(value:unknown):value is StoredCampaignGeography256 {
+export function validCampaignGeographyShape256(value:unknown,decoded=false):value is StoredCampaignGeography256 {
  const features=!!value&&typeof value==='object'&&Object.hasOwn(value,'features');
- if(!record(value,features?['revision','surface','mutators','factions','features']:['revision','surface','mutators','factions'])||value.revision!==1||!validStoredWorldSurface(value.surface)||!validWorldFactionSelection(value.factions)
+ if(!record(value,features?['revision','surface','mutators','factions','features']:['revision','surface','mutators','factions'])||value.revision!==1||!validStoredWorldSurface(value.surface,decoded)||!validWorldFactionSelection(value.factions)
   ||!Array.isArray(value.mutators)||Object.getPrototypeOf(value.mutators)!==Array.prototype||value.mutators.length!==value.surface.biome.length||Reflect.ownKeys(value.mutators).length!==value.mutators.length+1)return false;
- for(let i=0;i<value.mutators.length;i++){const d=Object.getOwnPropertyDescriptor(value.mutators,String(i));if(!d||!Object.hasOwn(d,'value')||!Number.isInteger(d.value)||d.value<0||d.value>15)return false;}
+ if(decoded){for(const bits of value.mutators)if(!Number.isInteger(bits)||bits<0||bits>15)return false;}
+ else for(let i=0;i<value.mutators.length;i++){const d=Object.getOwnPropertyDescriptor(value.mutators,String(i));if(!d||!Object.hasOwn(d,'value')||!Number.isInteger(d.value)||d.value<0||d.value>15)return false;}
  return !features||validStoredWorldFeatures607(value.features,value.surface.biome.length);
 }
+/** The test suite (tests/setup-migration-steps.ts) freezes every tile, so a
+ * write to the shared planet throws there. In the game the containers alone
+ * are frozen: the deep freeze was half a second of each load. */
+const deepFreeze=():boolean=>(globalThis as {__verifyMigrationSteps?:boolean}).__verifyMigrationSteps===true;
 function owner(definition:StoredCampaignGeography256,surface:WorldPhysicalSurface,roads:WorldRoadLink[][]):CampaignGeography256 {
- const value=Object.freeze({definition:freezeTree(definition),surface:freezeTree(surface),roads:freezeTree(roads),mutators:definition.mutators}) as unknown as CampaignGeography256;owners.add(value);definitions.set(definition,value);return value;
+ if(deepFreeze()){freezeTree(surface);freezeTree(roads);}else{Object.freeze(surface.tiles);Object.freeze(surface);Object.freeze(roads);}
+ const value=Object.freeze({definition:freezeTree(definition),surface,roads,mutators:definition.mutators}) as unknown as CampaignGeography256;owners.add(value);definitions.set(definition,value);return value;
 }
 export function isCampaignGeography256(value:unknown):value is CampaignGeography256 {return !!value&&typeof value==='object'&&owners.has(value);}
 /** Exact immutable owner lookup only. A raw equal object is not certified,
@@ -54,9 +65,10 @@ export function captureGeneratedGeography256(draft:GeographicWorldDraft256):Camp
  return owner(definition,draft.surface,draft.roads);
 }
 /** External RAW/transport boundary: check all columns before geometry
- * allocation, own a primitive copy and then verify actual graph membership. */
-export function restoreCampaignGeography256(raw:unknown):CampaignGeography256 {
- if(!validCampaignGeographyShape256(raw))throw Error('Invalid campaign geography definition');
+ * allocation, own a primitive copy and then verify actual graph membership.
+ * `decoded`: the raw value was just made by JSON.parse (loading a save). */
+export function restoreCampaignGeography256(raw:unknown,decoded=false):CampaignGeography256 {
+ if(!validCampaignGeographyShape256(raw,decoded))throw Error('Invalid campaign geography definition');
  // The copy keeps exactly the enumerable data accepted above, so its columns
  // are not walked a second time.
  const copied=structuredClone(raw),restored=restoreValidatedWorldSurface(copied.surface);
