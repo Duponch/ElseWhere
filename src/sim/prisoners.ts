@@ -1,3 +1,5 @@
+import {prisonerGetsDressed659} from './prisoner-dressing-659.ts';
+import {processEquipment} from './equipment.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {bedSlotsCount,bedSlotCell,doubleBedRoles660} from './bed-slots.ts';
 import {noteExecutionMode364} from './execute-release-364.ts';
@@ -110,6 +112,7 @@ function chooseWander(world:World,p:Pawn,context:NeedContext,map:RoomTopology):v
 export function processPrisoner(world:World,p:Pawn,context:NeedContext):boolean {
   if(!p.prisoner)return false;
   if(p.state==='dead'||p.state==='downed')return true;
+  if(p.equipmentTask){processEquipment(world,p,context);return true;}
   if(p.prisoner.releasedAt!==undefined){
     // A later incapacity may need care. After recovery, the same released
     // person resumes the departure instead of becoming detained again.
@@ -156,6 +159,7 @@ export function processPrisoner(world:World,p:Pawn,context:NeedContext):boolean 
       .flatMap(b=>([0,1] as const).slice(0,bedSlotsCount(b)).map(slot=>bedSlotCell(b,slot)!)).map(c=>c.z*world.width+c.x));
     if(goals.size){const reach=context.search(goals);if(!reach)return true;const proposal=patientProposal(world,p,reach);if(proposal)startPatientRest(world,p,proposal);}
   }
+  if(p.planCooldown===0&&prisonerGetsDressed659(world,p,context,enclosure))return true;
   if(processNeeds(world,p,context))return true;
   // Schema 588: JobGiver_SatisfyChemicalNeed of the prisoner's needs sorter.
   if(processCaptiveChemicalNeed588(world,p,context))return true;

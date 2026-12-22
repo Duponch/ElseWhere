@@ -1,3 +1,4 @@
+import {conditionNotice659,nextCondition659} from './age-heart-attack-659.ts';
 import {downedTale659,killedTales659} from './combat-tales-659.ts';
 import {infectionNotice659,recoveryNotice659,toxicRevealed659} from './health-notices-659.ts';
 import {markMessage659} from './messages-659.ts';
@@ -154,7 +155,7 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
     // healing and both immunity factors do not depend on gaining sleep rest.
     const coupleBed=isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285&&!carrierOf(world,pawn.id)?coupleBed285(world,pawn):undefined;
     const bed=coupleBed??(resting?currentMedicalBed(world,pawn,carried):undefined);
-    const nextInfection=record.infections?.nextId??1,woundsBefore=record.injuries.length,toxicBefore=record.toxicBuildup?.severity??0;
+    const nextInfection=record.infections?.nextId??1,woundsBefore=record.injuries.length,toxicBefore=record.toxicBuildup?.severity??0,conditionsBefore=nextCondition659(record);
     const sky=pawn.moveCooldown===0&&pawn.state==='recreating'&&pawn.recreation.task?.activity==='skygaze'&&pawn.recreation.task.phase==='active';
     const actualPawn=fallout||record.toxicBuildup||(record.alcohol?.tolerance??0)>.45?pawn:undefined,actualRecord=pawn.health,actualRng=world.rng,actualTick=world.tick,actualActors=world.pawns;
     const actorBefore=actualPawn?JSON.stringify(actualPawn):undefined,privateRandom=actualPawn?{rng:world.rng}:undefined;
@@ -192,6 +193,7 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
     // Schema 659: Hediff.BecameVisible and HealthTick, on the change only.
     if((record.infections?.nextId??1)>nextInfection)infectionNotice659(world,pawn);
     if(record.injuries.length<woundsBefore)recoveryNotice659(world,pawn);
+    if(nextCondition659(record)>conditionsBefore)conditionNotice659(world,pawn,conditionsBefore);
     if(record.toxicBuildup)toxicRevealed659(world,pawn,toxicBefore,record.toxicBuildup.severity);
   }
   const body=pawnBody(pawn);reconcilePawnHealth(world,pawn,body,false,retainTravellingCargo);

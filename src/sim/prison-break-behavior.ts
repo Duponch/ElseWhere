@@ -1,3 +1,5 @@
+import {pickUpWeapon659} from './pick-weapon-659.ts';
+import {isRangedWeaponItem} from './equipment-rules.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import { hostileTo } from './affiliation.ts';
 import {escapingPrisonersIgnore} from './malicious-state.ts';
@@ -24,7 +26,7 @@ import type { Pawn,World } from './types.ts';
 const EMPTY:ReadonlySet<number>=new Set();
 /** Escape first, fight an immediate hostile obstruction, breach only when no
  * physical exit route exists. raidRoute's hypothetical graph never moves a pawn.
- * Weapon scavenging, drugs and rock digging remain separate. */
+ * Drugs and rock digging remain separate. */
 export function processPrisonBreak(world:World,p:Pawn,getBlocked:NavigationGrid,budget:SearchBudget,getLight:LightReader,needsContext:NeedContext):boolean {
   if(world.schemaVersion<204||!prisonBreakActive(p))return false;
   if(medicallyStopped(p)||carrierOf(world,p.id)||isStunned(p,world.tick*10))return true;
@@ -33,6 +35,9 @@ export function processPrisonBreak(world:World,p:Pawn,getBlocked:NavigationGrid,
   if(p.need&&!needsContext.release()) {processNeeds(world,p,needsContext);return true;}
   if(p.melee?.order&&!prisonBreakMeleeOwned(world,p,p.melee.order)){cancelMelee(p);p.path=[];}
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return true;}
+  // Schema 659: PrisonerEscape's constant tree, JobGiver_PickUpOpportunisticWeapon.
+  // An escapee never shoots here, so only a melee weapon is worth the detour.
+  if(pickUpWeapon659(world,p,getBlocked,getLight,()=>{cancelShooting(p);cancelMelee(p);delete p.prisoner!.escape;p.planCooldown=0;},pile=>!isRangedWeaponItem(pile.item)))return true;
   if(p.melee?.order){processMelee(world,p,getBlocked,budget,getLight);return true;}
   const blocked=getBlocked();
   // escapingPrisonersIgnore (malicious-state): a jailbreaker, a food binge or

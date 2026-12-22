@@ -26,6 +26,14 @@ export function dropIncapacitatedEquipment(world:World,pawn:Pawn,retry=false,wea
   }else pawn.equipmentDropPending=true;
 }
 
+/** Schema 659: an escape that ends, other than by a fall, costs the weapon that
+ * the prisoner had picked up; the drop waits as above when it cannot be made. */
+export function dropEscapeWeapon659(world:World,pawn:Pawn):void {
+  const weapon=equippedWeapon(world,pawn);
+  if(!weapon||pawn.state==='dead'||pawn.state==='downed')return;
+  if((pawn.motion?.end??0)<=world.tick&&dropRetainingIdentity(world,weapon,pawn)){weapon.weapon!.forbidden=true;delete pawn.equipmentDropPending;}
+  else pawn.equipmentDropPending=true;
+}
 export function reconcileWeaponMemory(world:World,pawn:Pawn):void {
   if(pawn.droppedWeaponId!==undefined&&!world.piles.some(p=>p.id===pawn.droppedWeaponId&&p.kind==='weapon'&&p.owner.type==='ground'))delete pawn.droppedWeaponId;
 }

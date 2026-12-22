@@ -1,3 +1,4 @@
+import {processSelfTend659} from './self-tend-659.ts';
 import {relativesNotice659} from './notices-659.ts';
 import {rowDisabled655} from './scenario-rules-655.ts';
 import {caravanPackStream654,drawTraderPackKinds654,isTraderPacks654,makeCaravanPacks654} from './trader-packs-654.ts';
@@ -564,7 +565,7 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
       }
       if(p.tactics){
         processTactics(w,p,combat.getBlocked,combat.budget,combat.getLight,{center,radius:g.phase==='leaving'?18:65},true);
-        if(p.tactics.targetId!==null)return true;
+        if(p.tactics.targetId!==null){delete p.selfTend659;return true;}
         delete p.tactics;
         p.visitor.defenseRetryCore389=w.tick*10+200;
         if(fresh)p.planCooldown=routeCooldown;
@@ -572,6 +573,9 @@ export function processVisitor(w:World,p:Pawn,ctx:NeedContext,combat?:{getBlocke
     }
     if(duty==='defend-arrival'){p.state='idle';return true;}
   }
+  // Schema 659: LordToil.AllowSelfTend holds everywhere but on the way out.
+  if(g.phase==='leaving'||p.bedId!==null)delete p.selfTend659;
+  else if(processSelfTend659(w,p))return true;
   if(!p.rescue)personalMeal(w,p);
   // Schema 594: the Defend duty's JobGiver_GetFood while the group stays (the
   // exit duty has none). Without food of its own (Core eats the inventory

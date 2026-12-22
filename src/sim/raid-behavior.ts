@@ -1,3 +1,4 @@
+import {pickUpWeapon659} from './pick-weapon-659.ts';
 import {processBreachRaider614} from './raid-breach-behavior-614.ts';
 import {breachDutyOf614} from './raid-breach-614.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
@@ -87,6 +88,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   if(!r.exiting&&group?.sapper650&&processSapperRaider650(w,p,group,getBlocked,budget,getLight))return;
   // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
   if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
+  // Schema 659: AssaultColony's constant tree, JobGiver_PickUpOpportunisticWeapon.
+  if(!r.exiting&&pickUpWeapon659(w,p,getBlocked,getLight,()=>{endTrash581(p);endSap638(p);cancelShooting(p);cancelMelee(p);delete p.tactics;p.planCooldown=0;})){r.goal=p.path.at(-1)??null;return;}
   // Schema 581: a trash job runs until it ends, expires with enemies nearby
   // or the raider is hurt; then the duty is thought again from the start.
   const trashing=raidTrash581(w.schemaVersion)&&!r.exiting;

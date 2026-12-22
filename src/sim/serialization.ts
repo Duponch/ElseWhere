@@ -1,3 +1,4 @@
+import {validSelfTend659} from './self-tend-659.ts';
 import {validNotices659} from './notices-state-659.ts';
 import {isSpecialBuilding641,validChemreactorField641} from './special-buildings-641.ts';
 import {validAutoHomeOff578} from './auto-home-578.ts';
@@ -1068,6 +1069,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if((world.pawns??[]).some(pawn=>Object.hasOwn(pawn,'rotStinkAt632')&&(version<SCHEMA_632||!Number.isSafeInteger(pawn.rotStinkAt632)||pawn.rotStinkAt632!<0||pawn.rotStinkAt632!>world.tick)))errors.push('Invalid or future rot stink mark.');
   // Schema 649: the crawl of a downed person (crawl-649.ts).
   if((world.pawns??[]).some(pawn=>!validCrawl649(world,pawn,version)))errors.push('Invalid or future crawl.');
+  if((world.pawns??[]).some(pawn=>!validSelfTend659(pawn.selfTend659,version,world.tick)))errors.push('Invalid or future self tend.');
   if((world.structures??[]).some(s=>s.kind==='mortar'&&!validMortarMan649(world,s,version)))errors.push('Invalid or future mortar manning.');
   if(!errors.length){validateBombWaves(world,errors,ids);validateMiniTurrets(world,errors);validateBombRefuges(world,errors,ids);}
   if(!errors.length)errors.push(...validateFirefoamLocal290(world,ids));

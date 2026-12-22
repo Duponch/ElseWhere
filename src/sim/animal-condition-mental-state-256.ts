@@ -11,7 +11,9 @@ export interface AnimalWanderState256 {
  /** Schema 350: the nuzzle node's last check and the current nuzzle target (nuzzle-350). */
  nuzzle350?:import('./mood-pool-memories-350.ts').AnimalNuzzle350;
 }
-export interface AnimalConfusion256 {revision:1;ageCore:number}
+/** Schema 659, `grief659`: the sad or dazed wandering of an animal whose person
+ * has died (Wander_Sad, Wander_Psychotic) instead of a passing confusion. */
+export interface AnimalConfusion256 {revision:1;ageCore:number;grief659?:'sad'|'psychotic'}
 export type ActualAnimalMind256=WildAnimal&{wander?:AnimalWanderState256;confusion?:AnimalConfusion256};
 const data=(v:object,k:PropertyKey)=>{const d=Object.getOwnPropertyDescriptor(v,k);return !!d&&'value'in d&&d.enumerable===true;};
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -43,7 +45,7 @@ export function validAnimalMindFields256(value:Record<string,unknown>,version:nu
   }
  }
  if(Object.hasOwn(value,'confusion')){
-  if(!Object.hasOwn(value,'wander')||!data(value,'confusion')||!object(value.confusion)||!exact(value.confusion,['revision','ageCore'])||!data(value.confusion,'revision')||!data(value.confusion,'ageCore')||value.confusion.revision!==1||!integer(value.confusion.ageCore,0,119999)||value.confusion.ageCore%30!==0||value.state==='dead'||value.state==='downed'||Object.hasOwn(value,'manhunter'))return false;
+  if(!Object.hasOwn(value,'wander')||!data(value,'confusion')||!object(value.confusion)||!exact(value.confusion,['revision','ageCore',...version>=659?['grief659']:[]])||Object.hasOwn(value.confusion,'grief659')&&value.confusion.grief659!=='sad'&&value.confusion.grief659!=='psychotic'||!data(value.confusion,'revision')||!data(value.confusion,'ageCore')||value.confusion.revision!==1||!integer(value.confusion.ageCore,0,119999)||value.confusion.ageCore%30!==0||value.state==='dead'||value.state==='downed'||Object.hasOwn(value,'manhunter'))return false;
  }
  return true;
 }

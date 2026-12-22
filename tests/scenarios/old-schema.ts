@@ -484,6 +484,7 @@ function strip(value:unknown,version:number):void {
   if(version<644){delete o.siege644;if((o.kind==='mortar'||o.kind==='barricade')&&'factionId' in o&&'footprint' in o)delete o.factionId;}
   // Schema 649 (ramper-mortier-649): a crawling downed person (its route is
   // dropped with it), the manning job, forced target and shell filter of a mortar.
+  if(version<659){delete o.selfTend659;if(o.confusion&&typeof o.confusion==='object')delete (o.confusion as {grief659?:unknown}).grief659;if(o.prisoner&&o.equipmentTask){delete o.equipmentTask;o.path=[];o.state='idle';}}
   if(version<649){if(o.crawl649){o.path=[];delete o.crawl649;}delete o.forced649;delete o.man649;delete o.shells649;delete o.holdFire649;}
   if(version<638&&Array.isArray(o.duties)&&'perlinSeed' in o)
     for(const d of o.duties as Record<string,unknown>[])if(d&&typeof d==='object'&&d.shot&&typeof d.shot==='object'&&'shots' in (d.shot as object))delete d.shot;

@@ -1,3 +1,4 @@
+import {nextCondition659} from './age-heart-attack-659.ts';
 import {catatonicCatharsis} from './catatonic-breakdown.ts';
 import {superImmune361} from './traits.ts';
 import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
@@ -45,6 +46,10 @@ export interface GroupPersonalContext {
   notice(person:Pawn,message:string):void;
   /** Schema 659: the letter of a wound that has just become infected. */
   infected659?(person:Pawn):void;
+  /** Schema 659: the heart of an old traveller, read before the health tick. */
+  heart659?(person:Pawn):void;
+  /** Schema 659: conditions that the health tick has just produced. */
+  complicated659?(person:Pawn,before:number):void;
   /** Schema 659: the message of a traveller's extreme break. */
   extreme659?(person:Pawn,crisis:string):void;
 }
@@ -67,7 +72,9 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
     // A birthday may create a dossier AT this tick; that dossier owes zero clinical ticks.
     advanceHumanAgeAt(p,{tick:c.tick,schemaVersion:c.schemaVersion,random:c.random,notice:message=>c.notice(p,message),notifyBirthday:true});
     if(c.schemaVersion>=84&&p.hunger<=0)p.health??=createMedicalRecord(group.lastPersonalTick);
+    c.heart659?.(p);
     if(p.health){
+      const conditionsBefore=nextCondition659(p.health);
       cancelAlcoholSpatial265(p.health);
       if(p.health.body||medicalCivilTick271(p.health)!==group.lastPersonalTick&&!(healthBefore===undefined&&medicalCivilTick271(p.health)===c.tick))throw Error('Invalid human clinical frontier');
       const firstInfection=p.health.infections?.nextId??1;
@@ -85,6 +92,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
         ageImmunityFactor:humanAgeImmunityFactor(p.age),...superImmune361(p),...c.deferNeedMeters256?c.clinicalRestFor256?.(p):{},catatonicRecovered600:()=>{catatonicCatharsis(p,c.tick);}},c.random,conditionFrontier);conditionFrontier?.commit();
       for(const infection of p.health.infections?.cases??[])if(infection.id>=firstInfection)c.notice(p,`${p.name} souffre d’une infection.`);
       if((p.health.infections?.nextId??1)>firstInfection)c.infected659?.(p);
+      if(nextCondition659(p.health)>conditionsBefore)c.complicated659?.(p,conditionsBefore);
     }
     if(c.schemaVersion===259||c.schemaVersion===260||(c.schemaVersion===261||(Number(c.schemaVersion)===262||isSchema263OrLater(Number(c.schemaVersion)))))advanceOffmapThermal259(p,group.items,c.tick*10,c.ambientTemperature259!,()=>createMedicalRecord(c.tick),c.schemaVersion);
     if(p.health?.death){commitToxicDeath256(p.health,c.random);

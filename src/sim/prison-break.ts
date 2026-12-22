@@ -1,3 +1,4 @@
+import {dropEscapeWeapon659} from './equipment-state.ts';
 import {prisonBreakLetter659} from './notices-659.ts';
 import {noteEscapeGuilt613} from './guilt-613.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -70,6 +71,7 @@ export function endPrisonBreak(world:World,p:Pawn):void {
   }
   for(const s of world.structures)if(s.turret?.targetKey===`pawn:${p.id}`){s.turret.targetKey=null;s.turret.warmup=null;}
   if(p.prisoner)delete p.prisoner.escape;
+  if(p.prisoner&&Number(world.schemaVersion)>=659)dropEscapeWeapon659(world,p);
   p.path=[];p.planCooldown=0;p.needCooldown=0;
   if(p.state!=='dead'&&p.state!=='downed'&&!p.need)p.state=p.moveCooldown>0?'moving':'idle';
 }

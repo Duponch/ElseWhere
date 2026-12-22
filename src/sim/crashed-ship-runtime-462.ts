@@ -1,3 +1,4 @@
+import {throwShrapnel659} from './skyfaller-shrapnel-659.ts';
 import {recordMajorThreat659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {crashedShipCells462} from './crashed-ship-state-462.ts';
@@ -147,7 +148,7 @@ export function advanceCrashedShipParts462(world:World,core:number):boolean {
    if(state.kind==='defoliator'){state.ageAtCore=core;state.nextHarmCore=core+1;}
    else{state.nextIncreaseCore=core+150000;state.nextPulseCore=core+integer(()=>healthRandom(world),60000,150000);}
    landing.commit();
-   appendStructureEntries(world,part);incoming.partImpactedAtCore=core;delete incoming.part;delete incoming.sourcePodOwnersElsewhere;impactCrashedShip462(world,part,core);changed=true;
+   appendStructureEntries(world,part);incoming.partImpactedAtCore=core;delete incoming.part;delete incoming.sourcePodOwnersElsewhere;impactCrashedShip462(world,part,core);throwShrapnel659(world,part,'ship-part',part.id);changed=true;
   }
   for(const pod of incoming.pods){
    if(pod.openedAtCore!==undefined)continue;

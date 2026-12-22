@@ -1,3 +1,4 @@
+import {inWater659,waterGoal659} from './jump-in-water-659.ts';
 import {isForcedWorkOrder660} from './work-order-state-660.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import { workPriority } from './work-types.ts';
@@ -154,6 +155,14 @@ export function processBurning(w:World,p:Pawn,context:NeedContext):boolean {
   }
   if(p.path.length&&reaction.target){context.move(reaction.target,true);return true;}
   if(reaction.remainingCore>0){reaction.remainingCore=Math.max(0,reaction.remainingCore-10);p.state='idle';return true;}
+  // Schema 659, BurningResponse: water first, then the flames, then anywhere.
+  if(inWater659(w,p)){p.path=[];p.state='idle';return true;}
+  const water=waterGoal659(w,p);
+  if(water){
+    const reach=context.search(new Set([water.z*w.width+water.x]));if(!reach)return true;
+    const path=routeToCell(w,water,reach);
+    if(path?.length){p.path=path;reaction.target=water;context.move(water,true);return true;}
+  }
   const state=ensureFireState(w);
   if(fireRandom(state)<.1){reaction.phase='extinguish';reaction.remainingCore=150;delete reaction.target;p.state='working';return true;}
   const angle=fireRandom(state)*Math.PI*2,radius=1+Math.floor(fireRandom(state)*7),goal={x:p.x+Math.round(Math.cos(angle)*radius),z:p.z+Math.round(Math.sin(angle)*radius)};

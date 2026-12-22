@@ -1,3 +1,4 @@
+import {airBurn659} from './air-burn-659.ts';
 import {thermalRevealed659} from './health-notices-659.ts';
 import { nextColdSeverity } from './cold-rules.ts';
 import { comfortableTemperature,heatStage,nextHeatSeverity } from './heat-rules.ts';
@@ -9,7 +10,12 @@ import type { Pawn,World } from './types.ts';
  * No retrospective exposure is invented when loading an older record. */
 export function advanceHeatExposure(w:World,p:Pawn,temperature:()=>number):void {
   if(w.tick%6!==p.id%6||p.health?.death)return;
-  const air=temperature(),range=comfortableTemperature(w,p),before=p.health?.heatstroke??0,after=nextHeatSeverity(before,air,range.max);
+  const air=temperature(),range=comfortableTemperature(w,p);
+  exposeToAir(w,p,air,range);
+  airBurn659(w,p,air,range.max);
+}
+function exposeToAir(w:World,p:Pawn,air:number,range:{readonly min:number;readonly max:number}):void {
+  const before=p.health?.heatstroke??0,after=nextHeatSeverity(before,air,range.max);
   const coldBefore=p.health?.hypothermia??0,coldAfter=nextColdSeverity(coldBefore,air,range.min);
   if(after===before&&coldAfter===coldBefore)return;
   if(!p.health||p.health.tick<w.tick)updatePawnHealth(w,p);

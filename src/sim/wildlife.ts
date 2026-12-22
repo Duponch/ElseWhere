@@ -1,3 +1,5 @@
+import {advanceAnimalHeart659} from './age-heart-attack-659.ts';
+import {animalsFleeFire659} from './animal-flee-659.ts';
 import {processHerdMigration463} from './herd-migration-463.ts';
 import { reconcileRopes643 } from './hitching-643.ts';
 import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
@@ -271,6 +273,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
   const departures=new Set<number>(),retiredDucks=new Set<number>();
   let roamDepartures:Set<number>|undefined;
   let carrierDepartures:Set<number>|undefined;
+  animalsFleeFire659(world);
   // Rotate priority; at most one potentially map-wide search per tick.
   const sourceReservations379=beginSourceReservationCandidates379(world);
   try{
@@ -280,6 +283,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     markActorRecordSource297('animal',a);
     const species=animalSpecies(a.species);
     const aliveBefore=a.state!=='dead';
+    advanceAnimalHeart659(world,a);
     const reconciledBody=advanceAnimalHealth(world,a,readThermal466(a),readCarrier);reconcileAnimalEggLay256(world,a);reconcileHiveMaintenance256(world,a);
     if(aliveBefore&&a.state==='dead')hauling.invalidate();
     // Revoke future cargo travel before any danger, medical or other owner

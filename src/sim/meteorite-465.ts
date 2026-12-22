@@ -1,3 +1,4 @@
+import {throwShrapnel659} from './skyfaller-shrapnel-659.ts';
 import type {World} from './types.ts';
 import {recordIncidentTale659} from './tales-659.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -45,6 +46,7 @@ export function advanceMeteorites465(w:MeteoriteWorld465,core=effectiveCore297(w
   const wave:MiniTurretBombWave&{meteorite465:true}={id:w.nextId++,sourceId:p.id,center:{...p.cell},startedAtCore:core,advancedAtCore:core,cells:captureBombCells(w,p.cell,4,true),nextCell:0,damagedThingKeys:[],meteorite465:true};
   (w.bombWaves??=[]).push(wave);w.bombWaves.sort((a,b)=>a.id-b.id);
   for(let i=p.rocks.length-1;i>=0;i--){const rock=p.rocks[i]!,cell=meteoritePlaceCell465(w,p.cell);if(!cell||!placeMeteoriteRock465(w,rock,cell,p.cell)){result.unrepresented++;continue;}result.terrainChanged=true;}
+  throwShrapnel659(w,p.cell,'meteorite',p.id);
   if(p.impactLetter){const def=p.rocks[0]!.def;sendLetter352(w,{cls:def.startsWith('Mineable')?'positive':'neutral',title:'Météorite',text:`Une météorite s’est écrasée et a laissé un gisement de ${LABELS[def]}.`,targets:[{kind:'cell',...p.cell}]});}
   state.incoming=state.incoming.filter(candidate=>candidate!==p);result.incomingChanged=true;
  }

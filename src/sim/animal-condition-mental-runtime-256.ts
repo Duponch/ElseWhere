@@ -41,9 +41,12 @@ export function advanceAnimalConfusion256(a:ActualAnimalMind256,atCore:number,de
  if(a.state==='dead'||a.health?.death||a.state==='downed'||a.manhunter){recover();return;}
  if(advanceAnimalConfusionState256(c,a.id,atCore,deltaCore,random))recover();
 }
+/** MentalStateDefs Wander_Sad and Wander_Psychotic: ticks before recovery. */
+export const GRIEF_CORE_659={sad:[40000,60000],psychotic:[70000,90000]} as const;
 /** Pure episode transition also used inside an explosive animal's private
  * clinical outcome: its job/World mutation is committed only after preflight. */
 export function advanceAnimalConfusionState256(c:AnimalConfusion256,id:number,atCore:number,deltaCore:number,random:InitialAnimalRandom256):boolean {
  if(!groupPawnInterval256(id,atCore,30,deltaCore))return false;c.ageCore+=30;
+ if(c.grief659){const [least,most]=GRIEF_CORE_659[c.grief659];return c.ageCore>=most||c.ageCore>=least&&animalConditionMtbEvent256(.166,30,random);}
  return c.ageCore>=120000||c.ageCore>=3500&&animalConditionMtbEvent256(.2,30,random);
 }

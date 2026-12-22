@@ -1,3 +1,4 @@
+import {processSelfTend659} from './self-tend-659.ts';
 import {relativesNotice659} from './notices-659.ts';
 import {combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesNativeApparel490} from './combat-gear-570.ts';
 import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
@@ -203,7 +204,9 @@ export function processAssistActor482(w:World,p:Pawn,ctx:NeedContext,getBlocked:
   if(!g)return;
   if(g.phase==='panic'){processAssistPanic489(w,p,ctx,budget);return;}
   if(p.melee?.strike||p.shooting?.stance?.phase==='cooldown'){p.state='idle';return;}
-  if((g.phase==='hunt'||g.phase==='defend')&&processAssistCombat482(w,p,getBlocked,budget,getLight))return;
+  if((g.phase==='hunt'||g.phase==='defend')&&processAssistCombat482(w,p,getBlocked,budget,getLight)){delete p.selfTend659;return;}
+  if(g.phase!=='hunt'&&g.phase!=='defend')delete p.selfTend659;
+  else if(processSelfTend659(w,p))return;
   if(g.phase==='dig'){
     if(!g.breaches?.some(row=>row.pawnId===p.id)){
       if(p.planCooldown||!budget.remaining)return;

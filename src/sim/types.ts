@@ -105,6 +105,8 @@ export interface Pawn extends Cell {
   rotStinkAt632?:number;
   /** Schema 649: the Downed think tree of a person who crawls (crawl-649.ts). */
   crawl649?:import('./crawl-649.ts').Crawl649;
+  /** Schema 659: a wounded visitor tending one of their own wounds. */
+  selfTend659?:import('./self-tend-659.ts').SelfTend659;
   stepsUntilClamor545?:number;
   lastSleepClamorCore545?:number;
   /** Prospective custom title and banishment receipt. */

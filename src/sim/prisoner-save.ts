@@ -1,3 +1,4 @@
+import {isRangedWeaponItem} from './equipment-rules.ts';
 import {isNewMetalKnife502} from './metal-knife-content-502.ts';
 import {PRISON_BREAK_REGIONS_SCHEMA_543} from './prison-break-regions-543.ts';
 import {PRISON_BREAK_RWS_SCHEMA_547} from './prison-break-rws-547.ts';
@@ -94,6 +95,8 @@ export function validPrisonBreakLocalLink538(p:Pick<Pawn,'prisoner'>,w:Pick<Worl
 
 /** The breakout owns travel and its automatic melee, never a colony or care
  * service. This local guard also runs before a snapshot candidate is accepted. */
+/** Schema 659, JobGiver_PrisonerGetDressed: the only task of a secure prisoner. */
+const prisonerDressing659=(p:Pawn,version:number):boolean=>version>=659&&!!p.prisoner&&p.equipmentTask?.action==='wear'&&p.equipmentTask.automatic===true;
 function validActiveBreakoutPawn(p:Pawn):boolean {
   return !isColonist(p)&&!['dead','downed','sleeping','eating','resting','recreating'].includes(p.state)
     &&(p.state!=='working'||!!p.burning)&&!p.health?.death&&p.prisoner?.releasedAt===undefined
@@ -109,7 +112,7 @@ export function validPrisonBreakBindings(w:World,version:number):boolean {
   if(version<204)return true;
   const active=new Set(w.pawns.filter(prisonBreakActive).map(p=>p.id));
   if(!active.size)return true;
-  return !w.piles.some(p=>p.owner.type==='equipment'&&active.has(p.owner.pawnId))
+  return !w.piles.some(p=>p.owner.type==='equipment'&&active.has(p.owner.pawnId)&&(version<659||isRangedWeaponItem(p.item)))
     &&w.pawns.every(p=>![p.ward,p.feed,p.tend,p.surgery,p.rescue].some(t=>t&&active.has(t.patientId)));
 }
 
@@ -139,8 +142,8 @@ export function validPrisonerPawnShape(p:Record<string,unknown>,version:number,w
   const active=version>=204&&object(s)&&object(s.breakout)&&s.breakout.active!==undefined;
   const colony=object(s)&&isColonist(p as unknown as Pawn);
   if(colony&&(version<213||!['maintain','release'].includes(String(s.mode))||['escape','releasedAt','breakout'].some(k=>Object.hasOwn(s,k))
-    ||p.raid||p.visitor||p.podRescue||p.state==='working'&&!p.burning||p.draft||p.flee||p.hostilityResponse||p.jobId!==null
-    ||!object(p.orders)||p.orders.active!==null||!Array.isArray(p.orders.queue)||p.orders.queue.length||p.priorityWork||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.ward||p.surgery||p.equipmentTask||p.recreation&&object(p.recreation)&&p.recreation.task||p.deepWork||p.research||p.hunting||p.animalCare||p.animalHandling||p.burial||p.cleaning||p.firefighting
+    ||p.raid||p.visitor||p.podRescue||p.state==='working'&&!p.burning&&!prisonerDressing659(p as unknown as Pawn,version)||p.draft||p.flee||p.hostilityResponse||p.jobId!==null
+    ||!object(p.orders)||p.orders.active!==null||!Array.isArray(p.orders.queue)||p.orders.queue.length||p.priorityWork||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.ward||p.surgery||p.equipmentTask&&!prisonerDressing659(p as unknown as Pawn,version)||p.recreation&&object(p.recreation)&&p.recreation.task||p.deepWork||p.research||p.hunting||p.animalCare||p.animalHandling||p.burial||p.cleaning||p.firefighting
     ||object(p.shooting)&&p.shooting.order||object(p.melee)&&p.melee.order||p.tactics||p.trade))return false;
   if(colony&&w.piles.some(i=>i.owner.type==='equipment'&&i.owner.pawnId===p.id))return false;
   if(active&&!validActiveBreakoutPawn(p as unknown as Pawn))return false;
@@ -201,14 +204,15 @@ export function validatePrisoners(w:World,version:number,ids:Set<number>):string
       if(active&&!validActiveBreakoutPawn(p))errors.push('Invalid active prison break ownership.');
       const colony=version>=213&&isColonist(p);
       if(colony&&!validPrisonerPawnShape(p as unknown as Record<string,unknown>,version,w))errors.push('Invalid local colony detention.');
-      if(isColonist(p)&&!colony||p.state==='working'&&!(version>=87&&p.burning)||p.recruitment&&!colony||p.draft||p.flee||p.hostilityResponse||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.priorityWork||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.ward||p.equipmentTask||p.recreation.task||p.deepWork||p.research||p.hunting
+      if(isColonist(p)&&!colony||p.state==='working'&&!(version>=87&&p.burning)&&!prisonerDressing659(p,version)||p.recruitment&&!colony||p.draft||p.flee||p.hostilityResponse||p.jobId!==null||p.orders.active!==null||p.orders.queue.length||p.priorityWork||p.haul||p.cooking||p.rescue||p.tend||p.feed||p.ward||p.equipmentTask&&!prisonerDressing659(p,version)||p.recreation.task||p.deepWork||p.research||p.hunting
         ||p.shooting?.order||p.melee?.order&&!(active&&p.melee.order.auto==='prison-break')&&!(version>=443&&p.melee.order.auto==='social'&&activeSocialFight(w,p,p.melee.order.targetId))||p.tactics)errors.push('Prisoner retains a colony or combat mandate.');
       const escape=bombRefugeRouteTarget(p,p.prisoner.escape,version);
       // A later collapse does not revoke an actual release. Ordinary rescue
       // and medical-rest validators still own the bed and the physical route.
       const releasedCare=version>=202&&p.prisoner.releasedAt!==undefined&&!!p.need;
       if(p.prisoner.escape&&(p.state==='dead'||p.need&&!releasedCare||!(active&&p.melee)&&!releasedCare&&!(version>=87&&p.burning)&&p.path.length&&(!escape||!same(p.path.at(-1)!,escape))))errors.push('Invalid prisoner escape intent or route.');
-      if(w.piles.some(i=>i.owner.type==='equipment'&&i.owner.pawnId===p.id))errors.push('Captured prisoner retains a weapon.');
+      // Schema 659: an escapee keeps the blade picked up on the way, until the escape ends.
+      if(!(version>=659&&(active||p.equipmentDropPending))&&w.piles.some(i=>i.owner.type==='equipment'&&i.owner.pawnId===p.id))errors.push('Captured prisoner retains a weapon.');
     }
     if(p.recruitment&&(!isColonist(p)||p.prisoner&&!(version>=213&&isColonist(p))||p.raid||p.recruitment.raidGroup!==undefined&&(!w.raids||p.recruitment.raidGroup>w.raids.serial)))errors.push('Invalid recruitment provenance.');
     const beds=[p.bedId,...p.need?.kind==='sleep'?[p.need.bedId]:[]];

@@ -1,3 +1,8 @@
+import { AREA_REVEALED_MIN_659 } from '../../sim/notices-659.ts';
+import { MESSAGE_LIFE_SECONDS_659 } from '../../sim/messages-659.ts';
+import { taleRule659, UNUSED_VOLATILE_LIMIT_659 } from '../../sim/tales-659.ts';
+import { TALE_TEXTS_659 } from '../../sim/tale-texts-659.ts';
+import { CORE_TALES_407 } from '../../sim/history-core-defs-407.ts';
 import type { RuleDomain } from '../rules-types.ts';
 import {tailoringTemperatureFactor} from '../../sim/crafting-quality';
 import { at, code, DAY, days, formatNumber, pinned, rule, sim, table } from '../rules-helpers.ts';
@@ -610,6 +615,29 @@ export const MOOD_DOMAIN: RuleDomain = {
       sources: [sim('log-phrases-653.ts', 'interactionPhrase653'), sim('verse-grammar.ts', 'grammarResolve'), sim('history-407.ts', 'appendInteraction407')],
       fidelity: 'core', fidelityNote: 'PlayLog, PlayLogEntry_Interaction, GrammarResolver et InteractionCardUtility.DrawInteractionsLog du jeu de base ; phrases écrites pour Elsewhere, depuis le schéma 653.',
       notes: ['docs/development/journaux-interactions-653-20261222.md'], related: ['rancunes', 'combat.journal-combats'],
+    }),
+    rule(M, {
+      id: 'avis-659', title: 'Lettres et messages',
+      text: 'Tout événement important prévient le joueur. Les plus graves envoient une lettre, qui met en pause selon les réglages et mène à ce qu’elle décrit : évasion, proche parmi des arrivants, zone d’au moins {area} cases révélée, toit effondré sur quelque chose, plaie infectée, surdose, nouvelle dépendance, affection produite par le corps, mort d’un animal de la colonie, établissement vaincu. Les autres laissent un message en haut à gauche pendant {life} secondes : chef-d’œuvre, filon trouvé, saison qui change, guérison complète, effondrement d’épuisement, récolte perdue, nouvelle ruche, lit perdu, vêtement en loques, objet détruit par l’usure, rupture ou demande en mariage. Un clic sur le message mène à son sujet, et un même message ne revient pas aussitôt.',
+      values: [
+        code('area', 'Cases ouvertes d’une zone révélée', AREA_REVEALED_MIN_659, sim('notices-659.ts', 'AREA_REVEALED_MIN_659'), 'cases'),
+        code('life', 'Durée d’un message', MESSAGE_LIFE_SECONDS_659, sim('messages-659.ts', 'MESSAGE_LIFE_SECONDS_659'), 's'),
+      ],
+      sources: [sim('messages-659.ts', 'sendMessage659'), sim('letters-352.ts', 'sendLetter352'), sim('health-notices-659.ts', 'infectionNotice659'), sim('material-notices-659.ts', 'advanceSeasons659')],
+      fidelity: 'core', fidelityNote: 'LetterDef, MessageTypeDef, cible et regroupement du jeu de base, schéma 659 ; textes écrits pour Elsewhere. Écart : le seuil de la zone révélée est propre à Elsewhere, et une crise en caravane n’existe pas ici.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'], related: ['journal-interactions', 'recits-659'],
+    }),
+    rule(M, {
+      id: 'recits-659', title: 'Récits et œuvres d’art',
+      text: 'Les moments marquants laissent un récit que les œuvres et les tombes peuvent représenter. Chaque récit a un intérêt de départ, divisé à chaque œuvre qu’il inspire (par un plus trois fois leur nombre) et qui s’efface avec les jours. Un récit historique reste toujours ; un récit passager s’oublie après sa durée ; parmi les autres, seuls les {limit} plus intéressants qui n’ont inspiré aucune œuvre sont gardés. Presque tous ne concernent que les gens et les animaux du joueur.',
+      values: [code('limit', 'Récits ordinaires sans œuvre gardés', UNUSED_VOLATILE_LIMIT_659, sim('tales-659.ts', 'UNUSED_VOLATILE_LIMIT_659'))],
+      tables: [table('recits', 'Les récits', ['Récit', 'Durée'], CORE_TALES_407.filter(def => TALE_TEXTS_659[def]).map(def => {
+        const kept = taleRule659(def);
+        return [TALE_TEXTS_659[def]!.label, kept.kind === 'historical' ? 'pour toujours' : kept.kind === 'expirable' ? `${kept.days} jours` : 'tant qu’il intéresse'];
+      }), sim('tales-659.ts', 'taleRule659'))],
+      sources: [sim('tales-659.ts', 'recordTale659'), sim('art-tale-facts-408.ts', 'ART_TALE_FACTS_408')],
+      fidelity: 'core', fidelityNote: 'TaleRecorder, TaleManager et TaleDef du jeu de base ; phrases écrites pour Elsewhere. Écart : les récits dont l’événement n’existe pas ici (naissance d’un enfant, chef de faction vaincu, prière) ne sont jamais enregistrés.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'], related: ['avis-659'],
     }),
     rule(M, {
       id: 'parente-naissance-637', title: 'Parenté et implants à la naissance',

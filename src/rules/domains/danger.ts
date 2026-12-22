@@ -1,3 +1,11 @@
+import { HEART_ATTACK_CURVE_659, HEART_ATTACK_POPULATION_659 } from '../../sim/age-heart-attack-659.ts';
+import { SELF_TEND_CORE_659, SELF_TEND_PAUSE_659 } from '../../sim/self-tend-659.ts';
+import { SAFE_MARGIN_659 } from '../../sim/prisoner-dressing-659.ts';
+import { MELEE_WEAPON_DPS_659, WEAPON_REACH_659 } from '../../sim/pick-weapon-659.ts';
+import { WATER_MAX_RADIUS_659, WATER_START_RADIUS_659 } from '../../sim/jump-in-water-659.ts';
+import { FLEE_FIRES_659, FLEE_FIRE_NEAR_659, FLEE_FIRE_RADIUS_659 } from '../../sim/animal-flee-659.ts';
+import { AIR_BURN_LEAST_659, AIR_BURN_MARGIN_659 } from '../../sim/air-burn-659.ts';
+import { SHRAPNEL_COUNTS_659 } from '../../sim/skyfaller-shrapnel-659.ts';
 import type { RuleDomain } from '../rules-types.ts';
 import { CRYPTOSLEEP_ENTER_CORE_271 } from '../../sim/cryptosleep-state-271.ts';
 import { POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
@@ -204,6 +212,35 @@ export const HEALTH_DOMAIN: RuleDomain = {
       sources: [sim('carry-633.ts', 'carryReason633'), sim('dress-633.ts', 'processDress633'), sim('carried-casket-643.ts', 'carriedToCasketReason643'), sim('carried-pod-643.ts', 'carriedToPodReason643')],
       fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_CarryPawn, _CarryingPawn, _DressOtherPawn et JobDriver_ForceTargetWear du jeu de base, schéma 633 ; caisson (JobDriver_CarryToCryptosleepCasket) et capsule (HaulToTransporter) depuis les bras au schéma 643. Écarts : le caisson d’Elsewhere n’accepte qu’un colon adulte libre (le jeu de base y met aussi prisonniers et animaux) ; porter un animal mobilisé reste absent.',
       notes: ['docs/development/gestes-autrui-633-20261217.md', 'docs/development/attache-animaux-643-20261219.md'],
+    }),
+    rule(H, {
+      id: 'coeur-659', title: 'Crise cardiaque due à l’âge',
+      text: 'Passé six dixièmes de son espérance de vie, une personne ou un animal peut faire une crise cardiaque sans autre cause. Le temps moyen entre deux crises est de {eighty} jours aux huit dixièmes de la vie et de {full} jours au-delà de sa durée. Une colonie de moins de {population} colons est épargnée. Une lettre prévient pour un colon, un patient ou un animal de la colonie.',
+      values: [
+        code('eighty', 'Temps moyen aux huit dixièmes', HEART_ATTACK_CURVE_659[1][1], sim('age-heart-attack-659.ts', 'HEART_ATTACK_CURVE_659'), 'jours'),
+        code('full', 'Temps moyen au-delà', HEART_ATTACK_CURVE_659[2][1], sim('age-heart-attack-659.ts', 'HEART_ATTACK_CURVE_659'), 'jours'),
+        code('population', 'Colons nécessaires', HEART_ATTACK_POPULATION_659, sim('age-heart-attack-659.ts', 'HEART_ATTACK_POPULATION_659')),
+      ],
+      fidelity: 'core', fidelityNote: 'HediffGiver_RandomAgeCurved du jeu de base, schéma 659. Écart : une personne d’une ancienne sauvegarde, sans dossier médical du jeu de base, n’est pas concernée ; les animaux d’une caravane non plus.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'],
+    }),
+    rule(H, {
+      id: 'soins-visiteurs-659', title: 'Visiteurs blessés',
+      text: 'Un visiteur, un marchand ou un renfort blessé se soigne lui-même, une plaie après l’autre et sans médicament, en {work} tics divisés par sa vitesse de soin. Il attend {pause} tics d’Elsewhere après une nouvelle blessure et entre deux plaies, et ne commence pas si un ennemi actif est proche.',
+      values: [
+        code('work', 'Travail d’un soin', SELF_TEND_CORE_659, sim('self-tend-659.ts', 'SELF_TEND_CORE_659'), 'tics'),
+        code('pause', 'Pause', SELF_TEND_PAUSE_659, sim('self-tend-659.ts', 'SELF_TEND_PAUSE_659')),
+      ],
+      sources: [sim('self-tend-659.ts', 'processSelfTend659')],
+      fidelity: 'core', fidelityNote: 'ThinkNode_ConditionalNPCCanSelfTendNow et JobGiver_SelfTend, schéma 659. Écart : le voisinage de cinq régions est lu comme un cercle.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'], related: ['soins'],
+    }),
+    rule(H, {
+      id: 'prisonnier-habille-659', title: 'Prisonnier qui s’habille',
+      text: 'Un prisonnier gardé dont les jambes, puis le torse, sont nus enfile un vêtement posé dans sa cellule, même interdit. Un nudiste ne le fait que si l’air descend à plus de {margin} degrés sous sa température de confort.',
+      values: [code('margin', 'Marge de froid supportée', SAFE_MARGIN_659, sim('prisoner-dressing-659.ts', 'SAFE_MARGIN_659'), '°C')],
+      sources: [sim('prisoner-dressing-659.ts', 'prisonerGetsDressed659')],
+      fidelity: 'core', notes: ['docs/development/avis-recits-sante-659-20261222.md'],
     }),
     rule(H, {
       id: 'ramper', title: 'Ramper à terre',
@@ -555,6 +592,17 @@ export const COMBAT_DOMAIN: RuleDomain = {
       notes: ['docs/development/sapeurs-butin-650-20261222.md'], related: ['lacher', 'enlevement-vol', 'conteur.raids'],
     }),
     rule(K, {
+      id: 'arme-ramassee-659', title: 'Ramasser une arme en plein assaut',
+      text: 'Un assaillant sans arme à distance, ou un prisonnier qui s’évade, prend une meilleure arme posée à moins de {reach} cases : une arme à distance vaut mieux qu’une arme de mêlée, et une arme de mêlée ne compte qu’à partir de {dps} points de dégâts par seconde. Il ne prend ni une arme verrouillée pour un autre, ni une arme en flammes, ni une lame de bois ou de pierre. Un évadé ne prend qu’une arme de mêlée et la perd quand son évasion prend fin.',
+      values: [
+        code('reach', 'Distance', WEAPON_REACH_659, sim('pick-weapon-659.ts', 'WEAPON_REACH_659'), 'cases'),
+        code('dps', 'Dégâts par seconde nécessaires', MELEE_WEAPON_DPS_659, sim('pick-weapon-659.ts', 'MELEE_WEAPON_DPS_659')),
+      ],
+      sources: [sim('pick-weapon-659.ts', 'pickUpWeapon659')],
+      fidelity: 'core', fidelityNote: 'JobGiver_PickUpOpportunisticWeapon, schéma 659. Écarts : un évadé ne tire pas dans Elsewhere, donc il ignore les armes à distance ; ceintures et objets utilitaires ne sont pas ramassés.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'], related: ['lacher'],
+    }),
+    rule(K, {
       id: 'lacher', title: 'Ce que lâche une personne à terre ou morte',
       text: 'Une personne qui tombe à terre hors d’un lit, ou qui meurt, lâche autour d’elle ce qu’elle tient, son arme (interdite) et tout son inventaire : repas, médicaments, drogues de combat. Couchée dans un lit, une personne à terre garde ses affaires. Chaque objet tombé hors de la zone domestique est interdit ; dans la zone, il reste autorisé ; un objet sans place libre reste sur elle. Une personne portée par une autre ou en voyage ne lâche rien. À la mort, le corps reste sur sa case et devient un cadavre au sol, interdit lui aussi hors de la zone domestique, sauf une bête tuée par son chasseur, désignée pour la chasse ou à abattre. Un cadavre interdit n’est ni porté en terre, ni rangé, ni dépecé, ni mangé par les animaux de la colonie, jusqu’à ce que le joueur l’autorise ; l’ordre « Dépouiller » l’autorise.',
       sources: [sim('incapacitation-drop-577.ts', 'dropIncapacitatedInventory577'), sim('corpse-forbid-579.ts', 'forbidPlacedCorpse579'), sim('corpse-forbid-579.ts', 'animalCorpseStaysAllowed579')],
@@ -617,6 +665,34 @@ export const CLIMATE_DOMAIN: RuleDomain = {
       sources: [sim('firefighting.ts', 'processFirefighting')],
       fidelity: 'adaptation', fidelityNote: 'Le jeu de base met en file tous les feux autour de la case cliquée ; ici le colon cherche le suivant le plus proche quand le feu en cours s’éteint.',
       notes: ['docs/development/travaux-audit-623-20261215.md'], related: ['feu'],
+    }),
+    rule(W, {
+      id: 'feu-reactions-659', title: 'Fuir le feu et se jeter à l’eau',
+      text: 'Une personne en flammes cherche d’abord de l’eau autour d’elle, au hasard, dans un carré de {start} cases qui s’élargit jusqu’à {max} cases au plus. Les animaux sauvages fuient quand au moins {fires} feux brûlent à moins de {radius} cases, dont un à moins de {near}. Un air plus chaud de {margin} degrés que ce qu’une personne supporte la brûle d’au moins {least} points.',
+      values: [
+        code('start', 'Premier rayon', WATER_START_RADIUS_659, sim('jump-in-water-659.ts', 'WATER_START_RADIUS_659'), 'cases'),
+        code('max', 'Dernier rayon, au plus', WATER_MAX_RADIUS_659[1], sim('jump-in-water-659.ts', 'WATER_MAX_RADIUS_659'), 'cases'),
+        code('fires', 'Feux qui font fuir', FLEE_FIRES_659, sim('animal-flee-659.ts', 'FLEE_FIRES_659')),
+        code('radius', 'Rayon compté', FLEE_FIRE_RADIUS_659, sim('animal-flee-659.ts', 'FLEE_FIRE_RADIUS_659'), 'cases'),
+        code('near', 'Feu le plus proche', FLEE_FIRE_NEAR_659, sim('animal-flee-659.ts', 'FLEE_FIRE_NEAR_659'), 'cases'),
+        code('margin', 'Chaleur qui brûle', AIR_BURN_MARGIN_659, sim('air-burn-659.ts', 'AIR_BURN_MARGIN_659'), '°C'),
+        code('least', 'Brûlure minimale', AIR_BURN_LEAST_659, sim('air-burn-659.ts', 'AIR_BURN_LEAST_659')),
+      ],
+      sources: [sim('jump-in-water-659.ts', 'waterGoal659'), sim('animal-flee-659.ts', 'animalsFleeFire659'), sim('air-burn-659.ts', 'airBurn659')],
+      fidelity: 'core', fidelityNote: 'JobGiver_JumpInWater, FleeUtility et HediffGiver_Heat, schéma 659. Écart : les feux sont comptés à vol d’oiseau au lieu d’un parcours des régions.',
+      notes: ['docs/development/avis-recits-sante-659-20261222.md'], related: ['feu'],
+    }),
+    rule(W, {
+      id: 'debris-659', title: 'Débris d’un vaisseau ou d’une météorite',
+      text: 'Un morceau de vaisseau qui s’écrase projette de {slagMin} à {slagMax} blocs de scories et de {rubbleMin} à {rubbleMax} gravats, surtout loin derrière lui. Une météorite en fait autant, cinq fois moins loin.',
+      values: [
+        code('slagMin', 'Scories, au moins', SHRAPNEL_COUNTS_659.metal[0], sim('skyfaller-shrapnel-659.ts', 'SHRAPNEL_COUNTS_659')),
+        code('slagMax', 'Scories, au plus', SHRAPNEL_COUNTS_659.metal[1], sim('skyfaller-shrapnel-659.ts', 'SHRAPNEL_COUNTS_659')),
+        code('rubbleMin', 'Gravats, au moins', SHRAPNEL_COUNTS_659.rubble[0], sim('skyfaller-shrapnel-659.ts', 'SHRAPNEL_COUNTS_659')),
+        code('rubbleMax', 'Gravats, au plus', SHRAPNEL_COUNTS_659.rubble[1], sim('skyfaller-shrapnel-659.ts', 'SHRAPNEL_COUNTS_659')),
+      ],
+      sources: [sim('skyfaller-shrapnel-659.ts', 'throwShrapnel659')],
+      fidelity: 'core', notes: ['docs/development/avis-recits-sante-659-20261222.md'],
     }),
     rule(W, {
       id: 'retombees', title: 'Retombées toxiques',

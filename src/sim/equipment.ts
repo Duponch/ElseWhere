@@ -155,6 +155,8 @@ function exchange(world:World,pawn:Pawn,pile:MaterialPile):boolean {
   }
   if(pawn.draft)delete pawn.draft.holdFire;delete pawn.droppedWeaponId;return true;
 }
+/** Schema 659: the same exchange for an assailant or an escapee. */
+export const equipGroundWeapon659=(world:World,pawn:Pawn,pile:MaterialPile):boolean=>exchange(world,pawn,pile);
 export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void {
   const task=pawn.equipmentTask;if(!task)return;
   if(task.action==='dress'){if(!allowedAreaWorkAllowed(world,pawn))release(world,pawn);else processDress633(world,pawn,context);return;}

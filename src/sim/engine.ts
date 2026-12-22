@@ -1,3 +1,4 @@
+import {ageHeart659} from './age-heart-attack-659.ts';
 import {advanceMasteries659,advanceNakedWalkers659} from './tale-moments-659.ts';
 import {advanceSeasons659} from './material-notices-659.ts';
 import {buildingName659,craftNotice659,LONG_CONSTRUCTION_659} from './notices-659.ts';
@@ -1823,6 +1824,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       const completedEdge=pawn.moveCooldown>0&&(pawn.motion?.end??0)<=world.tick;
       pawn.moveCooldown = Math.max(0, (pawn.motion?.end ?? world.tick) - world.tick); if (pawn.planCooldown > 0) pawn.planCooldown--;
       advanceHeatExposure(world,pawn,readAir460);
+      ageHeart659(world,pawn);
       const body=updatePawnHealth(world,pawn);reconcilePartyPawn292(world,pawn,body);reconcileCouple285(world,pawn,body);reconcileKidnapParticipant261(world,pawn);reconcileAncientCasketOpening256(world,pawn);reconcileFirefoamManual290(world,pawn);reconcileCryptosleepTask271(world,pawn);reconcileShipCasketTask277(world,pawn);
       reconcileAllowedAreaPawn(world,pawn);
       if(pawn.animalRescue)reconcileAnimalRescues(world,pawn);
