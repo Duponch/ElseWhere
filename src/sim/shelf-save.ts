@@ -5,6 +5,8 @@ import {validLinkedShelfField286} from './linked-storage-save-286.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {validTargetBuildingFactionShape263} from './world-target-building-263.ts';
 import {isBlockMaterial} from './building-materials.ts';
+// Schema 654: every metal the construction menu offers for a shelf (silver, gold, plasteel, uranium) is saved.
+import {validConstructionMaterial} from './construction-materials.ts';
 import {footprintCells} from './definitions.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {validStorageItems,validAiCoreStorageFilters298} from './storage-filters.ts';
@@ -38,7 +40,7 @@ export function validShelfBuildingShape(value:unknown,version:number):boolean {
     ||!Array.isArray(state.cells)||state.cells.length!==shelfCellCount(String(value.kind))||Reflect.ownKeys(state.cells).length!==state.cells.length+1
     ||state.cells.some((id,i)=>!Object.hasOwn(state.cells as object,i)||!integer(id,1))||new Set(state.cells).size!==state.cells.length
     ||!validShelfSettings(state.settings,version)||!integer(value.orientation,0,3)||value.footprint!=='standard'
-    ||!(isBookcaseKind383(value.kind)?isBarricadeMaterial382(value.material):value.material==='wood'||value.material==='steel'||version>=256&&value.material==='jade'||isBlockMaterial(value.material))
+    ||!(isBookcaseKind383(value.kind)?isBarricadeMaterial382(value.material):value.material==='wood'||value.material==='steel'||version>=256&&value.material==='jade'||isBlockMaterial(value.material)||version>=654&&validConstructionMaterial('shelf',value.material,version))
     ||['quality','art','fuel','bills','power','medical','prisoner','spikeTrap'].some(k=>Object.hasOwn(value,k)))return false;
   return !Object.hasOwn(value,'damage')||integer(value.damage,1,structureMaxHp(value as unknown as Structure)-1);
 }
@@ -71,7 +73,7 @@ export function validShelfTransport(w:World,version:number=w.schemaVersion):bool
     for(const j of w.jobs){
       if(Object.hasOwn(j,'shelf'))return false;
       if(isShelfKind(j.kind)&&(isBookcaseKind383(j.kind)&&version<383||!integer(j.orientation,0,3)||j.footprint!=='standard'
-        ||!(isBookcaseKind383(j.kind)?isBarricadeMaterial382(j.material):j.material==='wood'||j.material==='steel'||version>=256&&j.material==='jade'||isBlockMaterial(j.material))
+        ||!(isBookcaseKind383(j.kind)?isBarricadeMaterial382(j.material):j.material==='wood'||j.material==='steel'||version>=256&&j.material==='jade'||isBlockMaterial(j.material)||version>=654&&validConstructionMaterial('shelf',j.material,version))
         ||['quality','art','fuel','bills','power','medical','prisoner','damage'].some(k=>Object.hasOwn(j,k))))return false;
       if(noStockpileCells&&(isShelfKind(j.kind)||j.kind==='install'&&isShelfKind(j.furniture?.kind??'')))
         for(const c of footprintCells(j))noStockpileCells.add(c.z*w.width+c.x);

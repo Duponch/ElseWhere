@@ -46,6 +46,7 @@ import {nearbyGround} from './ground-placement.ts';
 import {canStandAt} from './furniture-travel.ts';
 import type {OrbitalKind,OrbitalShip} from './orbital-state.ts';
 import type {WildAnimal} from './wildlife-state.ts';
+import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
 export const ORBITAL_PAWNS_SCHEMA_639=639;
@@ -72,24 +73,25 @@ export const orbitalSellsSpecies639=(kind:OrbitalKind,species:string):boolean=>{
   return facts.wildness<=config.maxWildness&&config.sold.some(tag=>tags.includes(tag));
 };
 
-function mix(seed:number,salt:number):number {
+export function mix639(seed:number,salt:number):number {
   let h=(seed^salt)>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b)>>>0;h^=h>>>13;h=Math.imul(h,0xc2b2ae35)>>>0;h^=h>>>16;return h>>>0||1;
 }
 /** The private stream of a ship's people and animals: no earlier draw of its
  * stock, nor of the orbital calendar, moves. */
-const shipStream=(w:World,ship:OrbitalShip)=>({rng:mix(w.seed,Math.imul(ship.id,0x9e3779b1)^0x0639a11e)});
+const shipStream=(w:World,ship:OrbitalShip)=>({rng:mix639(w.seed,Math.imul(ship.id,0x9e3779b1)^0x0639a11e)});
 /** The stream a slave is born from, on his reserved identity. */
-const slaveDraw=(w:World,id:number)=>{const state={rng:mix(w.seed,Math.imul(id,0x85ebca6b)^0x0639c0de)};return ()=>visitorRandom(state);};
+const slaveDraw=(w:World,id:number)=>{const state={rng:mix639(w.seed,Math.imul(id,0x85ebca6b)^0x0639c0de)};return ()=>visitorRandom(state);};
 
 /** AllFactionsVisible where humanlike, not the player's, not temporary. */
-function slaveFactions(w:World):number[] {
+export function slaveFactions639(w:World):number[] {
   return (w.worldFactions?.factions??[]).filter(f=>!f.hidden&&!f.lifecycle259?.temporary&&WORLD_FACTION_DEFINITIONS_256[f.def]?.humanlike&&!WORLD_FACTION_DEFINITIONS_256[f.def]?.player).map(f=>f.id);
 }
 /** PawnGenerator for the PawnKind Slave, on the reserved identity, with no free
- * warm layer (an orbital trader). Pure for the World: the caller commits. */
-function bornSlave(w:World,id:number,name:string,factionId:number|null,cell:Cell) {
+ * warm layer (an orbital trader) unless a settlement passes its tile's
+ * temperatures (schema 654). Pure for the World: the caller commits. */
+export function bornSlave639(w:World,id:number,name:string,factionId:number|null,cell:Cell,environment:VillagerApparelEnvironment53={}) {
   const faction=factionId!==null&&w.worldFactions?.factions.some(f=>f.id===factionId)?factionId:null;
-  return makeCaravanSlave626(w,{id,groupId:id,name,site:cell,parking:cell,factionId:w.worldFactions?faction:null,draw:slaveDraw(w,id),environment:{}});
+  return makeCaravanSlave626(w,{id,groupId:id,name,site:cell,parking:cell,factionId:w.worldFactions?faction:null,draw:slaveDraw(w,id),environment});
 }
 
 /** The ship's people and animals, drawn when it arrives, after its whole item
@@ -100,11 +102,11 @@ export function drawOrbitalPawns639(w:World,ship:OrbitalShip):OrbitalPawn639[] {
   if(ship.kind==='pirate'&&w.foodPolicies[0]){
     const count=ORBITAL_SLAVES_639[0]+Math.floor(visitorRandom(rng)*(ORBITAL_SLAVES_639[1]-ORBITAL_SLAVES_639[0]+1));
     for(let i=0;i<count;i++){
-      const factions=slaveFactions(w);
+      const factions=slaveFactions639(w);
       if(w.worldFactions&&!factions.length)break;
       const factionId=factions.length?factions[Math.min(factions.length-1,Math.floor(visitorRandom(rng)*factions.length))]!:null;
       const name=slaveName626(()=>visitorRandom(rng)),id=w.nextId;
-      const made=bornSlave(w,id,name,factionId,{x:0,z:0});
+      const made=bornSlave639(w,id,name,factionId,{x:0,z:0});
       if(!made||made.nextId-id>ORBITAL_SLAVE_SPAN_MAX_639||!Number.isSafeInteger(made.nextId))break;
       const value=humanMarketValue(made.pawn);
       if(!Number.isFinite(value)||value<=0)break;
@@ -162,9 +164,9 @@ export function openOrbitalPawns639(w:World,specs:readonly OrbitalPawn639[],land
       w.events.push({tick:w.tick,type:'command',message:'Une capsule orbitale s’ouvre : un animal acheté rejoint la colonie.'});
       return;
     }
-    let made=bornSlave(w,spec.id,spec.name,spec.factionId,cell);
+    let made=bornSlave639(w,spec.id,spec.name,spec.factionId,cell);
     // The reserved identities no longer hold his birth (a faction vanished): he is born on fresh ones.
-    if(!made||made.nextId!==spec.id+spec.span){const id=w.nextId;made=bornSlave(w,id,spec.name,spec.factionId,cell);if(!made)return;}
+    if(!made||made.nextId!==spec.id+spec.span){const id=w.nextId;made=bornSlave639(w,id,spec.name,spec.factionId,cell);if(!made)return;}
     const p=made.pawn;
     if(made.nextId>w.nextId)w.nextId=made.nextId;
     p.x=cell.x;p.z=cell.z;w.pawns.push(p);appendPileEntries(w.piles,...made.piles);
@@ -173,8 +175,8 @@ export function openOrbitalPawns639(w:World,specs:readonly OrbitalPawn639[],land
   });
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
 }
-/** Pawn.PreTraded(PlayerBuys) of a person bought from a ship: FreedFromSlavery, SetFaction(Faction.OfPlayer). */
-function joinColony639(w:World,p:Pawn):void {
+/** Pawn.PreTraded(PlayerBuys) of a person bought from a ship or a settlement: FreedFromSlavery, SetFaction(Faction.OfPlayer). */
+export function joinColony639(w:World,p:Pawn):void {
   delete p.visitor;p.path=[];p.state='idle';
   const food=w.foodPolicies[0]!,apparel=w.apparelPolicies![0]!;
   commitJoinedPlayer259(w,p);notePopulationGain320(w);p.faction='colony';p.foodPolicyId=food.id;p.apparelPolicyId=apparel.id;

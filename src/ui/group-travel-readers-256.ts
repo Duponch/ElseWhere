@@ -11,7 +11,7 @@ import type {PackedFurniture} from '../sim/furniture-rules';
 import type {GroupState} from '../sim/group-state';
 import type {GroupPanelSnapshot} from './group-panel';
 export type GroupAnimalChoice256={animal:WildAnimal;ok:boolean;reason?:string};
-export type GroupBedrollChoice256={pack:PackedFurniture;ok:boolean;reason?:string};
+export type GroupBedrollChoice256={pack:PackedFurniture;ok:boolean;reason?:string;/** Schema 654: a standing building that the reform packs itself. */installed?:true};
 /** This label describes actual living colonists spawned on other maps. The
  * social campaignPeople registry also knows foreigners and sealed casket
  * contents; relationship status alone never proves map/player membership.

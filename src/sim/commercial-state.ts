@@ -2,6 +2,7 @@ import type { Cell, MaterialPile, Pawn } from './types.ts';
 import type { ItemId } from './items.ts';
 import { COMMERCIAL_GOODS_SCHEMA_631,isPostGood631,type Goods631 } from './commercial-goods-631.ts';
 import { COMMERCIAL_ARMS_SCHEMA_636,isPostArm636 } from './commercial-arms-636.ts';
+import type { PostExtrasFields654 } from './post-extras-state-654.ts';
 
 /** This stock has its own explicit container owner, never a hidden map pawn. */
 export type CommercialStockPile=Omit<MaterialPile,'owner'>;
@@ -33,8 +34,11 @@ export interface CommercialReceipt {
   goods631?:Goods631;
   /** Schema 642: on a sale receipt, the goods a caravan sold besides cloth and muffalo wool. */
   sold642?:Goods631;
+  /** Schema 654: packed buildings, people and animals exchanged on this receipt. */
+  units654?:number;
 }
-export interface CivilianPost {
+/** Schema 654: `packed654`, `pawns654` and `units654` hold what is not a pile. */
+export interface CivilianPost extends PostExtrasFields654 {
   gifts274?:import('./group-gift-state-274.ts').CommercialGifts274;
   stockedAt:number;
   rng:number;

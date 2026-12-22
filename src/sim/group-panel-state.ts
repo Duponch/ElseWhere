@@ -15,6 +15,8 @@ export interface GroupTradeChoice {pile:MaterialPile|CommercialStockPile;availab
 export interface GroupTradeView {
   negotiator:Pawn|null;refusal?:string;groupSilver:number;postSilver:number;
   buys:readonly GroupTradeChoice[];sells:readonly GroupTradeChoice[];
+  /** Schema 654: packed buildings, people and animals, both ways. */
+  extras654?:readonly import('./post-extras-trade-654.ts').PostExtraGood654[];
 }
 export interface GroupPermissionView {
   gift274?:import('./group-gift-state-274.ts').GroupGiftQuote274;

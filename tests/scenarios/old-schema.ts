@@ -551,6 +551,24 @@ function strip(value:unknown,version:number):void {
     if(Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')o.stock=(o.stock as {item?:unknown}[]).filter(p=>before642(p?.item));
     if(o.goods631&&typeof o.goods631==='object'){const g=o.goods631 as Record<string,unknown>;for(const k of Object.keys(g))if(!before642(k))delete g[k];if(!Object.keys(g).length)delete o.goods631;}
   }
+  // Schema 654 (post-extras-state-654): a post holds no packed building, person, animal nor book, and no ledger counts one.
+  if(version<654){
+    delete o.packed654;delete o.pawns654;delete o.units654;
+    // Schema 654 (turret-pack-654): no small turret, foam turret or mortar is packed, nor ordered to be.
+    const turret654=(kind:unknown)=>kind==='mini-turret'||kind==='foam-turret'||kind==='mortar';
+    if(Array.isArray(o.packed)&&(o.packed as {building?:{kind?:unknown}}[]).some(p=>turret654(p?.building?.kind))){o.packed=(o.packed as {building?:{kind?:unknown}}[]).filter(p=>!turret654(p?.building?.kind));if(!(o.packed as unknown[]).length&&o.width===undefined)delete o.packed;}
+    if(Array.isArray(o.jobs))o.jobs=(o.jobs as {furniture?:{kind?:unknown}}[]).filter(j=>!turret654(j?.furniture?.kind));
+    // Nor does a hauler bring a packed building to a transport pod; an emptied pod has no contents.
+    const pod=o.podContents409 as {people?:unknown[];animals?:unknown[];piles?:unknown[];packed654?:unknown}|undefined;
+    if(pod?.packed654&&!pod.people?.length&&!pod.animals?.length&&!pod.piles?.length)delete o.podContents409;
+    if(Array.isArray(o.podLoadOrders410)){o.podLoadOrders410=o.podLoadOrders410.filter(line=>line?.kind!=='packed654');if(!(o.podLoadOrders410 as unknown[]).length)delete o.podLoadOrders410;}
+    if(Array.isArray(o.pawns)&&Array.isArray(o.packed))for(const p of o.pawns as {id:number;x:number;z:number;haul?:{whole?:boolean;destination?:{type?:string}}|null;state?:string;path?:unknown[]}[])if(p.haul?.whole&&p.haul.destination?.type==='transport-pod410'){
+      p.haul=null;p.path=[];p.state='idle';for(const pack of o.packed as {owner:{type:string;pawnId?:number;x?:number;z?:number}}[])if(pack.owner.type==='pawn'&&pack.owner.pawnId===p.id)pack.owner={type:'ground',x:p.x,z:p.z};
+    }
+    const book654=(item:unknown)=>item==='textbook'||item==='novel'||item==='schematic';
+    if(Array.isArray(o.stock)&&typeof o.stockedAt==='number'&&typeof o.generation==='number')o.stock=(o.stock as {item?:unknown}[]).filter(p=>!book654(p?.item));
+    for(const key of ['goods631','sold642'])if(o[key]&&typeof o[key]==='object'){const g=o[key] as Record<string,unknown>;for(const k of Object.keys(g))if(book654(k))delete g[k];if(!Object.keys(g).length)delete o[key];}
+  }
   // Schema 632 (rot-stink-632): the gas grid, the lingering marks, exposure and lung rot.
   if(version<632){delete o.rotStink632;delete o.rotStinkAt632;delete o.rotExposure632;delete o.lungRot632;}
   // Schema 633 (gestes-autrui-633): a person held by a drafted colonist, a
@@ -625,6 +643,18 @@ function strip(value:unknown,version:number):void {
     if(!(o.romanceMemories as unknown[]).length)delete o.romanceMemories;
   }
   // Schema 626 (slave-trade-626): FreedFromSlavery, the receipts of a bought slave and the slaves of a caravan group.
+  // Schema 654 (trader-packs-654): no receipt of a packed building other than a work signed on the map or a telescope.
+  if(version<654&&o.trade&&typeof o.trade==='object'&&Array.isArray((o.trade as {recent?:unknown}).recent)){
+    type Line={item?:string;kind?:string;quantity:number;packedId?:number;art?:unknown};
+    const t=o.trade as {count:number;silverPaid:number;silverReceived:number;forgone:number;bought:Record<string,number>;sold:Record<string,number>;artBought?:Record<string,number>;artSold?:Record<string,number>;recent:{silver:number;forgone:number;lines:Line[]}[]};
+    const packed=(r:{lines:Line[]})=>r.lines.some(l=>l.packedId!==undefined&&!l.art&&l.kind!=='telescope');
+    const less=(totals:Record<string,number>|undefined,key:string,n:number)=>{if(!totals)return;totals[key]=(totals[key]??0)-n;if(!totals[key])delete totals[key];};
+    for(const r of t.recent.filter(packed)){
+      t.count--;t.silverPaid-=Math.max(0,r.silver);t.silverReceived-=Math.max(0,-r.silver);t.forgone-=r.forgone;
+      for(const l of r.lines)if(l.item)less(l.quantity>0?t.bought:t.sold,l.item,Math.abs(l.quantity));else if(l.kind)less(l.quantity>0?t.artBought:t.artSold,l.kind,1);
+    }
+    t.recent=t.recent.filter(r=>!packed(r));if(!t.recent.length)delete o.trade;
+  }
   if(version<626)delete o.slaveIds626;
   if(version<626&&Array.isArray(o.roomMemories)){o.roomMemories=(o.roomMemories as {kind?:unknown}[]).filter(m=>m?.kind!=='freed-from-slavery');if(!(o.roomMemories as unknown[]).length)delete o.roomMemories;}
   if(version<626&&o.trade&&typeof o.trade==='object'&&Array.isArray((o.trade as {recent?:unknown}).recent)){
@@ -1330,6 +1360,15 @@ export function stripFutureContent(value:unknown,version:number):void {
         world.pawns=world.pawns.filter(p=>!sold.has(p.id));
         world.piles=world.piles.filter(i=>!('pawnId' in i.owner&&sold.has(i.owner.pawnId)));
       }
+    }
+  }
+  // Schema 654 (trader-packs-654): no ship holds a packed building; a capsule that carries only them does not exist.
+  if(version<654&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const world=value as World,state=world.orbital;
+    if(state&&Array.isArray(state.ships)&&Array.isArray(state.pending)&&Array.isArray(world.piles)){
+      for(const ship of state.ships)delete ship.packs654;
+      const cargo=new Set(world.piles.flatMap(p=>p.owner.type==='orbital-cargo'?[p.owner.deliveryId]:[]));
+      state.pending=state.pending.filter(d=>{const packed=!!d.packs654;delete d.packs654;return !packed||!!d.pawns639||cargo.has(d.id);});
     }
   }
   // Schema 639 (orbital-pawns-639): no ship sells a person or an animal; a capsule that carries only them does not exist.

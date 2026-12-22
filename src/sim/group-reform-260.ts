@@ -10,7 +10,7 @@ import {prepareRetainedReform261} from './caravan-retained-261.ts';
 import {temporaryRetainedOwner263} from './world-target-retained-263.ts';
 import {worldTargetRetreatAvailable263} from './world-target-access-263.ts';
 /** Direct Core Reform transaction. Reachability is admission, never a played pickup. */
-import type {World,Pawn,MaterialPile,CommandResult} from './types.ts';
+import type {World,Pawn,MaterialPile,CommandResult,Structure} from './types.ts';
 import type {CampaignState,WorldGroupRecord} from './world-map-state.ts';
 import type {AwayGroup} from './group-capture.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
@@ -40,6 +40,8 @@ import {prepareCampReformRetirement260} from './world-map-authority.ts';
 import {reservedSource} from './materials.ts';
 import {validatePileRecordShape} from './material-record-save.ts';
 import {workNeighbours} from './pathfinding.ts';
+import {reformInstalledPack654} from './reform-installed-654.ts';
+import {isColonist} from './affiliation.ts';
 import {reformCorpsePlan619,reformCorpseReason619,stageReformCorpse619,type ReformCorpse619} from './caravan-reform-corpses-619.ts';
 export interface GroupReformDraft260 {originMapId:number;memberIds:number[];sources:{pileId:number;quantity:number}[];packedIds?:number[];animalIds?:number[];destination?:number}
 export type GroupReformCommand260=GroupReformDraft260&{type:'group-reform';quote:string};
@@ -91,7 +93,13 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
   if(reservedSource(w,p.id,undefined,undefined,all)>0)return fail('Un tiers réserve cette source.');chosen.set(p.id,l.quantity);
  }
  const selectedPacks=new Set(c.packedIds??[]);if(selectedPacks.size!==(c.packedIds??[]).length)return fail('Une miniature est choisie deux fois.');
- const packs:PackedFurniture[]=[];for(const packId of selectedPacks){const p=w.packed.find(p=>p.building.id===packId);if(!p||!validGroupFreightPack258(p,w,w.schemaVersion))return fail('Une miniature a perdu sa forme ou ses composants.');if(p.owner.type==='ground'){if(!touch(p.owner))return fail('Une miniature est inaccessible.');}else if(p.owner.type!=='inventory'||!w.pawns.some(q=>q.id===holderId(p.owner))&&!w.wildlife?.animals.some(q=>q.id===holderId(p.owner)))return fail('Le détenteur de miniature est illégitime.');if(reservedSource(w,packId,undefined,undefined,all)>0||w.jobs.some(j=>j.furniture?.structureId===packId))return fail('Une réservation de tiers ou un travail d’installation encore présent réclame cette miniature.');packs.push(p);}
+ const packs:PackedFurniture[]=[],installed:Structure[]=[];for(const packId of selectedPacks){const p=w.packed.find(p=>p.building.id===packId);
+  // Schema 654: a standing building is packed by the reform itself; the map must then close behind the caravan.
+  const standing=p?undefined:w.structures.find(s=>s.id===packId);
+  if(standing){const packed=reformInstalledPack654(w,standing);if(!packed.ok)return fail(packed.reason);
+   if(w.pawns.some(q=>!ids.has(q.id)&&isColonist(q)&&q.state!=='dead'))return fail('Un colon reste sur place : désinstallez ce bâtiment avant de l’emporter.');
+   installed.push(standing);packs.push(packed.pack);continue;}
+  if(!p||!validGroupFreightPack258(p,w,w.schemaVersion))return fail('Une miniature a perdu sa forme ou ses composants.');if(p.owner.type==='ground'){if(!touch(p.owner))return fail('Une miniature est inaccessible.');}else if(p.owner.type!=='inventory'||!w.pawns.some(q=>q.id===holderId(p.owner))&&!w.wildlife?.animals.some(q=>q.id===holderId(p.owner)))return fail('Le détenteur de miniature est illégitime.');if(reservedSource(w,packId,undefined,undefined,all)>0||w.jobs.some(j=>j.furniture?.structureId===packId))return fail('Une réservation de tiers ou un travail d’installation encore présent réclame cette miniature.');packs.push(p);}
  const vacated=new Set([...chosen].filter(([id,n])=>{const p=sourceMap.get(id)!;return p.owner.type==='ground'&&n===p.quantity;}).map(([id])=>id));for(const p of packs)if(p.owner.type==='ground')vacated.add(p.building.id);
  const drops=planReformDrops260(w,ids,captured,vacated,humanOrigins);if(!drops)return fail('Les cargaisons de travail et équipements de capture ne peuvent pas être déposés.');
  const intrinsic=w.piles.filter(p=>'pawnId'in p.owner&&ids.has(p.owner.pawnId)&&['equipment','apparel'].includes(p.owner.type)&&!(captured.has(p.owner.pawnId)&&p.owner.type==='equipment'));
@@ -127,12 +135,12 @@ export function prepareGroupReform260(w:World,c:GroupReformDraft260,previewOnly=
  if(previewOnly)return {kind:'preview',preview:{ok:true,quote,route,...provisions?{provisions}:{},mass:{grams:mass.grams,capacityGrams:mass.capacityGrams,byMember:mass.carriers,...groupProvisionCounts(staged,w.tick,w.schemaVersion)},carriers:receipts.map(r=>({pileId:r.sourceId,pawnId:r.toPawnId,quantity:r.quantity}))}};
  captureCaravanEntry259(w,{...next,members:prospectivePeople});
  const record:WorldGroupRecord={originMapId:id!,localMapId:null,context,state:next,...(Number(root.schemaVersion)===261||(Number(root.schemaVersion)===262||isSchema263OrLater(Number(root.schemaVersion))))?{encounters261:{revision:1 as const}}:{},...retainedPlan?.story?{story261:retainedPlan.story}:{},...retainedPlan?.arrival?{arrival261:retainedPlan.arrival}:{}};
- const departure=prepareReformDeparture260(w,{people,humanOrigins,animals:actualAnimals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId:id!,...corpses.length?{corpses}:{}});
+ const departure=prepareReformDeparture260(w,{people,humanOrigins,animals:actualAnimals,captured,drops,inventoryDrops,transfers,intrinsic,packs,packUpdates,next,record,nextId,mapId:id!,...corpses.length?{corpses}:{},...installed.length?{installed}:{}});
  const retirement=prepareCampReformRetirement260(root,w,id!,departure);if(!retirement.ok)return fail(retirement.reason);
 
  const openingNextId=root.nextId,openingRng=root.rng,recordSignature=JSON.stringify(record);let used=false;
  const plan:GroupReformPlan260={root,map:w,record,mass,quote,receipts,commit(){
-  if(used||campReformThreatReason260(w,site.kind==='battlefield')||people.some(p=>!w.pawns.includes(p))||actualAnimals.some(a=>!w.wildlife?.animals.includes(a))||transfers.some(t=>!w.piles.includes(t.original))||intrinsic.some(p=>!w.piles.includes(p))||packs.some(p=>!w.packed.includes(p))||root.worldGroups!==groups||root.planet!==planet||root.nextId!==openingNextId||root.rng!==openingRng||JSON.stringify(record)!==recordSignature||quoteFor()!==quote||!departure.current()||!retirement.current())return {ok:false,code:'invalid-command',reason:'Le Camp a changé avant le commit de réforme.'};retirement.begin();departure.begin();used=true;
+  if(used||campReformThreatReason260(w,site.kind==='battlefield')||people.some(p=>!w.pawns.includes(p))||actualAnimals.some(a=>!w.wildlife?.animals.includes(a))||transfers.some(t=>!w.piles.includes(t.original))||intrinsic.some(p=>!w.piles.includes(p))||packs.some(p=>!w.packed.includes(p)&&!installed.some(s=>s.id===p.building.id&&w.structures.includes(s)))||root.worldGroups!==groups||root.planet!==planet||root.nextId!==openingNextId||root.rng!==openingRng||JSON.stringify(record)!==recordSignature||quoteFor()!==quote||!departure.current()||!retirement.current())return {ok:false,code:'invalid-command',reason:'Le Camp a changé avant le commit de réforme.'};retirement.begin();departure.begin();used=true;
   // The consumed source seal authorizes exactly these already planned writes.
   departure.commit();flushRegisteredMap(w);retirement.commit();if(retainedPlan&&retainedParent)retainedParent.retained=retainedPlan.retained;
   groups!.events.push({tick:root.tick,type:'command',message:'Caravane reformée : transfert direct des originaux, sans rassemblement ni marche au bord.'});if(groups!.events.length>80)groups!.events.splice(0,groups!.events.length-80);return {ok:true};

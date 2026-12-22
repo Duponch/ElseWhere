@@ -67,19 +67,21 @@ export function heldShipCasketGCUnknown277(state:WorldPawnsState256):readonly (r
 }
 /** A phase seal allows only the removal's declared area/bed writes. Original
  * objects and all possessions remain identical, including same-value changes. */
-export function prepareHeldShipCasketRemoval277(root:CampaignState,map:World,mapId:number,absolute:number,areaWrites:readonly MapRemovalWrite259[]=[],bedWrites:readonly MapRemovalWrite259[]=[]) {
+export function prepareHeldShipCasketRemoval277(root:CampaignState,map:World,mapId:number,absolute:number,areaWrites:readonly MapRemovalWrite259[]=[],bedWrites:readonly MapRemovalWrite259[]=[],left654?:readonly World['structures'][number][]) {
  const sourceErrors=validateShipCasketOwners277(map);if(sourceErrors.length)throw Error(sourceErrors[0]);
  let phase:0|1|2=0,used=false;
  const capture=(v:object)=>sealRemovalOriginal259(v,areaWrites,bedWrites);
  const originals=map.structures.filter(isShipCasket277).filter(c=>!!c.shipCryptosleep277.occupant),structures=map.structures,all=[...structures],state=root.worldPawns!,tick=root.tick;
- const afterPrevious=all.filter(c=>(!isAncientCasket256(c)||!ancientCasketHasContents256(c.casket))&&(!isPlayerCasket271(c)||!c.cryptosleep.human));
+ /** Schema 654: a Reform packs standing buildings, so the list becomes the one it announced, never another. */
+ const leftAll654=left654&&[...left654],exact654=(list:readonly object[]|undefined,rows:readonly object[]|undefined)=>!!list&&!!rows&&map.structures===list&&list.length===rows.length&&list.every((s,i)=>s===rows[i]),same654=()=>exact654(structures,all)||exact654(left654,leftAll654);
+ const afterPrevious=(leftAll654??all).filter(c=>(!isAncientCasket256(c)||!ancientCasketHasContents256(c.casket))&&(!isPlayerCasket271(c)||!c.cryptosleep.human));
  const prior=state.heldShipCaskets277,old=prior?[...prior]:[],priorSeal=prior?capture(prior):()=>true;
  const context:WorldGroupRecord['context']={seed:map.seed,width:map.width,height:map.height,...map.climate?{climate:map.climate}:{},...map.site?{site:map.site}:{},...map.scenario?{scenario:map.scenario}:{}};
  const contextSeal=capture(context),records:HeldShipCasket277[]=originals.map(casket=>({originMapId:mapId,registeredAtCore:isCorePhysicalSchema297(Number(root.schemaVersion))?effectiveCore297(root):tick*10,enteredAtAbsCore:absolute,context:structuredClone(context),casket})),seals=records.map(capture);
  const core=isCorePhysicalSchema297(Number(root.schemaVersion))?effectiveCore297(root):tick*10;
  const mutable=()=>{if(!records.length)return true;const local=Object.getOwnPropertyDescriptor(map,'structures'),held=Object.getOwnPropertyDescriptor(state,'heldShipCaskets277');return !!local&&Object.hasOwn(local,'value')&&local.writable===true&&(held?Object.hasOwn(held,'value')&&held.writable===true:Object.isExtensible(state));};
  const header=(stage:0|1|2)=>!used&&mutable()&&root.tick===tick&&map.tick===tick&&(!isCorePhysicalSchema297(Number(root.schemaVersion))||effectiveCore297(root)===core&&effectiveCore297(map)===core)&&root.worldPawns===state&&state.heldShipCaskets277===prior&&priorSeal(stage)&&map.seed===context.seed&&map.width===context.width&&map.height===context.height&&map.climate===context.climate&&map.site===context.site&&map.scenario===context.scenario&&contextSeal(stage)&&seals.every(check=>check(stage))&&registeredMap(root,mapId)===map;
- const current=(stage:0|1|2=phase)=>header(stage)&&map.structures===structures&&structures.length===all.length&&structures.every((s,i)=>s===all[i]);
+ const current=(stage:0|1|2=phase)=>header(stage)&&same654();
  if(!mutable())throw Error('Retained ship-casket recipients are not mutable.');
  for(const e of records)pending.set(e,()=>current());
  const validation={...state,...records.length?{heldShipCaskets277:[...old,...records]}:{}};

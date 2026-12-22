@@ -34,8 +34,10 @@ export function drawLiveStock407(world:World,kind:CaravanTraderKind332,seed:numb
  * tradeTagsSell and createMatingPair. `checkTemperature` false (the orbital
  * traders, schema 639) skips SeasonAndOutdoorTemperatureAcceptableFor. */
 export interface AnimalStockConfig407 {kindCount:readonly [number,number];count:readonly [number,number];maxWildness:number;sold:readonly string[];pairs:readonly string[]}
-export function drawAnimalOffers407(world:World,config:AnimalStockConfig407,rng:{rng:number},checkTemperature:boolean):AnimalOffer407[] {
-  const season=checkTemperature?seasonalOutdoorTemperature(world):0,outdoors=checkTemperature?outdoorTemperature(world):0;
+export function drawAnimalOffers407(world:World,config:AnimalStockConfig407,rng:{rng:number},checkTemperature:boolean|{season:number;outdoors:number}):AnimalOffer407[] {
+  // Schema 654: a settlement passes the two temperatures of its own tile.
+  const given=typeof checkTemperature==='object'?checkTemperature:undefined;
+  const season=given?given.season:checkTemperature?seasonalOutdoorTemperature(world):0,outdoors=given?given.outdoors:checkTemperature?outdoorTemperature(world):0;
   const candidates=Object.keys(TRADER_ANIMAL_RACES_407).filter((id):id is SaleSpecies407=>{
     if(!isAnimalSpeciesInVersion(id,world.schemaVersion))return false;
     if(!isTradeAnimal407(id)||!isAnimalSpecies256(id))return false;

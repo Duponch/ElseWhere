@@ -28,6 +28,9 @@ export function groupPackedMassGrams258(pack:PackedFurniture,version:number):num
  // Schema 641: Buildings_Special.xml Mass 15, 15 and 35 kg.
  if(pack.building.kind==='psychic-emanator'||pack.building.kind==='vanometric-power-cell')return version>=641?15000:undefined;
  if(pack.building.kind==='infinite-chemreactor')return version>=641?35000:undefined;
+ // Schema 654: Buildings_Security_Turrets.xml Mass 8, 8 and 30 (BaseArtilleryBuilding).
+ if(pack.building.kind==='mini-turret'||pack.building.kind==='foam-turret')return version>=654?8000:undefined;
+ if(pack.building.kind==='mortar')return version>=654?30000:undefined;
  if(pack.building.kind==='flatscreen-television')return version>=413?8000:undefined;
  if(pack.building.kind==='firefoam-popper')return (version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))?10000:undefined;
  if(pack.building.kind==='fueled-smithy'||pack.building.kind==='electric-smithy')return version>=267?20000:undefined;

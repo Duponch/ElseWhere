@@ -54,6 +54,8 @@ import { captureStandability } from './furniture-travel.ts';
 import { generatePlanet, planetHomeInput } from './planet-generation.ts';
 import { findPlanetRoute, planetQueryBudget, planetCostContext } from './planet-navigation.ts';
 import { prepareGroupRedirection } from './group-trip.ts';
+import {planPostExtras654,postExtraGoods654} from './post-extras-trade-654.ts';
+import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import type { GroupFormationPreview, GroupMassView, GroupMemberChoice, GroupPermissionView, GroupRoutePreview, GroupSourceChoice, GroupTradePreview, GroupPanelAction, GroupActionPermission } from './group-panel-state.ts';
 
 /** Schema 585: the food mass is read at the current schema (eggs, chocolate),
@@ -80,7 +82,7 @@ export function groupMemberReason(w:World,p:Pawn,preparing=false):string|undefin
   const reason=prospective?collectiveMobilePreparationReason256(w,p):scoutPreparationReason(w,p,w.schemaVersion<255&&!w.expeditionSite,w.schemaVersion>=GROUP_PROVISIONS_SCHEMA&&(!preparing||!!w.group&&mixedGroupProvisions(w.group)));if(reason)return reason;
   if(scoutActiveTask(p))return 'Le colon doit terminer son activité avant de rejoindre le groupe.';
   if(!preparing&&(p.state!=='idle'||p.path.length||p.moveCooldown>0||(p.motion?.end??0)>w.tick))return 'Le colon doit avoir terminé son déplacement.';
-  if(w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id&&(w.schemaVersion<256||i.owner.type!=='inventory'||i.building.kind!=='bedroll')))return 'Déposez la cargaison de travail avant de partir.';
+  if(w.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)||w.packed.some(i=>'pawnId' in i.owner&&i.owner.pawnId===p.id&&(w.schemaVersion<256||i.owner.type!=='inventory'||groupPackedMassGrams258(i,w.schemaVersion)===undefined)))return 'Déposez la cargaison de travail avant de partir.';
   return undefined;
 }
 
@@ -239,8 +241,14 @@ export function groupRoutePreview(w:World,destination:number):GroupRoutePreview 
   const provisions=w.schemaVersion>=256?estimateGroupTravel(w,{members:g.members,animals:g.animalOwners?.members??[],items:g.items.filter(i=>i.owner.type==='inventory'),route:route.tiles,mass,...g.segment?{initial:{tile:g.tile,elapsedCore:Math.max(0,g.segment.remainingCore)}}:{}}):undefined;
   return {ok:true,route:route.tiles,durationCore:provisions?.ok?provisions.durationCore:route.estimatedCore+(g.segment?.remainingCore??0),...provisions?{provisions}:{}};
 }
+/** Schema 654: the post's and the caravan's packed buildings, people and animals. */
+function extraGoods654(w:World,g:AwayGroup){
+  const target=w.planet?.revision===3?groupGeographicTradeTarget256(w,g):undefined;if(!target)return [];
+  const kind=postKindOfDef631(registeredCampaign(w).worldFactions?.factions.find(f=>f.id===target.factionId)?.def);
+  return postExtraGoods654(w,g,target.post,kind,bestGroupNegotiator(g.members,w.schemaVersion));
+}
 function tradeEnvironment(w:World,mass:GroupMassCapture):GroupTradeEnvironment {
-  if(w.planet?.revision===3){const g=w.group;if(!away(g))throw Error('No actual trade group');const target=groupGeographicTradeTarget256(w,g);return {tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:g.tile,siteOpen:!!target,post:target?.post,mass,pileCountElsewhere:w.piles.length,...target?{siteOwner:{settlementId:target.settlementId,factionId:target.factionId,postId:target.postId},postKind642:postKindOfDef631(registeredCampaign(w).worldFactions?.factions.find(f=>f.id===target.factionId)?.def)}:{}};}
+  if(w.planet?.revision===3){const g=w.group;if(!away(g))throw Error('No actual trade group');const target=groupGeographicTradeTarget256(w,g),extras=extraGoods654(w,g);return {...extras.length?{extras654:extras.map(e=>e.line)}:{},tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:g.tile,siteOpen:!!target,post:target?.post,mass,pileCountElsewhere:w.piles.length,...target?{siteOwner:{settlementId:target.settlementId,factionId:target.factionId,postId:target.postId},postKind642:postKindOfDef631(registeredCampaign(w).worldFactions?.factions.find(f=>f.id===target.factionId)?.def)}:{}};}
   return {tick:w.tick,nextId:w.nextId,version:w.schemaVersion,siteTile:(()=>{const tile=w.planet!.civilianTile;if(tile===null)throw Error('No real civilian destination');return tile;})(),siteOpen:true,post:w.civilianPost,mass,pileCountElsewhere:w.piles.length+(w.scout&&'items' in w.scout?w.scout.items.length:0)+(w.commercialTrip&&'items' in w.commercialTrip?w.commercialTrip.items.length:0)};
 }
 export function groupTradeQuote(w:World,direction:'buy'|'sell',lines:readonly CommercialBuyLine[]):GroupTradePreview {
@@ -251,7 +259,8 @@ export function groupTradeQuote(w:World,direction:'buy'|'sell',lines:readonly Co
   // stock is adopted by a preview and the command rebuilds the entire draft.
   const draft=lines.length?draftGroupTrade(g,env,direction,lines,q.signature):null;
   if(lines.length&&!draft)return {ok:false,reason:'Ce panier ne peut pas être réparti dans les inventaires disponibles.'};
-  const final=draft?captureGroupMass(draft.group.members,draft.group.items,freightGroup(draft.group),w.schemaVersion,draft.group.packed,draft.group.animalOwners?.members):mass;if(!final)return {ok:false,reason:'La charge du panier est invalide.'};
+  // Schema 654: a preview neither gives birth nor sends anyone away; the quote already counts them.
+  const final=draft?.extras654?{...mass,grams:draft.mass.grams,capacityGrams:draft.mass.capacityGrams}:draft?captureGroupMass(draft.group.members,draft.group.items,freightGroup(draft.group),w.schemaVersion,draft.group.packed,draft.group.animalOwners?.members):mass;if(!final)return {ok:false,reason:'La charge du panier est invalide.'};
   return {ok:true,signature:q.signature,totalSilver:q.totalSilver,mass:viewMass(final,draft?.group.items??g.items,w.tick,mixedGroupProvisions(g),w.schemaVersion)};
 }
 export function groupPermission(w:World):GroupPermissionView {
@@ -264,7 +273,7 @@ export function groupPermission(w:World):GroupPermissionView {
   if(w.planet&&away(g)&&g.phase==='at-site'&&(w.planet.revision===3||w.planet.civilianTile!==null&&g.tile===w.planet.civilianTile)&&mass){
     const env=tradeEnvironment(w,mass),buy=quoteGroupTrade(g,env,'buy',[]),sell=quoteGroupTrade(g,env,'sell',[]),negotiator=bestGroupNegotiator(g.members,w.schemaVersion)??null;
     const goods=(q:typeof buy,direction:'buy'|'sell')=>q.ok?q.goods.map(good=>({pile:(direction==='buy'?env.post!.stock:g.items).find(p=>p.id===good.pileId)!,available:good.available,unitPrice:good.unitPrice})):[];
-    trade={negotiator,...!buy.ok?{refusal:buy.reason}:{},groupSilver:g.items.filter(p=>p.owner.type==='inventory'&&p.item==='silver').reduce((n,p)=>n+p.quantity,0),postSilver:env.post?.stock.filter(p=>p.item==='silver').reduce((n,p)=>n+p.quantity,0)??0,buys:goods(buy,'buy'),sells:goods(sell,'sell')};
+    trade={negotiator,...!buy.ok?{refusal:buy.reason}:{},groupSilver:g.items.filter(p=>p.owner.type==='inventory'&&p.item==='silver').reduce((n,p)=>n+p.quantity,0),postSilver:env.post?.stock.filter(p=>p.item==='silver').reduce((n,p)=>n+p.quantity,0)??0,buys:goods(buy,'buy'),sells:goods(sell,'sell'),...(extras=>extras.length?{extras654:extras}:{})(buy.ok?extraGoods654(w,g):[])};
     actions.buy={ok:buy.ok,...!buy.ok?{reason:buy.reason}:{}};actions.sell={ok:sell.ok,...!sell.ok?{reason:sell.reason}:{}};
   }
   return {originTile:away(g)?g.tile:w.expeditionSite?.tile??w.planet?.homeTile??0,originLabel:away(g)?'Groupe':w.expeditionSite?'Expédition':'Foyer',maximumSources:w.schemaVersion>=256?w.piles.length:64,mass:mass?viewMass(mass,items,w.tick,!!g&&mixedGroupProvisions(g),w.schemaVersion):null,confirmedRoute:away(g)?g.route:[],actions,trade,...isSchema274OrLater(Number(w.schemaVersion))?{gift274:quoteGroupGift274(w,[])}:{}};
@@ -337,7 +346,11 @@ export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
     // Pawn owners never change, and all goods/currency/counters adopt together.
     // Schema 338: Core Faction.Notify_PlayerTraded on the settlement's faction.
     const goodwill=env.siteOwner?planTradeGoodwill338(registeredCampaign(w).worldFactions,env.siteOwner.factionId,draft.sold338,w.schemaVersion):undefined;
+    // Schema 654: births, carriers and departures are settled before the adoption.
+    const extras=draft.extras654?planPostExtras654(w,g,draft.group,draft.extras654,{tile:g.tile,stockedAt:env.post!.stockedAt,factionId:env.siteOwner?.factionId},bestGroupNegotiator(g.members,w.schemaVersion)!,draft.nextId):undefined;
+    if(extras&&!extras.ok)return fail(extras.reason);
     if(env.siteOwner)commitGeographicGroupPost256(w,env.siteOwner.postId,draft.post);else w.civilianPost=draft.post;w.group=draft.group;w.nextId=draft.nextId;
+    if(extras?.ok)extras.commit();
     groupLog(w,direction==='buy'?'Le groupe a acheté les marchandises au comptoir.':'Le groupe a vendu son fret au comptoir.');
     if(goodwill)groupLog(w,applyTradeGoodwill338(goodwill));
     return {ok:true};

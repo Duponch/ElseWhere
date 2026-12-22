@@ -41,6 +41,7 @@ import {groupWorld} from './world-map-authority.ts';
 import {validateCampaignSharedFields} from './campaign-shared-save.ts';
 import {validGeographicMapDimension262} from './geographic-creation-options-262.ts';
 import {isSchema344OrLater} from './work-tab-344.ts';
+import {postExtraIds654} from './post-extras-state-654.ts';
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
 const fields=(v:Record<string,unknown>,required:string[],optional:string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&(required.includes(k)||optional.includes(k)));
@@ -129,6 +130,6 @@ export function registerProjectedGroups(w:World,ids:NumericMembershipSink,contex
  // One post may be referenced by several caravans. Equal aliases are one owner;
  // distinct post IDs must never reuse a Thing identity, including the local post.
  const posts=new Map<number,string>(),local=w.civilianPost?JSON.stringify(w.civilianPost):undefined;let localAlias:number|undefined;
- for(const row of metadata.groups)if(row.post!==undefined){if(!tree(row.post)||!validCivilianPostShape(row.post,w.tick,w.nextId,w.schemaVersion)){errors.push('Invalid projected civilian post.');continue;}const text=JSON.stringify(row.post),old=posts.get(row.postId!);if(old!==undefined){if(old!==text)errors.push('Inconsistent projected post aliases.');continue;}posts.set(row.postId!,text);if(local!==undefined&&text===local&&localAlias===undefined){localAlias=row.postId;continue;}for(const pile of row.post.stock){if(ids.has(pile.id))errors.push('Duplicate projected post Thing owner.');else ids.add(pile.id);}}
+ for(const row of metadata.groups)if(row.post!==undefined){if(!tree(row.post)||!validCivilianPostShape(row.post,w.tick,w.nextId,w.schemaVersion)){errors.push('Invalid projected civilian post.');continue;}const text=JSON.stringify(row.post),old=posts.get(row.postId!);if(old!==undefined){if(old!==text)errors.push('Inconsistent projected post aliases.');continue;}posts.set(row.postId!,text);if(local!==undefined&&text===local&&localAlias===undefined){localAlias=row.postId;continue;}for(const id of [...row.post.stock.map(p=>p.id),...postExtraIds654(row.post)]){if(ids.has(id))errors.push('Duplicate projected post Thing owner.');else ids.add(id);}}
  return errors;
 }

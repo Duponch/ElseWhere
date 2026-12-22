@@ -81,6 +81,7 @@ import {advanceDelayedRewards445} from './delayed-rewards-445.ts';
 import {isTransportBuilding409,launcherAtPod409} from './transport-pod-content-409.ts';
 import {newFoamTurret406} from './foam-turret-406.ts';
 import {applyMortarCommand404,newMortar404} from './mortar-404.ts';
+import {turretMayPack654} from './turret-pack-654.ts';
 import {initializeFirefoamPopper290,applyFirefoamAutoRebuild290,advanceFirefoamWaves290} from './firefoam-290.ts';
 import {applyFirefoamTrigger290,reconcileFirefoamManual290,processFirefoamManual290} from './firefoam-manual-290.ts';
 import {advanceLocalMechFirefoam290,captureFirefoamWorldPawnIds290} from './firefoam-actor-290.ts';
@@ -800,9 +801,9 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(command?.kind==='uranium-slug-turret'&&(world.schemaVersion<410||installing||!researchUnlocked(world,'uranium-slug-turret')))return refusal('invalid-command','La recherche Tourelle à uranium est nécessaire.');
   if(command?.kind==='autocannon-turret'&&(world.schemaVersion<406||installing||!researchUnlocked(world,'autocannon-turret')))return refusal('invalid-command','La recherche Tourelle autocanon est nécessaire.');
   if(isTransportBuilding409(command?.kind)&&(Number(world.schemaVersion)<409||installing||!researchUnlocked(world,'transport-pods')))return refusal('invalid-command','La recherche Capsules de transport est nécessaire.');
-  if(command?.kind==='foam-turret'&&(world.schemaVersion<406||installing||!researchUnlocked(world,'foam-turret')))return refusal('invalid-command','La recherche Tourelle à mousse est nécessaire.');
-  if(command?.kind==='mortar'&&(world.schemaVersion<404||installing||!researchUnlocked(world,'mortars')))return refusal('invalid-command','La recherche Mortiers est nécessaire.');
-  if(command?.kind==='mini-turret'&&(world.schemaVersion<193||installing||!gunTurretsUnlocked(world)))return refusal('invalid-command','Recherchez Tourelles automatiques pour construire cet appareil ; minification indisponible.');
+  if(command?.kind==='foam-turret'&&!(installing&&turretMayPack654(command.kind,world.schemaVersion))&&(world.schemaVersion<406||installing||!researchUnlocked(world,'foam-turret')))return refusal('invalid-command','La recherche Tourelle à mousse est nécessaire.');
+  if(command?.kind==='mortar'&&!(installing&&turretMayPack654(command.kind,world.schemaVersion))&&(world.schemaVersion<404||installing||!researchUnlocked(world,'mortars')))return refusal('invalid-command','La recherche Mortiers est nécessaire.');
+  if(command?.kind==='mini-turret'&&!(installing&&turretMayPack654(command.kind,world.schemaVersion))&&(world.schemaVersion<193||installing||!gunTurretsUnlocked(world)))return refusal('invalid-command','Recherchez Tourelles automatiques pour construire cet appareil ; minification indisponible.');
   if(command&&isJoyTableKind354(command.kind)){const r=joyTablePlacementRefusal354(world,command as DesignateCommand&{kind:import('./joy-tables-354.ts').JoyTableKind354});if(r)return refusal(r.code,r.reason);}
   if((command?.kind==='psychic-emanator'||command?.kind==='vanometric-power-cell'||command?.kind==='infinite-chemreactor')&&(!installing||world.schemaVersion<641))return refusal('invalid-command','Ce bâtiment spécial ne se construit pas : il s’obtient en paquet.');
   if(command?.kind==='megascreen-television'&&(!installing||world.schemaVersion<442))return refusal('invalid-command','Cet appareil doit provenir d’un paquet acquis.');

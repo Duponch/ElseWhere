@@ -91,7 +91,7 @@ function scan(root:CampaignState,rows:readonly Mechanical[]){
  for(const loss of root.worldGroups?.animalLosses??[]){actor(loss.animal,'animal-loss',false);for(const p of loss.items)pile(p,'animal-loss');for(const p of loss.packed??[])packed(p,'animal-loss');}
  for(const archive of root.worldGroups?.abandonedContents??[]){for(const a of archive.animals){actor(a.animal,'archive-animal',false);for(const p of a.items??[])pile(p,'archive-animal');for(const p of a.packed??[])packed(p,'archive-animal');}for(const p of archive.pods)for(const item of p.items)pile(item,'archive-pod');}
  for(const h of root.worldGroups?.abandonedPawns??[]){ref(h.id,'historical-exclusive-human');if(h.pawn)actor(h.pawn,'historical-human',false);for(const p of h.items)pile(p,'historical-human');for(const p of h.packed)packed(p,'historical-human');}
- for(const post of root.worldGroups?.posts??[])for(const p of post.state.stock)pile(p,'post-stock');
+ for(const post of root.worldGroups?.posts??[]){for(const p of post.state.stock)pile(p,'post-stock');for(const p of post.state.packed654??[])structure(p.building,'post-stock:packed');}
  for(const row of root.worldPawns?.owners??[]){actor(row.actor,'world-pawn:'+row.actor.id,false,row.kind==='mechanical');for(const p of row.items)pile(p,'world-pawn');for(const p of row.packed)packed(p,'world-pawn');}
  for(const held of root.worldPawns?.heldCaskets259??[])structure(held.casket,'actual-retained-cryptosleep-holder');
  for(const held of root.worldPawns?.heldPlayerCaskets271??[])structure(held.casket,'actual-retained-player-cryptosleep-holder');

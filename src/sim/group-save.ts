@@ -2,6 +2,7 @@ import {validGuiltField613} from './guilt-613.ts';
 import {validGoods631} from './commercial-goods-631.ts';
 import {isPostArm636} from './commercial-arms-636.ts';
 import {POST_BUYBACK_SCHEMA_642,isPostBuyback642} from './post-buyback-642.ts';
+import {isPostBook654,isPostExtras654} from './post-extras-state-654.ts';
 import {caravanContaminationRefused589} from './caravan-contaminated-food-589.ts';
 import {validRaiderDrugFields574} from './raider-gear-574.ts';
 import {caravanObjects587} from './caravan-objects-schema-587.ts';
@@ -102,8 +103,8 @@ const PILE_OPTIONAL=['foodPoison','damage','apparel','weapon','rot'];
 const CARAVAN_OBJECT_KEYS_587=['corpse','mechCorpse','unfinished','gunWork','flakWork','componentWork','smithingWork','prostheticWork273','artWork'];
 const pair=(v:unknown,a:string,b:string)=>object(v)&&keys(v,[a,b])&&int(v[a])&&int(v[b]);
 function ledger(v:unknown,version:number):boolean {
-  return object(v)&&keys(v,LEDGER,[...version>=631?['goods631']:[],...version>=POST_BUYBACK_SCHEMA_642?['sold642']:[]])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true,version>=POST_BUYBACK_SCHEMA_642?(item:string)=>isPostArm636(item)||isPostBuyback642(item):version>=636?isPostArm636:undefined))
-    &&(!Object.hasOwn(v,'sold642')||version>=POST_BUYBACK_SCHEMA_642&&validGoods631(v.sold642,false,isPostBuyback642))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
+  return object(v)&&keys(v,LEDGER,[...version>=631?['goods631']:[],...version>=POST_BUYBACK_SCHEMA_642?['sold642']:[]])&&(!Object.hasOwn(v,'goods631')||version>=631&&validGoods631(v.goods631,true,version>=POST_BUYBACK_SCHEMA_642?(item:string)=>isPostArm636(item)||isPostBuyback642(item)||isPostExtras654(version)&&isPostBook654(item):version>=636?isPostArm636:undefined))
+    &&(!Object.hasOwn(v,'sold642')||version>=POST_BUYBACK_SCHEMA_642&&validGoods631(v.sold642,false,(item:string)=>isPostBuyback642(item)||isPostExtras654(version)&&isPostBook654(item)))&&LEDGER.filter(k=>!['cargoLoaded','sold','bought'].includes(k)).every(k=>int(v[k]))
     &&pair(v.cargoLoaded,'cloth','muffalo-wool')&&pair(v.sold,'cloth','muffalo-wool')&&pair(v.bought,'medicine','component');
 }
 function baseline(v:unknown,provisioned=false,freighted=false):boolean {
@@ -259,7 +260,7 @@ function validateGroupOwners(world:World,version:number,planet:PlanetState,refer
     const counts=new Map<number,number>(),equipment=new Set<number>(),worn=new Map<number,MaterialPile[]>();
     const originalAnimalHeaders=animalOrigins?new Map(animalOrigins.map(o=>[o.pawnId,o.context])):undefined;
     for(const item of v){
-      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[]),...(caravanObjects587(version)?CARAVAN_OBJECT_KEYS_587:[]),...(caravanHumanCorpses595(version)?['humanCorpse']:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
+      if(!object(item)||!keys(item,PILE_KEYS,version>=235?[...PILE_OPTIONAL,'innerResource','plantPack',...(version>=256?['egg','eggForbidden','forbidden']:[]),...(caravanObjects587(version)?CARAVAN_OBJECT_KEYS_587:[]),...(caravanHumanCorpses595(version)?['humanCorpse']:[]),...(version>=295?['book']:[])]:PILE_OPTIONAL)||!thing(item.id)||pileIds.has(item.id)
         ||!object(item.owner)||!keys(item.owner,['type','pawnId'])||!people.has(item.owner.pawnId as number)
         ||!oneOf(item.owner.type,['inventory','equipment','apparel']))return false;
       const animalHeader=originalAnimalHeaders?.get(item.owner.pawnId as number);

@@ -2,11 +2,11 @@ import type { Cell } from './types.ts';
 import type { TradeLine } from './trade-state.ts';
 
 export type OrbitalKind='bulk'|'exotic'|'combat'|'pirate';
-/** `pawns639` (schema 639): the people and animals the ship sells. */
-export interface OrbitalShip {id:number;kind:OrbitalKind;name:string;arrivedAt:number;departAt:number;announced:boolean;pawns639?:import('./orbital-pawns-639.ts').OrbitalPawn639[]}
+/** `pawns639` (schema 639): the people and animals the ship sells; `packs654` (schema 654): its packed buildings. */
+export interface OrbitalShip {id:number;kind:OrbitalKind;name:string;arrivedAt:number;departAt:number;announced:boolean;pawns639?:import('./orbital-pawns-639.ts').OrbitalPawn639[];packs654?:import('./post-extras-state-654.ts').PostPack654[]}
 /** Items live exclusively in World.piles, with the delivery owner. */
-/** `pawns639` (schema 639): the people and animals bought, out of the capsule when it opens. */
-export interface OrbitalDelivery {id:number;shipId:number;negotiatorId:number;cell:Cell;createdAt:number;landAt:number;openAt:number;pawns639?:import('./orbital-pawns-639.ts').OrbitalPawn639[]}
+/** `pawns639` (schema 639): the people and animals bought, out of the capsule when it opens; `packs654` (654): the packed buildings. */
+export interface OrbitalDelivery {id:number;shipId:number;negotiatorId:number;cell:Cell;createdAt:number;landAt:number;openAt:number;pawns639?:import('./orbital-pawns-639.ts').OrbitalPawn639[];packs654?:import('./post-extras-state-654.ts').PostPack654[]}
 export interface OrbitalTradeTask {shipId:number;consoleId:number;spot:Cell;phase:'approach'|'ready';startedAt:number}
 export interface OrbitalState {
   profile:'orbital-v1';adoptedAt:number;rng:number;cycleStart:number;scheduledAt:number;nextCheckAt:number;

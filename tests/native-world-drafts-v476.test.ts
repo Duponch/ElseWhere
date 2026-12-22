@@ -3,7 +3,6 @@ import {buildNativeWorld,focusNativeCaravanTrade,setNativeWorldTab} from '../src
 import type {NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 import type {World} from '../src/sim/types';
 import {prepareGroupScenario} from '../src/sim/group-scenario';
-import {previewCommercialLoading} from '../src/sim/commercial-loading';
 import {registryCamp} from './helpers/world-maps-v255';
 import {reorganizationCamp256} from './helpers/group-reorganization-v256';
 import {campaignPresentation} from '../src/sim/secondary-site-presentation';
@@ -20,7 +19,6 @@ function fixture(world:World,tab:'maps'|'groups'|'individual'='maps'){
  const commit=async(id:string,text:string)=>{const input=row(id).input;if(!input)throw Error(`Missing native input ${id}`);expect(await input.onCommit(text)).not.toBe(false);};
  return {state,row,click,commit,actions,command,get page(){return page;}};
 }
-const kg=(grams:number)=>`${(grams/1000).toLocaleString('fr-FR',{maximumFractionDigits:3})} kg`;
 
 describe('native numeric drafts retain the committed choices and recalculate their projections',()=>{
  it('keeps the current page and real owners when a trade-arrival group is no longer at the post',()=>{
@@ -52,25 +50,8 @@ describe('native numeric drafts retain the committed choices and recalculate the
   expect(pile.quantity).toBe(4); // Editing and sending a page model never mutate the owner.
  });
 
- it('recalculates silver-only loading and preserves that quantity through explicit confirmation',async()=>{
-  const w=prepareGroupScenario(),f=fixture(w,'individual');await f.click('commercial-prepare-action');
-  const selected=f.page.rows.flatMap(row=>row.controls??[]).find(control=>control.id.startsWith('commercial-person-')&&control.active)!;
-  const pawn=w.pawns.find(p=>selected.id===`commercial-person-${p.id}-choose`)!;
-  const before=f.row('commercial-draft-mass').value;await f.commit('commercial-silver','25');
-  const mass=previewCommercialLoading(w,pawn,2,25);expect(mass).not.toBeNull();if(!mass)throw Error('Prepared loading must be admissible');
-  expect(f.row('commercial-silver').input?.value).toBe('25');expect(f.row('commercial-draft-mass').value).toBe(`${kg(mass.grams)} / ${kg(mass.capacityGrams)}`);expect(f.row('commercial-draft-mass').value).not.toBe(before);
-  await f.click('commercial-preview');expect(f.row('commercial-money').value).toBe('25');expect(f.row('commercial-load').value).toBe(`${kg(mass.grams)} / ${kg(mass.capacityGrams)}`);expect(f.actions.command).not.toHaveBeenCalled();
-  await f.click('commercial-confirm-confirm');expect(f.actions.command).toHaveBeenCalledWith(expect.objectContaining({type:'commercial-start',pawnId:pawn.id,quantity:2,silver:25}));expect(f.command.mock.calls[0]![0]).not.toHaveProperty('cargo');
- });
-
- it('recalculates textile cargo and keeps a rejected fractional edit out of the sent draft',async()=>{
-  const w=prepareGroupScenario(),pile=w.piles.find(p=>p.item==='cloth'&&p.owner.type==='ground')!,f=fixture(w,'individual');await f.click('commercial-prepare-action');
-  const selected=f.page.rows.flatMap(row=>row.controls??[]).find(control=>control.id.startsWith('commercial-person-')&&control.active)!;
-  const pawn=w.pawns.find(p=>selected.id===`commercial-person-${p.id}-choose`)!;
-  await f.commit('commercial-silver','25');await f.commit(`commercial-cargo-${pile.id}`,'4');await f.click('commercial-quantity-3');
-  const mass=previewCommercialLoading(w,pawn,3,25,[{pileId:pile.id,quantity:4}]);if(!mass)throw Error('Prepared cargo must be admissible');
-  expect(f.row(`commercial-cargo-${pile.id}`).input?.value).toBe('4');expect(f.row('commercial-draft-mass').value).toBe(`${kg(mass.grams)} / ${kg(mass.capacityGrams)}`);
-  await expect(f.commit(`commercial-cargo-${pile.id}`,'4.5')).rejects.toThrow('Entier');expect(f.row(`commercial-cargo-${pile.id}`).input?.value).toBe('4');
-  await f.click('commercial-preview');await f.click('commercial-confirm-confirm');expect(f.actions.command).toHaveBeenCalledWith(expect.objectContaining({type:'commercial-start',quantity:3,silver:25,cargo:[{pileId:pile.id,quantity:4}]}));
+ it('no longer offers the solo trading trip: caravans trade with settlements',()=>{
+  const w=prepareGroupScenario(),f=fixture(w,'individual'),ids=f.page.rows.flatMap(row=>[row.id,...(row.controls??[]).map(control=>control.id)]);
+  expect(ids).toContain('scout-prepare');expect(ids.some(id=>id.startsWith('commercial-prepare'))).toBe(false);expect(ids).not.toContain('individual-commercial');
  });
 });

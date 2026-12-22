@@ -22,6 +22,7 @@ import {initialSpikeTrapState} from './spike-trap-state.ts';
 import {planConstructionPlantRetirement,commitConstructionPlantRetirement} from './plant-retirement.ts';
 import { structureById } from './structure-navigation.ts';
 import {releaseStructureMelee} from './melee-state.ts';
+import {restTurret654,wakeTurret654} from './turret-pack-654.ts';
 
 /** A whole object needs a completely unreserved slot, never a compatible stack.
  * A full wood-slot capacity also excludes every typed inbound reservation. */
@@ -68,6 +69,8 @@ function detach(world:World,job:Job,owner:PackedFurniture['owner']):PackedFurnit
   // the jobs that held it.
   if(Number(world.schemaVersion)>=581)releaseStructureMelee(world,building.id);
   if(building.spikeTrap)building.spikeTrap.touching=[];
+  // Schema 654: a turret loses its target, its warm-up and its operator, keeps its shell, barrel and foam.
+  restTurret654(world,building);
   // CompExplosive.PostDeSpawn stops a burning wick.
   delete building.iedWick357;
   // Schema 641: CompSpawner resets its countdown at the next spawn, never after a move.
@@ -113,7 +116,7 @@ export function advanceFurniture(world:World,pawn:Pawn,job:Job,move:(target:Cell
     const linked=prepareLinkedShelfInstall286(world,pack.building);
     if(!retirement||retirement.actors.has(pawn.id)||!linked.ok||!linked.current()||!commitConstructionPlantRetirement(world,retirement))return false;
     adoptLinkedShelfInstallWrites286(linked);
-    Object.assign(pack.building,{x:job.x,z:job.z,orientation:job.orientation});resumeGlowPod256(world,pack.building);
+    Object.assign(pack.building,{x:job.x,z:job.z,orientation:job.orientation});resumeGlowPod256(world,pack.building);wakeTurret654(world,pack.building);
     if(pack.building.kind==='spike-trap'||isIedTrapKind357(pack.building.kind))pack.building.spikeTrap=initialSpikeTrapState(world,pack.building);
     if(pack.building.kind==='firefoam-popper')initializeFirefoamPopper290(world,pack.building);
     if(pack.building.kind==='infinite-chemreactor'&&Number(world.schemaVersion)>=641)pack.building.chemfuelSpawn641=newChemreactorCountdown641();

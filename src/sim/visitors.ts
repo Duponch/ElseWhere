@@ -1,3 +1,4 @@
+import {caravanPackStream654,drawTraderPackKinds654,isTraderPacks654,makeCaravanPacks654} from './trader-packs-654.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import { SCHEMA_594 } from './schema-594.ts';
 import {appendPileEntries,filterPileEntries,pileById} from './pile-identity-directory.ts';
@@ -432,7 +433,9 @@ export function arriveTraderCaravan332(w:World,factionInteraction=true,requested
   // Schema 575: the trader's gear varies, so its wares follow its own ID.
   const gear575=w.schemaVersion>=CIVILIAN_GEAR_SCHEMA_575;
   const newStock=w.schemaVersion>=390?generateCaravanStock332(random.rng,w.nextId,w.nextId+(gear575?1:3),w.tick,kind,w.schemaVersion):undefined;
-  const carrierCount=Math.ceil((newStock?.piles.length??0)/8);
+  // Schema 654: the packed furniture and televisions, on a stream of their own; GenerateCarriers counts them among the wares.
+  const packStream=isTraderPacks654(w.schemaVersion)?caravanPackStream654(w.seed,w.tick,s.serial):undefined,packKinds=packStream?drawTraderPackKinds654(kind,packStream):[];
+  const carrierCount=Math.ceil(((newStock?.piles.length??0)+packKinds.length)/8);
   if(carrierCount>MAX_CARRIERS_390)return false;
   let wares=drawLiveStock407(w,kind,salt);
   if(wares.length&&(carrierCount+wares.length>MAX_CARRIERS_390||!carrierCapacity390(w,carrierCount+wares.length)))wares=[];
@@ -476,16 +479,19 @@ export function arriveTraderCaravan332(w:World,factionInteraction=true,requested
     nextId=made.nextId;piles.push(...made.piles);pawns.push(made.pawn);slaves.push(made.pawn.id);
   }
   const durationCore=caravanStayCore332(draw);
-  const telescope=w.schemaVersion>=396&&kind==='outlander-exotic'&&draw()<.5&&w.packed.length<32768
+  const telescope=!packStream&&w.schemaVersion>=396&&kind==='outlander-exotic'&&draw()<.5&&w.packed.length<32768
     ?{building:{id:nextId++,kind:'telescope' as const,x:pawns[0]!.x,z:pawns[0]!.z,orientation:0 as const,footprint:'standard' as const},owner:{type:'inventory' as const,pawnId:pawns[0]!.id}}:undefined;
   const species=carrierCount?carrierSpecies390(w,source.family,draw):undefined;
   if(!Number.isSafeInteger(nextId+carrierCount+wares.length)||!civilianAdmissionFits(w,members,piles.length)||carrierCount&&!species)return false;
   const carriers=species?planCarriers390(w,species,id,nextId,arrival.sites.slice(members,members+carrierCount),arrival.parking.slice(members,members+carrierCount),newStock!.piles,draw):[];
   if(!carriers)return false;
+  const packIds={nextId:nextId+carrierCount+wares.length},packs=packStream&&packKinds.length?makeCaravanPacks654(packKinds,packStream,w.schemaVersion,w.seed,packIds,carriers.length?carriers.map(a=>a.id):[pawns[0]!.id]):[];
+  if(!Number.isSafeInteger(packIds.nextId)||w.packed.length+packs.length>32768)return false;
   if(wares.length)carriers.push(...prepareLiveStock407(w,wares,id,nextId+carrierCount,arrival.sites.slice(members+carrierCount),arrival.parking.slice(members+carrierCount)));
   if(carriers.length)admitCarriers390(w,carriers);
-  w.nextId=nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
+  w.nextId=packs.length?packIds.nextId:nextId+carriers.length;w.pawns.push(...pawns);appendPileEntries(w.piles,...piles);s.serial=id;
   if(telescope)w.packed.push(telescope);
+  if(packs.length)w.packed.push(...packs);
   const caravan={traderKind:kind,factionId:source.factionId};
   s.groups.push({id,kind:'visitor',members:pawns.map(p=>p.id),entry:arrival.entry,spot:arrival.spot,phase:'arriving',startedAt:w.tick,arrivedAt:null,durationCore,hostile:false,caravan332:caravan,...carriers.length?{carrierIds390:carriers.map(a=>a.id)}:{},...slaves.length?{slaveIds626:slaves}:{}});
   log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${members} personne(s)${slaves.length?`, dont ${slaves.length} esclave(s) à vendre`:''}. Elle vend ses marchandises et achète aussi.`);

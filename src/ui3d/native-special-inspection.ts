@@ -7,6 +7,10 @@ import {itemTitle} from '../lore/lore-text';
 import {FUEL_UNIT_TICKS} from '../sim/fuel';
 import {podLauncherPort409} from '../sim/transport-pod-content-409';
 import {podMass409} from '../sim/transport-pods-409';
+import {groupPackedMassGrams258} from '../sim/group-freight-mass-258';
+import {travelPackLabel256} from '../ui/group-travel-readers-256';
+import {packedBuildingDetail654} from './native-post-extras-654';
+import {buildingCard,infoControl} from './native-stat-card';
 import {CORE_DRUGS_395,isCoreDrug395} from '../sim/core-drugs-395';
 import {captureBedOwners} from '../render/bed-owner-labels';
 import {isBookcaseKind383} from '../sim/bookcase-383';
@@ -477,6 +481,17 @@ function podLoadPage409(scope:Scope,podId:number,page=0):void {
         podLoadPage409(scope,podId,page);
       })]});
   }
+  // Schema 654: packed buildings, with their material, quality, mass and card.
+  const packIds=new Set(queued.filter(l=>l.kind==='packed654').map(l=>l.id));
+  if(world.schemaVersion>=654)for(const pack of world.packed){
+    if(pack.owner.type!=='ground'||pack.forbidden514||packIds.has(pack.building.id))continue;
+    const id=pack.building.id,label=travelPackLabel256(pack),grams=groupPackedMassGrams258(pack,world.schemaVersion);
+    rows.push({id:`pod-pack-${id}`,label,detail:packedBuildingDetail654(pack.building,grams,world.schemaVersion)||undefined,
+      controls:[button(`pod-pack-${id}`,'Charger le meuble emballé',async()=>{
+        assertScope(scope);await send({type:'pod-queue410',podId,target:{kind:'packed654',id}});
+        podLoadPage409(scope,podId,page);
+      },grams===undefined),infoControl(`pod-pack-${id}`,label,actions,()=>buildingCard({...pack.building},world))]});
+  }
   for(const a of world.wildlife?.animals??[]){
     const p=a.domestic&&near(a,pod)?people.find(p=>near(p,a)&&near(p,pod)):undefined;
     if(!p)continue;
@@ -509,7 +524,7 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
   }
   if(structure?.kind==='transport-pod'){
     const contents=structure.podContents409,grams=contents?podMass409(contents,world.schemaVersion):0;
-    rows.push({id:'pod-contents',label:'Chargement',value:`${(grams??0)/1000} / 150 kg`,
+    rows.push({id:'pod-contents',label:'Chargement',value:`${(grams??0)/1000} / 150 kg`,...contents?.packed654?{detail:contents.packed654.map(travelPackLabel256).join(', ')}:{},
       controls:[button('pod-load','Charger…',()=>podLoadPage409(scope,structure.id)),
         button('pod-unload','Décharger',()=>send({type:'pod-unload409',podId:structure.id}),!contents),
         button('pod-world','Choisir la destination…',()=>nativeActions.panel('world'),!contents)]});

@@ -158,7 +158,8 @@ export function createCommercialUI(root:HTMLElement,send:(command:Command)=>Prom
   function render():void {
     if(!current)return;const w=current,t=w.commercialTrip,view=commercialPhaseView(w);
     root.setAttribute('aria-busy',String(busy));
-    form.hidden=preparation.hidden=cargoHeading.hidden=cargoTable.hidden=cargoNote.hidden=!!t;shop.hidden=!view.atPost;cancel.hidden=!view.canCancel;back.hidden=!view.atPost;
+    // Schema 654: where a caravan reaches real settlements, no new solo trip is offered.
+    form.hidden=preparation.hidden=cargoHeading.hidden=cargoTable.hidden=cargoNote.hidden=!!t||!!w.planet;shop.hidden=!view.atPost;cancel.hidden=!view.canCancel;back.hidden=!view.atPost;
     cancel.textContent=t?.phase==='unloading'?'Arrêter le déchargement':'Annuler la préparation';cancel.disabled=back.disabled=busy;
     back.textContent=t?.phase==='at-post'&&(t.bought.medicine||t.bought.component||t.bought.luciferium||goodsTotal631(t.bought.goods631))?'Repartir avec les achats':'Repartir sans achat';
     status.textContent=view.status;needText.textContent=view.needs;inventory.textContent=view.possessions;

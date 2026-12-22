@@ -56,7 +56,9 @@ export function validateMiniTurrets(w:World,errors:string[]=[]):string[] {
   }
   // Before schema26 the packed-owner registry does not exist yet. Validate
   // every registry actually present, including forbidden future turret fields.
-  for(const pack of w.packed??[])if(isGunTurret406(pack.building.kind)||Object.hasOwn(pack.building,'turret'))errors.push('Intrinsic turret cannot be minified.');
-  for(const j of w.jobs)if(Object.hasOwn(j,'turret')||j.kind==='install'&&isGunTurret406(j.furniture?.kind)||j.kind==='uninstall'&&isGunTurret406(j.furniture?.kind))errors.push('Unexpected turret plan or minification.');
+  // Schema 654: only the small turret has a minifiedDef; its packed state is checked with the package.
+  const packable=(kind:unknown)=>version>=654&&kind==='mini-turret';
+  for(const pack of w.packed??[])if(!packable(pack.building.kind)&&(isGunTurret406(pack.building.kind)||Object.hasOwn(pack.building,'turret')))errors.push('Intrinsic turret cannot be minified.');
+  for(const j of w.jobs)if(Object.hasOwn(j,'turret')||(j.kind==='install'||j.kind==='uninstall')&&isGunTurret406(j.furniture?.kind)&&!packable(j.furniture?.kind))errors.push('Unexpected turret plan or minification.');
   return errors;
 }

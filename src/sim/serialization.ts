@@ -3,6 +3,7 @@ import {validAutoHomeOff578} from './auto-home-578.ts';
 import {validAutoRebuild656} from './auto-rebuild-656.ts';
 import {validNames657} from './names-657.ts';
 import {validWorldFeaturesHidden607} from './world-features-607.ts';
+import {postHoldsId654} from './post-extras-state-654.ts';
 import {inventoryFoodHolder567} from './inventory-food-567.ts';
 import {migrateReadingPolicies560} from './reading-policy-560.ts';
 import {markFilledSarcophagi561} from './sarcophagus-561.ts';
@@ -1042,7 +1043,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   // global save census. It still occupies IDs when local combat checks a
   // target that has left the map or been destroyed.
   const posts=commercialWorld.worldMaps?registeredCampaign(commercialWorld).worldGroups?.posts:undefined;
-  const combatTargetIds=posts?.length?{has:(id:number)=>ids.has(id)||posts.some(post=>post.state.stock.some(pile=>pile.id===id))}:ids;
+  const combatTargetIds=posts?.length?{has:(id:number)=>ids.has(id)||posts.some(post=>postHoldsId654(post.state,id))}:ids;
   if(!errors.length&&version>=56)errors.push(...validateShooting(world,version,combatTargetIds));
   if(!errors.length&&(world.raids?.mechActive||world.raids?.extraMechActive261?.length||world.raids?.deferredWater481))errors.push(...validateMechanoidRaids(world,version,ids));
   if(!errors.length&&world.raids?.deferredWater481)for(const row of heldWaterOriginals481(world))ids.add(row.actor.id);

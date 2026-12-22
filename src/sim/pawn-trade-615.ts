@@ -161,7 +161,7 @@ const LOVED_ONE=new Set(['parent','child','sibling','half-sibling','grandparent'
  * Notify_HistoryEvent, Slavery_Classic); then Notify_PawnSold gives
  * SoldMyLovedOne about the negotiator to each living relative whose most
  * important relation is a loved one. */
-export function notifyPrisonerSold615(w:World,negotiator:Pawn,sold:Pawn,traderFactionId:number|undefined):void {
+export function notifyPrisonerSold615(w:World,negotiator:Pawn,sold:Pawn,traderFactionId:number|undefined,witnesses:readonly Pawn[]=w.pawns):void {
  if(!isPawnTrade615(w.schemaVersion))return;
  // Schema 634 (Pawn.PreTraded): the seller's SoldPrisoner tale.
  noteSoldPrisonerTale634(w,negotiator,sold);
@@ -169,7 +169,7 @@ export function notifyPrisonerSold615(w:World,negotiator:Pawn,sold:Pawn,traderFa
  spouseDeathThoughts620(w,sold);
  const home=sold.worldAffiliation259?.factionId;
  if(home===undefined||home===null||home!==traderFactionId){
-  for(const p of w.pawns){
+  for(const p of witnesses){
    if(p===negotiator||p===sold||!isColonist(p)||p.prisoner||p.visitor||p.state==='dead'||p.health?.death||held(p)||p.traits?.includes('psychopath'))continue;
    gainMoodPoolMemory350(p,'prisoner-sold',w.tick);
   }

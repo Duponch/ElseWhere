@@ -27,6 +27,7 @@ import {validEggPile256} from '../../sim/animal-egg-save-v256.ts';
 import {EGG_BOX_MAX_CONTENT_374} from '../../sim/egg-box-state-374.ts';
 import {groundCapacity,groundPilesAt,nearbyGround} from '../../sim/ground-placement.ts';
 import {groundMaxStacks} from '../../sim/shelf-storage.ts';
+import {restTurret654} from '../../sim/turret-pack-654.ts';
 import {minifiable,type PackedFurniture} from '../../sim/furniture-rules.ts';
 import {validatePackedFurnitureRecords} from '../../sim/furniture-transfer-save.ts';
 import {groundOccupancyAllows} from '../../sim/occupancy.ts';
@@ -349,6 +350,7 @@ export function placeRwsPacked(ctx:ImportContext,t:RwsThing,owner:PackedFurnitur
  const building=buildStructure(ctx,inner,spec.kind,placed);if(!building)return failure('Bâtiment emballé non représentable.');
  if(building.power)building.power={...building.power,on:false,parentId:null};
  delete building.chemfuelSpawn641;
+ restTurret654(w,building);
  if(building.kind==='urn'&&w.worldFactions)building.factionId=inner.faction===ctx.save.playerFaction?w.worldFactions.playerFactionId:null;
  let target=owner;
  if(owner.type==='ground'){

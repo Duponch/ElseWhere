@@ -17,6 +17,7 @@ import {launcherAtPod409,POD_MASS_GRAMS_409} from './transport-pod-content-409.t
 import {emptyPodContents409} from './transport-flight-409.ts';
 import {boardCarriedAnimal421,boardTransportPerson410,canFitPodAnimal421,freeHandler409,podMass409} from './transport-pods-409.ts';
 import {removePodLoadOrder410,type PodLoadCommand410,type PodLoadOrder410} from './transport-load-state-410.ts';
+import {planPodPack654,podPackOrderRefusal654} from './transport-pack-haul-654.ts';
 import {deconstructionReserved} from './deconstruction-rules.ts';
 import {releaseIdleWander300} from './idle-wander-300.ts';
 import {workPriority} from './work-types.ts';
@@ -30,7 +31,7 @@ const touch=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
 const validId=(id:unknown):id is number=>typeof id==='number'&&Number.isSafeInteger(id)&&id>0;
 const cargo=(p:MaterialPile)=>!['corpse','mech-corpse','unfinished','plant'].includes(p.kind);
 
-function usablePod410(w:World,id:number):Structure|undefined {
+export function usablePod410(w:World,id:number):Structure|undefined {
   const pod=structureById(w,id);
   if(pod?.kind!=='transport-pod'||!targetBuildingPlayerUse263(w,pod)||deconstructionReserved(w,id))return;
   const launcher=launcherAtPod409(w,pod);
@@ -83,6 +84,9 @@ export function applyPodLoadCommand410(w:World,c:PodLoadCommand410):CommandResul
   }else if(kind==='animal'&&w.schemaVersion>=421){
     const a=animalById379(w,id);
     if(!boardableAnimal421(a)||!canFitPodAnimal421(w,pod,a))return fail('Animal absent ou charge excessive pour la capsule.');
+    line={podId:pod.id,kind,id};
+  }else if(kind==='packed654'&&w.schemaVersion>=654){
+    const reason=podPackOrderRefusal654(w,pod,id);if(reason)return fail(reason);
     line={podId:pod.id,kind,id};
   }else return fail('Cible de chargement invalide.');
   (w.podLoadOrders410??=[]).push(line);
@@ -166,6 +170,10 @@ export function processPodLoading410(w:World,p:Pawn,context:NeedContext,passenge
       p.state='moving';
       return true;
     }
+    if(order.kind==='packed654'){
+      const task=planPodPack654(w,p,order,c=>touch(p,c)||hasApproach410(w,c,context));if(!task)continue;
+      p.haul=task;return true;
+    }
     if(order.kind!=='item')continue;
     const d:Destination410={type:'transport-pod410',structureId:order.podId,loadSourceId:order.id};
     const pile=pileById(w,order.id);
@@ -201,7 +209,8 @@ export function reconcilePodLoadOrders410(w:World):void {
   for(const order of orders.slice()){
     const outstanding=order.kind==='human'
       ?w.pawns.some(p=>p.id===order.id&&p.state!=='dead')
-      :order.kind==='animal'?boardableAnimal421(animalById379(w,order.id)):
+      :order.kind==='animal'?boardableAnimal421(animalById379(w,order.id))
+      :order.kind==='packed654'?w.packed.some(x=>x.building.id===order.id):
         !!pileById(w,order.id)||w.pawns.some(p=>p.haul?.destination.type==='transport-pod410'
         &&p.haul.destination.loadSourceId===order.id&&p.haul.destination.structureId===order.podId);
     if(!outstanding||!structureById(w,order.podId))removePodLoadOrder410(w,order);

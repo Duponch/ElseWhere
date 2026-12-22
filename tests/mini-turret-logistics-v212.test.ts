@@ -35,7 +35,8 @@ test('research and Construction5 gate real 100steel+3component delivery and comp
   until(w,()=>job.progress>0);replay(w);until(w,()=>w.structures.some(s=>s.kind==='mini-turret'));
   const s=campTurret(w);expect(s).toMatchObject({material:'steel',orientation:0,footprint:'standard',turret:{ammoQ:240,autoReload:true,holdFire:false,targetKey:null,burst:null,warmup:null,cooldownCore:0}});
   expect(s.quality).toBeUndefined();expect(units(w,'steel')).toBe(0);expect(units(w,'component')).toBe(0);
-  expect(applyCommand(w,{type:'designate',kind:'uninstall',x:s.x,z:s.z}).ok).toBe(false);replay(w);
+  // Schema 654: Turret_MiniTurret has a minifiedDef in Core; the order is taken (turret-pack-654.test.ts packs it).
+  expect(applyCommand(w,{type:'designate',kind:'uninstall',x:s.x,z:s.z}).ok).toBe(true);replay(w);
 });
 
 test('mobilized pacifist physically picks steel, carries and completes 24 ticks of service with exact saved reprise',()=>{

@@ -76,6 +76,11 @@ import { WORLD_FEATURE_LABELS_607 } from '../../sim/world-features-607.ts';
 import { animalSpecies } from '../../sim/animal-species.ts';
 import { caravanWillTradeAnimal615, caravanWillTradeHuman615 } from '../../sim/pawn-trade-615.ts';
 import { postWillBuy642 } from '../../sim/post-buyback-642.ts';
+import { POST_ANIMALS_654, POST_SLAVES_654, buildingSellFactor654 } from '../../sim/post-extras-654.ts';
+import { TRADER_PACK_STOCK_654 } from '../../sim/trader-packs-654.ts';
+import { groupPackedMassGrams258 } from '../../sim/group-freight-mass-258.ts';
+import { POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
+import type { PackedFurniture } from '../../sim/furniture-rules.ts';
 const POST_BUYBACK_SAMPLE_642 = ['revolver', 'steel-longsword', 'elephant-tusk', 'cloth-parka', 'steel-plate-armor', 'flak-vest', 'shield-belt', 'orbital-power-beam-targeter', 'bionic-arm', 'ai-core', 'shell-high-explosive', 'neurotrainer-shooting', 'go-juice', 'herbal-medicine', 'medicine', 'glitterworld-medicine', 'neutroamine', 'chemfuel', 'gold', 'hyperweave', 'pemmican', 'chicken-egg-fertilized', 'skull'] as const;
 import { TRADER_ANIMAL_RACES_407 } from '../../sim/trader-animal-facts-407.ts';
 import { MOOD_POOL_MEMORIES_350 } from '../../sim/mood-pool-memories-350.ts';
@@ -150,9 +155,10 @@ export const RESEARCH_DOMAIN: RuleDomain = {
 };
 
 const T = 'commerce';
+const packKilos654 = (kind: string): number => groupPackedMassGrams258({ building: { kind } } as PackedFurniture, 654)! / 1000;
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand (plans du fournisseur militaire orbital ; meubles, œuvres d’art, télévisions, télescopes, esclaves et animaux des comptoirs)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Vente de personnes et d’animaux aux comptoirs ; livres revendus aux comptoirs'],
+  missing: ['Stocks de chaque marchand (plans du fournisseur militaire orbital)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Rachat au comptoir d’une personne ou d’un animal qu’on vient d’y vendre'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -230,7 +236,7 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'marchands', title: 'Marchands en visite et en orbite',
-      text: 'Une caravane marchande reste entre {stayMin} et {stayMax} heures. Au plus {orbital} vaisseaux marchands peuvent être en orbite en même temps. Un marchand ordinaire en visite porte aussi de un à quatre barils renforcés, qu’il achète et vend comme le reste de son stock. La faction d’une visite est tirée au hasard, à chances égales, parmi les factions amies qui peuvent en envoyer : les tribus envoient donc elles aussi des visiteurs. Le marchand d’une tribu porte de l’argent, du pemmican, des plantes médicinales, parfois une drogue néolithique et une arme à distance néolithique ; il n’a ni ne reprend composants, médicaments industriels, repas de survie ou barils. Il porte aussi au plus une arme de mêlée néolithique (massue, couteau, ikwa, lance ou hache de percée) et au plus un vêtement néolithique, chacun avec sa qualité et ses points de vie, et il rachète toute arme de mêlée. Son arme à distance est tirée selon la courbe de valeur de Core : l’arc court, le moins cher, sort plus souvent que le pilum. Un vaisseau en orbite qui fait commerce d’animaux en vend aussi des vivants (marchandises en vrac : {bulkKinds} espèces de ferme ou de compagnie, {bulkCount} bêtes chacune ; exotique : {exoticKinds} espèces rares, de combat ou de ferme, {exoticCount} bêtes ; esclavagistes : {pirateKinds} espèces de combat, {pirateCount} bêtes), avec un couple d’animaux de ferme quand il en vend ; le vaisseau d’esclavagistes vend aussi {slaves} esclaves de factions de la planète, au prix d’un esclave de caravane. Une personne ou une bête achetée arrive en capsule près de la balise commerciale ; la personne y devient un colon libre avec la pensée « libéré de l’esclavage », la bête un animal de la colonie.',
+      text: 'Une caravane marchande reste entre {stayMin} et {stayMax} heures. Au plus {orbital} vaisseaux marchands peuvent être en orbite en même temps. Un marchand ordinaire en visite porte aussi de un à quatre barils renforcés, qu’il achète et vend comme le reste de son stock. La faction d’une visite est tirée au hasard, à chances égales, parmi les factions amies qui peuvent en envoyer : les tribus envoient donc elles aussi des visiteurs. Le marchand d’une tribu porte de l’argent, du pemmican, des plantes médicinales, parfois une drogue néolithique et une arme à distance néolithique ; il n’a ni ne reprend composants, médicaments industriels, repas de survie ou barils. Il porte aussi au plus une arme de mêlée néolithique (massue, couteau, ikwa, lance ou hache de percée) et au plus un vêtement néolithique, chacun avec sa qualité et ses points de vie, et il rachète toute arme de mêlée. Son arme à distance est tirée selon la courbe de valeur de Core : l’arc court, le moins cher, sort plus souvent que le pilum. Un vaisseau en orbite qui fait commerce d’animaux en vend aussi des vivants (marchandises en vrac : {bulkKinds} espèces de ferme ou de compagnie, {bulkCount} bêtes chacune ; exotique : {exoticKinds} espèces rares, de combat ou de ferme, {exoticCount} bêtes ; esclavagistes : {pirateKinds} espèces de combat, {pirateCount} bêtes), avec un couple d’animaux de ferme quand il en vend ; le vaisseau d’esclavagistes vend aussi {slaves} esclaves de factions de la planète, au prix d’un esclave de caravane. Une personne ou une bête achetée arrive en capsule près de la balise commerciale ; la personne y devient un colon libre avec la pensée « libéré de l’esclavage », la bête un animal de la colonie. Certains marchands vendent aussi des bâtiments emballés : {packBulkCaravan} meubles pour la caravane de vrac, {packTvCaravan} télévisions et {packScopeCaravan} télescope pour la caravane exotique ; {packBulkShip} modèles de meubles, {packBulkShipEach} de chaque, pour le vaisseau de vrac ; {packTvShip} télévisions, un télescope et {packArtShip} œuvres d’art pour le vaisseau exotique. Tous rachètent les œuvres d’art (facteur {packSellArt}) ; un meuble, une télévision ou un télescope (facteur {packSellFurniture}) ne se revend qu’au marchand qui en vend. Le bâtiment se vend emballé, et il en garde la qualité, la matière et l’usure.',
       values: [
         code('stayMin', 'Séjour minimal', CARAVAN_STAY_MIN_CORE_332 / CORE_HOUR, sim('trader-caravans-332.ts', 'CARAVAN_STAY_MIN_CORE_332'), 'heures'),
         code('stayMax', 'Séjour maximal', CARAVAN_STAY_MAX_CORE_332 / CORE_HOUR, sim('trader-caravans-332.ts', 'CARAVAN_STAY_MAX_CORE_332'), 'heures'),
@@ -242,9 +248,18 @@ export const TRADE_DOMAIN: RuleDomain = {
         pinned('pirateKinds', 'Espèces vivantes (esclavagistes)', '1 à 2', sim('orbital-pawns-639.ts', 'ORBITAL_ANIMAL_STOCK_639'), 'kindCount:[1,2]'),
         pinned('pirateCount', 'Bêtes par espèce (esclavagistes)', '1 à 3', sim('orbital-pawns-639.ts', 'ORBITAL_ANIMAL_STOCK_639'), 'count:[1,3]'),
         pinned('slaves', 'Esclaves du vaisseau d’esclavagistes', '2 à 4', sim('orbital-pawns-639.ts', 'ORBITAL_SLAVES_639'), '[2,4]'),
+        code('packBulkCaravan', 'Meubles (caravane de vrac)', TRADER_PACK_STOCK_654['outlander-bulk'].furniture[0], sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packTvCaravan', 'Télévisions (caravane exotique)', TRADER_PACK_STOCK_654['outlander-exotic'].televisions.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packScopeCaravan', 'Télescopes (caravane exotique)', TRADER_PACK_STOCK_654['outlander-exotic'].telescope.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packBulkShip', 'Modèles de meubles (vaisseau de vrac)', TRADER_PACK_STOCK_654.bulk.furniture.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packBulkShipEach', 'Meubles par modèle (vaisseau de vrac)', TRADER_PACK_STOCK_654.bulk.furnitureCopies.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packTvShip', 'Télévisions (vaisseau exotique)', TRADER_PACK_STOCK_654.exotic.televisions.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packArtShip', 'Œuvres d’art (vaisseau exotique)', TRADER_PACK_STOCK_654.exotic.art.join(' à '), sim('trader-packs-654.ts', 'TRADER_PACK_STOCK_654')),
+        code('packSellFurniture', 'Facteur de vente d’un meuble', buildingSellFactor654('bed'), sim('post-extras-654.ts', 'buildingSellFactor654')),
+        code('packSellArt', 'Facteur de vente d’une œuvre', buildingSellFactor654('small-sculpture'), sim('post-extras-654.ts', 'buildingSellFactor654')),
       ],
       tables: [table('caravanes', 'Caravanes marchandes', ['Caravane', 'Famille'], Object.values(CARAVAN_TRADER_KINDS_332).map(k => [k.label, k.family]), sim('trader-caravans-332.ts', 'CARAVAN_TRADER_KINDS_332'))],
-      fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane. Visiteurs tribaux depuis le schéma 631, avec leur arme de mêlée et leur vêtement depuis le schéma 636 ; arme à distance tirée selon la courbe de valeur de Core pour toutes les parties depuis le lot 639. Animaux et esclaves des vaisseaux en orbite depuis le schéma 639 : ils ne vieillissent pas à bord et le prix d’un esclave est fixé à l’arrivée du vaisseau.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md', 'docs/development/commerce-tribal-631-20261215.md', 'docs/development/commerce-biens-personnes-636-20261219.md', 'docs/development/commerce-fin-639-20261219.md'], related: ['prix', 'comptoirs'],
+      fidelity: 'core', fidelityNote: 'Les animaux de bât transportent les marchandises vendues par la caravane. Visiteurs tribaux depuis le schéma 631, avec leur arme de mêlée et leur vêtement depuis le schéma 636 ; arme à distance tirée selon la courbe de valeur de Core pour toutes les parties depuis le lot 639. Animaux et esclaves des vaisseaux en orbite depuis le schéma 639 : ils ne vieillissent pas à bord et le prix d’un esclave est fixé à l’arrivée du vaisseau. Meubles, télévisions, télescopes et œuvres des marchands depuis le schéma 654, tirés sur une suite à part.', notes: ['docs/gameplay/trader-caravans-v332.md', 'docs/gameplay/orbital-trade-v281.md', 'docs/development/commerce-tribal-631-20261215.md', 'docs/development/commerce-biens-personnes-636-20261219.md', 'docs/development/commerce-fin-639-20261219.md', 'docs/development/caravanes-meubles-comptoirs-654-20261222.md'], related: ['prix', 'comptoirs', 'caravanes-meubles'],
     }),
     rule(T, {
       id: 'comptoirs', title: 'Comptoirs des colonies étrangères',
@@ -273,15 +288,29 @@ export const TRADE_DOMAIN: RuleDomain = {
         pinned('exoticCount', 'Quantité de chaque autre objet exotique', '1 à 2', sim('post-buyback-642.ts', 'drawPostExotic642'), '??[1,2]'),
         pinned('glitter', 'Médicaments avancés exotiques', '2 à 15', sim('post-buyback-642.ts', 'drawPostExotic642'), "'glitterworld-medicine':[2,15]"),
         pinned('hyperweave', 'Hypertissu exotique', '50 à 200', sim('post-buyback-642.ts', 'drawPostExotic642'), 'hyperweave:[50,200]'),
+        pinned('furnitureDefs', 'Modèles de meubles (civil)', '3 à 4', sim('post-extras-654.ts', 'drawPostPacks654'), 'POST_FURNITURE_654,[3,4],[1,2]'),
+        pinned('furniture', 'Meubles par modèle (civil)', '1 à 2', sim('post-extras-654.ts', 'drawPostPacks654'), 'POST_FURNITURE_654,[3,4],[1,2]'),
+        pinned('art', 'Œuvres d’art (civil)', '5 à 10', sim('post-extras-654.ts', 'drawPostPacks654'), 'integer(state,5,10)'),
+        pinned('tvDefs', 'Modèles de télévision (civil)', '1 à 2', sim('post-extras-654.ts', 'drawPostPacks654'), 'POST_TELEVISIONS_654,[1,2],[1,2]'),
+        pinned('tv', 'Télévisions par modèle (civil)', '1 à 2', sim('post-extras-654.ts', 'drawPostPacks654'), 'POST_TELEVISIONS_654,[1,2],[1,2]'),
+        pinned('telescope', 'Télescope (civil)', '0 ou 1', sim('post-extras-654.ts', 'drawPostPacks654'), 'integer(state,0,1)'),
+        code('sellFurniture', 'Facteur de vente d’un meuble', buildingSellFactor654('bed'), sim('post-extras-654.ts', 'buildingSellFactor654')),
+        code('sellArt', 'Facteur de vente d’une œuvre', buildingSellFactor654('small-sculpture'), sim('post-extras-654.ts', 'buildingSellFactor654')),
+        pinned('books', 'Livres de chaque sorte (tirage, jamais sous zéro)', '−2 à 1', sim('post-extras-654.ts', 'drawPostBooks654'), 'integer(state,-2,1)'),
+        code('slaves', 'Esclaves (tirage, jamais sous zéro)', `${POST_SLAVES_654[0]} à ${POST_SLAVES_654[1]}`, sim('post-extras-654.ts', 'POST_SLAVES_654')),
+        code('animals', 'Animaux (civil)', POST_ANIMALS_654.outlander.count.join(' à '), sim('post-extras-654.ts', 'POST_ANIMALS_654')),
+        code('animalKinds', 'Espèces (civil)', POST_ANIMALS_654.outlander.kindCount.join(' à '), sim('post-extras-654.ts', 'POST_ANIMALS_654')),
+        code('neoAnimals', 'Animaux (tribal)', POST_ANIMALS_654.neolithic.count.join(' à '), sim('post-extras-654.ts', 'POST_ANIMALS_654')),
+        code('neoAnimalKinds', 'Espèces (tribal)', POST_ANIMALS_654.neolithic.kindCount.join(' à '), sim('post-extras-654.ts', 'POST_ANIMALS_654')),
         pinned('expensive', 'Seuil de reprise des objets chers (BuyExpensiveSimple)', '15', sim('post-buyback-642.ts', 'postWillBuy642'), 'at least 15 silver per unit of volume'),
       ],
       tables: [
         table('comptoirs-rachats', 'Ce que rachète chaque comptoir (TraderKindDef.WillTrade)', ['Objet', 'Comptoir civil', 'Comptoir tribal'],
           POST_BUYBACK_SAMPLE_642.map(item => [ITEM_DEFINITIONS[item].label, postWillBuy642('outlander', item) ? 'oui' : 'non', postWillBuy642('neolithic', item) ? 'oui' : 'non']), sim('post-buyback-642.ts', 'postWillBuy642')),
       ],
-      sources: [sim('commercial-goods-631.ts', 'POST_GOODS_631'), sim('commercial-stock-631.ts', 'postKindOfDef631'), sim('commercial-arms-636.ts', 'postUnitState636'), sim('post-buyback-642.ts', 'postBuybackRefusal642'), sim('commercial-owner-kernel.ts', 'draftOwnerTrade')],
-      fidelity: 'adaptation', fidelityNote: 'Biens de Core sans état propre depuis le schéma 631 ; armes, vêtements, armures, implants et artefacts avec leur état depuis le schéma 636. Coiffe tribale, masque de guerre (en bois), voile de guerre, capuche et robe de Core dans les vêtements des comptoirs et des visiteurs depuis le schéma 639, sur les mêmes tirages. Rachats des caravanes selon `TraderKindDef.WillTrade` et objets exotiques du comptoir civil depuis le schéma 642 ; seule la caravane achète un objet exotique ou un bien racheté, le voyageur seul garde le stock du schéma 636. Les meubles, œuvres d’art, télévisions, télescopes, esclaves et animaux des comptoirs ne sont pas encore vendus ; un comptoir ne rachète ni personnes, ni animaux, ni livres ; le voyageur seul ne revend que ses textiles.',
-      notes: ['docs/development/commerce-tribal-631-20261215.md', 'docs/development/commerce-biens-personnes-636-20261219.md', 'docs/development/commerce-fin-639-20261219.md', 'docs/development/comptoirs-fin-642-20261219.md'], related: ['marchands', 'caravanes'],
+      sources: [sim('commercial-goods-631.ts', 'POST_GOODS_631'), sim('commercial-stock-631.ts', 'postKindOfDef631'), sim('commercial-arms-636.ts', 'postUnitState636'), sim('post-buyback-642.ts', 'postBuybackRefusal642'), sim('commercial-owner-kernel.ts', 'draftOwnerTrade'), sim('post-extras-trade-654.ts', 'planPostExtras654')],
+      fidelity: 'adaptation', fidelityNote: 'Biens de Core sans état propre depuis le schéma 631 ; armes, vêtements, armures, implants et artefacts avec leur état depuis le schéma 636. Coiffe tribale, masque de guerre (en bois), voile de guerre, capuche et robe de Core dans les vêtements des comptoirs et des visiteurs depuis le schéma 639, sur les mêmes tirages. Rachats des caravanes selon `TraderKindDef.WillTrade` et objets exotiques du comptoir civil depuis le schéma 642 ; seule la caravane achète un objet exotique ou un bien racheté, le voyageur seul garde le stock du schéma 636. Meubles, œuvres, télévisions, télescope, livres, esclaves et animaux depuis le schéma 654, sur leur propre suite de tirages. Une personne ou un animal vendu quitte la colonie pour de bon : on ne le retrouve pas dans le stock du comptoir. Le voyage commercial d’un colon seul n’est plus proposé ; un voyage déjà parti se termine.',
+      notes: ['docs/development/commerce-tribal-631-20261215.md', 'docs/development/commerce-biens-personnes-636-20261219.md', 'docs/development/commerce-fin-639-20261219.md', 'docs/development/comptoirs-fin-642-20261219.md', 'docs/development/caravanes-meubles-comptoirs-654-20261222.md'], related: ['marchands', 'caravanes', 'caravanes-meubles'],
     }),
     rule(T, {
       id: 'vente-personnes', title: 'Vendre un prisonnier ou un animal',
@@ -361,6 +390,21 @@ export const TRADE_DOMAIN: RuleDomain = {
       sources: [sim('caravan-busy-animal-589.ts', 'busyFormationAnimal589')],
       fidelity: 'adaptation', fidelityNote: 'Le jeu de base mène les bêtes encordées derrière leur meneur, au pas de la plus lente ; Elsewhere les fait marcher seules jusqu’à la sortie, où leur meneur les attend (schéma 589). Le résultat est le même : tout le monde est à la sortie avant le départ.',
       notes: ['docs/development/expedition-yes-566-20261210.md', 'docs/development/caravanes-depart-betes-589-20261213.md'], related: ['caravanes'],
+    }),
+    rule(T, {
+      id: 'caravanes-meubles', title: 'Meubles emballés en voyage',
+      text: 'Une caravane ou une capsule de transport emporte les bâtiments emballés : meubles, œuvres d’art, établis, télévisions, lampes, pièges, petite tourelle, tourelle à mousse, mortier et les autres bâtiments qu’on peut désinstaller. Un meuble emballé pèse la masse du meuble ({bed} kg pour un lit, {sculpture} kg pour une petite sculpture, {bench} kg pour un établi de tailleur, {turret} kg pour une petite tourelle, {mortar} kg pour un mortier) et garde sa matière, sa qualité, ses dégâts, son œuvre et son auteur, ses factures et ses réglages ; une tourelle garde ses munitions, un mortier son obus et l’usure de son canon. À la formation, les colons emballent d’abord ce qui est encore debout. Au départ d’un camp ou d’un site, la caravane peut aussi emporter tout ce qui y est debout et se désinstalle, sans propriétaire ou au joueur : c’est emballé au départ, sans travail, à condition que personne ne reste sur place. Un colon apporte un meuble emballé à une capsule comme une pile ; une capsule en porte {pod} kg au plus. À l’atterrissage, les meubles emballés tombent autour de la capsule ; à l’arrivée en caravane, ils sont dans l’inventaire. Envoyés en cadeau par capsule, ils comptent pour leur prix de vente.',
+      values: [
+        code('bed', 'Masse d’un lit', packKilos654('bed'), sim('group-freight-mass-258.ts', 'groupPackedMassGrams258'), 'kg'),
+        code('sculpture', 'Masse d’une petite sculpture', packKilos654('small-sculpture'), sim('group-freight-mass-258.ts', 'groupPackedMassGrams258'), 'kg'),
+        code('bench', 'Masse d’un établi de tailleur', packKilos654('tailor-bench'), sim('group-freight-mass-258.ts', 'groupPackedMassGrams258'), 'kg'),
+        code('turret', 'Masse d’une petite tourelle', packKilos654('mini-turret'), sim('group-freight-mass-258.ts', 'groupPackedMassGrams258'), 'kg'),
+        code('mortar', 'Masse d’un mortier', packKilos654('mortar'), sim('group-freight-mass-258.ts', 'groupPackedMassGrams258'), 'kg'),
+        code('pod', 'Charge d’une capsule', POD_MASS_GRAMS_409 / 1000, sim('transport-pod-content-409.ts', 'POD_MASS_GRAMS_409'), 'kg'),
+      ],
+      sources: [sim('reform-installed-654.ts', 'reformInstalledChoices654'), sim('transport-packed-654.ts', 'podPackedGrams654'), sim('transport-pack-haul-654.ts', 'commitPodPack654')],
+      fidelity: 'core', fidelityNote: 'Bâtiments debout emportés à la reformation et meubles emballés dans les capsules depuis le schéma 654. Une étagère liée à d’autres et un pot de fleurs planté se désinstallent d’abord à la main.',
+      notes: ['docs/development/caravanes-meubles-comptoirs-654-20261222.md'], related: ['caravanes', 'caravanes-formation', 'comptoirs'],
     }),
     rule(T, {
       id: 'caravanes-vivres', title: 'Vivres et drogues en caravane',

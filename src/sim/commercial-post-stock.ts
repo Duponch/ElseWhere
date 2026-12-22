@@ -70,6 +70,7 @@ export function draftCommercialPostStock(header:CommercialPostStockHeader,old?:C
   const post:CivilianPost={stockedAt:header.tick,rng:state.rng,generation:(old?.generation??0)+1,stock,
     transactions:old?.transactions??0,silverReceived:old?.silverReceived??0,bought:old?{...old.bought}:{medicine:0,component:0},recent:old?structuredClone(old.recent):[],
     ...old?.sold?{sold:{...old.sold},silverPaid:old.silverPaid!}:{},
+    ...old?.units654?{units654:{...old.units654}}:{},
     ...old?.sold642?{sold642:{...old.sold642}}:{},
     ...old?.gifts274?{gifts274:structuredClone(old.gifts274)}:{}};
   return {post,nextId,changed:true};

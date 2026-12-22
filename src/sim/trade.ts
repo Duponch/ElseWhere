@@ -16,6 +16,7 @@ import { quoteTrade } from './trade-goods.ts';
 import { enableVisitors } from './visitors.ts';
 import { applyTradeGoodwill338,planTradeGoodwill338,soldSilver338 } from './trade-goodwill-338.ts';
 import { quoteTradeGift645 } from './trade-gift-645.ts';
+import { tradePackReceipt654 } from './trader-packs-654.ts';
 import { tryAffectGoodwill645 } from './diplomacy-645.ts';
 import type { TradeCommand,TradeLedger,TradeReceipt } from './trade-state.ts';
 import type { CommandResult,MaterialOwner,MaterialPile,World } from './types.ts';
@@ -97,12 +98,12 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
   for(const {good,quantity} of q.selected){const target=quantity>0?ledger.bought:ledger.sold,item=good.pile.item;target[item]=(target[item]??0)+Math.abs(quantity);receipt.lines.push({item,quantity,unitPrice:good.unitPrice});}
   for(const {good,quantity} of q.selectedArt){
     const b=good.packed.building,kind=b.kind;
-    if(kind==='telescope'){
-      const target=quantity>0?(ledger.artBought??={}):(ledger.artSold??={});target[kind]=(target[kind]??0)+1;
-      receipt.lines.push({packedId:b.id,kind,damage:b.damage??0,quantity,unitPrice:good.unitPrice});
+    if(kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture'){
+      // The telescope (396); schema 654: furniture, televisions and exotic buildings.
+      receipt.lines.push(tradePackReceipt654(ledger,b,quantity,good.unitPrice));
       continue;
     }
-    if(kind!=='small-sculpture'&&kind!=='large-sculpture'&&kind!=='grand-sculpture'||!b.material||!b.quality||!b.art)return fail('Sculpture invalide.');
+    if(!b.material||!b.quality||!b.art)return fail('Sculpture invalide.');
     const target=quantity>0?(ledger.artBought??={}):(ledger.artSold??={});target[kind]=(target[kind]??0)+1;
     receipt.lines.push({packedId:b.id,kind,material:b.material as import('./art-rules.ts').ArtMaterial,quality:b.quality,damage:b.damage??0,art:{...b.art},quantity,unitPrice:good.unitPrice});
   }

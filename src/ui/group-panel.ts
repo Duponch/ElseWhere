@@ -492,7 +492,7 @@ stay.addEventListener('change',()=>{invalidatePreview();renderDraft();},{signal:
         for(const c of captured.candidates)if(!next.world.pawns.includes(c.pawn))throw Error('Un candidat ne référence pas une vraie personne présente.');
         if(next.group&&!captured.mass)throw Error('La projection de masse du groupe est manquante.');
         for(const c of captured.animals??[])if(!next.world.wildlife?.animals.includes(c.animal))throw Error('Un animal proposé n’est pas présent sur cette carte.');
-        for(const c of captured.bedrolls??[])if(!next.world.packed.includes(c.pack)||!captured.reform&&c.pack.owner.type!=='ground')throw Error('Un meuble minifié proposé doit être au sol.');
+        for(const c of captured.bedrolls??[])if(!c.installed&&!next.world.packed.includes(c.pack)||!captured.reform&&c.pack.owner.type!=='ground')throw Error('Un meuble minifié proposé doit être au sol.');
         facts=captured;globe.setPlanet(next.planet);origin.textContent=next.planet?`Origine : ${captured.originLabel} · ${planetTileLabel(next.planet,captured.originTile)}`:'La géographie persistée doit être adoptée pour préparer un voyage.';
         const elsewherePeople=travelElsewhereColonists256(next);
         intro.textContent='Choisissez les personnes et les biens réels. Rassemblement, chargement et sortie se déroulent sur leur carte. Les autres cartes continuent à évoluer.';

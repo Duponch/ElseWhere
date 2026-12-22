@@ -23,6 +23,8 @@ import {emptyPodContents409,podDistance409,podFuelCost409,podPayloadCount409,pod
 import type {PodArrival409,PodContents409,PodFlight409,TransportCommand409} from './transport-flight-409.ts';
 import type {Cell,CommandResult,MaterialPile,Pawn,Structure,World} from './types.ts';
 import {validPodArrival409} from './transport-save-409.ts';
+import {planPackedDrop654,podPackedGrams654} from './transport-packed-654.ts';
+import {joinPodContents654} from './transport-flight-409.ts';
 import {completePodWorldArrival409,validPodWorldArrival409} from './transport-arrival-409.ts';
 import {rememberLocalActorBedDeparture256,prepareLocalActorBedReturn256} from './actor-bed-local-256.ts';
 import {commitActorBedEntry256} from './actor-map-bed-256.ts';
@@ -49,7 +51,8 @@ export function podMass409(contents:PodContents409,version:number):number|undefi
     if(unit===undefined)return;
     grams+=unit*pile.quantity;
   }
-  return grams;
+  const packed=podPackedGrams654(contents.packed654,version);
+  return packed===undefined?undefined:grams+packed;
 }
 
 export function freeHandler409(pawn:Pawn):boolean {
@@ -141,7 +144,7 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
     const remove=new Set(carried.piles);
     world.piles=filterPileEntries(world.piles,p=>!remove.has(p));
   }
-  pod.podContents409={people:[...payload.people,...carried.people],animals:[...payload.animals,...carried.animals],piles:[...payload.piles,...carried.piles]};
+  pod.podContents409=joinPodContents654([payload,carried]);
   refreshStock(world);
   return ok;
 }
@@ -219,6 +222,7 @@ export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,f
     if(!target||!materialCanFit({...world,piles:wholePiles},pile.kind,pile.quantity,{type:'ground',...target},pile.item,pile))return;
     positions.set(pile.id,target);ground.add(cellKey(target));wholePiles.push({...pile,owner:{type:'ground',...target}});
   }
+  const packed=planPackedDrop654(world,contents.packed654,cells,ground);if(!packed)return;
   return {commit(){
     for(const p of contents.people){
       Object.assign(p,positions.get(p.id));
@@ -243,6 +247,7 @@ export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,f
       if(pile.owner.type==='ground'&&cell)pile.owner={type:'ground',...cell};
       appendPileEntries(world.piles,pile);
     }
+    packed.commit();
     refreshStock(world);
     if(registeredMapId(world)!==undefined)flushRegisteredMap(world);
   }};
@@ -314,8 +319,7 @@ function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):C
   if(distance===undefined)return fail('La destination est hors de portée.');
   const fuel=podFuelCost409(distance)*FUEL_UNIT_TICKS;
   if(launchers.some(s=>s.fuel!.ticks<fuel))return fail('Le lanceur le moins rempli limite la portée du groupe.');
-  const contents:PodContents409={people:pods.flatMap(s=>s.podContents409?.people??[]),
-    animals:pods.flatMap(s=>s.podContents409?.animals??[]),piles:pods.flatMap(s=>s.podContents409?.piles??[])};
+  const contents=joinPodContents654(pods.flatMap(s=>s.podContents409?[s.podContents409]:[]));
   if(!validArrivalChoice409(root,arrival,contents))return fail('Cette destination ne permet pas de recevoir ce chargement.');
   const flights=root.podFlights409??[];
   if(flights.length>=64)return fail('Trop de vols simultanés.');

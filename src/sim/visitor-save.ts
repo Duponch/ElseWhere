@@ -38,6 +38,7 @@ import { validBackground } from './colonist-backgrounds.ts';
 import {validateFurniture} from './furniture-transfer-save.ts';
 import {validateArtObjects} from './art-save.ts';
 import {isSculptureKind} from './furniture-stats.ts';
+import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import { validApparelShape } from './apparel-save.ts';
 import { conflictsWith } from './apparel-rules.ts';
 import { validDisturbance } from './disturbance-state.ts';
@@ -182,6 +183,10 @@ function validVisitorLord389(g:VisitorGroup,w:World):boolean {
   return !Object.hasOwn(lord,'duty');
 }
 
+/** The packages a trader may leave with: works of art, the telescope of an
+ * exotic caravan (396), and since schema 654 whatever he can carry. */
+const departedPack654=(pack:NonNullable<import('./visitor-state.ts').VisitorDeparture['packed']>[number],version:number)=>isSculptureKind(pack.building.kind)
+  ||(version>=654||version>=396&&pack.building.kind==='telescope')&&groupPackedMassGrams258(pack,version)!==undefined;
 /** New medical guests retain the same archived person and owned possessions.
  * The archive is validated at departure, never at a later live clock. */
 export function validVisitorMedicalDeparture(d:import('./visitor-state.ts').VisitorDeparture,w:World):boolean {
@@ -198,7 +203,7 @@ export function validVisitorMedicalDeparture(d:import('./visitor-state.ts').Visi
     if(pile.owner.type==='apparel'){if(worn.some(p=>conflictsWith(p,pile)))return false;worn.push(pile);}
   }
   for(const pack of d.packed??[]){
-    if(!object(pack)||!object(pack.building)||!object(pack.owner)||!isSculptureKind(pack.building.kind)
+    if(!object(pack)||!object(pack.building)||!object(pack.owner)||!departedPack654(pack,w.schemaVersion)
       ||pack.owner.type!=='inventory'||pack.owner.pawnId!==d.pawn.id)return false;
     const view={...w,tick:d.tick,packed:[pack],structures:[],jobs:[],piles:[],pawns:[...w.pawns,d.pawn]};
     if(validateFurniture(view,w.schemaVersion,ids,true).length||validateFurniture(view,w.schemaVersion,new Set(),false).length
@@ -273,7 +278,7 @@ export function validateVisitors(w:World,version:number,ids:Set<number>):string[
       if(pile.owner.type==='apparel'){if(worn.some(other=>conflictsWith(other,pile)))errors.push('Conflicting exported apparel.');worn.push(pile);}
     }
     for(const pack of d.packed??[]){
-      if(!object(pack)||!object(pack.building)||!object(pack.owner)||!isSculptureKind(pack.building.kind)||pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id){errors.push('Invalid exported sculpture.');continue;}
+      if(!object(pack)||!object(pack.building)||!object(pack.owner)||!departedPack654(pack,version)||pack.owner.type!=='inventory'||pack.owner.pawnId!==p.id){errors.push('Invalid exported sculpture.');continue;}
       const view={...w,tick:d.tick,packed:[pack],structures:[],jobs:[],piles:[],pawns:[...w.pawns,p]};
       errors.push(...validateFurniture(view,version,ids,true),...validateFurniture(view,version,new Set(),false),...validateArtObjects(view,version));
     }

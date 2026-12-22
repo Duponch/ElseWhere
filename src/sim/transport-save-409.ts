@@ -7,6 +7,7 @@ import {registeredMapForValidation} from './world-map-context.ts';
 import type {NumericMembershipSink} from './numeric-membership.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {PodArrival409,PodContents409} from './transport-flight-409.ts';
+import {registerPodPacked654} from './transport-packed-654.ts';
 import type {World} from './types.ts';
 import {validWorldEntryTarget263} from './world-target-access-263.ts';
 import {podPayloadCount409} from './transport-flight-409.ts';
@@ -30,7 +31,7 @@ export function validPodArrival409(value:unknown,root:CampaignState):value is Po
 }
 
 function registerPayload409(data:unknown,world:World,version:number,ids:NumericMembershipSink):boolean {
-  if(!plain(data)||!fields(data,['people','animals','piles'])||!dense(data.people,256)||!dense(data.animals,256)||!dense(data.piles,4096))return false;
+  if(!plain(data)||!fields(data,['people','animals','piles',...version>=654?['packed654']:[]])||!dense(data.people,256)||!dense(data.animals,256)||!dense(data.piles,4096))return false;
   const payload=data as unknown as PodContents409;
   if(podPayloadCount409(payload)===0)return false;
   const register=(v:unknown):boolean=>{
@@ -61,6 +62,7 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
     }else if(p.owner.type!=='inventory'||!personIds.has(p.owner.pawnId)&&!animalIds.has(p.owner.pawnId))return false;
     if(validatePileRecordShape(p as unknown as Data,world,version).length)return false;
   }
+  if(Object.hasOwn(data,'packed654')&&!registerPodPacked654(data.packed654,world,version,ids))return false;
   return true;
 }
 
@@ -81,6 +83,9 @@ export function registerLocalPods409(world:World,version:number,ids:NumericMembe
       }else if(o.kind==='animal'){
         if(version<421||!fields(o,['kind','podId','id'])||!world.wildlife?.animals.some(a=>a.id===o.id&&a.domestic&&a.state!=='dead'))
           return ['Invalid or future transport animal order.'];
+      }else if(o.kind==='packed654'){
+        if(version<654||!fields(o,['kind','podId','id'])||!world.packed.some(p=>p.building.id===o.id&&(p.owner.type==='ground'||p.owner.type==='pawn')))
+          return ['Invalid or future transport package order.'];
       }else if(o.kind!=='human'||!fields(o,['kind','podId','id','walking'])||Object.hasOwn(o,'walking')&&o.walking!==true)
         return ['Invalid transport passenger order.'];
     }

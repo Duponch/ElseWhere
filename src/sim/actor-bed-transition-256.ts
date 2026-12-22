@@ -28,7 +28,7 @@ export function prepareRemovedMapBeds256(root:CampaignState,map:World,mapId:numb
  const afterOwner=(p:World['packed'][number])=>departure260?departure260.valueAfter(p,'owner') as typeof p.owner:p.owner;
  const kept=(id:number)=>retained.has(id)&&!departure260?.ids.has(id);
  if(plannedDrops259){
-  const lostPacks=map.packed.filter(p=>{if(departure260?.packedIds.has(p.building.id))return false;const o=afterOwner(p);return o.type==='ground'||!kept(o.pawnId)||plannedDrops259.has(p.building.id);}),lostIds=actualBedReferences256(mapId,map.structures,lostPacks).map(r=>r.id),lost=new Set(lostIds);
+  const lostPacks=map.packed.filter(p=>{if(departure260?.packedIds.has(p.building.id))return false;const o=afterOwner(p);return o.type==='ground'||!kept(o.pawnId)||plannedDrops259.has(p.building.id);}),lostIds=actualBedReferences256(mapId,departure260?.installedIds654.size?map.structures.filter(s=>!departure260.installedIds654.has(s.id)):map.structures,lostPacks).map(r=>r.id),lost=new Set(lostIds);
   const affected=capture.actors.filter(a=>{const claim=departure260?departure260.valueAfter(a,'mapBed') as typeof a.mapBed:a.mapBed;return left.includes(a)||!!claim&&lost.has(claim.bedId);}),writes:MapRemovalWrite259[]=[];
   // These are precisely forgetActorBedClaims/unclaimDetachedActorBed writes.
   for(const a of affected){writes.push({object:a,key:'mapBed',present:false});if('species'in a){if(a.domestic){writes.push({object:a.domestic,key:'bedId',present:false});if(a.shipCryptosleepHeldAt277!==undefined)writes.push({object:a.domestic,key:'penMarkerId',present:false});}}else writes.push({object:a,key:'bedId',present:true,value:null},{object:a,key:'bedSlot',present:false});}

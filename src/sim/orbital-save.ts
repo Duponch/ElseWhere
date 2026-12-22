@@ -18,6 +18,8 @@ import { validatePower } from './power-save.ts';
 import { ORBITAL_ACTIVE_CHECKS,ORBITAL_CHECK,ORBITAL_CYCLE,ORBITAL_DELIVERY_LIMIT,ORBITAL_FALL_TICKS,ORBITAL_LIFETIME,ORBITAL_OPEN_TICKS,ORBITAL_SHIP_LIMIT } from './orbital-state.ts';
 import { orbitalKinds626 } from './orbital-arms-626.ts';
 import { isOrbitalPawns639,validOrbitalPawns639 } from './orbital-pawns-639.ts';
+import { isTraderPacks654,validOrbitalPacks654 } from './trader-packs-654.ts';
+import { postPackIds654 } from './post-extras-state-654.ts';
 import type { OrbitalKind } from './orbital-state.ts';
 import type { NumericMembershipSink } from './numeric-membership.ts';
 import type { World } from './types.ts';
@@ -39,6 +41,11 @@ export function registerOrbitalThingIds(w:World,ids:NumericMembershipSink):strin
     for(const spec of owner.pawns639??[]){
       if(!int(spec.id,1,w.nextId-1)||ids.has(spec.id))errors.push('Duplicate or invalid orbital entity ID.');
       else ids.add(spec.id);
+    }
+    // Schema 654: the inner building, the package and the shelf cells of every packed building aboard.
+    for(const id of (owner.packs654??[]).flatMap(postPackIds654)){
+      if(!int(id,1,w.nextId-1)||ids.has(id))errors.push('Duplicate or invalid orbital entity ID.');
+      else ids.add(id);
     }
   }
   return errors;
@@ -73,14 +80,15 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
     const ids=new Set<number>(),ships=new Set<number>(),deliveries=new Set<number>(),deliveryCells=new Set<number>(),peopled=new Set<number>();
     const localOwners=identities?identities.orbital(w,packs):new Set([...w.pawns,...w.resources,...w.structures,...w.jobs,...w.piles,...w.stockpiles,...w.growingZones,...packs.map(p=>p.building)].map(o=>o.id));
     for(const s of state.ships){
-      if(!obj(s)||!keys(s,['id','kind','name','arrivedAt','departAt','announced'],isOrbitalPawns639(version)?['pawns639']:[])||!int(s.id,1,w.nextId-1)||ids.has(s.id)||localOwners.has(s.id)||humans.byId.has(s.id)
+      if(!obj(s)||!keys(s,['id','kind','name','arrivedAt','departAt','announced'],[...isOrbitalPawns639(version)?['pawns639']:[],...isTraderPacks654(version)?['packs654']:[]])||!int(s.id,1,w.nextId-1)||ids.has(s.id)||localOwners.has(s.id)||humans.byId.has(s.id)
         ||!orbitalKinds626(version).includes(String(s.kind) as OrbitalKind)||typeof s.name!=='string'||s.name.trim().length===0||s.name.length>80
         ||!int(s.arrivedAt,state.adoptedAt,w.tick)||!int(s.departAt,w.tick+1)||s.departAt!==s.arrivedAt+ORBITAL_LIFETIME||typeof s.announced!=='boolean')return false;
       ids.add(s.id);ships.add(s.id);
       if(Object.hasOwn(s,'pawns639')&&!validOrbitalPawns639(s.pawns639,w.nextId,ids,s.kind as OrbitalKind))return false;
+      if(Object.hasOwn(s,'packs654')&&!validOrbitalPacks654(s.packs654,w.tick,w.nextId,version,ids,s.kind as OrbitalKind))return false;
     }
     for(const d of state.pending){
-      if(!obj(d)||!keys(d,['id','shipId','negotiatorId','cell','createdAt','landAt','openAt'],isOrbitalPawns639(version)?['pawns639']:[])||!int(d.id,1,w.nextId-1)||ids.has(d.id)||localOwners.has(d.id)||humans.byId.has(d.id)
+      if(!obj(d)||!keys(d,['id','shipId','negotiatorId','cell','createdAt','landAt','openAt'],[...isOrbitalPawns639(version)?['pawns639']:[],...isTraderPacks654(version)?['packs654']:[]])||!int(d.id,1,w.nextId-1)||ids.has(d.id)||localOwners.has(d.id)||humans.byId.has(d.id)
         ||!int(d.shipId,1,w.nextId-1)||!int(d.negotiatorId,1,w.nextId-1)||d.shipId===d.negotiatorId||d.id===d.shipId||d.id===d.negotiatorId
         ||localOwners.has(d.shipId)||humans.byId.has(d.shipId)
         ||!humans.byId.has(d.negotiatorId)&&!w.trade?.recent.some(r=>r.negotiatorId===d.negotiatorId&&r.traderId===d.shipId&&r.tick===d.createdAt)
@@ -92,6 +100,7 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
       if(deliveryCells.has(index))return false;deliveryCells.add(index);
       ids.add(d.id);deliveries.add(d.id);
       if(Object.hasOwn(d,'pawns639')){if(!validOrbitalPawns639(d.pawns639,w.nextId,ids))return false;peopled.add(d.id);}
+      if(Object.hasOwn(d,'packs654')){if(!validOrbitalPacks654(d.packs654,w.tick,w.nextId,version,ids))return false;peopled.add(d.id);}
     }
     for(const id of ids)if(localOwners.has(id)||humans.byId.has(id))return false;
     if(w.orbital!.pending.some(d=>deliveries.has(d.shipId)))return false;
@@ -119,7 +128,7 @@ export function validOrbitalTransport(w:World,version:number,powerTopology?:Powe
         ||validatePreservation({...w,piles:[p]},version).length)return false;
       ids.add(p.id);if(o.type==='orbital-cargo')cargo.add(o.deliveryId);
     }
-    // Schema 639: a capsule may carry only people or animals.
+    // Schema 639: a capsule may carry only people or animals; schema 654: only packed buildings.
     if([...deliveries].some(id=>!cargo.has(id)&&!peopled.has(id)))return false;
     const consoles=new Set<number>(),claimedShips=new Set<number>(),spots=new Set<number>();
     for(const p of w.pawns){

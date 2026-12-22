@@ -59,11 +59,13 @@ export function heldCasketRemovalPermitted259(map:World,plan:object|undefined):b
 export function heldCasketRemovalPrepared259(map:World,plan:object):boolean{const permit=removalPermits.get(plan);return !!permit&&permit.map===map&&permit.prepared?.()===true;}
 export function beginHeldCasketRemoval259(map:World,plan:object):MapRemovalCommitPhase259|undefined{const permit=removalPermits.get(plan);return permit?.map===map?permit.begin?.():undefined;}
 /** Pure prepare over true source records. No callback, RNG or clock write. */
-export function prepareHeldCasketRemoval259(root:CampaignState,map:World,mapId:number,absolute:number,areaWrites:readonly MapRemovalWrite259[]=[],bedWrites:readonly MapRemovalWrite259[]=[]){
+export function prepareHeldCasketRemoval259(root:CampaignState,map:World,mapId:number,absolute:number,areaWrites:readonly MapRemovalWrite259[]=[],bedWrites:readonly MapRemovalWrite259[]=[],left654?:readonly World['structures'][number][]){
  const sourceErrors=validateAncientCasketOwners256(map);if(sourceErrors.length)throw Error(sourceErrors[0]);
  let phase:0|1|2=0;
  const capture=(v:object)=>{const seal=sealRemovalOriginal259(v,areaWrites,bedWrites);return (stage:0|1|2=phase)=>seal(stage);};
  const originals=map.structures.filter(isAncientCasket256).filter(c=>ancientCasketHasContents256(c.casket)),links=originals.map(capture),structures=map.structures,all=[...structures],state=root.worldPawns!;
+ /** Schema 654: a Reform packs standing buildings, so the list becomes the one it announced, never another. */
+ const leftAll654=left654&&[...left654],exact654=(list:readonly object[]|undefined,rows:readonly object[]|undefined)=>!!list&&!!rows&&map.structures===list&&list.length===rows.length&&list.every((s,i)=>s===rows[i]),same654=()=>exact654(structures,all)||exact654(left654,leftAll654);
  const prior=state.heldCaskets259,old=prior?[...prior]:[],priorCurrent:(stage:0|1|2)=>boolean=prior?capture(prior):()=>true,tick=root.tick;
  const context:WorldGroupRecord['context']={seed:map.seed,width:map.width,height:map.height,...map.climate?{climate:map.climate}:{},...map.site?{site:map.site}:{},...map.scenario?{scenario:map.scenario}:{}};
  const contextCurrent=originalHolderLinks(context);
@@ -71,7 +73,7 @@ export function prepareHeldCasketRemoval259(root:CampaignState,map:World,mapId:n
  const receiptLinks=records.map(capture);
  const recipientsMutable=()=>{if(!records.length)return true;const local=Object.getOwnPropertyDescriptor(map,'structures'),held=Object.getOwnPropertyDescriptor(state,'heldCaskets259');return !!local&&Object.hasOwn(local,'value')&&local.writable===true&&(held?Object.hasOwn(held,'value')&&held.writable===true:Object.isExtensible(state));};
  const core=isCorePhysicalSchema297(Number(root.schemaVersion))?effectiveCore297(root):tick*10;
- const current=(stage:0|1|2=phase)=>recipientsMutable()&&root.tick===tick&&map.tick===tick&&(!isCorePhysicalSchema297(Number(root.schemaVersion))||effectiveCore297(root)===core&&effectiveCore297(map)===core)&&root.worldPawns===state&&state.heldCaskets259===prior&&priorCurrent(stage)&&map.seed===context.seed&&map.width===context.width&&map.height===context.height&&map.climate===context.climate&&map.site===context.site&&map.scenario===context.scenario&&contextCurrent()&&receiptLinks.every(check=>check(stage))&&map.structures===structures&&structures.length===all.length&&structures.every((s,i)=>s===all[i])&&links.every(check=>check(stage))&&registeredMap(root,mapId)===map;
+ const current=(stage:0|1|2=phase)=>recipientsMutable()&&root.tick===tick&&map.tick===tick&&(!isCorePhysicalSchema297(Number(root.schemaVersion))||effectiveCore297(root)===core&&effectiveCore297(map)===core)&&root.worldPawns===state&&state.heldCaskets259===prior&&priorCurrent(stage)&&map.seed===context.seed&&map.width===context.width&&map.height===context.height&&map.climate===context.climate&&map.site===context.site&&map.scenario===context.scenario&&contextCurrent()&&receiptLinks.every(check=>check(stage))&&same654()&&links.every(check=>check(stage))&&registeredMap(root,mapId)===map;
  if(!recipientsMutable())throw Error('Retained casket recipients are not mutable');
  for(const e of records)pending.set(e,()=>current());
  const validation={...state,...records.length?{heldCaskets259:[...old,...records]}:{}};

@@ -11,10 +11,12 @@ export type TradeLine = {pileId:number;quantity:number;packedId?:never;animalId?
   | {prisonerId:number;quantity:-1;pileId?:never;packedId?:never;animalId?:never}
   /** Schema 626: buys a slave of a slaver caravan. */
   | {slaveId:number;quantity:1;pileId?:never;packedId?:never;animalId?:never;prisonerId?:never};
-type PackedTradeKind=ArtRecipe|'telescope';
+type PackedTradeKind=import('./types.ts').StructureKind;
 export type TradeReceiptLine = {item:ItemId;packedId?:never;quantity:number;unitPrice:number}
   | {item?:never;packedId:number;kind:ArtRecipe;material:ArtMaterial;quality:WeaponQuality;damage:number;art:import('./art-provenance-391.ts').ArtProvenance;quantity:1|-1;unitPrice:number}
   | {item?:never;packedId:number;kind:'telescope';damage:number;quantity:1|-1;unitPrice:number}
+  /** Schema 654: any other packed building, and every one exchanged with a ship. */
+  | {item?:never;packedId:number;kind:import('./types.ts').StructureKind;material?:import('./types.ts').Structure['material'];quality?:WeaponQuality;damage:number;quantity:1|-1;unitPrice:number}
   | {item?:never;packedId?:never;animalId:number;species:import('./animal-species.ts').AnimalSpeciesId;quantity:1|-1;unitPrice:number}
   | {item?:never;packedId?:never;prisonerId:number;name:string;quantity:-1;unitPrice:number}
   | {item?:never;packedId?:never;slaveId:number;name:string;quantity:1;unitPrice:number};

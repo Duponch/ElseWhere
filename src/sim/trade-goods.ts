@@ -5,9 +5,8 @@ import { tradePriceInspirationOffset360 } from './inspirations-360.ts';
 export { tradeImprovement } from './trade-negotiator.ts';
 import { reservedSource } from './materials.ts';
 import { adjacent,blockedCells,reachableCells,routeToJob } from './pathfinding.ts';
-import { sculptureTradeUnitPrice,tradeRefusal,tradeUnitPrice } from './trade-prices.ts';
-import { isSculptureKind } from './furniture-stats.ts';
-import { structureRoomMarketValue } from './room-market-value.ts';
+import { tradeRefusal,tradeUnitPrice } from './trade-prices.ts';
+import { traderPackPrice654,traderTakesBuilding654 } from './trader-packs-654.ts';
 import { tradingAtContact } from './trade-contact.ts';
 import { caravanDealsIn332 } from './trader-caravans-332.ts';
 import {isTribalVisitor631} from './visitor-tribal-631.ts';
@@ -50,9 +49,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
   }
   for(const packed of w.packed) {
     const b=packed.building,o=packed.owner;
-    if(b.kind==='telescope'){
-      if(w.schemaVersion<396||w.visitors?.groups.find(g=>g.id===t.visitor?.group)?.caravan332?.traderKind!=='outlander-exotic')continue;
-    }else if(!isSculptureKind(b.kind)||!b.art)continue;
+    if(!traderTakesBuilding654(w.schemaVersion,caravan?.traderKind,b))continue;
     const held=o.type==='inventory'&&(o.pawnId===t.id||holders?.has(o.pawnId)===true);
     if(held&&o.pawnId!==t.id)carriers?.add(o.pawnId);
     const colonial=o.type==='ground'&&(home.has(o.z*w.width+o.x)||zones.has(o.z*w.width+o.x));
@@ -61,7 +58,7 @@ export function tradeGoods(w:World,p:Pawn,t:Pawn):{goods:TradeGood[];artGoods:Pa
       reach??=reachableCells(w,t,blockedCells(w),new Set());
       if(routeToJob(w,o,reach,true)===null)continue;
     }
-    const side=held?'buy':'sell',unitPrice=sculptureTradeUnitPrice(structureRoomMarketValue(b),side,improvement);
+    const side=held?'buy':'sell',unitPrice=traderPackPrice654(b,side,improvement);
     if(unitPrice!==undefined)artGoods.push({packed,side,available:1,unitPrice});
   }
   const animalGoods:AnimalTradeGood407[]=[];
@@ -111,7 +108,7 @@ export function quoteTrade(w:World,pawnId:number,traderId:number,lines:TradeLine
       selected.push({good:g,quantity:line.quantity});net+=line.quantity*g.unitPrice;
     }else{
       const g=stock.artGoods.find(g=>g.packed.building.id===line.packedId);
-      if(!g||(line.quantity>0)!==(g.side==='buy'))return reject('La sculpture n’est plus disponible.');
+      if(!g||(line.quantity>0)!==(g.side==='buy'))return reject('Ce meuble ou cette œuvre n’est plus disponible.');
       selectedArt.push({good:g,quantity:line.quantity as 1|-1});net+=line.quantity*g.unitPrice;
     }
   }

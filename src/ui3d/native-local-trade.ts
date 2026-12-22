@@ -2,7 +2,11 @@ import { orbitalKindShort626 } from '../sim/orbital-arms-626.ts';
 import {adjustedCount} from './native-quantity';
 import type { NativeControl, NativeGesture, NativePage, NativeRow, NativeUiState } from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
-import type { Cell, Command, MaterialPile, Pawn, World } from '../sim/types';
+import type { Cell, Command, MaterialPile, Pawn, Structure, World } from '../sim/types';
+import {groupPackedMassGrams258} from '../sim/group-freight-mass-258';
+import {travelPackLabel256} from '../ui/group-travel-readers-256';
+import {packedBuildingDetail654} from './native-post-extras-654';
+import {hasBuildingCard} from './native-stat-card';
 import type { TradeLine } from '../sim/trade-state';
 import { isColonist } from '../sim/affiliation';
 import { registeredMapId } from '../sim/world-map-context';
@@ -29,6 +33,8 @@ export interface NativeLocalTradeOptions {
   isCurrent: () => boolean;
   /** Information card of a good, above the trade. */
   showInfo?: (pile: MaterialPile) => void;
+  /** The same for a packed building (schema 654). */
+  showBuilding?: (building: Structure) => void;
   focusPawn: (id: number) => void;
   focusCell?: (cell: Cell) => void;
   /** Presentation: the trade window opens (Core Dialog_Trade CommsWindow_Open). */
@@ -40,7 +46,7 @@ import {actualAnimalName256} from '../sim/starting-pet-state-256.ts';
 
 interface Good {
   key: string; id: number; packed: boolean; side: 'buy' | 'sell'; available: number;
-  unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string; pile?:MaterialPile;
+  unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string; pile?:MaterialPile; building?:Structure;
 }
 type Quote = { ok: false; reason: string } | { ok: true; signature: string; net: number; paid: number; forgone: number; gain?: number };
 interface Confirmation { lines: TradeLine[]; signature: string; net: number; paid: number; forgone: number; acceptShortfall: boolean;stamp:string|undefined;gift?:{silver:number;gain:number} }
@@ -135,16 +141,16 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     const stock = localStock ?? (mode === 'orbital' && ship ? orbitalTradeGoods(world, pawn, ship) : undefined);
     if (!stock) return { goods: [], silver: 0, merchantSilver: 0 };
     const result: Good[] = stock.goods.map(good => ({ key: `pile:${good.pile.id}`, id: good.pile.id, packed: false, side: good.side, available: good.available, unitPrice: good.unitPrice, refusal: good.refusal, label: pileLabel(good.pile),icon:`item-${good.pile.item}`,pile:good.pile }));
-    for (const good of localStock?.artGoods??[]) {
+    for (const good of stock.artGoods) {
       const building = good.packed.building, kind = building.kind;
-      if(kind==='telescope'){
-        result.push({key:`packed:${building.id}`,id:building.id,packed:true,side:good.side,available:1,unitPrice:good.unitPrice,
-          label:'Télescope',detail:`${75-(building.damage??0)}/75 PV`});
+      if (kind !== 'small-sculpture' && kind !== 'large-sculpture' && kind !== 'grand-sculpture') {
+        // Schema 654: furniture, televisions, telescope and exotic buildings, with their mass, state and author.
+        result.push({key:`packed:${building.id}`,id:building.id,packed:true,side:good.side,available:1,unitPrice:good.unitPrice,icon:kind,building,
+          label:travelPackLabel256({building,owner:{type:'inventory',pawnId:0}}),detail:packedBuildingDetail654(building,groupPackedMassGrams258(good.packed,world.schemaVersion),world.schemaVersion)||undefined});
         continue;
       }
-      if (kind !== 'small-sculpture' && kind !== 'large-sculpture' && kind !== 'grand-sculpture') continue;
       const max = isSculptureMaterial(building.material) ? sculptureMaxHitPoints(kind, building.material) : 0;
-      result.push({ key: `packed:${building.id}`, id: building.id, packed: true, side: good.side, available: 1, unitPrice: good.unitPrice,icon:kind,
+      result.push({ key: `packed:${building.id}`, id: building.id, packed: true, side: good.side, available: 1, unitPrice: good.unitPrice,icon:kind,building,
         label: `${kind === 'small-sculpture' ? 'Petite sculpture' : kind==='grand-sculpture'?'Sculpture monumentale':'Grande sculpture'} · ${building.material ? ITEM_DEFINITIONS[building.material].label : 'Matière inconnue'} · ${building.quality ?? 'normal'}`,
         detail: `${max - (building.damage ?? 0)}/${max} PV · Auteur ${building.art?.inscription391?.author ?? (building.art?.authorId === undefined ? 'inconnu' : world.pawns.find(pawn => pawn.id === building.art?.authorId)?.name ?? `#${building.art.authorId}`)} · Objet ${building.id}` });
     }
@@ -212,7 +218,8 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
         button(`good-${good.key}-less`, '−', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, -1, 0, max, gesture)), !!good.refusal || count <= 0),
         button(`good-${good.key}-more`, '+', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, 1, 0, max, gesture)), !!good.refusal || count >= Math.min(good.available, 250000)),
         button(`good-${good.key}-all`, '>>', () => editQuantityNow(good.key, stamp, (_value, max) => max), !!good.refusal || count >= Math.min(good.available, 250000), false, 'Tout transférer'),
-        ...good.pile && options.showInfo ? [button(`good-${good.key}-info`, 'i', () => options.showInfo!(good.pile!), false, false, `Informations : ${good.label}`)] : [],
+        ...good.pile && options.showInfo ? [button(`good-${good.key}-info`, 'i', () => options.showInfo!(good.pile!), false, false, `Informations : ${good.label}`)]
+          : good.building && options.showBuilding && hasBuildingCard(good.building.kind) ? [button(`good-${good.key}-info`, 'i', () => options.showBuilding!(good.building!), false, false, `Informations : ${good.label}`)] : [],
       ] };
   }
   function editQuantityNow(key: string, stamp: string | undefined, adjust: (value: number, max: number) => number): void {

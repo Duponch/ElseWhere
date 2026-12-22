@@ -9,6 +9,8 @@ export interface PodContents409 {
   people:Pawn[];
   animals:WildAnimal[];
   piles:MaterialPile[];
+  /** Schema 654: packed buildings (transport-packed-654.ts), absent when there is none. */
+  packed654?:import('./furniture-rules.ts').PackedFurniture[];
 }
 
 export type PodArrival409=
@@ -35,7 +37,10 @@ export type TransportCommand409=
   |{type:'pod-fuel-target409';launcherId:number;quantity:number};
 
 export const emptyPodContents409=():PodContents409=>({people:[],animals:[],piles:[]});
-export const podPayloadCount409=(c:PodContents409):number=>c.people.length+c.animals.length+c.piles.length;
+export const podPayloadCount409=(c:PodContents409):number=>c.people.length+c.animals.length+c.piles.length+(c.packed654?.length??0);
+/** The contents of several pods leaving together, or a pod that receives more. */
+export const joinPodContents654=(list:readonly PodContents409[]):PodContents409=>{const packed=list.flatMap(c=>c.packed654??[]);
+  return {people:list.flatMap(c=>c.people),animals:list.flatMap(c=>c.animals),piles:list.flatMap(c=>c.piles),...packed.length?{packed654:packed}:{}};};
 const FUEL_PER_TILE_409=2.25;
 export const POD_MAX_TILES_409=66;
 export const podFuelCost409=(distance:number):number=>Math.max(1,distance*FUEL_PER_TILE_409);

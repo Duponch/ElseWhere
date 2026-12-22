@@ -82,13 +82,16 @@ function priceWithImprovement(pile:Pick<MaterialPile,'item'|'weapon'|'apparel'|'
 }
 /** Only authored sculptures have the Art tag in the delivered visitor profile.
  * The room value routine already applies stuff, work, quality, HP and Core's
- * market-value rounding. Selling then uses the sculpture's 1.10 factor. */
-export function sculptureTradeUnitPrice(value:number,direction:TradeDirection,improvement:number):number|undefined {
-  if(!Number.isFinite(improvement)||improvement<0||improvement>.395)return undefined;
+ * market-value rounding. Selling then uses the sculpture's 1.10 factor; other
+ * buildings pass theirs (0.70), people and animals 1. A settlement adds its two
+ * points to the negotiator's gain (`settlementGain`). */
+export function sculptureTradeUnitPrice(value:number,direction:TradeDirection,negotiatorImprovement:number,sellPriceFactor=1.1,settlementGain=0):number|undefined {
+  if(!Number.isFinite(negotiatorImprovement)||negotiatorImprovement<0||negotiatorImprovement>.395)return undefined;
+  const improvement=negotiatorImprovement+settlementGain;
   if(!Number.isFinite(value)||value<=0)return undefined;
   const roundUnit=(n:number)=>n>99.5?roundTradeSilver(n):n;
   const buy=roundUnit(Math.max(.5,value*1.4*(1-improvement)));
-  return direction==='buy'?buy:Math.min(buy,roundUnit(Math.max(.01,value*.6*1.1*(1+improvement))));
+  return direction==='buy'?buy:Math.min(buy,roundUnit(Math.max(.01,value*.6*sellPriceFactor*(1+improvement))));
 }
 /** The ordinary visitor and the V123 exotic visitor use their own finite stock;
  * category permission is checked against the merchant present at contact. */

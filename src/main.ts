@@ -6,7 +6,7 @@ import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
 import {isThingAreaAction} from './sim/animal-area-orders';
 let nativePaintColor438:PaintColor438='Structure_Red';
 import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
-import {itemCard,openStatCard} from './ui3d/native-stat-card';
+import {buildingCard,itemCard,openStatCard} from './ui3d/native-stat-card';
 import {ransomAcceptBlock604} from './sim/ransom-demand-604';
 import {NativeWindowStack,nativeWindowLayer} from './ui3d/native-window-stack';
 import {isConduitKind} from './sim/conduit-kinds-382.ts';
@@ -3296,6 +3296,7 @@ const nativeLocalTrade:ReturnType<typeof createNativeLocalTrade>|undefined=nativ
   close:()=>{for(const page of nativeWindows.pages.slice())if(nativeLocalTrade?.ownsPage(page.id))nativeWindows.remove(page.id);refreshNativeUi();},
   isCurrent:()=>nativeWindows.pages.some(page=>nativeLocalTrade?.ownsPage(page.id)),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),opened:()=>audio.playInterface('ui.trade-open'),
   showInfo:pile=>openStatCard(nativeActions(),itemCard(pile.item,undefined,pile)),
+  showBuilding:building=>openStatCard(nativeActions(),buildingCard({...building},snapshot)),
 }):undefined;
 // Schema 657: Core's window that asks once for the faction's and settlement's names.
 const colonyNaming657:ReturnType<typeof createColonyNaming657>|undefined=nativeUi?createColonyNaming657({
