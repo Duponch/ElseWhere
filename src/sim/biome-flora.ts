@@ -48,15 +48,15 @@ export const FLORA_DEFINITIONS:Readonly<Record<PlantSpecies,FloraDefinition>>=Ob
   })) as Record<DeadStumpSpecies382,FloraDefinition>,
   timbershroom:{label:'Champignon de bois',kind:'tree',growDays:20,minFertility:.01,sensitivity:.5,harvestMinGrowth:.4,yield:25,
     product:'wood',persistent:false,nutrition:2,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
-  cocoa:{label:'Cacaoyer',kind:'tree',growDays:16,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:20,product:'chocolate',persistent:false,nutrition:2,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
+  cocoa:{label:'Cacaoyer',kind:'tree',growDays:16,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:20,product:'chocolate',persistent:false,nutrition:1.5,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
   ambrosia:{label:'Ambroisie',kind:'wild-plant',growDays:6,minFertility:.7,sensitivity:.15,harvestMinGrowth:.65,yield:4,product:'ambrosia',persistent:true,nutrition:.5,hitPoints:100,flammability:1,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
-  grass:{label:'Herbe',kind:'wild-plant',growDays:2.5,minFertility:.05,sensitivity:.3,harvestMinGrowth:1,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:85,flammability:1.3,maxGrowthTemperature:75,coldLeafless:true,lifespanMultiplier:8},
-  'tall-grass':{label:'Herbe haute',kind:'wild-plant',growDays:3,minFertility:.7,sensitivity:.7,harvestMinGrowth:1,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:90,flammability:1.3,maxGrowthTemperature:75,coldLeafless:false,lifespanMultiplier:8},
-  brambles:{label:'Ronces',kind:'wild-plant',growDays:3,minFertility:.7,sensitivity:.7,harvestMinGrowth:1,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:100,flammability:1,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
+  grass:{label:'Herbe',kind:'wild-plant',growDays:2.5,minFertility:.05,sensitivity:.3,harvestMinGrowth:.65,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:85,flammability:1.3,maxGrowthTemperature:75,coldLeafless:true,lifespanMultiplier:8},
+  'tall-grass':{label:'Herbe haute',kind:'wild-plant',growDays:3,minFertility:.7,sensitivity:.7,harvestMinGrowth:.65,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:90,flammability:1.3,maxGrowthTemperature:75,coldLeafless:false,lifespanMultiplier:8},
+  brambles:{label:'Ronces',kind:'wild-plant',growDays:3,minFertility:.7,sensitivity:.7,harvestMinGrowth:.65,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:100,flammability:1,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
   'berry-bush':{label:'Buisson de baies',kind:'berries',growDays:6,minFertility:.5,sensitivity:.5,harvestMinGrowth:.65,yield:10,product:'berries',persistent:true,nutrition:.5,hitPoints:120,flammability:1,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
   oak:{label:'Chêne',kind:'tree',growDays:30,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:46,product:'wood',persistent:false,nutrition:2,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
   poplar:{label:'Peuplier',kind:'tree',growDays:15.05,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:27,product:'wood',persistent:false,nutrition:1.5,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
-  moss:{label:'Mousse',kind:'wild-plant',growDays:4,minFertility:.05,sensitivity:0,harvestMinGrowth:1,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:120,flammability:.6,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
+  moss:{label:'Mousse',kind:'wild-plant',growDays:4,minFertility:.05,sensitivity:0,harvestMinGrowth:.65,yield:0,product:null,persistent:false,nutrition:.5,hitPoints:120,flammability:.6,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:8},
   pine:{label:'Pin',kind:'tree',growDays:20,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:27,product:'wood',persistent:false,nutrition:2,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:false,lifespanMultiplier:9},
   birch:{label:'Bouleau',kind:'tree',growDays:20,minFertility:.7,sensitivity:.5,harvestMinGrowth:.4,yield:27,product:'wood',persistent:false,nutrition:2,hitPoints:200,flammability:.8,maxGrowthTemperature:58,coldLeafless:true,lifespanMultiplier:9},
   agave:{label:'Agave',kind:'wild-plant',growDays:6,minFertility:.7,sensitivity:.5,harvestMinGrowth:.65,yield:10,product:'agave-fruit',persistent:false,nutrition:.2,hitPoints:120,flammability:1,maxGrowthTemperature:75,coldLeafless:false,lifespanMultiplier:8},
@@ -101,10 +101,17 @@ export const isBiomeId=(value:unknown):value is BiomeId=>(BIOMES as readonly unk
 export const isPlantSpecies=(value:unknown):value is PlantSpecies=>(PLANT_SPECIES as readonly unknown[]).includes(value);
 export const floraDefinition=(resource:Pick<Resource,'species'>):FloraDefinition|undefined=>resource.species?FLORA_DEFINITIONS[resource.species]:undefined;
 
-const LEGACY_NUTRITION:Readonly<Record<string,number>>={daylily:.05,rose:.05,strawberry:.2,berries:.35,rice:.18,potato:.25,corn:.4,cotton:.2,healroot:.2,haygrass:.3,hops:.2,devilstrand:.2};
+const KIND_NUTRITION:Readonly<Record<string,number>>={daylily:.05,rose:.05,strawberry:.2,berries:.5,rice:.175,potato:.25,corn:.4,cotton:.2,healroot:.2,haygrass:.3,hops:.2,devilstrand:.2,smokeleaf:.2,psychoid:.2};
+/** PlantProperties.Sowable: every crop and tree, and the dandelion. */
+const sowable=(resource:Pick<Resource,'kind'|'species'>):boolean=>resource.species?FLORA_DEFINITIONS[resource.species].kind==='tree'||resource.species==='dandelion':resource.kind!=='berries';
+/** PlantUtility.NutritionFactorFromGrowth: a young sown plant feeds in
+ * proportion to its growth, a young wild one at least half as well. */
+export const nutritionFactorFromGrowth=(resource:Pick<Resource,'kind'|'species'>,growth:number):number=>sowable(resource)?growth:.5+.5*growth;
+/** Plant.IngestedCalculateAmounts: growth times the Nutrition stat, which itself
+ * depends on growth. */
 export function plantNutrition(resource:Pick<Resource,'kind'|'species'>,growth:number):number {
-  const perPlant=resource.species?FLORA_DEFINITIONS[resource.species].nutrition:LEGACY_NUTRITION[resource.kind]??0;
-  return perPlant*Math.max(0,Math.min(1,growth));
+  const perPlant=resource.species?FLORA_DEFINITIONS[resource.species].nutrition:KIND_NUTRITION[resource.kind]??0,grown=Math.max(0,Math.min(1,growth));
+  return perPlant*grown*nutritionFactorFromGrowth(resource,grown);
 }
 export function grazingResult(resource:Pick<Resource,'kind'|'species'>,growth:number,requested:number):{nutrition:number;growthConsumed:number;removes:boolean} {
   const current=Math.max(0,Math.min(1,growth)),available=plantNutrition(resource,current),nutrition=Math.min(Math.max(0,requested),available);

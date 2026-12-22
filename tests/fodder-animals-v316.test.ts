@@ -49,13 +49,13 @@ test.each(ANIMAL_SPECIES_IDS)('%s has an explicit fodder diet and prospective ad
 
 test('haygrass at exactly .65 is grazeable but cannot be harvested; grazing consumes actual growth',()=>{
   const {w,a}=scene();const r={id:w.nextId++,kind:'haygrass' as const,x:3,z:2,amount:18,growth:.65,growthTick:w.tick};w.resources=[r];
-  expect(harvestable(w,r)).toBe(false);expect(plantNutrition(r,.65)).toBeCloseTo(.195,12);expect(animalFoods(w,a).map(f=>f.id)).toEqual([r.id]);
+  expect(harvestable(w,r)).toBe(false);expect(plantNutrition(r,.65)).toBeCloseTo(.3*.65*.65,12);expect(animalFoods(w,a).map(f=>f.id)).toEqual([r.id]);
   r.growth=.649999;expect(animalFoods(w,a)).toEqual([]);r.growth=.65;
   a.food=.15;a.meal={kind:'plant',id:r.id,quantity:1,progress:0};
   const capacity=Math.fround(.2),consumed=capacity-a.food;
   expect(animalMealTarget(w,a)).toBe(r);finishAnimalMeal(w,a);
   expect(a.food).toBe(capacity);expect(w.wildlife!.eatenNutrition).toBeCloseTo(consumed,12);
-  expect(plantGrowth(w,r)).toBeCloseTo(.65-consumed/.3,12);expect(animalFoods(w,a)).toEqual([]);expect(w.piles).toEqual([]);
+  expect(plantGrowth(w,r)).toBeCloseTo(.65-consumed/(.3*.65),12);expect(animalFoods(w,a)).toEqual([]);expect(w.piles).toEqual([]);
   r.growth=.65;r.growthTick=w.tick;a.food=0;a.meal={kind:'plant',id:r.id,quantity:1,progress:0};finishAnimalMeal(w,a);
   expect(w.resources).toEqual([]);expect(w.wildlife!.eatenPlants).toBe(1);expect(w.piles).toEqual([]);
 });

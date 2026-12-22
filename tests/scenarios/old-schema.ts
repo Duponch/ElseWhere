@@ -794,6 +794,8 @@ function strip(value:unknown,version:number):void {
     for(const key of Object.keys(o))if(isFarmAnimalItem454(key))delete o[key];
   }
   if(version<453)delete o.loadedReset453;
+  // Schema 657: a fed wild animal on its way out (season, temperature, chance).
+  if(version<657&&'species' in o&&o.exiting&&Number(o.food)>0&&!o.herdMigration463&&o.exitAtCore382===undefined){delete o.exiting;o.path=[];}
   if(version<452){
     delete o.lastMassAnimalInsanityCore452;
     if('species' in o&&o.species!=='thrumbo')delete o.exitAtCore382;
@@ -1185,6 +1187,8 @@ function strip(value:unknown,version:number):void {
     if(typeof o.includeEquipped==='boolean'&&Object.hasOwn(o,'includeTainted374'))delete o.includeTainted374;
   }
   // Schema 377: the leading timers and the handler's trail of a lead task.
+  // Schema 657: a rope job toward a less crowded pen is an ordinary one before.
+  if(version<657&&o.kind==='lead')delete o.balanced657;
   if(version<377&&o.kind==='lead'&&Object.hasOwn(o,'markerId')){delete o.ropeUntil377;delete o.ropeWait377;delete o.trail377;}
   // Schema 360: a pawn's active inspiration.
   if(version<360&&Object.hasOwn(o,'inspiration360'))delete o.inspiration360;

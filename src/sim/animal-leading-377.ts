@@ -145,6 +145,7 @@ export interface Lead377Services {
   usable(world:World,a:WildAnimal,markerId:number):PenRegion|undefined;
   handler(p:Pawn):boolean;
   claimedIds(world:World):Set<number>;
+  joins(world:World,pawn:Pawn,task:Pick<LeadTask377,'balanced657'>,region:PenRegion):(a:WildAnimal)=>boolean;
 }
 
 /** The handler's own turn (between two edges, at a macro tick). */
@@ -181,7 +182,9 @@ export function processLeading377(world:World,pawn:Pawn,task:LeadTask377,ctx:Lea
   if(task.ropeUntil377!==undefined){
     if(core<task.ropeUntil377){pawn.path=[];pawn.state='working';return;}
     delete task.ropeUntil377;
-    const gather=nextGather(world,pawn,task,ctx,region,a=>s.ropeable(a)&&!!s.usable(world,a,task.markerId),s.claimedIds(world),free);
+    let joins:((a:WildAnimal)=>boolean)|undefined;
+    const near=(a:WildAnimal)=>(a.x-pawn.x)**2+(a.z-pawn.z)**2<=100;
+    const gather=nextGather(world,pawn,task,ctx,region,a=>s.ropeable(a)&&!!s.usable(world,a,task.markerId)&&near(a)&&(joins??=s.joins(world,pawn,task,region))(a),s.claimedIds(world),free);
     if(gather!==undefined){task.gatherId=gather;task.phase='gather';pawn.path=[];pawn.state='working';return;}
   }
   // Goto the stand cell in the pen at the slowest animal's pace.

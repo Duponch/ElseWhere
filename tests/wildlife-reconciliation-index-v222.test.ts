@@ -198,7 +198,11 @@ test('suppressed departure keeps the real edge while releasing its remaining exi
   expect(validateWorld(w)).toEqual([]); compareWithScalar(w);
   expect(a.exiting).toBeDefined();
   const motion = structuredClone(a.motion), position = { x: a.x, z: a.z };
+  // A little food no longer calls it back (JobGiver_ExitMapRandom): taming does.
   a.food = .01;
+  compareWithScalar(w);
+  expect(a.exiting).toBeDefined();
+  a.domestic = { since: w.tick, care: 'herbal', tameness: 5, nextDecay: w.tick + 1000 };
   compareWithScalar(w);
   expect(a.exiting).toBeUndefined(); expect(a.path).toEqual([]);
   expect(a.motion).toEqual(motion); expect({ x: a.x, z: a.z }).toEqual(position);

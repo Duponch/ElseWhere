@@ -16,8 +16,10 @@ const dietBySpecies=new Map<string,number>(Object.entries(CORE_ANIMAL_DATA_256).
 }));
 export function animalDietFlags256(species:WildAnimal['species']):number|undefined {return dietBySpecies.get(species);}
 export function animalPlantDiet256(a:WildAnimal,tree=false):boolean|undefined {
- const diet=animalDietFlags256(a.species);return diet===undefined?undefined:(diet&(tree?0x80:0x40))!==0;
+ const diet=animalDietFlags256(a.species)??(legacyFungusFlags256 as Readonly<Record<string,number>>)[a.species];return diet===undefined?undefined:(diet&(tree?0x80:0x40))!==0;
 }
+/** MapPlantGrowthRateCalculator.IsEdibleByPastureAnimals for an item. */
+export const pastureFood256=(item:ItemId):boolean=>(itemDietCategory(item)&flags.VegetarianRoughAnimal!)!==0;
 export function animalItemDiet256(a:WildAnimal,item:ItemId,corpse=false,version:number=SCHEMA_VERSION):boolean|undefined {
  if(item==='hops'&&version<265)return false;
  const diet=animalDietFlags256(a.species);if(diet===undefined)return;
@@ -27,8 +29,9 @@ export function animalItemDiet256(a:WildAnimal,item:ItemId,corpse=false,version:
 }
 const itemDietCategory=(item:ItemId,corpse=false):number=>item==='raw-fungus'?0x1001:corpse?8:isAnimalMeat(item)?2:item==='hay'||item==='hops'?0x40:item==='kibble'?0x800:item==='milk'||item==='insect-jelly'||eggSpeciesForItem256(item)?0x20:item==='pemmican'?0x200:item.endsWith('-meal')||item==='legacy-portion'?0x100:['berries','rice','corn','potato','agave-fruit'].includes(item)?1:0;
 
-/** Only the new Fungus item is admitted by these resolved Core categories.
- * Historical foods/plant selection for the seven old species stay literal. */
+/** The resolved Core categories of the seven oldest species: they decide which
+ * plants they graze (never a tree) and the Fungus item; their other historical
+ * foods stay literal. */
 const legacyFungusFlags256={"hare":8017,"snow-hare":8017,"deer":8017,"muffalo":8017,"gazelle":8017,"dromedary":8017,"red-fox":2826} as const;
 /** Schema 593: the same Core categories for a whole interaction or training
  * ration of the seven older species; the callers hold the schema guard. */

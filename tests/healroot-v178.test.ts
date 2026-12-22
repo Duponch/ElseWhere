@@ -65,9 +65,9 @@ test('wild healroot is generated only in eligible local biomes and rejected by V
   expect(ITEM_DEFINITIONS['herbal-medicine']).toMatchObject({ kind: 'medicine', nutrition: 0, stackLimit: 25 });
 });
 
-test('animals graze wild healroot from 65% growth while other plants retain their 10% threshold', () => {
+test('animals graze wild healroot and grass alike from 65% growth (Plant.IngestibleNow)', () => {
   const { world, plant } = preparedHarvest();
-  const grass: Resource = { id: world.nextId++, x: 6, z: 3, kind: 'wild-plant', species: 'grass', amount: 0, growth: .1, growthTick: world.tick };
+  const grass: Resource = { id: world.nextId++, x: 6, z: 3, kind: 'wild-plant', species: 'grass', amount: 0, growth: .65, growthTick: world.tick };
   grass.plantLife = createPlantLife(world, grass);
   world.resources.push(grass);
   const animal: WildAnimal = { id: world.nextId++, species: 'hare', sex: 'female', ageTicks: 6000, x: 3, z: 3, food: 0, rest: 80, state: 'idle', path: [], nextDecision: world.tick };

@@ -1,8 +1,6 @@
 import { animalSpecies, type AnimalSpeciesId } from '../sim/animal-species';
-import { penRegion } from '../sim/animal-pens';
+import { PEN_ANIMALS,penAnimalsForVersion,penRegion } from '../sim/animal-pens';
 import type { Cell,Command,World } from '../sim/types';
-
-const PEN_SPECIES:readonly AnimalSpeciesId[]=['deer','gazelle','muffalo','dromedary'];
 
 /** Real marker policy controls; the selected marker is resolved again when a
  * checkbox is used, so replacing the world cannot target an old identity. */
@@ -12,7 +10,7 @@ export function penControls(panel:HTMLElement,world:()=>World|undefined,cell:()=
   const state=document.createElement('p');state.dataset.penState='';group.append(state);
   const species=document.createElement('fieldset');species.className='pen-species';
   const legend=document.createElement('legend');legend.textContent='Espèces acceptées';species.append(legend);
-  for(const id of PEN_SPECIES){
+  for(const id of PEN_ANIMALS){
     const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.penSpecies=id;
     input.onchange=()=>{
       const w=world(),c=cell(),marker=w?.structures.find(s=>s.kind==='pen-marker'&&s.x===c?.x&&s.z===c?.z);
@@ -35,5 +33,9 @@ export function updatePenControls(panel:HTMLElement,world:World,cell:Cell):void 
     :!region.accessible
       ? `Périmètre fermé · ${region.cells.size} cases · ajoutez un portillon accessible pour la conduite.`
       : `Périmètre fermé et accessible · ${region.cells.size} cases.`;
-  for(const input of group.querySelectorAll<HTMLInputElement>('[data-pen-species]'))input.checked=!!marker.pen?.accepted.includes(input.dataset.penSpecies as AnimalSpeciesId);
+  const known=penAnimalsForVersion(Number(world.schemaVersion));
+  for(const input of group.querySelectorAll<HTMLInputElement>('[data-pen-species]')){
+    const id=input.dataset.penSpecies as AnimalSpeciesId;
+    input.checked=!!marker.pen?.accepted.includes(id);input.parentElement!.hidden=!known.includes(id);
+  }
 }

@@ -2,6 +2,7 @@ import {validAnimalSurgeryOwner466} from './animal-surgery-466.ts';
 import {validPetRescues415} from './animal-pet-rescue-415.ts';
 import {mirroredAnimalPetMotion415} from './animal-rescue-ledger-415.ts';
 import {validHerdMigration463} from './herd-migration-save-463.ts';
+import {WILD_LEAVE_SCHEMA} from './wildlife-leaving.ts';
 import {HOME_PACK_SCHEMA,isHomePackSpecies452} from './home-pack-facts.ts';
 import {validCoreGestation399} from './animal-gestation-399.ts';
 import {validAnimalParents} from './animal-parentage-399.ts';
@@ -160,7 +161,7 @@ export function validAnimalExit(w:Pick<World,'width'|'height'|'tick'>,version:nu
     ||!int(exit.destination.x,0,w.width-1)||!int(exit.destination.z,0,w.height-1)
     ||!(exit.destination.x===0||exit.destination.z===0||exit.destination.x===w.width-1||exit.destination.z===w.height-1)
     ||!int(exit.nextFoodCheck,0,Math.min(Number.MAX_SAFE_INTEGER,w.tick+100))
-    ||a.food>0&&!a.herdMigration463&&(a.exitAtCore382===undefined||a.exitAtCore382>w.tick*10)||a.domestic||a.meal||a.predation||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun
+    ||version<WILD_LEAVE_SCHEMA&&a.food>0&&!a.herdMigration463&&(a.exitAtCore382===undefined||a.exitAtCore382>w.tick*10)||a.domestic||a.meal||a.predation||a.burning||a.flee||a.threat||a.retaliation||a.strike||a.stun
     ||!['idle','moving','hungry'].includes(a.state)||!Array.isArray(a.path))return false;
   const last=a.path.at(-1);
   return !last||last.x===exit.destination.x&&last.z===exit.destination.z;
@@ -297,7 +298,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
       const m=a.meal;
       const species=animalSpecies(a.species);
       if(!object(m)||!keys(m,['kind','id','quantity','progress'])||!['plant','pile'].includes(m.kind)||!int(m.id,1,w.nextId-1)||!int(m.quantity,1,MAX_INGEST_COUNT)||m.kind==='plant'&&m.quantity!==1||!(version>=77?finite(m.progress,0,species.ingestTicks)&&m.progress<species.ingestTicks:int(m.progress,0,species.ingestTicks-1))||!['moving','eating'].includes(a.state)){errors.push('Invalid wildlife meal.');continue;}
-      const target=animalMealTarget(w,a);
+      const target=animalMealTarget(w,a,undefined,undefined,undefined,true);
       if(a.state==='moving'&&m.progress!==0)errors.push('Animal chewed during travel.');
       const pile=m.kind==='pile'?w.piles.find(p=>p.id===m.id):undefined;
       if(pile&&!pile.corpse&&m.quantity>Math.max(1,Math.ceil(species.nutrition/(ITEM_DEFINITIONS[pile.item].nutrition/100))))errors.push('Oversized wildlife meal.');

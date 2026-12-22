@@ -10,7 +10,7 @@ import {splicePileEntries,pileById} from './pile-identity-directory.ts';
 import {indexedGroundFood} from './pile-index.ts';
 import { ingestFoodRisk } from './food-hygiene.ts';
 import type { WildAnimal } from './wildlife-state.ts';
-import { createPlantGrowthReader,harvestable,isPlant,plantGrowth } from './plants.ts';
+import { createPlantGrowthReader,harvestable,isPlant,plantGrowth,plantHarvestMinGrowth } from './plants.ts';
 import { plantLeafless } from './plant-life.ts';
 import { ITEM_DEFINITIONS,type ItemId } from './items.ts';
 import { isAnimalMeat } from './biome-items.ts';
@@ -78,8 +78,11 @@ function unclaimedPlant(world:World,r:Resource,except:number,workCells?:Readonly
     &&(workCells?!workCells.has(r.z*world.width+r.x):!reservedPlantWorkCells(world).has(r.z*world.width+r.x));
 }
 function grazeablePlant(r:Resource,growth:number,world:World):boolean {
-  if(world.snow&&r.kind!=='tree'&&(world.tiles[r.z*world.width+r.x]!.snowDepth??0)>.5)return false;
-  return growth>=(r.species==='healroot-wild'||r.kind==='healroot'||r.kind==='haygrass'?.65:.1)&&plantNutrition(r,growth)>0;
+  // Plant.IngestibleNow: a tree at any age, another plant once it could be cut
+  // for its yield (65 % grown for all but a few) and above the snow.
+  if(r.kind==='tree')return plantNutrition(r,growth)>0;
+  if(world.snow&&(world.tiles[r.z*world.width+r.x]!.snowDepth??0)>.5)return false;
+  return growth>=Math.max(.1,plantHarvestMinGrowth(r))&&plantNutrition(r,growth)>0;
 }
 /* Animal-independent grazing candidates of one local tick, in resource order.
  * Every structural plant change replaces world.resources (identity check);
@@ -93,7 +96,7 @@ function grazingCandidates(world:World):readonly GrazingCandidate[] {
   // One synchronous pass, no mutation inside: the pass reader shares the
   // fertility and light-integral inputs of the same formula (createPlantGrowthReader).
   const candidates:GrazingCandidate[]=[],readGrowth=createPlantGrowthReader(world);
-  for(const r of world.resources)if((r.kind!=='haygrass'||world.schemaVersion>=227)&&isPlant(r)&&!plantLeafless(world,r)){
+  for(const r of world.resources)if((r.kind!=='haygrass'||world.schemaVersion>=227)&&isPlant(r)&&(r.kind==='tree'||!plantLeafless(world,r))){
     const growth=readGrowth(r);
     if(grazeablePlant(r,growth,world))candidates.push({r,sourceGrowth:r.growth,sourceTick:r.growthTick,tree:r.kind==='tree'});
   }
@@ -138,15 +141,17 @@ export function animalFoods(world:World,a:WildAnimal,readArea:(a:WildAnimal)=>An
   }
   return result;
 }
-export function animalMealTarget(world:World,a:WildAnimal,resourcesById?:ReadonlyMap<number,Resource>,workCells?:ReadonlySet<number>,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a)):Cell|undefined {
+/** `saved`: a meal a published save holds may have begun on a young plant or a
+ * tree this animal no longer chooses. It loads; the next tick gives it up. */
+export function animalMealTarget(world:World,a:WildAnimal,resourcesById?:ReadonlyMap<number,Resource>,workCells?:ReadonlySet<number>,readArea:(a:WildAnimal)=>AnimalAreaPolicy287|undefined=a=>captureAnimalAreaPolicy287(world,a),saved=false):Cell|undefined {
   const meal=a.meal;if(!meal)return;
   const pen=grazingPen(world,a),policy=readArea(a),rope=ropedSpot643(world,a),inside=(c:Cell)=>(!policy||policy.has(c.z*world.width+c.x))&&withinRope643(rope,c);
   if(meal.kind==='plant') {
     if(!((animalPlantDiet256(a)||animalPlantDiet256(a,true))??!animalSpecies(a.species).predator))return;
     const r=resourcesById?resourcesById.get(meal.id):mealResource(world,meal.id);
-    if(!r||animalPlantDiet256(a,r.kind==='tree')===false||r.kind==='haygrass'&&world.schemaVersion<227||!isPlant(r)||plantLeafless(world,r))return;
+    if(!r||(!saved||isAnimalSpecies256(a.species))&&animalPlantDiet256(a,r.kind==='tree')===false||r.kind==='haygrass'&&world.schemaVersion<227||!isPlant(r)||r.kind!=='tree'&&plantLeafless(world,r))return;
     const growth=plantGrowth(world,r);
-    return inside(r)&&grazeablePlant(r,growth,world)&&unclaimedPlant(world,r,a.id,workCells)&&(!pen||pen.has(r.z*world.width+r.x))?r:undefined;
+    return inside(r)&&(saved?plantNutrition(r,growth)>0:grazeablePlant(r,growth,world))&&unclaimedPlant(world,r,a.id,workCells)&&(!pen||pen.has(r.z*world.width+r.x))?r:undefined;
   }
   const p=pileById(world,meal.id);
   return p&&animalPileFood(world,a,p)&&p.owner.type==='ground'&&inside(p.owner)&&p.quantity-reservedSource(world,p.id,a.id)>=meal.quantity&&(!animalFoodPreference(p.item)||meal.quantity<=ITEM_DEFINITIONS[p.item].maxIngest)&&(!p.corpse||meal.quantity===1)&&(!pen||pen.has(p.owner.z*world.width+p.owner.x))?p.owner:undefined;

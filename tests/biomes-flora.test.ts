@@ -84,8 +84,9 @@ test('low vegetation grows, feeds grazers, burns and is cleared by real construc
   const world=biomeWorld('arid-shrubland'),grass=prepareGathering(world,'grass');
   grass.growth=.2;grass.growthTick=0;world.tick=6000;
   expect(plantGrowth(world,grass)).toBeGreaterThan(.2);
-  expect(plantNutrition(grass,.6)).toBeCloseTo(.3);
-  expect(grazingResult(grass,.6,.12)).toMatchObject({nutrition:.12,growthConsumed:.24,removes:false});
+  // Core: growth × the Nutrition stat, itself halfway to full at zero growth.
+  expect(plantNutrition(grass,.6)).toBeCloseTo(.24);
+  expect(grazingResult(grass,.6,.12)).toMatchObject({nutrition:.12,growthConsumed:.3,removes:false});
   expect(resourceFlammability(grass)).toBe(1.3);
   expect(damageResource(world,grass,FLORA_DEFINITIONS.grass.hitPoints,'fire')).toBe(true);
   expect(world.resources).not.toContain(grass);expect(world.fires?.ledger.resources['wild-plant']).toBe(1);

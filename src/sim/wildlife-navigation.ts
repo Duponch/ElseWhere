@@ -1,6 +1,7 @@
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {spikeTrapKnowsOf} from './spike-trap-state.ts';
+import {leavesInHaste} from './wildlife-leaving.ts';
 import { verifyTerrainWriteCaches } from './terrain-mutation-journal.ts';
 import {isSchema287OrLater} from './schema-compatibility-257.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -520,7 +521,7 @@ export function moveAnimal(world:World,a:WildAnimal,step:AnimalStep,moving=1,geo
   if(step.openFlaps?.has(next.z*world.width+next.x)&&!readyAnimalHaulDoorEntry282(world,a,next))return false;
   const flight=duckFlightMoveFactor256(world,a),species=actualAnimalProfile256(a);
   const jog=roped377||!!(a.meal||a.flee||a.retaliation||a.predation||a.manhunter||a.burning||a.haul&&a.haul.phase!=='holding'||a.animalThermalRefuge288?.phase==='travel'||a.eggLay||a.mating||a.animalAreaReturn287||a.hiveJob?.kind==='maintain'||a.hiveJob?.kind==='attack'
-    ||a.defendMaster415!==undefined||world.wildlife?.petRescues415?.some(task=>task.animalId===a.id));
+    ||a.exiting&&leavesInHaste(world,a)||a.defendMaster415!==undefined||world.wildlife?.petRescues415?.some(task=>task.animalId===a.id));
   const weather=weatherMoveFactor(world,a),stage=actualAnimalMoveSpeedFactor256(a);
   const terrain=furnitureDelay(world,a,next,duckTerrainOverride256(world,a),geometry);
   // Continue only the same immediately completed physical interval. A later

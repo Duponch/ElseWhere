@@ -260,7 +260,7 @@ test('33: the hover readout gives MouseoverReadout lines, bottom line first in C
   w.filth={rng:1,cleaned:0,items:[{id:901,kind:'dirt',x:8,z:8,thickness:2,grownCore:0,expiresAfterCore:1e9,nextCheckCore:1e9}]};
   w.roofing={constructed:[i],build:[],remove:[],cursor:0};
   const lines=mapHoverLines(w,cell,.54);
-  expect(lines).toEqual(['Toit construit','Terre ×2','Bois ×12','Neige (fine) (vitesse de marche 76 %)','Zone de culture',lines.at(-2),'Éclairé (54 %)']);
+  expect(lines).toEqual(['Toit construit','Terre ×2','Bois ×12','Neige (fine) (vitesse de marche 76 %)','Zone de culture 1',lines.at(-2),'Éclairé (54 %)']);
   expect(lines.at(-2)).toMatch(/^Terre ordinaire \(vitesse de marche \d+ % fert\. 100 %\)$/u);
   expect(lines.join(' ')).not.toMatch(/tick|Support|Sol de culture/u);
   // A rock wall: the rough stone under it, then the rock Thing.

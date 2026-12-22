@@ -55,7 +55,6 @@ test('exit route and ledger resume exactly; invalid geometry, clocks and activit
     (a:any)=>{a.exiting.nextFoodCheck=.5;},
     (a:any)=>{a.exiting.teleport=true;},
     (a:any)=>{a.state='sleeping';},
-    (a:any)=>{a.food=.01;},
     (a:any)=>{a.domestic={};},
     (a:any)=>{a.meal={kind:'plant',id:1,quantity:1,progress:0};},
     (a:any)=>{a.path[a.path.length-1]={x:0,z:5};},
@@ -65,6 +64,11 @@ test('exit route and ledger resume exactly; invalid geometry, clocks and activit
     expect(validAnimalExit(bad,174,bad.wildlife!.animals[0]!)).toBe(false);
     expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();
   }
+  // Before schema 657 only starvation sent an animal away; since then a fed one
+  // may also leave (season, temperature, chance).
+  const fed=structuredClone(w);fed.wildlife!.animals[0]!.food=.01;
+  expect(validAnimalExit(fed,656,fed.wildlife!.animals[0]!)).toBe(false);
+  expect(validAnimalExit(fed,657,fed.wildlife!.animals[0]!)).toBe(true);
   for(const count of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1]){
     const bad=structuredClone(w);bad.wildlife!.exitedAnimals=count;
     expect(()=>deserializeWorld(JSON.stringify(bad))).toThrow();

@@ -50,6 +50,8 @@ export interface AnimalHandlingTask {
   /** Schema 643 (JobDriver_RopeRoamerToHitchingPost): markerId is a caravan
    * hitching spot, not a pen marker. */
   hitch643?:true;
+  /** Schema 657 (Job.ropingPriority Balanced): led to the less crowded pen. */
+  balanced657?:true;
   /** V135: IDs already on the handler's ropes, in attachment order. The
    * original animalId remains the stable job identity. */
   ropees?:number[];

@@ -62,8 +62,9 @@ import {isShipComputerSensorsKind298} from '../sim/ship-computer-sensors-content
 import { indexShipParts276, readShipAssembly276 } from '../sim/ship-part-reader-276';
 import { animalBody } from '../sim/wildlife-health';
 import { animalNutritionMax } from '../sim/animal-life';
-import { animalSpecies } from '../sim/animal-species';
-import { penRegion } from '../sim/animal-pens';
+import { animalSpecies,type AnimalSpeciesId } from '../sim/animal-species';
+import { penAnimalsForVersion,penRegion } from '../sim/animal-pens';
+import { adultFoodPerDay,penCapacity,penFood } from '../sim/pen-food';
 import { AUTO_CUT_SCHEMA_564, autoCutFixedFilter564, autoCutPlantLabel564, penCutDefault564, windCutDefault564 } from '../sim/auto-cut-564';
 import { mechaAssessment } from '../sim/mechanoid-health';
 import { ITEM_DEFINITIONS } from '../sim/items';
@@ -111,6 +112,35 @@ async function send(command: Command): Promise<void> {
 async function sendPersonal(world:World,command:Command,gesture?:NativeGesture):Promise<void>{for(const order of personalOrderCommands378(world,command,!!gesture?.shift))await send(order);}
 function confirm(title: string, message: string, action: () => Promise<unknown>, extra: NativeRow[] = []): void {
   show(title, [row('special-confirmation', message), ...extra], [button('special-confirm', 'Confirmer', async () => { await action(); close(); })]);
+}
+/** ITab_PenAnimals: every species that lives in a pen, in label order. */
+function penSpeciesPage(scope: Scope, markerId: number): void {
+  const world=assertScope(scope),pen=world.structures.find(s=>s.id===markerId)?.pen;if(!pen)throw Error('Ce marqueur d’enclos n’est plus là.');
+  const all=[...penAnimalsForVersion(Number(world.schemaVersion))].sort((a,b)=>animalSpecies(a).label.localeCompare(animalSpecies(b).label,'fr'));
+  const set=async (ids:readonly AnimalSpeciesId[],accepted:boolean)=>{
+    for(const species of ids){const now=assertScope(scope).structures.find(s=>s.id===markerId)?.pen;if(now&&now.accepted.includes(species)!==accepted)await send({type:'pen-species',markerId,species,accepted});}
+    penSpeciesPage(scope,markerId);
+  };
+  show('Animaux acceptés dans l’enclos',all.map(species=>toggle(`pen-species-${species}`,animalSpecies(species).label,pen.accepted.includes(species),accepted=>set([species],accepted))),[
+    button('pen-species-all','Tout accepter',()=>set(all,true),all.every(id=>pen.accepted.includes(id))),button('pen-species-none','Tout refuser',()=>set(all,false),!pen.accepted.length)]);
+}
+const perDay=(value:number)=>`${value.toLocaleString('fr-FR',{maximumFractionDigits:2})} par jour`;
+const PEN_QUADRUMS=['avrimai','juillêt','septobre','décembary'] as const;
+/** ITab_PenFood: size, growth, consumption, stock and the animals of an enclosed pen. */
+function penFoodRows(scope: Scope, world: World, markerId: number): NativeRow[] {
+  const food=penFood(world,markerId);if(!food)return [row('pen-food','Nourriture','Fermez l’enclos pour la calculer')];
+  const short=food.consumption>food.growthToday,rows=[row('pen-food-size','Taille',food.size,`${food.soilCells} cases de terre libre.`),
+    row('pen-food-growth','Nourriture qui repousse',perDay(food.growthToday)+(short?' · insuffisant':''),`Moyenne de ce que donnent les plantes sauvages de l’enclos. Elle dépend de la saison ; la météo et les bêtes sauvages la font varier. ${PEN_QUADRUMS.map((name,i)=>`${name} : ${food.growthByQuadrum[i]!.toLocaleString('fr-FR',{maximumFractionDigits:2})}`).join(' · ')}.`),
+    row('pen-food-consumption','Nourriture consommée',perDay(food.consumption)+(short?' · plus que la repousse':''),'Ce que mangent les animaux présents. Pour les nourrir, agrandissez l’enclos vers de l’herbe ou déposez du foin à l’intérieur.')];
+  if(food.stockNutrition>0)rows.push(row('pen-food-stock','Nourriture en réserve',food.stockNutrition.toLocaleString('fr-FR',{maximumFractionDigits:2}),food.stock.map(s=>`${ITEM_DEFINITIONS[s.item].label} × ${s.count} : ${s.nutrition.toLocaleString('fr-FR',{maximumFractionDigits:2})}`).join(' · ')));
+  if(food.daysLeft!==undefined)rows.push(row('pen-food-days','Jours avant la fin de la réserve',String(food.daysLeft),'Les animaux mangent plus que ce qui repousse. Ils finiront la réserve, puis mourront de faim.'));
+  for(const a of food.animals)rows.push(row(`pen-food-animal-${a.species}`,`${animalSpecies(a.species).label} × ${a.count}`,perDay(a.perDay),`Seule dans l’enclos, cette espèce pourrait compter ${penCapacity(food,a.species)} adultes.`));
+  rows.push({id:'pen-food-capacity',label:'Capacité par espèce',controls:[button('pen-food-capacity','Voir…',()=>{
+    const current=penFood(assertScope(scope),markerId);if(!current)throw Error('Cet enclos est ouvert.');
+    show('Capacité de l’enclos par espèce',[...penAnimalsForVersion(Number(world.schemaVersion))].sort((a,b)=>adultFoodPerDay(b)-adultFoodPerDay(a)).map(species=>
+      row(`pen-capacity-${species}`,animalSpecies(species).label,`au plus ${penCapacity(current,species)}`,`${perDay(adultFoodPerDay(species))} pour un adulte, sans autre animal dans l’enclos ni foin apporté.`)));
+  })]});
+  return rows;
 }
 function toggle(id: string, label: string, value: boolean, commit: (value: boolean) => Promise<unknown>, disabled = false): NativeRow {
   return { id, label, value: value ? 'Oui' : 'Non', controls: [button(id, value ? 'Désactiver' : 'Activer', () => commit(!value), disabled, value)] };
@@ -542,7 +572,9 @@ export function nativeSpecialRows(state: NativeUiState, nativeActions: NativeUiA
       }));
       if(world.schemaVersion>=AUTO_CUT_SCHEMA_564)rows.push(autoCutRow564(scope,world,structure,'pen'));
     }
-    for(const species of ['deer','gazelle','muffalo','dromedary'] as const) rows.push(toggle(`pen-species-${species}`,animalSpecies(species).label,!!structure.pen?.accepted.includes(species),async accepted=>{assertScope(scope);await send({type:'pen-species',markerId:structure.id,species,accepted});}));
+    const kept=structure.pen?.accepted??[],all=penAnimalsForVersion(Number(world.schemaVersion));
+    rows.push({id:'pen-species',label:'Animaux acceptés',value:kept.length===all.length?'Toutes les espèces':kept.length?kept.map(id=>animalSpecies(id).label).join(', '):'Aucune espèce',controls:[button('pen-species','Choisir…',()=>penSpeciesPage(scope,structure.id))]});
+    rows.push(...penFoodRows(scope,world,structure.id));
   }
   if (isIedTrapKind357(structure.kind)) {
     const facts=IED_TRAPS_357[structure.kind],wick=structure.iedWick357;

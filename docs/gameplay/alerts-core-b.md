@@ -41,8 +41,8 @@ Relus dans les classes du jeu de base, sans changement : la nourriture rangée s
 
 ## Absent et pourquoi
 
-- `Alert_HitchedAnimalHungryNoFood` : pas de poteau d'attache dans Elsewhere.
-- `Alert_AnimalRoaming` : pas d'état mental d'errance des animaux d'enclos.
+- `Alert_HitchedAnimalHungryNoFood` : ajoutée le 22 décembre avec [le lot nature et enclos](../development/nature-enclos-20261222.md).
+- `Alert_AnimalRoaming` : ajoutée au [schéma 648](../development/predateurs-enclos-648-20261219.md).
 - `Alert_HypothermicAnimals` : alerte du mode développeur seulement.
 - `Alert_UnhappyNudity` : pas de pensée de nudité dans Elsewhere.
 

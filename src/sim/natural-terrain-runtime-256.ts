@@ -53,6 +53,8 @@ export function terrainRetainsFloor(tile:Pick<Tile,'terrain'|'bridge'|'floor'>&P
 export function terrainGroundFertility256(tile:Pick<Tile,'terrain'|'bridge'|'floor'>):number {if(tile.floor||tile.bridge)return 0;return isNaturalTerrain256(tile.terrain)?DEFS[tile.terrain].fertility:tile.terrain==='grass'?1:tile.terrain==='soil'?.7:0;}
 const coreIds=new Map<string,string>(Object.entries(BINDINGS).map(([core,id])=>[id,core]));
 const soilTags=new Set(['soil-natural','rich-soil','gravel','mossy-soil','marshy-soil','riverbank']);
+/** TerrainDef.IsSoil (the "Soil" tag), with the two ground kinds of older maps. */
+export const terrainIsSoil256=(tile:Pick<Tile,'terrain'|'bridge'|'floor'>):boolean=>!tile.floor&&!tile.bridge&&(tile.terrain==='grass'||tile.terrain==='soil'||soilTags.has(tile.terrain));
 /** Real Core tags/def identity for the existing narrow flora profile guard. */
 export function naturalPlantSubstrate256(tile:Pick<Tile,'terrain'|'bridge'|'floor'|'stone'>,scratch?:{fertility:number;terrainDefId:string;tags:string[]}):{fertility:number;terrainDefId:string;tags:readonly string[]} {
  const t=tile.terrain,tags=scratch?.tags??[];tags.length=0;

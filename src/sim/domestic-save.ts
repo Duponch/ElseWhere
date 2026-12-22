@@ -262,8 +262,9 @@ export function validateDomesticAnimals(w:World,version:number,readStructure?:Do
     const training=obj(h)&&h.kind==='train';
     const trainingFood=obj(h)&&h.kind==='gather-training-food';
     if(h!==undefined&&!(trainingFood?validTrainingFoodPickup533(w,p,version):training?validAnimalTrainingService282(w,p,version):slaughter?validSlaughterTask(w,p,version):release?validReleaseWildTask364(w,p,version):unrope?base(h)&&validUnropeTask643(h,version,w.tick*10+(Number.isSafeInteger(w.phaseCore297)?Number(w.phaseCore297):0),w.wildlife?.animals.find(a=>a.id===h.animalId)):lead
-      ?version>=119&&keys(h,['animalId','kind','markerId','phase','sourcePileId','carryPileId','quantity','step','progress'],version>=135?['ropees','gatherId',...(version>=377?['ropeUntil377','ropeWait377','trail377']:[]),...(version>=643?['hitch643']:[])]:[])&&base(h)
+      ?version>=119&&keys(h,['animalId','kind','markerId','phase','sourcePileId','carryPileId','quantity','step','progress'],version>=135?['ropees','gatherId',...(version>=377?['ropeUntil377','ropeWait377','trail377']:[]),...(version>=643?['hitch643']:[]),...(version>=657?['balanced657']:[])]:[])&&base(h)
         &&(!Object.hasOwn(h,'hitch643')||version>=643&&h.hitch643===true)
+        &&(!Object.hasOwn(h,'balanced657')||version>=657&&h.balanced657===true&&!Object.hasOwn(h,'hitch643'))
         &&validLead377(w,h)&&int(h.markerId,1,w.nextId-1)&&['approach','lead',...(version>=135?['gather']:[])].includes(String(h.phase))
         &&h.sourcePileId===0&&h.carryPileId===null&&h.quantity===0&&h.step===0&&h.progress===0
         &&(h.ropees===undefined||version>=135&&Array.isArray(h.ropees)&&h.ropees.length>=1&&h.ropees.length<=MAX_ROPEES

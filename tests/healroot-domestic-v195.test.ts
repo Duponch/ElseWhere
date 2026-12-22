@@ -207,7 +207,7 @@ test('the cultivated root loses leaves in frost, keeps growth/yield access, and 
   expect(old.damage).toBe(10);expect(life.age).toBeGreaterThan(56*6000);
 });
 
-test('grazing is65%/.2 nutrition, excludes claimed or leafless plants, and never eats herbalmedicine',()=>{
+test('grazing is65%/.2 nutrition by growth squared for a sown plant, excludes claimed or leafless plants, and never eats herbalmedicine',()=>{
   const world=climaticHealrootCamp(),plant=cultivatedHealroot(world,.64);
   enableWildlife(world,0);
   const animal:WildAnimal={id:world.nextId++,species:'hare',sex:'female',ageTicks:100000,x:4,z:4,food:0,rest:80,state:'idle',path:[],nextDecision:world.tick};
@@ -221,7 +221,7 @@ test('grazing is65%/.2 nutrition, excludes claimed or leafless plants, and never
   animal.meal={kind:'plant',id:plant.id,quantity:1,progress:20};
   const before=world.wildlife!.eatenNutrition;
   finishAnimalMeal(world,animal);
-  expect(world.wildlife!.eatenNutrition-before).toBeCloseTo(.13,12);
+  expect(world.wildlife!.eatenNutrition-before).toBeCloseTo(.2*.65*.65,12);
   expect(world.resources.some(r=>r.id===plant.id)).toBe(false);
   expect(world.piles[0]).toMatchObject({kind:'medicine',quantity:1});
   const root=cultivatedHealroot(world,1);animal.meal={kind:'plant',id:root.id,quantity:1,progress:0};

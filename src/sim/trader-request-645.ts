@@ -1,7 +1,7 @@
 import {backgroundSkillRefusal} from './colonist-backgrounds.ts';
 import {actualConsoleHome298,settledConsoleContact298} from './console-service-298.ts';
 import {effectiveCore297} from './core-phase-297.ts';
-import {seasonalTemperature} from './faction-aid-482.ts';
+import {seasonalTemperature} from './seasonal-temperature.ts';
 import {factionCommsAtContact298} from './faction-comms-298.ts';
 import {factionCommsTask298,type FactionCommsCommand298} from './faction-comms-state-298.ts';
 import {adjustedGoodwillChange645,isDiplomacy645,playerRelation645,requestableTraderKinds645,tryAffectGoodwill645,

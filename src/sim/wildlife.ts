@@ -80,6 +80,8 @@ import { adultAgeTicks, advanceAnimalLife, animalFoodPerDay, animalLifeStage, an
 import { atMapEdge,cancelAnimalExit,exitSuppressed,finishAnimalExits,stopExitTargeting,timedWildAnimalExit,WILDLIFE_EXIT_FOOD_CHECK } from './wildlife-exit.ts';
 import { animalPreyCandidates,animalPredationTarget,reconcileAnimalPredation,cancelAnimalPredation,predationCorpse648 } from './wildlife-predation.ts';
 import {warnPlayerOfPredator648} from './predator-notices-648.ts';
+import {randomExitPath,seasonSuits,wildLeaveCause,wildLeaveClimate,wildLeaveOpen,type WildLeaveClimate} from './wildlife-leaving.ts';
+import {seasonalTemperature} from './seasonal-temperature.ts';
 import {reconcileRoaming648,finishRoamingExits648,isRoamSchema648,processRoaming648,tryStartRoaming648,ROAM_WAIT_MAX_648,ROAM_WAIT_MIN_648} from './roaming-648.ts';
 /** Need_Rest VeryTired: below 0.14. */
 const ROAM_VERY_TIRED_648=.14;
@@ -157,7 +159,10 @@ function advancePopulation(world:World,s:WildlifeState):void {
   const maximumGroup=biome.entries.reduce((maximum,entry)=>Math.max(maximum,animalSpecies(entry.species).wildGroupSize[1]),0);
   if(!Number.isSafeInteger(population.arrivals+1)||!Number.isSafeInteger(world.nextId+Math.min(maximumGroup,MAX_WILDLIFE-s.animals.length)))return;
   if(wildlifeRandom(s)>=.026955556*biome.animalDensity*densityFactor)return;
-  const speciesId=selectBiomeSpecies(biome,wildlifeRandom(s));if(!speciesId)return;
+  // WildAnimalSpawner.SpawnRandomWildAnimalAt: only species the season suits,
+  // so that a group does not turn back as soon as it has arrived.
+  const season=seasonalTemperature(world),entries=biome.entries.filter(e=>seasonSuits(e.species,season));
+  const speciesId=selectBiomeSpecies(entries.length===biome.entries.length?biome:{...biome,entries,totalCommonality:biome.totalCommonality-biome.entries.reduce((n,e)=>n+(entries.includes(e)?0:e.commonality),0)},wildlifeRandom(s));if(!speciesId)return;
   const species=animalSpecies(speciesId),[min,max]=species.wildGroupSize,count=min+Math.floor(wildlifeRandom(s)*(max-min+1));
   const added=placeSpeciesGroup(world,s,speciesId,count,true);if(added)population.arrivals++;
 }
@@ -248,7 +253,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
   const getPlantWorkCells=()=>plantWorkCells??=reservedPlantWorkCells(world);
   const readArea=createAnimalAreaPolicyReader287(world);
   reconcileWildlife(world,mealResources,activePlantMeals?getPlantWorkCells():undefined,readArea);
-  let searches=0;
+  let searches=0,leaveClimate:WildLeaveClimate|undefined;
   const hauling=createAnimalHaulingPass282(world,readArea),takeHaulSearch=()=>{if(searches>=1)return false;searches++;return true;};
   const structureNavigation=structureNavigationReader(world);
   let grouped377:Set<number>|undefined;
@@ -497,6 +502,17 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       // A committed blow must finish recovery while its identity still exists.
       if(arrived&&stopExitTargeting(world,a.id))continue;
       const timed=timedWildAnimalExit(a,world.tick);let checked=timed&&arrived;
+      // JobGiver_ExitMapRandom of a fed animal: its random spot, no food check.
+      if(a.food>0&&!timed&&!a.herdMigration463){
+        if(arrived){departures.add(a.id);continue;}
+        if(!a.path.length&&a.nextDecision<=world.tick&&searches<1){
+          searches++;const search=getNav(a).wanderSearch(a),path=randomExitPath(world,search,()=>wildlifeRandom(s));
+          if(!path){cancelAnimalExit(world,a);continue;}
+          a.path=path;a.exiting.destination={...(path.at(-1)??a)};a.exiting.nextFoodCheck=world.tick+WILDLIFE_EXIT_FOOD_CHECK;
+        }
+        if(a.path.length)moveAnimal(world,a,getNav(a).step,body.capacities.moving,getNav(a).geometry);
+        continue;
+      }
       if((arrived||!a.path.length||world.tick>=a.exiting.nextFoodCheck)&&a.nextDecision<=world.tick&&searches<1){
         searches++;
         const food=timed?[]:animalFoods(world,a,readArea),routing=foodRouting(world,a,food,foodContacts),route=species.predator
@@ -511,7 +527,11 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
           a.path=route.path;a.state='moving';a.nextDecision=world.tick;continue;
         }
         if(!route){cancelAnimalExit(world,a);a.path=[];a.state='hungry';a.nextDecision=world.tick+WILDLIFE_EXIT_FOOD_CHECK;continue;}
-        a.path=route.path;a.exiting.destination={...(a.path.at(-1)??a)};
+        // The random spot of a starving animal is kept while its way is open.
+        const strays=!timed&&route.kind==='exit'&&wildLeaveOpen(world.schemaVersion);
+        if(!strays||!arrived&&!a.path.length){
+          a.path=strays?randomExitPath(world,getNav(a).wanderSearch(a),()=>wildlifeRandom(s))??route.path:route.path;a.exiting.destination={...(a.path.at(-1)??a)};
+        }
         a.exiting.nextFoodCheck=world.tick+WILDLIFE_EXIT_FOOD_CHECK;checked=true;
       }
       if(arrived&&checked&&!a.path.length){departures.add(a.id);continue;}
@@ -533,6 +553,19 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(a.mating)continue;
     if(a.nextDecision>world.tick)continue;
     const n=getNav(a);
+    // Wild animals leave for the season, the temperature or at random, above
+    // their needs; without a reachable edge they go on with their life.
+    if(!a.domestic&&!a.confusion&&wildLeaveOpen(world.schemaVersion)
+      &&wildLeaveCause(world,a,leaveClimate??=wildLeaveClimate(world))){
+      if(searches>=1)continue;
+      searches++;const path=randomExitPath(world,n.wanderSearch(a),()=>wildlifeRandom(s));
+      if(path){
+        if(beginDuckFlyExit256(world,a,world.tick*10,'exit'))continue;
+        notifyDuckFlightJob256(world,a,'other',()=>wildlifeRandom(s));if(a.wander)delete a.wander.job;
+        a.path=path;a.exiting={destination:{...(path.at(-1)??a)},nextFoodCheck:world.tick+WILDLIFE_EXIT_FOOD_CHECK};
+        a.state=path.length?'moving':'idle';a.nextDecision=world.tick;continue;
+      }
+    }
     if(!follow580&&a.food<nutrition*wantFood&&searches<1) {
       searches++;
       const food=animalFoods(world,a,readArea),routing=foodRouting(world,a,food,foodContacts),goals=routing.goals;
@@ -547,7 +580,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
       }
       if(choice?.kind==='exit'){
         if(beginDuckFlyExit256(world,a,world.tick*10,'exit'))continue;
-        a.path=choice.path;a.exiting={destination:{...(a.path.at(-1)??a)},nextFoodCheck:world.tick+WILDLIFE_EXIT_FOOD_CHECK};
+        a.path=wildLeaveOpen(world.schemaVersion)?randomExitPath(world,n.wanderSearch(a),()=>wildlifeRandom(s))??choice.path:choice.path;a.exiting={destination:{...(a.path.at(-1)??a)},nextFoodCheck:world.tick+WILDLIFE_EXIT_FOOD_CHECK};
         a.state='moving';a.nextDecision=world.tick;continue;
       }
       a.nextDecision=world.tick+100;a.state='hungry';

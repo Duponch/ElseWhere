@@ -10,7 +10,7 @@ import { expect, onTestFailed, test } from 'vitest';
 import { applyCommand, createWorld, deserializeWorld, serializeWorld, stepWorld, validateWorld } from '../src/sim/index.ts';
 import { createScenarioWorld } from '../src/sim/new-game.ts';
 import { enableWildlife } from '../src/sim/wildlife.ts';
-import { HARE } from '../src/sim/wildlife-state.ts';
+import { animalSpecies } from '../src/sim/animal-species.ts';
 import { refreshStock } from '../src/sim/materials.ts';
 import { FLORA_DEFINITIONS,weightedSpecies } from '../src/sim/biome-flora.ts';
 import { deconstructionCamp } from './scenarios/deconstruction.ts';
@@ -73,8 +73,9 @@ test('confirmed chopping and grazing balance physical tree wood, while an unrela
   const grazed=createWorld(42,16,16);grazed.resources=[];grazed.tiles=grazed.tiles.map(()=>({terrain:'grass'}));grazed.structures=[];grazed.jobs=[];grazed.piles=[];refreshStock(grazed);
   const poplar:Resource={id:grazed.nextId++,kind:'tree',species:'poplar',amount:27,x:3,z:3,growth:.11,growthTick:grazed.tick};
   grazed.resources.push(poplar);enableWildlife(grazed,1);
-  const animal=grazed.wildlife!.animals[0]!;animal.x=3;animal.z=3;animal.food=0;animal.state='eating';animal.path=[];
-  animal.meal={kind:'plant',id:poplar.id,quantity:1,progress:HARE.ingestTicks-.01};
+  // An alphabeaver: the hare, like the other oldest species, eats no tree (Core DendrovorousAnimal).
+  const animal=grazed.wildlife!.animals[0]!;animal.species='alphabeaver';animal.x=3;animal.z=3;animal.food=0;animal.state='eating';animal.path=[];
+  animal.meal={kind:'plant',id:poplar.id,quantity:1,progress:animalSpecies('alphabeaver').ingestTicks-.01};
   const initialGraze=woodConserved(grazed);
   grazingProbe.records.length=0;grazingProbe.active=true;
   try{stepWorld(grazed);}finally{grazingProbe.active=false;}

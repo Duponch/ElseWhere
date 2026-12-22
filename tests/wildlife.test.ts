@@ -47,7 +47,7 @@ test('indexed meals remove sixteen plants during one wildlife tick with exact re
   w.resources=[];
   for(let i=0;i<16;i++){
     const x=2+i%8,z=3+Math.floor(i/8);
-    const plant={id:w.nextId++,kind:'rice' as const,x,z,amount:6,growth:.1,growthTick:w.tick};
+    const plant={id:w.nextId++,kind:'rice' as const,x,z,amount:6,growth:.7,growthTick:w.tick};
     w.resources.push(plant);
     const animal=i===0?first:{...structuredClone(first),id:w.nextId++};
     animal.x=x;animal.z=z;animal.food=0;animal.state='eating';animal.path=[];
@@ -73,11 +73,11 @@ test('physical grazing, fractional growth, discrete ingestion and exact continua
   advance(w,HARE.ingestTicks-1);expect(s.eatenNutrition).toBe(0);const copy=deserializeWorld(serializeWorld(w));
   advance(w);advance(copy);expect(copy).toEqual(w);expect(s.eatenNutrition).toBeGreaterThan(.17);expect(a.food).toBe(animalNutritionMax(a));
   expect(plantGrowth(w,plant)).toBeLessThanOrEqual(.65);expect(w.jobs.some(j=>j.id===harvestId)).toBe(false);
-  expect(plantGrowth(w,plant)).toBeCloseTo(1-s.eatenNutrition/.35,8);expect(s.eatenPlants).toBe(0);expect(w.rng).toBe(initialRng);
+  expect(plantGrowth(w,plant)).toBeCloseTo(1-s.eatenNutrition/.5,8);expect(s.eatenPlants).toBe(0);expect(w.rng).toBe(initialRng);
   for(let i=0;i<700;i++){advance(w);advance(copy);}expect(copy).toEqual(w);expect(validateWorld(w)).toEqual([]);
   // A small edible plant is wholly consumed, without inventing harvested items.
   a.food=0;delete a.meal;a.path=[];delete a.motion;a.state='idle';a.nextDecision=w.tick;
-  w.resources=[{id:w.nextId++,kind:'rice',x:a.x,z:a.z,amount:6,growth:.1,growthTick:w.tick}];
+  w.resources=[{id:w.nextId++,kind:'rice',x:a.x,z:a.z,amount:6,growth:.7,growthTick:w.tick}];
   until(w,()=>s.eatenPlants===1);expect(w.resources).toEqual([]);expect(w.piles).toEqual([]);
 });
 

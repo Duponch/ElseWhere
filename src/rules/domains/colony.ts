@@ -4,6 +4,9 @@ import { REVENGE_WARNING_CHANCE } from '../../sim/animal-area-orders.ts';
 import { BUILD_CATEGORIES } from '../../ui/architect-order.ts';
 import { BASE_HUMAN_COMBAT_POWER_648, HUMANLIKE_PREY_MALUS_648 } from '../../sim/wildlife-predation.ts';
 import { PREDATOR_WARNING_INTERVAL_CORE_648, PREDATOR_WARNING_RADIUS_648 } from '../../sim/predator-notices-648.ts';
+import { PEN_DENSITY_TOLERANCE } from '../../sim/pen-balance.ts';
+import { PASTURE_UNDERESTIMATE } from '../../sim/pen-food.ts';
+import { SAFE_TEMPERATURE_MARGIN, WILD_LEAVE_MTB_HOURS } from '../../sim/wildlife-leaving.ts';
 import { ROAM_ANYWHERE_RADIUS_648, ROAM_CHECK_CORE_648, ROAM_COOLDOWN_CORE_648, ROAM_EDGE_WAIT_MAX_648, ROAM_EDGE_WAIT_MIN_648, ROAM_GRACE_CORE_648, ROAM_MAX_CORE_648, ROAM_WAIT_MAX_648, ROAM_WAIT_MIN_648, ROAM_WANDER_RADIUS_648 } from '../../sim/roaming-648.ts';
 import { HITCH_ARRIVAL_RADIUS643, ROPED_NEED_RADIUS643, ROPED_WANDER_RADIUS643, ROPED_WANDER_WAIT_MAX643, ROPED_WANDER_WAIT_MIN643 } from '../../sim/hitching-state-643.ts';
 import { code, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
@@ -478,6 +481,39 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       sources: [sim('roaming-648.ts', 'tryStartRoaming648'), sim('roaming-648.ts', 'processRoaming648'), sim('animal-leading.ts', 'leadingProposal')],
       fidelity: 'core', fidelityNote: 'ThinkNode_ChancePerDay_Roam, MentalStateWorker_Roaming, MentalState_Roaming, JobGiver_WanderNearRoamingExit, RCellFinder.TryFindRandomExitSpot et WorkGiver_TakeRoamingAnimalsToPen du jeu de base, schéma 648. Écarts : la case de sortie est revérifiée toutes les heures et non à chaque tic ; l’animal garde sa zone autorisée et son pas ordinaire ; sans enclos fermé, il n’est pas mené à un enclos ouvert.',
       notes: ['docs/development/predateurs-enclos-648-20261219.md'], related: ['attache', 'aires'],
+    }),
+    rule(A, {
+      id: 'departs-saison', title: 'Départ des animaux sauvages',
+      text: 'Un animal sauvage quitte la carte quand il meurt de faim sans rien trouver, et aussi de lui-même dans trois cas : la saison ne convient plus à son espèce (température moyenne de la saison hors de sa plage de confort), l’air du dehors sort de cette plage de plus de {margin} degrés, ou par hasard, une fois toutes les {mtb} heures en moyenne. Cette décision passe avant la faim et le sommeil. Il marche vers une case de sortie tirée au hasard sur le bord ; il court quand la température le chasse. Aucun message ne l’annonce, et l’animal n’est plus sur la carte. Les espèces qui arrivent pour repeupler la carte sont choisies parmi celles que la saison supporte. Les bêtes de la colonie, les insectes, les troupeaux en migration et les bêtes de somme des marchands ne sont pas concernés.',
+      values: [
+        code('margin', 'Écart toléré autour du confort', SAFE_TEMPERATURE_MARGIN, sim('wildlife-leaving.ts', 'SAFE_TEMPERATURE_MARGIN'), '°C'),
+        code('mtb', 'Durée moyenne avant un départ au hasard', WILD_LEAVE_MTB_HOURS, sim('wildlife-leaving.ts', 'WILD_LEAVE_MTB_HOURS'), 'heures'),
+      ],
+      sources: [sim('wildlife-leaving.ts', 'wildLeaveCause'), sim('wildlife-leaving.ts', 'randomExitPath'), sim('wildlife.ts', 'advanceWildlife')],
+      fidelity: 'core', fidelityNote: 'ThinkNode_ConditionalAnimalWrongSeason, ThinkNode_ConditionalDangerousTemperature, JobGiver_ExitMapRandom et l’ordre de l’arbre Animal.xml du jeu de base.',
+      notes: ['docs/development/nature-enclos-20261222.md'], related: ['errance'],
+    }),
+    rule(A, {
+      id: 'equilibre-enclos', title: 'Répartition entre les enclos',
+      text: 'Quand la colonie a plusieurs enclos fermés qui acceptent une espèce, les dresseurs déplacent les bêtes à la corde vers le moins chargé. La charge d’un enclos est la somme des tailles corporelles divisée par le nombre de cases ; un autre enclos est préféré si sa charge, augmentée de {tolerance}, reste inférieure à celle de l’enclos actuel sans la bête. Ce travail passe après les autres travaux d’enclos (priorité {rebalance}). Un animal à relâcher n’est jamais déplacé. En route, un dresseur n’ajoute à sa corde que des bêtes qui doivent aller au même enclos.',
+      values: [
+        code('tolerance', 'Écart toléré entre deux enclos', PEN_DENSITY_TOLERANCE, sim('pen-balance.ts', 'PEN_DENSITY_TOLERANCE')),
+        pinned('rebalance', 'Priorité du rééquilibrage', 60, sim('work-givers-rimworld.ts', 'RIM_WORK_GIVER_TABLE'), "['RebalanceAnimalsInPens','Handling',60,false]"),
+      ],
+      sources: [sim('pen-balance.ts', 'balancedPen'), sim('animal-leading.ts', 'rebalanceProposal')],
+      fidelity: 'core', fidelityNote: 'AnimalPenBalanceCalculator, AnimalPenUtility.GetPenAnimalShouldBeTakenTo et WorkGiver_RebalanceAnimalsInPens du jeu de base.',
+      notes: ['docs/development/nature-enclos-20261222.md'], related: ['errance', 'nourriture-enclos'],
+    }),
+    rule(A, {
+      id: 'nourriture-enclos', title: 'Brouter et nourriture d’un enclos',
+      text: 'Un animal ne broute une plante qu’une fois mûre à {ripe} (un arbre à tout âge, pour les espèces qui en mangent), sans feuilles tombées ni neige au-dessus. Une bouchée rend croissance × valeur nutritive ; une plante qu’on peut semer perd encore en valeur quand elle est jeune, une plante sauvage garde au moins la moitié. Le marqueur d’un enclos fermé affiche ce qui repousse par jour, ce que mangent les bêtes, la réserve posée au sol et le nombre de jours qu’elle durera. La repousse additionne, pour chaque case fertile et chaque plante sauvage du milieu, la nutrition d’une plante mûre divisée par son temps de retour et de croissance, avec la température et la lumière moyennes du jour, puis retire une marge (facteur {under}).',
+      values: [
+        code('ripe', 'Maturité pour brouter', HARVEST_MIN_GROWTH, sim('plants.ts', 'HARVEST_MIN_GROWTH')),
+        code('under', 'Facteur de prudence', PASTURE_UNDERESTIMATE, sim('pen-food.ts', 'PASTURE_UNDERESTIMATE')),
+      ],
+      sources: [sim('wildlife-food.ts', 'grazeablePlant'), sim('biome-flora.ts', 'plantNutrition'), sim('pen-food.ts', 'penFood')],
+      fidelity: 'core', fidelityNote: 'Plant.IngestibleNow, PlantUtility.NutritionFactorFromGrowth, PenFoodCalculator et SimplifiedPastureNutritionSimulator du jeu de base. Différence d’affichage : la capacité est donnée pour toutes les espèces d’enclos au lieu d’une liste à compléter.',
+      notes: ['docs/development/nature-enclos-20261222.md'], related: ['equilibre-enclos'],
     }),
   ],
 };

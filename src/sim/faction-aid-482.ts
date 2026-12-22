@@ -6,7 +6,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {factionCommsAtContact298} from './faction-comms-298.ts';
 import {factionCommsTask298,type FactionCommsCommand298} from './faction-comms-state-298.ts';
 import {visitorRandom} from './visitor-state.ts';
-import {climateTick,geographicLongitudeOffsetCore256,geographicSeasonTemperature256,seasonTemperature,siteClimateDefinition} from './site-climate.ts';
+import {seasonalTemperature} from './seasonal-temperature.ts';
 import {sleepingTempleMech256} from './temple-mech-duty-256.ts';
 import {WORLD_FACTION_DEFINITIONS_256,WORLD_FACTION_TECH_LEVEL_259} from './world-faction-catalog.ts';
 import {worldGoodwillChange274,worldNaturalGoodwill274} from './world-diplomacy-274.ts';
@@ -24,13 +24,6 @@ const relation=(r:WorldFactionRegistry256,a:number,b:number)=>r.relations.find(q
 const hostile=(r:WorldFactionRegistry256,a:number,b:number)=>a!==b&&relation(r,a,b)?.kind==='hostile';
 const visible=(w:World,p:{x:number;z:number})=>!w.tiles[p.z*w.width+p.x]?.fogged;
 
-/** Core MapTemperature.SeasonalTemp excludes weather and the daily cycle.
- * Historical nongeographic maps keep their existing local climate model. */
-export function seasonalTemperature(w:World):number {
- if(!w.climate)return 21;
- const definition=siteClimateDefinition(w),civil=climateTick(w);
- return w.climate.revision===4?geographicSeasonTemperature256(definition,civil*10-geographicLongitudeOffsetCore256(definition.longitude)+effectiveCore297(w)-w.tick*10):seasonTemperature(definition.latitude,definition.meanTemperature,civil);
-}
 /** Native neutral Lords and AssistColony inherit CanBlockHostileVisitors=true.
  * Other unrepresented Lord types remain an explicit local-model limitation. */
 function blockingVisitors(w:World,r:WorldFactionRegistry256,factionId:number):boolean {

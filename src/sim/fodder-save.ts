@@ -111,7 +111,7 @@ function validAnimalFodder(w:World,raw:Record<string,unknown>,version:number):bo
       ||!Array.isArray(animal.path)||animal.state==='moving'&&meal.progress!==0
       ||record.motion!==undefined&&(!object(record.motion)||typeof record.motion.end!=='number'||!Number.isFinite(record.motion.end)||record.motion.end<0))return false;
     if(meal.kind==='pile'&&fodder(item)&&Number(meal.quantity)>Math.max(1,Math.ceil((animal.growthTracker?animalNutritionMax(animal):species.nutrition)/(ITEM_DEFINITIONS[item as 'hay'|'kibble'].nutrition/100))))return false;
-    const target=animalMealTarget(w,animal);
+    const target=animalMealTarget(w,animal,undefined,undefined,undefined,true);
     if(!target||animal.state==='eating'&&(animal.path.length||Math.abs(animal.x-target.x)+Math.abs(animal.z-target.z)>1
       ||(animal.motion?.end??0)>w.tick))return false;
   }

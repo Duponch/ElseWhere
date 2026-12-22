@@ -7,6 +7,7 @@ import {inHome} from '../sim/repairs';
 import {isRoofed} from '../sim/roof-rules';
 import {RoomTopologyCache,type RoomTopology} from '../sim/room-topology';
 import {animalCarrier} from '../sim/animal-rest-state';
+import {ropedSpot643} from '../sim/hitching-state-643';
 import {actualAnimalName256} from '../sim/starting-pet-state-256';
 import type {Pawn,Structure,World} from '../sim/types';
 import type {WildAnimal} from '../sim/wildlife-state';
@@ -138,6 +139,12 @@ export function readAnimalPenAlerts(world:World,free:readonly Pawn[]):StatusAler
   const hungry=owned.filter(a=>animalTicksStarving(a)>PENNED_HUNGRY_CORE_TICKS&&penAt(pens,world,a,false));
   if(hungry.length)rows.push({key:'penned-animal-hungry',text:plural(hungry.length,'Animal affamé dans un enclos','animaux affamés dans un enclos'),targets:animalTargets(hungry),context:{panel:'animals'},explanation:
     'Ces animaux n’ont plus rien à manger dans leur enclos. Agrandissez l’enclos vers de l’herbe ou déposez du foin ou de la nourriture à l’intérieur.'});
+
+  // Alert_HitchedAnimalHungryNoFood: an animal tied to a caravan spot, starving
+  // for more than 2 500 Core ticks.
+  const tied=(world.wildlife?.animals??[]).filter(a=>!!a.domestic&&living(a)&&ropedSpot643(world,a)&&animalTicksStarving(a)>PENNED_HUNGRY_CORE_TICKS).sort((a,b)=>a.id-b.id);
+  if(tied.length)rows.push({key:'hitched-animal-hungry',text:plural(tied.length,'Animal attaché affamé','animaux attachés affamés'),targets:animalTargets(tied),context:{panel:'animals'},explanation:
+    `Des animaux attachés à un poste de caravane ont faim et ne trouvent peut-être rien à leur portée. Apportez-leur de la nourriture, ou retirez le poste pour qu’ils la cherchent eux-mêmes.\n\n${tied.map(a=>actualAnimalName256(a)??`${animalSpecies(a.species).label} ${a.id}`).join('\n')}`});
   return rows;
 }
 
