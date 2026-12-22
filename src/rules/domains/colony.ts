@@ -16,6 +16,8 @@ import { snowCorePathCost } from '../../sim/snow-rules.ts';
 import { BUILDING_MATERIALS } from '../../sim/building-materials.ts';
 import { constructionMaterials, constructionRecipe } from '../../sim/construction-materials.ts';
 import { constructionSpeed } from '../../sim/skills.ts';
+import { constructionSuccessChance301 } from '../../sim/construction-success-301.ts';
+import type { BodyAssessment } from '../../sim/body-capacities.ts';
 import { CHUNK_CHANCE, PICK_DAMAGE, ROCK_HP } from '../../sim/mining-rules.ts';
 import { miningYield } from '../../sim/mining-skills.ts';
 import { ORE_DEFINITIONS } from '../../sim/ore.ts';
@@ -54,6 +56,7 @@ import type { AnimalSpeciesId } from '../../sim/animal-species.ts';
 import type { ItemId } from '../../sim/items.ts';
 
 const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<string, { label: string }>>)[id]?.label ?? id;
+const HEALTHY_BODY = { capacities: { manipulation: 1, sight: 1 } } as unknown as BodyAssessment;
 const skilled = (skill: string, level: number): Pawn => ({ skills: { [skill]: { level, xp: 0, dailyXp: 0, passion: 0 } } }) as unknown as Pawn;
 const CORE_DAY = 60000;
 
@@ -142,9 +145,16 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
     }),
     rule(C, {
       id: 'echec', title: 'Échec de construction',
-      text: 'Le cadre d’un mur en bois construit par un colon peut échouer selon sa compétence de Construction ; il rend alors environ la moitié des matériaux.',
-      sources: [sim('construction-success-301.ts', 'constructionSuccessChance301'), sim('wall-frame-failure-301.ts', 'failWoodWallFrame301')],
-      fidelity: 'adaptation', fidelityNote: 'Depuis le schéma 301, seulement pour le mur en bois ; les autres ouvrages ne peuvent pas encore échouer.',
+      text: 'À chaque étape du travail d’un colon sur un chantier, sols et ponts compris, le chantier peut échouer. Sur toute la construction, la chance de réussir est celle du tableau, selon la compétence de Construction, la manipulation (poids {manipulation}) et la vue (poids {sight}) ; à partir du niveau {sure}, un colon en bonne santé ne rate plus. Un échec détruit le chantier : chaque pile livrée rend sa quantité × {left}, au moins une unité, le reste est perdu, et un nouveau plan identique prend sa place. Rien n’échoue pendant le tutoriel ni quand on installe un meuble déjà fabriqué.',
+      values: [
+        pinned('manipulation', 'Poids de la manipulation', 0.3, sim('construction-success-301.ts', 'constructionSuccessChance301'), '9999),F(.3)'),
+        pinned('sight', 'Poids de la vue', 0.2, sim('construction-success-301.ts', 'constructionSuccessChance301'), 'capacities.sight,1),F(.2)'),
+        code('sure', 'Premier niveau sans échec (colon sain)', Array.from({ length: 21 }, (_, level) => level).find(level => constructionSuccessChance301(skilled('construction', level), HEALTHY_BODY) >= 1)!, sim('construction-success-301.ts', 'constructionSuccessChance301')),
+        pinned('left', 'Part rendue par pile', 0.5, sim('construction-failure.ts', 'failConstructionFrame'), 'pile.quantity*.5'),
+      ],
+      tables: [table('reussite-construction', 'Chance de réussite (colon sain)', ['Niveau de Construction', 'Chance'], [0, 1, 2, 3, 4, 5, 6, 7, 8].map(level => [level, constructionSuccessChance301(skilled('construction', level), HEALTHY_BODY)]), sim('construction-success-301.ts', 'constructionSuccessChance301'))],
+      sources: [sim('construction-failure.ts', 'constructionStepFails'), sim('construction-failure.ts', 'failConstructionFrame'), sim('construction-success-301.ts', 'constructionSuccessChance301'), sim('wall-frame-failure-301.ts', 'failWoodWallFrame301')],
+      fidelity: 'core', fidelityNote: 'Les tirages des chantiers autres que le mur en bois viennent d’un flux privé.',
       notes: ['docs/development/construction-finish301.md'], related: ['travail'],
     }),
     rule(C, {

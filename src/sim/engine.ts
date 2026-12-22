@@ -2105,7 +2105,14 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         const physicalPlant=job.flowerPotId===undefined&&['harvest','cut','chop'].includes(job.kind)?resourceAt(world,job.z*world.width+job.x):undefined;
         // Schema 578: a grave's no-cost frame is placed at the first work (JobDriver_PlaceNoCostFrame).
         if(job.kind==='grave'&&job.progress===0&&!job.workRemainder)expandHomeAroundFrame578(world,job);
-        if(!cutOutputPending)advanceWork(job,plantJob?workGlow(pawn)*plantWorkRate(pawn,body,plantLearning)*(physicalPlant?plantWorkGrowthFactor256(world,physicalPlant):1):constructionWorkRate(pawn,job,workGlow(pawn),body));
+        if(!cutOutputPending){
+          const rate=plantJob?workGlow(pawn)*plantWorkRate(pawn,body,plantLearning)*(physicalPlant?plantWorkGrowthFactor256(world,physicalPlant):1):constructionWorkRate(pawn,job,workGlow(pawn),body);
+          if(!plantJob&&constructionStepFails(world,pawn,job,rate,body)&&failConstructionFrame(world,pawn,job)){
+            event(world,'job',`${pawn.name} a échoué à construire : ${JOB_LABEL[job.kind]} ; une partie des matériaux est perdue, le plan reste en place.`);
+            blocked=undefined;roofs=undefined;invalidateEnvironment();wakePlanners(world);continue;
+          }
+          advanceWork(job,rate);
+        }
         if (cutOutputPending||workProgress(job) >= jobDuration(world, job)) {completeJob(world, pawn, job);blocked=undefined;roofs=undefined;invalidateEnvironment();}
       } else moveToward(world, pawn, job, false, getBlocked, budget,false,getLight);
     }
@@ -2309,6 +2316,7 @@ function advanceWorldCore297InScope(world:CampaignState,diagnostics?:import('./w
 
 import { applyDevAction,devConstructionJobAt,devHooks,finishCurrentResearch } from './dev-actions.ts';
 import { devGodMode } from './dev-session.ts';
+import {constructionStepFails,failConstructionFrame} from './construction-failure.ts';
 /** Developer mode: finish the construction at a cell through completeJob, by the
  * worker who held it or else the nearest free colonist (who then stops). */
 devHooks.completeJob=(world,cell)=>{

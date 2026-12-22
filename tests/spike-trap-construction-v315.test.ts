@@ -63,7 +63,7 @@ test.each(['wood','steel'] as const)('ordinary %s construction waits for the 45t
 test('a supplied ordinary frame waits at Construction2 and resumes at the real Construction3 threshold',()=>{
   const w=camp(),p=w.pawns[0]!;p.skills.construction={level:2,xp:0,dailyXp:0,passion:0};addGroundMaterial(w,'wood',45,{x:12,z:16},'wood');const job=place(w);
   until(w,()=>deliveredMaterial(w,job,'wood')===45);stepWorld(w,30);expect(job.progress).toBe(0);expect(w.structures).toEqual([]);exact(w);
-  p.skills.construction.level=3;p.planCooldown=0;until(w,()=>w.structures.some(s=>s.kind==='spike-trap'));expect(quantity(w,'wood')).toBe(0);exact(w);
+  p.skills.construction.level=3;/* One frame in eight fails at this level (Core); this seed succeeds. */w.seed=7;p.planCooldown=0;until(w,()=>w.structures.some(s=>s.kind==='spike-trap'));expect(quantity(w,'wood')).toBe(0);exact(w);
 });
 
 test.each(['stockpile','growing'] as const)('trap construction preserves the %s cell and its original ground pile',zone=>{

@@ -75,3 +75,15 @@ V19 corrige aussi la création des produits sur un plan de mur : le contrôle de
 ## Déconstruction V24
 
 Le [contrat de retrait](deconstruction.md) complète les six bâtiments actuels : ordre au contact, réservations, récupération au sol et annulation. La [réinstallation](furniture-transfer.md) V25–V26 et le [minage](mining.md) V28 ont leurs contrats distincts ; la réparation des murs/portes est livrée en V67 et la construction en pierre en V33. V30 calibre les nouveaux murs/lits et ajoute bois/acier : [matériaux et compatibilité historique](construction-materials.md). Les anciens ouvrages gardent leurs coûts et durées, y compris lors du remboursement.
+
+## Échec de construction (22 décembre 2026)
+
+Tout chantier bâti par un colon peut échouer, sols, ponts et tombes compris, comme `JobDriver_ConstructFinishFrame` et `Frame.FailConstruction` de Core ; avant, seul le mur en bois le pouvait (schéma 301, inchangé).
+
+- Tirage à chaque étape de travail, avant de compter ce travail : échec sous `1 − réussite ^ (travail de l'étape / travail total)`. La réussite vient de `constructionSuccessChance301` (75 % au niveau 0, 100 % au niveau 8, manipulation et vue comprises).
+- À l'échec, le chantier disparaît, chaque pile livrée en laisse la moitié (arrondi tiré, au moins une unité), et un plan neuf garde le matériau, l'orientation, le sol et les réglages de stockage. Les ordres en file qui visaient l'ancien chantier tombent.
+- Exclus : tutoriel, mode dieu du développeur, bâtisseurs qui ne sont pas des colons, meuble déjà fabriqué qu'on installe.
+- Les tirages viennent d'un flux privé (graine de la partie, chantier, tic), donc une colonie dont rien n'échoue joue exactement comme avant. Aucun champ de sauvegarde ; toutes les parties sont concernées.
+- Adapté : l'annonce est une ligne du journal pour tous les ouvrages, alors que Core n'envoie un message qu'au-dessus de 1 400 de travail. S'il n'y a aucune case libre pour les restes, le chantier n'échoue pas à ce tic.
+
+Code : `src/sim/construction-failure.ts` ; tests : `tests/construction-failure.test.ts`.
