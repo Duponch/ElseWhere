@@ -39,7 +39,7 @@ export interface RwsWorldFeature {
  readonly def:string;readonly uniqueID:number;readonly name:string;readonly drawCenter:readonly [number,number,number];
  readonly maxDrawSizeInTiles:number;readonly drawAngle:number;readonly layer?:string;
 }
-export interface RwsSettlement {readonly id:string;readonly tile:number;readonly faction?:string;readonly name?:string;readonly cls:string;readonly def?:string}
+export interface RwsSettlement {readonly id:string;readonly tile:number;readonly faction?:string;readonly name?:string;/** Settlement.namedByPlayer. */readonly named?:true;readonly cls:string;readonly def?:string}
 export interface RwsFaction {
  readonly loadId:string;readonly def:string;readonly name?:string;readonly hidden:boolean;readonly leader?:string;
  readonly kidnapped?:readonly string[];
@@ -165,7 +165,7 @@ export function readRwsSave(source:string):RwsSave {
  }));
  const worldObjects:RwsSettlement[]=items(worldNode,'worldObjects/worldObjects').flatMap(o=>{
   const tile=parseTile(text(o,'tile'));if(tile===undefined)return [];
-  return [{id:text(o,'ID')??'',tile,cls:o.attrs?.Class??'',...text(o,'def')?{def:text(o,'def')!}:{},...text(o,'faction')?{faction:text(o,'faction')!}:{},...text(o,'nameInt')?{name:text(o,'nameInt')!}:{}}];
+  return [{id:text(o,'ID')??'',tile,cls:o.attrs?.Class??'',...text(o,'def')?{def:text(o,'def')!}:{},...text(o,'faction')?{faction:text(o,'faction')!}:{},...text(o,'nameInt')?{name:text(o,'nameInt')!}:{},...text(o,'namedByPlayer')==='True'?{named:true as const}:{}}];
  });
  const playerFaction=factions.find(f=>f.def==='PlayerColony'||f.def==='PlayerTribe')?.loadId;
  const storyteller=text(game,'storyteller/def'),difficulty=text(game,'storyteller/difficulty'),scenario=text(game,'scenario/name');

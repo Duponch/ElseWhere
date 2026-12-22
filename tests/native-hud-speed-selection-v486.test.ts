@@ -20,8 +20,8 @@ const mainFactory=stripTypeScriptTypes(`(function(deps:any,PawnSelection:any,Nat
  let campaignOnly=undefined,nativeCustomPage,nativeToolPalette,nativeEncounterKey,currentPanel=null,currentSpeed=0,lastSpeed=1,selectedPawn=8,selectedCell,selectedObject,selectedObjects=[],replacingWorld=false,graphicsFault=false,simulationStopped=false,front=false;
  const waitingRequests=new Set(),requests=[],frontMenu={isOpen:()=>front},nativeHud=undefined,nativeLocalTrade=undefined,nativeLetters=undefined;
  const nativeWindows=new NativeWindowStack();let nativeBaseInspector,nativeBaseTab;
- const nativeGameOptions=false,nativeGuidance=undefined,launchProgress=undefined,nativeShipTerminal298=undefined,nativeFactionComms298=undefined,nativeMapSearch=undefined,nativeDevPanelOpen=false,nativeDialogPause={active:false};
- const syncNativeGuidance=()=>{},updateNativeEnvironmentStats=()=>{},syncDevBar=()=>{},resetNativeInspectorSession=()=>{},refreshNativePage=page=>page;
+ const nativeGameOptions=false,nativeGuidance=undefined,launchProgress=undefined,nativeShipTerminal298=undefined,nativeFactionComms298=undefined,colonyNaming657=undefined,adoptSettlementNames657=()=>{},nativeMapSearch=undefined,nativeDevPanelOpen=false,nativeDialogPause={active:false};
+ const syncNativeGuidance=()=>{},updateNativeEnvironmentStats=()=>{},updateNativeMapData=()=>{},nativeMapData={},syncDevBar=()=>{},resetNativeInspectorSession=()=>{},refreshNativePage=page=>page;
  const renderer={setSelectedPawns(){},setSelectedObject(){},focusPawn(){},cancelSelection(){},cancelDesignation(){}},shootingControls={cancel(){}},orderMenu={close(){}},knownPosition256=()=>true,cancelNativeOrderPage=()=>{};
  const nativeUi={setTextEntities(){},setWorldVisible(){},showWindowStack(pages){const page=pages.at(-1)??null;deps.page=page;deps.pageSink?.(page);}};
  const wallCutaway=false,nativeRoofsVisible=true,foliageVisible=true,nativeZonesVisible=true,nativePerspective=false;

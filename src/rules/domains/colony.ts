@@ -7,7 +7,7 @@ import { PREDATOR_WARNING_INTERVAL_CORE_648, PREDATOR_WARNING_RADIUS_648 } from 
 import { ROAM_ANYWHERE_RADIUS_648, ROAM_CHECK_CORE_648, ROAM_COOLDOWN_CORE_648, ROAM_EDGE_WAIT_MAX_648, ROAM_EDGE_WAIT_MIN_648, ROAM_GRACE_CORE_648, ROAM_MAX_CORE_648, ROAM_WAIT_MAX_648, ROAM_WAIT_MIN_648, ROAM_WANDER_RADIUS_648 } from '../../sim/roaming-648.ts';
 import { HITCH_ARRIVAL_RADIUS643, ROPED_NEED_RADIUS643, ROPED_WANDER_RADIUS643, ROPED_WANDER_WAIT_MAX643, ROPED_WANDER_WAIT_MIN643 } from '../../sim/hitching-state-643.ts';
 import { code, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
-import { SCHEMA_VERSION, TICKS_PER_SECOND } from '../../sim/types.ts';
+import { SCHEMA_VERSION, TICKS_PER_DAY, TICKS_PER_SECOND } from '../../sim/types.ts';
 import type { Pawn } from '../../sim/types.ts';
 import { CORE_MOVE_DIAGONAL297, HUMAN_MOVE_SPEED297, coreMoveDuration297 } from '../../sim/human-move-core-297.ts';
 import { DOOR_CLOSE_DELAY, FENCE_GATE_OPEN_SPEED_303, manualDoorOpenTicks } from '../../sim/door-rules.ts';
@@ -49,6 +49,8 @@ import { cookFoodPoisonChance, rawFoodPoisonChance, roomFoodPoisonChance } from 
 import { INGEST_TICKS } from '../../sim/eating.ts';
 import { ROUGH_HEWN_STONE_FACTS_557 } from '../../sim/rough-hewn-stone-557.ts';
 import { BORDER as HOME_BORDER_578 } from '../../sim/auto-home-578.ts';
+import { COLONY_NAME_LIMIT_657, LABEL_LIMIT_657, NAMING_AGE_657 } from '../../sim/names-657.ts';
+import { MAP_DATA_OPACITY_657, TEMPERATURE_COLORS_657 } from '../../ui/map-data-overlay-657.ts';
 import { degradationPeriodCore593, tamenessFades593 } from '../../sim/legacy-pets-593.ts';
 import { BOND_CHANCES_606, MASTER_BOND_INTERVAL_606, MASTER_BOND_RADIUS_606, OTHER_BOND_FACTOR_606 } from '../../sim/animal-bonds.ts';
 import { STERILIZE_MEDICINE_SKILL_556, STERILIZE_WORK_556 } from '../../sim/animal-sterilize-556.ts';
@@ -222,6 +224,27 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'PlaySettings.autoRebuild et ThingUtility.CheckAutoRebuildOnDestroyed du jeu de base, depuis le schéma 656. Comme dans le jeu de base, les factures d’un poste détruit ne reviennent pas.',
       notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['zone-domestique', 'demolition'],
     }),
+    rule(C, {
+      id: 'noms', title: 'Nommer la colonie, les zones et les factures',
+      text: 'Après {age} jours, dès que la colonie compte au moins deux colons et qu’aucun ennemi n’est présent, un colon propose de nommer la faction et la colonie. La fenêtre met le jeu en pause et ne se ferme qu’une fois les noms acceptés ({colony} caractères au plus). Une zone de stockage ou de culture prend un nom unique de {label} caractères au plus ; une facture prend le nom voulu. Une zone sans nom garde son numéro.',
+      values: [
+        code('age', 'Âge de la colonie', NAMING_AGE_657 / TICKS_PER_DAY, sim('names-657.ts', 'NAMING_AGE_657'), 'jours'),
+        code('colony', 'Longueur d’un nom de colonie', COLONY_NAME_LIMIT_657, sim('names-657.ts', 'COLONY_NAME_LIMIT_657'), 'caractères'),
+        code('label', 'Longueur d’un nom de zone', LABEL_LIMIT_657, sim('names-657.ts', 'LABEL_LIMIT_657'), 'caractères'),
+      ],
+      sources: [sim('names-657.ts', 'namingDue657'), sim('names-657.ts', 'applyNameCommand657')],
+      fidelity: 'core', fidelityNote: 'NamePlayerFactionAndSettlementUtility, Dialog_GiveName et Dialog_Rename du jeu de base. Elsewhere permet en plus de renommer la faction et la colonie depuis l’onglet Monde ; une ancienne partie sans nom n’est pas interrompue.',
+      notes: ['docs/development/noms-tableaux-657-20261222.md'], related: ['zone-domestique'],
+    }),
+    rule(C, {
+      id: 'superpositions', title: 'Fertilité, solidité du sol et température sur la carte',
+      text: 'Trois boutons de la colonne de vue colorent les cases connues, avec une opacité de {opacity}. La fertilité ne montre que les sols cultivables, du jaune au vert. La solidité laisse sans couleur le sol qui porte tout bâtiment et signale en jaune, orange ou rouge celui qui porte moins. La température suit l’échelle du tableau, dedans comme dehors.',
+      values: [code('opacity', 'Opacité', MAP_DATA_OPACITY_657, { file: 'src/ui/map-data-overlay-657.ts', symbol: 'MAP_DATA_OPACITY_657' })],
+      tables: [table('temperature-couleurs', 'Échelle de température', ['Température (°C)', 'Rouge', 'Vert', 'Bleu'], TEMPERATURE_COLORS_657.map(([celsius, color]) => [celsius, ...color]), { file: 'src/ui/map-data-overlay-657.ts', symbol: 'TEMPERATURE_COLORS_657' })],
+      sources: [{ file: 'src/ui/map-data-overlay-657.ts', symbol: 'mapDataOverlayPixels657' }],
+      fidelity: 'core', fidelityNote: 'PlaySettings, FertilityGrid, TerrainGrid et MapTemperature du jeu de base.',
+      notes: ['docs/development/noms-tableaux-657-20261222.md'], related: ['deplacement.terrains'],
+    }),
   ],
 };
 
@@ -339,6 +362,13 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       sources: [sim('animal-bonds.ts', 'tryDevelopBondRelation606'), sim('animal-bonds.ts', 'generateNecessaryName606'), sim('animal-bonds.ts', 'checkRespectedMasterBond606')],
       fidelity: 'core', fidelityNote: 'Le nom tiré au lien vient du lexique d’Elsewhere des animaux de départ, pas des noms du jeu de base. Un animal n’a qu’un lien : lié à un colon vivant parti en caravane, il ne se lie pas à un autre, là où le jeu de base ne refuse que si ce colon est sur une carte.',
       notes: ['docs/development/liens-animaux-20261213.md'], related: ['apprivoisement'],
+    }),
+    rule(A, {
+      id: 'maitre', title: 'Maître et suivi',
+      text: 'Un animal qui a appris l’obéissance peut recevoir un maître, choisi dans l’onglet Animaux ou dans sa fiche. Le colon auquel il est lié peut toujours l’être ; un autre doit avoir la compétence Animaux que demande l’espèce. Deux réglages indépendants du maître disent si l’animal le suit quand il est mobilisé et quand il travaille dehors (chasse, apprivoisement, minage). Un animal séparé du colon auquel il est lié se voit dans la colonne Lien.',
+      sources: [sim('animal-master-657.ts', 'masterRefusal657'), sim('animal-master-657.ts', 'setAnimalMaster657'), sim('animal-master-follow-407.ts', 'changeAnimalFollow407')],
+      fidelity: 'core', fidelityNote: 'TrainableUtility.CanBeMaster et MasterSelectButton, Pawn_PlayerSettings et les colonnes de la table Animals du jeu de base ; appliqué à toutes les parties depuis le lot 657.',
+      notes: ['docs/development/noms-tableaux-657-20261222.md'], related: ['liens', 'apprivoisement'],
     }),
     rule(A, {
       id: 'sterilisation', title: 'Stérilisation',

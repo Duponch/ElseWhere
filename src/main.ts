@@ -36,6 +36,7 @@ import {gotoLineRoots} from './ui/multi-goto';
 import {CAMERA_CONTROLS_PREFERENCE_KEY,parseCameraControls,type CameraControlsPreference} from './ui/camera-controls-preference';
 import {createNativeSaveManager} from './ui3d/native-saves';
 import {createNativeLocalTrade} from './ui3d/native-local-trade';
+import {createColonyNaming657} from './ui3d/native-names-657';
 import {createNativeFactionComms298} from './ui3d/native-faction-comms-298';
 import {buildNativeArrivals} from './ui3d/native-arrivals';
 import type {NativeDomainAlert} from './ui3d/native-domain-alerts';
@@ -81,7 +82,7 @@ import {eggSpeciesForItem256} from './sim/animal-egg-content-v256';
 import {createSettlementLimitPreference,readSettlementLimit,SETTLEMENT_LIMIT_PREFERENCE_KEY,type SettlementLimit} from './ui/settlement-limit-settings';
 import type {CampaignSummary} from './sim/world-map-state';
 import {createMapRegistryPanel,createMapJumpTo,type JumpToEntry} from './ui/map-registry-panel';
-import {campaignUIFacts,mapDisplayName,readMapRegistryState,readJumpToEntries,readPlanetObjects,type CampaignUIState} from './ui/map-registry-adapter';
+import {adoptSettlementNames657,campaignUIFacts,mapDisplayName,readMapRegistryState,readJumpToEntries,readPlanetObjects,type CampaignUIState} from './ui/map-registry-adapter';
 import {createPlanetView} from './ui/planet-view';
 import type {ThreatPauseMode,ThreatPauseToken,UrgentThreatReceipt} from './bridge/urgent-threats';
 import {THREAT_PAUSE_PREFERENCE_KEY,createThreatPausePreference,readThreatPausePreference,createDeferredResumeGuard} from './ui/threat-pause-settings';
@@ -228,6 +229,7 @@ import {registeredMapId} from './sim/world-map-context';
 import { constructionRecipe } from './sim/construction-materials';
 import { rockInspection } from './ui/geology-inspection';
 import { hoverTemperatureText } from './ui/hover-temperature';
+import { mapDataOverlayPixels657, type MapDataModes657 } from './ui/map-data-overlay-657';
 import { cycledColonist } from './ui/colonist-cycle';
 import { doorControls, updateDoorControls } from './ui/door-controls';
 import { penControls, updatePenControls } from './ui/pen-controls';
@@ -393,6 +395,9 @@ function selectedConstructionMaterial(tool:Tool):ConstructionMaterial|undefined 
   return nativeResolvedMaterial;
 }
 let nativeRoofsVisible=false,nativeZonesVisible=true,nativePerspective=false,nativeBedOwnersVisible=true;
+// Core PlaySettings showFertilityOverlay, showTerrainAffordanceOverlay and showTemperatureOverlay.
+const nativeMapData:MapDataModes657={fertility:false,affordance:false,temperature:false};
+let nativeMapDataOwner:typeof renderer,nativeMapDataAt=0,nativeMapDataRevision=-1;
 const nativeEnvironmentModes:NativeEnvironmentModes={room:false,beauty:false},nativeEnvironmentReader=new NativeEnvironmentStatsReader();
 let nativeEnvironmentBlocked=true,nativePublicationRevision=0,nativeEnvironmentKey='',nativeEnvironmentAt=0;
 let nativeCreationStorage:StorageControlSettings={priority:2,filters:{wood:true,food:true,unfinished:true,textile:true,apparel:true,weapon:true,medicine:true,neutroamine:true,chemfuel:true,shell:true,component:true,'advanced-component':true,steel:true,gold:true,uranium:true,plasteel:true,blocks:true,furniture:true,silver:true}};
@@ -1551,10 +1556,11 @@ function applyNativeViewControl(action:NativeHudViewAction):void {
   else if(action==='home'){const pawn=snapshot?.pawns[0];if(pawn)renderer?.focusPawn(pawn.id);}
   // Core PlaySettings.autoHomeArea: a campaign setting, changed by command.
   else if(action==='auto-home'){if(snapshot&&Number(snapshot.schemaVersion)>=578){const enabled=!autoHomeActive578(snapshot);void attempt(()=>client.command({type:'auto-home-mode',enabled}));audio.playInterface(enabled?'ui.toggle-on':'ui.toggle-off');}}
+  else if(action==='fertility'||action==='affordance'||action==='temperature'){nativeMapData[action]=!nativeMapData[action];updateNativeMapData(true);}
   // Core PlaySettings.autoRebuild: also a campaign setting.
   else if(action==='auto-rebuild'){if(snapshot&&Number(snapshot.schemaVersion)>=656){const enabled=!autoRebuildActive656(snapshot);void attempt(()=>client.command({type:'auto-rebuild-mode',enabled}));audio.playInterface(enabled?'ui.toggle-on':'ui.toggle-off');}}
   // Core Checkbox_TurnedOn/Off for the view toggles (the walls cut away = on).
-  const toggled=action==='walls'?wallCutaway:action==='roofs'?nativeRoofsVisible:action==='foliage'?foliageVisible:action==='zones'?nativeZonesVisible:action==='room-stats'?nativeEnvironmentModes.room:action==='beauty'?nativeEnvironmentModes.beauty:action==='bed-owners'?nativeBedOwnersVisible:undefined;
+  const toggled=action==='walls'?wallCutaway:action==='roofs'?nativeRoofsVisible:action==='foliage'?foliageVisible:action==='zones'?nativeZonesVisible:action==='room-stats'?nativeEnvironmentModes.room:action==='beauty'?nativeEnvironmentModes.beauty:action==='bed-owners'?nativeBedOwnersVisible:action==='fertility'||action==='affordance'||action==='temperature'?nativeMapData[action]:undefined;
   if(toggled!==undefined)audio.playInterface(toggled?'ui.toggle-on':'ui.toggle-off');
   refreshNativeUi();
   if(action==='room-stats'||action==='beauty'){if(!nativeEnvironmentModes.room&&!nativeEnvironmentModes.beauty)clearNativeEnvironmentStats(true);else updateNativeEnvironmentStats(true);}
@@ -1666,13 +1672,14 @@ function presentNativeWindows(page?:NativePage):void {
 
 function refreshNativeUi():void {
   if(!nativeUi)return;
+  adoptSettlementNames657(snapshot??campaignOnly);
   nativeUi.setTextEntities(nativeTextEntitiesFor(snapshot,campaignOnly));
   nativeUi.setWorldVisible(!!snapshot&&!!renderer);nativeHud?.setVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions));
   if(snapshot){nativeHud?.setSelection([...selection.ids]);nativeHud?.update(snapshot,currentSpeed,renderer?.stats.fps??0);}
   syncNativeLetters();
   nativeGuidance?.setHudVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions)&&!launchProgress);syncNativeGuidance();
-  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible,autoHome:snapshot?autoHomeActive578(snapshot):true,autoRebuild:!!snapshot&&autoRebuildActive656(snapshot)});
-  updateNativeEnvironmentStats();
+  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible,autoHome:snapshot?autoHomeActive578(snapshot):true,autoRebuild:!!snapshot&&autoRebuildActive656(snapshot),...nativeMapData});
+  updateNativeEnvironmentStats();updateNativeMapData();
   if(launchProgress){paintLaunch();return;}
   const state=readNativeState(),actions=nativeActions(),terminalPage=nativeShipTerminal298?.update(state);
   if(frontMenu.isOpen()&&!nativeGameOptions)return;
@@ -1684,7 +1691,7 @@ function refreshNativeUi():void {
   if(nativeToolPalette&&nativeWindows.current?.id==='map-tools-'+nativeToolPalette)nativeWindows.show(buildNativeToolPalette(state,actions,nativeToolPalette));
   if(nativeDevPanelOpen){if(nativeWindows.pages.some(page=>page.id===DEV_PANEL_ID))nativeWindows.show(buildNativeDevPanel(state,devPanelHost));else{nativeDevPanelOpen=false;devArmed=undefined;}}
   syncDevBar();
-  nativeLocalTrade?.update();nativeFactionComms298?.update();
+  nativeLocalTrade?.update();nativeFactionComms298?.update();colonyNaming657?.update();
   const encounter=buildNativeEncounter(state,actions);
   if(nativeEncounterKey&&nativeEncounterKey!==encounter?.id)nativeWindows.remove(nativeEncounterKey);
   nativeEncounterKey=encounter?.id;
@@ -2119,6 +2126,17 @@ function updateNativeEnvironmentStats(force=false):void{
   nativeEnvironmentKey=key;nativeEnvironmentAt=now;
   const stats=nativeEnvironmentReader.read(world,cell,nativeEnvironmentModes,nativePublicationRevision);
   nativeUi.setEnvironmentStats(stats);renderer.setEnvironmentStats(stats);
+}
+/** Nothing is read while the three overlays are off. The map is read again at
+ * most once a second (MapTemperature.TemperatureOverlayUpdateInterval) and on
+ * each new renderer. */
+function updateNativeMapData(force=false):void {
+  const world=snapshot,on=nativeMapData.fertility||nativeMapData.affordance||nativeMapData.temperature;
+  if(!renderer||!world||!on){if(nativeMapDataOwner){nativeMapDataOwner=undefined;renderer?.setMapDataOverlay(null);}return;}
+  const now=performance.now();
+  if(!force&&nativeMapDataOwner===renderer&&(nativeMapDataRevision===nativePublicationRevision||now-nativeMapDataAt<1000))return;
+  nativeMapDataOwner=renderer;nativeMapDataAt=now;nativeMapDataRevision=nativePublicationRevision;
+  renderer.setMapDataOverlay(mapDataOverlayPixels657(world,nativeMapData));
 }
 function updateMapHover(force=false):void {
   if(nativeUi){
@@ -3278,6 +3296,11 @@ const nativeLocalTrade:ReturnType<typeof createNativeLocalTrade>|undefined=nativ
   close:()=>{for(const page of nativeWindows.pages.slice())if(nativeLocalTrade?.ownsPage(page.id))nativeWindows.remove(page.id);refreshNativeUi();},
   isCurrent:()=>nativeWindows.pages.some(page=>nativeLocalTrade?.ownsPage(page.id)),focusPawn:id=>renderer?.focusPawn(id),focusCell:cell=>renderer?.focusCell(cell),opened:()=>audio.playInterface('ui.trade-open'),
   showInfo:pile=>openStatCard(nativeActions(),itemCard(pile.item,undefined,pile)),
+}):undefined;
+// Schema 657: Core's window that asks once for the faction's and settlement's names.
+const colonyNaming657:ReturnType<typeof createColonyNaming657>|undefined=nativeUi?createColonyNaming657({
+  readState:()=>({world:snapshot,epoch:session.generation,blocked:!renderer||replacingWorld||simulationStopped||!!tutorialLessons?.active||nativeWindows.pages.some(page=>page.modal)}),
+  command:command=>client.command(command),show:page=>nativeWindows.show(page),remove:id=>nativeWindows.remove(id),repaint:()=>refreshNativeUi(),notify:message=>notify(message),
 }):undefined;
 let nativeFactionResumeRevision298=0;
 const nativeFactionComms298:ReturnType<typeof createNativeFactionComms298>|undefined=nativeUi?createNativeFactionComms298({

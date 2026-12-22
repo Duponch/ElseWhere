@@ -91,6 +91,13 @@ export function adoptRwsClock(ctx:ImportContext):void {
  const autoRebuild=text(save.game,'playSettings/autoRebuild')==='True';
  if(autoRebuild)w.autoRebuild656=true;else delete w.autoRebuild656;
  notes.def('pawn-state','Reconstruction automatique','exact',autoRebuild?'activée':'désactivée');
+ // Schema 657: the faction's name, and the settlement's once the player chose it.
+ const player=save.factions.find(f=>f.loadId===(save.playerFaction??''))??save.factions.find(f=>f.def==='PlayerColony'||f.def==='PlayerTribe');
+ const home=save.worldObjects.find(o=>o.cls==='Settlement'&&o.named&&o.faction===player?.loadId&&o.name);
+ if(w.worldFactions&&player?.name)w.names657={...w.names657,faction:true};
+ const homeName=home?.name?.replace(/[\u0000-\u001f\u007f-\u009f]/g,' ').trim().slice(0,64).trim();
+ if(homeName)w.names657={...w.names657,settlements:[{id:w.worldMaps?.rootMapId??0,name:homeName}]};
+ if(player?.name||homeName)notes.def('world','Noms de la faction et de la colonie','exact',[player?.name,homeName].filter(Boolean).join(' · '));
  // PlaySettings.showWorldFeatures (schema 607): saved only when on.
  const worldFeatures=text(save.game,'playSettings/showWorldFeatures')==='True';
  if(worldFeatures)delete w.worldFeaturesHidden607;else w.worldFeaturesHidden607=true;

@@ -10,6 +10,7 @@ import {ReentrantRenderer} from './ReentrantRenderer';
 import {adapterRendererLimits} from './webgpu-device-limits';
 import {MapLabelsOverlay} from './MapLabelsOverlay';
 import {EnvironmentStatsOverlay} from './EnvironmentStatsOverlay';
+import {MapDataOverlay657} from './MapDataOverlay657';
 import type {NativeEnvironmentStats} from '../ui3d/native-environment-stats';
 import {PawnSelectionInput,hitActors} from './PawnSelectionInput';
 import {isAreaAction} from '../sim/designation';
@@ -112,9 +113,17 @@ export class ColonyRenderer extends SceneRenderCore {
     if(!this.environmentOverlay){this.environmentOverlay=new EnvironmentStatsOverlay();this.scene.add(this.environmentOverlay.group);}
     this.environmentOverlay.update(world.width,world.height,stats);
   }
+  private mapDataOverlay:MapDataOverlay657|undefined;
+  /** Fertility, terrain support and temperature of the shown map (RGBA per cell). */
+  setMapDataOverlay(pixels:Uint8Array|null):void{
+    const world=this.world;if(this.disposed)return;
+    if(!world||!pixels||pixels.length!==world.width*world.height*4){this.mapDataOverlay?.update(0,0,null);return;}
+    if(!this.mapDataOverlay){this.mapDataOverlay=new MapDataOverlay657();this.scene.add(this.mapDataOverlay.mesh);}
+    this.mapDataOverlay.update(world.width,world.height,pixels);
+  }
   presentEnvironment(camera:THREE.OrthographicCamera|THREE.PerspectiveCamera,height:number,cellPixels:number):void{this.environmentOverlay?.present(camera,height,cellPixels);}
   prepareEnvironmentForCompile():()=>void{return this.environmentOverlay?.prepareForCompile()??(()=>{});}
-  disposeEnvironment():void{this.environmentOverlay?.dispose();this.environmentOverlay=undefined;}
+  disposeEnvironment():void{this.environmentOverlay?.dispose();this.environmentOverlay=undefined;this.mapDataOverlay?.dispose();this.mapDataOverlay=undefined;}
   setItemLabelMinCellPixels(value:number):void {this.mapLabels.setMinCellPixels(value);}
   setBedOwnerLabelsVisible(visible:boolean):void {this.mapLabels.setBedOwnerLabelsVisible(visible);}
   /** Native game pages may keep their command context while the player looks

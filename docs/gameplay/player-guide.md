@@ -93,6 +93,13 @@ Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Appriv
 - **Réserve d'une facture** : dans les détails d'une facture, **Livraison du produit** propose, après « Meilleur stockage » et « Déposer au sol », chacune de vos réserves (« Vers : … »). Pour une facture « jusqu'à avoir », **Compter dans** limite le comptage à une réserve. Si vous supprimez cette réserve, un message vous prévient.
 - **Recherche d'une tribu** : une tribu paie une fois et demie le coût d'un projet médiéval et deux fois celui d'un projet industriel ou spatial, comme dans RimWorld. La fenêtre de recherche affiche ce coût et explique l'écart. [Portée et limites](../development/gestion-colonie-656-20261222.md).
 
+## Nommer, lire le terrain et choisir un maître — schéma 657
+
+- **Noms** : après quelques jours calmes, un colon vous demande de nommer votre faction et votre colonie. **Renommer** existe aussi sur une zone de stockage ou de culture, dans la fenêtre d'une facture, sur la fiche d'un animal et, pour la colonie et la faction, dans l'onglet Monde.
+- **Lire le terrain** : trois boutons de la colonne de vue colorent la carte selon la fertilité, la solidité du sol (sans couleur : il porte tout bâtiment) ou la température.
+- **Onglet Animaux** : chaque dressage a sa case à cocher, suivie du suivi mobilisé, du suivi au travail, du maître et du lien. Majuscule et clic sur le titre d'une colonne coche tous les animaux affichés, majuscule et clic droit les décoche. Un animal a un maître dès qu'il a appris l'obéissance.
+- **Onglet Affectation** : la qualité des soins de chaque colon se règle à côté de son attitude face au danger. [Portée et limites](../development/noms-tableaux-657-20261222.md).
+
 ## Toits de roche et chantiers ratés
 
 Une pièce creusée sous la **roche épaisse** ne prend pas la chaleur du dehors par son toit et revient vers 15 °C quand elle est plus chaude : elle reste fraîche en été. Elle ne chauffe pas en hiver. Un chantier peut aussi **échouer** quel que soit le bâtiment : un colon peu doué en Construction perd une partie des matériaux et doit recommencer.

@@ -47,9 +47,9 @@ const factoryText=`(function(d:any){
  let nativeShipTerminal298,nativeBaseTab,nativeBaseInspector,nativeToolPalette,nativeEncounterKey,nativeHudHiddenInspectorKey;
  let launchProgress,nativePaintColor438='Structure_Red',nativePlanColor369,nativeGameOptions=false,nativeDevPanelOpen=false,devArmed;
  let nativeGuidance,nativeMapSearch,nativePublicationRevision=0;
- const nativeEnvironmentModes={room:false,beauty:false},nativeBedOwnersVisible=false;
+ const nativeEnvironmentModes={room:false,beauty:false},nativeBedOwnersVisible=false,nativeMapData={fertility:false,affordance:false,temperature:false};
  const nativeWindows=new NativeWindowStack(),shootingControls={active:false};
- let campaignPresentationEpoch=0,worldTab='maps',nativeLocalTrade,nativeFactionComms298,saveStorageReady=false;
+ let campaignPresentationEpoch=0,worldTab='maps',nativeLocalTrade,nativeFactionComms298,colonyNaming657,saveStorageReady=false;
  let wallCutaway=false,foliageVisible=true,nativeRoofsVisible=true,nativeZonesVisible=true,nativePerspective=false;
  let latestCoreFullInput297,latestCorePhaseInput297,latestFoodReadability,latestMotion,hoveredCell;
  let lastAudioCamera,lastAudioSourceFocus={x:Infinity,z:Infinity},lastAudioSourceHeight=NaN;
@@ -67,7 +67,7 @@ const factoryText=`(function(d:any){
  const syncNativePanelState=d.note('panel-sync');
  const syncNativeLetters=d.note('letters'),syncNativeGuidance=d.note('guidance'),syncDevBar=d.note('dev-bar');
  const selectedConstructionMaterial=(tool:string)=>tool==='select'?undefined:unexpected('construction material')(tool);
- const updateNativeEnvironmentStats=d.note('environment'),clearNativeEnvironmentStats=d.note('environment-clear');
+ const updateNativeEnvironmentStats=d.note('environment'),clearNativeEnvironmentStats=d.note('environment-clear'),updateNativeMapData=d.note('map-data'),adoptSettlementNames657=d.note('settlement-names');
  const syncMapMusic=d.note('map-music'),openDueChoice390=d.note('choice-letter');
  const refreshNativePage=(page:any)=>page;
  const buildNativePanel=()=>null,buildNativeInspector=()=>null,buildNativeEncounter=()=>undefined;

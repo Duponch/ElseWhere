@@ -1,6 +1,7 @@
 import {isSpecialBuilding641,validChemreactorField641} from './special-buildings-641.ts';
 import {validAutoHomeOff578} from './auto-home-578.ts';
 import {validAutoRebuild656} from './auto-rebuild-656.ts';
+import {validNames657} from './names-657.ts';
 import {validWorldFeaturesHidden607} from './world-features-607.ts';
 import {inventoryFoodHolder567} from './inventory-food-567.ts';
 import {migrateReadingPolicies560} from './reading-policy-560.ts';
@@ -586,6 +587,7 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(record(input)&&!validSimpleWorkTab344(input,Number(version)))return ['Invalid or future Work tab mode.'];
     if(record(input)&&!validAutoHomeOff578(input,Number(version)))return ['Invalid or future automatic home area setting.'];
     if(record(input)&&!validAutoRebuild656(input,Number(version)))return ['Invalid or future automatic rebuild setting.'];
+    if(record(input)&&!validNames657(input,Number(version)))return ['Invalid or future player-given names.'];
     if(record(input)&&!validWorldFeaturesHidden607(input,Number(version)))return ['Invalid or future world feature display setting.'];
     if(record(input)&&!validHistory407(input,Number(version)))return ['Invalid or future historical narratives.'];
     if(record(input)&&!validLetters352(input,Number(version)))return ['Invalid or future letters, letter stack or archive.'];

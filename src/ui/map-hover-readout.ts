@@ -6,6 +6,8 @@ import { ITEM_DEFINITIONS } from '../sim/items';
 import { LightEnvironmentCache, type LightEnvironment } from '../sim/light-environment';
 import { soilFertility } from '../sim/soil';
 import type { Cell, Tile, World } from '../sim/types';
+import { zoneLabel657 } from '../sim/names-657';
+import { stockpileZoneId } from '../sim/stockpile-zones';
 import { terrainSurfaceLabel,terrainSurfaceWalkable,TERRAIN_LABELS } from './terrain-inspection';
 import { terrainTravelDelay } from '../sim/furniture-travel';
 import { buildingLabels } from './building-labels';
@@ -93,8 +95,9 @@ export function mapHoverLines(world:World,cell:Cell,lightLevel?:number,scope:'co
   const same=(other:Cell)=>other.x===cell.x&&other.z===cell.z;
   const lines:string[]=scope==='complete'?[glowLabel(lightLevel??lightCache.read(world).lightAt(cell)),terrainLine(world,index)]:[];
   if(scope==='complete'){
-    if(world.growingZones.some(z=>z.cells.includes(index)))lines.push('Zone de culture');
-    else if(world.stockpiles.some(same))lines.push('Zone de stockage');
+    const growing=world.growingZones.find(z=>z.basinId===undefined&&z.cells.includes(index)),stock=growing?undefined:world.stockpiles.find(same);
+    if(growing)lines.push(zoneLabel657(world,'growing',growing.id));
+    else if(stock)lines.push(zoneLabel657(world,'stockpile',stockpileZoneId(stock)));
     const snow=snowLine(snowDepthAt(world,index));if(snow)lines.push(snow);
   }
   if(tile.terrain==='rock')lines.push(rockThingLabel(tile));

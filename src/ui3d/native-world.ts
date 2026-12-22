@@ -4,6 +4,7 @@ import type {NativeUiState,NativeUiActions,NativePage,NativeRow,NativeControl} f
 import {liveNativePage} from './native-page-refresh';
 import type {World,Pawn,Command,MaterialPile} from '../sim/types';
 import {TICKS_PER_DAY} from '../sim/types';
+import {COLONY_NAME_LIMIT_657,NAMES_SCHEMA_657,settlementName657} from '../sim/names-657';
 import {caravanBanishPreview616} from '../sim/caravan-banish-616';
 import {BIOME_LABELS,HILLINESS_LABELS} from '../sim/site';
 import {factionDescription,factionLeaderTitle,factionTypeLabel as loreFactionTypeLabel} from '../lore/lore-text';
@@ -122,6 +123,13 @@ async function send(command:Command):Promise<unknown>{
  finally {pending=false;actions.refresh();}
 }
 async function pause():Promise<void>{if(!actions)throw Error('La pause est indisponible.');await actions.speed(0);}
+/** The player's names from the World tab, at any time (Core asks once). */
+function renameColony657(kind:'faction'|'settlement',current:string,back:()=>void=rootPage):void {
+ const id=`colony-rename-${kind}`;let draft=current;
+ const accept=b(`${id}-confirm`,'OK',async()=>{await send({type:'colony-names-657',[kind]:draft.trim()});back();});
+ show({...page(id,kind==='faction'?'Nom de votre faction':'Nom de la colonie',[{...r(`${id}-input`,'Nom',undefined,'1 à 64 caractères, sans \\ / : * ? " < > | ni crochets.'),input:{value:draft,maxLength:COLONY_NAME_LIMIT_657,onCommit:value=>{draft=value;}}}],[accept],back),forcePause:true,onAccept:()=>accept.onActivate()});
+}
+const canRename657=():boolean=>!!state?.world&&Number(state.world.schemaVersion)>=NAMES_SCHEMA_657;
 function confirm(id:string,title:string,rows:NativeRow[],commit:()=>Promise<unknown>,back:()=>void=rootPage):void {
  const accept=b(`${id}-confirm`,'Confirmer',async()=>{await commit();back();});
  show({...page(id,title,rows,[accept],back),forcePause:true,onAccept:()=>accept.onActivate()});
@@ -650,6 +658,7 @@ function mapRows(inspected=selectedTile):NativeRow[]{
  const input=source(),registry=readMapRegistryState(input),rows:NativeRow[]=[];
  if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,map.campPressure?`Prochain raid du camp dans ${days(map.campPressure.raidAtCore-input.tick*10)} · ${map.campPressure.raidsSent} raids déjà envoyés${map.campPressure.alert?' · alerte active':''}`:undefined,[
   b(`map-${map.id}-view`,map.active?'Carte active':'Afficher',()=>send({type:'map-view',mapId:map.id}),{active:map.active,disabled:!map.view.ok,hint:map.view.reason}),
+  ...map.kind==='settlement'&&map.active&&canRename657()?[b(`map-${map.id}-rename`,'Renommer',()=>renameColony657('settlement',settlementName657(source(),map.id)??''),{hint:'Donner un nom à cette colonie.'})]:[],
   b(`map-${map.id}-prepare`,'Préparer une caravane',async()=>{if(!map.active)await send({type:'map-view',mapId:map.id});await send({type:'group-select',groupId:null});openFormation();},{disabled:!map.view.ok,hint:map.view.reason}),
   b(`map-${map.id}-settle`,'S’installer',()=>{const warning=map.settleWarning263?.();confirm(`settle-${map.id}`,'S’installer sur cette carte ?',[r('settle-map',map.name,warning)],async()=>{const current=readMapRegistryState(source())?.maps.find(m=>m.id===map.id);if(!current?.settle.ok||current.settleWarning263?.()!==warning)throw Error('La situation de l’installation a changé.');await send({type:'map-settle',mapId:map.id});});},{disabled:!map.settle.ok,hint:map.settle.reason}),
   b(`map-${map.id}-abandon`,'Abandonner',()=>{const fingerprint=JSON.stringify([map.abandonedPeople,map.groundItems,map.structures]);confirm(`abandon-${map.id}`,'Abandonner cette carte ?',[r('abandon-map',map.name),r('abandon-people','Personnes',map.abandonedPeople.map(p=>p.name).join(', ')||'Aucune'),r('abandon-goods','Biens laissés',`${map.groundItems} objets au sol · ${map.structures} structures`)],async()=>{const current=readMapRegistryState(source())?.maps.find(m=>m.id===map.id);if(!current?.abandon.ok||JSON.stringify([current.abandonedPeople,current.groundItems,current.structures])!==fingerprint)throw Error('Les propriétaires ou conséquences ont changé. Vérifiez à nouveau l’abandon.');await send({type:'map-abandon',mapId:map.id,confirm:true});});},{disabled:!map.abandon.ok,hint:map.abandon.reason}),
@@ -864,7 +873,7 @@ function factionDossierPage(next:NativeUiState,callbacks:NativeUiActions,id:numb
   }))]),presentation:'record',compact:true});
  }
  if(!settlements.length)rows.push({id:'faction-detail-no-settlements',label:'Aucun établissement enregistré.',presentation:'plain',compact:true});
- return liveWorldPage({id:'faction-detail-'+id,title:faction.name,layout:'dialog',modal:true,width:820,rows,actions:[b('faction-detail-back','Retour aux factions',back)],onClose:back},next,callbacks,(fresh,host)=>factionDossierPage(fresh,host,id));
+ return liveWorldPage({id:'faction-detail-'+id,title:faction.name,layout:'dialog',modal:true,width:820,rows,actions:[...id===registry.playerFactionId&&canRename657()?[b('faction-detail-rename','Renommer',()=>renameColony657('faction',faction.name,back),{hint:'Donner un autre nom à votre faction.'})]:[],b('faction-detail-back','Retour aux factions',back)],onClose:back},next,callbacks,(fresh,host)=>factionDossierPage(fresh,host,id));
 }
 export function buildNativeFactions(next:NativeUiState,callbacks:NativeUiActions):NativePage {
  return liveWorldPage(buildNativeFactionsPage(next,callbacks),next,callbacks,buildNativeFactions);

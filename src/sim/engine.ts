@@ -4,6 +4,7 @@ import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
 import {applyAutoRebuildMode656,registerBlueprintPlacer656} from './auto-rebuild-656.ts';
+import {applyNameCommand657,isNameCommand657} from './names-657.ts';
 import {validateBillStores656} from './bill-stores-656.ts';
 import {applyWorldFeaturesMode607} from './world-features-607.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
@@ -223,6 +224,7 @@ import { applyCommercialBuy,applyCommercialSell } from './commercial-post.ts';
 import { applyCommercialPreparation,processCommercialOnMap,reconcileCommercialOnMap } from './commercial-loading.ts';
 import { applyCommercialReturn,advanceCommercialTrip,departCommercial,commercialOnMapId,commercialPawn } from './commercial-trip.ts';
 import {changeAnimalFollow407} from './animal-master-follow-407.ts';
+import {setAnimalMaster657} from './animal-master-657.ts';
 import {advancePenCut407,changePen407} from './pen-settings-407.ts';
 import { reconcileDomesticWork } from './domestic-reconcile.ts';
 import { advanceAnimalProducts } from './animal-products.ts';
@@ -984,6 +986,8 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   // Core PlaySettings.autoHomeArea toggle: the campaign setting only.
   if(command.type==='auto-home-mode')return applyAutoHomeMode578(campaignAuthority(world),command);
   if(command.type==='auto-rebuild-mode')return applyAutoRebuildMode656(campaignAuthority(world),command);
+  // Names only: no task, zone or work changes.
+  if(isNameCommand657(command))return applyNameCommand657(world,campaignAuthority(world),command);
   // Core PlaySettings.showWorldFeatures toggle: the campaign setting only.
   if(command.type==='world-features-mode')return applyWorldFeaturesMode607(campaignAuthority(world),command);
   if(isLetterCommand352(command))return applyLetterCommand352(world,command);
@@ -1039,7 +1043,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && disablesWork(world,pawn,work,haulingWork(pawn.haul.destination))) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId)))))) releaseWork(world, pawn,drops);
   pawn.planCooldown = 0;
 }
-function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'|'auto-rebuild-mode'|'world-features-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
+function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'|'auto-rebuild-mode'|'world-features-mode'|'rename-657'|'colony-names-657'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
   // Schema 369: handled by applyLocalCommand; kept here for the command type.
   if(command.type==='plan-369')return applyPlanCommand369(world,command);
   if(command.type==='queue-order-378')return refusal('invalid-command','Ordre en file invalide.');
@@ -1195,6 +1199,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-feed')return applyFeeding(world,command);
   if(command.type==='tame')return orderAnimal(world,command);
   if(command.type==='animal-master-follow')return changeAnimalFollow407(world,command);
+  if(command.type==='animal-master')return setAnimalMaster657(world,command);
   if(command.type==='animal-training')return setAnimalTrainingWanted282(world,command.animalId,command.skill,command.wanted);
   if(command.type==='slaughter')return orderAnimal(world,command);
   if(command.type==='release-trained-animals')return changeTrainedAnimalsRelease415(world,command);

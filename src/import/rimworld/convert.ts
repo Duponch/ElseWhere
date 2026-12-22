@@ -113,6 +113,7 @@ import {validConstructionMaterial,constructionMaterials,type ConstructionMateria
 import {additionalWorkbenchStuff483} from '../../sim/workbench-stuff-483.ts';
 import {CLOTH_MASK_MATERIALS} from '../../sim/apparel-definitions.ts';
 import {markStockpileRowsChanged} from '../../sim/stockpile-zones.ts';
+import {importName657} from '../../sim/names-657.ts';
 import {createWildPlantResource256} from '../../sim/wild-plant-acquisition-v256.ts';
 import {createPlantLife} from '../../sim/plant-life.ts';
 import {PLANT_DEFINITIONS} from '../../sim/plants.ts';
@@ -736,6 +737,7 @@ function importZones(ctx:ImportContext):void {
    notes.def('zones',cls,kept===cells.length?'exact':'adapted','zone de stockage',kept===cells.length?undefined:`${cells.length-kept} cases sur ${cells.length} non admises (mur, roche, eau).`);
    // A bill may name this zone (Bill_Production.storeGroup, includeGroup).
    const loadId=text(zone,'ID');if(zoneId!==undefined&&loadId)ctx.thingIds.set('Zone_'+loadId,zoneId);
+   if(zoneId!==undefined&&importName657(w,zoneId,text(zone,'label'),text(zone,'baseLabel')??''))notes.def('zones','Nom de zone','exact',text(zone,'label'));
    if(kept)notes.countAfter('zones');
   }else{
    const plant=zonePlant(text(zone,'plantDefToGrow'));
@@ -749,6 +751,7 @@ function importZones(ctx:ImportContext):void {
    for(const i of ok)used.add(i);
    const zoneRow:GrowingZone={id:w.nextId++,cells:ok.sort((a,b)=>a-b),plant:plant.to,allowSow,allowCut};
    w.growingZones.push(zoneRow);notes.countAfter('zones');
+   if(importName657(w,zoneRow.id,text(zone,'label'),text(zone,'baseLabel')??''))notes.def('zones','Nom de zone','exact',text(zone,'label'));
    notes.def('zones',`${cls} (${text(zone,'plantDefToGrow')})`,plant.adapt||ok.length<cells.length?'adapted':'exact',`champ ${plant.to}`,[plant.adapt,ok.length<cells.length?`${cells.length-ok.length} cases non cultivables retirées.`:undefined].filter(Boolean).join(' ')||undefined);
   }
  }

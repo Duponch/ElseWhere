@@ -10,7 +10,13 @@ export type CampaignUIState=World|CampaignSummary;
 export function campaignUIFacts(value:CampaignUIState):CampaignSummary|CampaignMapPresentation|undefined {
  return 'activeMapId' in value?value:value.campaignMap?.revision===2?value.campaignMap:undefined;
 }
+/** Settlement names of the shown campaign (schema 657), adopted with its
+ * published state: the summaries of maps carry identities only. */
+let settlementNames657:readonly {id:number;name:string}[]|undefined;
+export function adoptSettlementNames657(state:Pick<CampaignSummary,'names657'>|undefined):void {settlementNames657=state?.names657?.settlements;}
 export function mapDisplayName(map:Pick<CampaignMapSummary,'id'|'tile'|'kind'>):string {
+ const named=map.kind==='settlement'?settlementNames657?.find(row=>row.id===map.id)?.name:undefined;
+ if(named)return map.tile===null?named:`${named} · case ${map.tile}`;
  const kind=map.kind==='settlement'?(map.id===0?'Foyer':'Colonie'):map.kind==='camp'?'Camp temporaire':map.kind==='battlefield'?'Champ de bataille':map.kind==='foreign-settlement'?'Établissement étranger':map.kind==='quest-site'?'Site temporaire':'Site conservé';
  return map.tile===null?kind:`${kind} · case ${map.tile}`;
 }

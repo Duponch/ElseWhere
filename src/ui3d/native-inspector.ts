@@ -107,6 +107,9 @@ import { summaryHealthPercent } from '../sim/threat-points';
 import { assignmentAt, type ScheduleAssignment } from '../sim/schedule';
 import type { NativeBioCard } from './native-bio-card';
 import {createPawnIdentityDialog378} from './native-pawn-identity-378';
+import {createRenameDialog657} from './native-names-657';
+import {masterCandidates657,masterLabel657,masterRefusal657} from '../sim/animal-master-657';
+import {LABEL_LIMIT_657,NAMES_SCHEMA_657,billLabel657,zoneLabel657} from '../sim/names-657';
 import {pawnBanishRefusal378} from '../sim/pawn-identity-378';
 import {isForcedPersonalAnimalOrder378} from '../sim/personal-animal-order-state-378';
 import {queuedOrderLabels378} from '../ui/ordered-summary-378';
@@ -750,12 +753,11 @@ function billPasteRows(world: World, structure: Structure): NativeRow[] {
 type BillEdit = (mutate: (settings: BillSettings) => void) => Promise<void>;
 const storeKey = (ref: BillStoreRef656 | undefined): string => ref ? `${ref.kind}-${ref.id}` : '';
 /** Every storage of the map a bill may name, with the label shown for it.
- * Zones carry no name of their own yet: they are numbered in creation order. */
+ * A zone shows its name, or its number in creation order (schema 657). */
 function billStoreChoices(world: World, bill: CookingBill): { ref: BillStoreRef656; label: string; accepts: boolean }[] {
-  const groups = billStoreGroups656(world), zones = groups.filter(g => g.ref.kind === 'zone').map(g => g.ref.id).sort((a, b) => a - b);
-  return groups.map(({ ref, cells }) => {
+  return billStoreGroups656(world).map(({ ref, cells }) => {
     const shelf = ref.kind === 'shelf' ? world.structures.find(s => s.id === ref.id) : undefined;
-    const label = ref.kind === 'zone' ? `Zone de stockage ${zones.indexOf(ref.id) + 1} (${cells.length} cases)`
+    const label = ref.kind === 'zone' ? `${zoneLabel657(world, 'stockpile', ref.id)} (${cells.length} cases)`
       : ref.kind === 'linked' ? world.linkedStorage286?.groups.find(g => g.id === ref.id)?.name ?? `Groupe de stockage ${ref.id}`
       : `${shelf ? buildingLabels[shelf.kind] : 'Étagère'} (${cells[0]!.x}, ${cells[0]!.z})`;
     return { ref, label, accepts: billStoreAccepts656(cells, bill.recipe) };
@@ -815,7 +817,7 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
       billEdits.set(scope, pending);
       return pending.finally(() => { if (billEdits.get(scope) === pending) billEdits.delete(scope); });
     };
-    const status=row(`bill-${bill.id}`,PRODUCTION_RECIPES[bill.recipe].label,`${bill.suspended?'Suspendue':'Active'}${bill.reservePause?.paused?' · Pause de réserve acquise':''}`);
+    const status=row(`bill-${bill.id}`,billLabel657(world,bill.id,PRODUCTION_RECIPES[bill.recipe].label),`${bill.suspended?'Suspendue':'Active'}${bill.reservePause?.paused?' · Pause de réserve acquise':''}`);
     if(billId===undefined){
       rows.push({...status,
       controls: [
@@ -975,17 +977,28 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   rows.push(...treeRows);
   return { id: `inspect-storage-${structureId ?? stockpileId}`, title: structure ? `${buildingLabels[structure.kind]} · Stockage` : 'Zone de stockage', contentKey:navigation.search, rows, actions: [control('storage-back', 'Retour', () => { subpage = undefined; })], layout: 'storage', width: 480, height: 760 };
 }
+/** Core Dialog_Rename from an inspected thing: the slot of the pawn dialogs. */
+function openRename657(id:string,title:string,value:string,maxLength:number,order:(name:string)=>Command,hint?:string):void {
+  const session=createRenameDialog657(latest,{id,title,value,maxLength,order,hint},owner,()=>{identityDialog378=undefined;repaint();},repaint,()=>identityDialog378===session);
+  identityDialog378=session;
+}
+function renameZoneControls657(world:World,kind:'stockpile'|'growing',id:()=>number):NativeControl[] {
+  if(Number(world.schemaVersion)<NAMES_SCHEMA_657)return [];
+  return [control(`${kind}-rename`,'Renommer',()=>{const zoneId=id();openRename657(`${kind}-rename-dialog`,'Renommer la zone',zoneLabel657(latest.world??world,kind,zoneId),LABEL_LIMIT_657,name=>({type:'rename-657',target:kind,id:zoneId,name}));},false,false,'Donner un nom à cette zone.')];
+}
 function objectLabel(world: World, selected: MapObjectSelection): string {
   if(selected.kind==='job'){const job=selectedMapJob296(world,selected.id);if(job&&job.kind in buildingLabels)return `${constructionThingLabel(buildingTitle(job.kind,buildingLabels[job.kind as Structure['kind']]),job)} (${job.construction==='frame'?'construction':'plan'})`;}
   if (selected.kind === 'structure' || selected.kind === 'packed') { const structure = world.structures.find(s => s.id === selected.id) ?? world.packed.find(p => p.building.id === selected.id)?.building; return structure?.ancientBed409?'Lit ancien':structure ? constructionThingLabel(buildingTitle(structure.kind, buildingLabels[structure.kind]),structure) : 'Bâtiment absent'; }
   if (selected.kind === 'pile') { const pile = world.piles.find(p => p.id === selected.id); return pile ? `${itemTitle(pile.item, ITEM_DEFINITIONS[pile.item].label)} × ${pile.quantity}` : 'Pile absente'; }
   if (selected.kind === 'resource') { const resource = world.resources.find(r => r.id === selected.id); return resource ? resource.species ? wildPlantTitle(resource.species, floraDefinition(resource)?.label ?? resource.species) : resource.kind : 'Ressource absente'; }
   if (selected.kind === 'plan') { const plan = planById369(world, selected.id); return plan ? planLabel369(plan) : 'Plan absent'; }
+  if (selected.kind === 'growing') { const zone = world.growingZones.find(z => z.id === selected.id); return zone && zone.basinId === undefined ? zoneLabel657(world, 'growing', zone.id) : 'Zone de culture'; }
+  if (selected.kind === 'stockpile') { const cell = world.stockpiles.find(c => c.id === selected.id); return cell ? zoneLabel657(world, 'stockpile', stockpileZoneId(cell)) : 'Zone de stockage'; }
   if(selected.kind==='infestation-tunnel')return 'Tunnel d’insectes';
   if(selected.kind==='meteorite-incoming')return 'Météorite en chute';
   // Core InspectPaneUtility.AdjustedLabelFor: the rock Thing's LabelCap.
   if (selected.kind === 'rock') { const tile = world.tiles[selected.id]; return tile?.terrain === 'rock' ? rockThingLabel(tile) : 'Massif rocheux'; }
-  return ({ growing: 'Zone de culture', stockpile: 'Zone de stockage', rock: 'Massif rocheux', geyser: 'Geyser', job: 'Ordre de travail' } as Record<string, string>)[selected.kind] ?? selected.kind;
+  return ({ rock: 'Massif rocheux', geyser: 'Geyser', job: 'Ordre de travail' } as Record<string, string>)[selected.kind] ?? selected.kind;
 }
 /** The installed RimWorld's description of the thing, when loaded (Elsewhere has none of its own). */
 function objectDescription(world: World, selected: MapObjectSelection): string | undefined {
@@ -1230,11 +1243,13 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     };
     paneTabs.push({ id: 'storage', label: 'Stockage', hint: 'Les réglages de cette zone de stockage (ITab_Storage).', width: 480, height: 760, margin: 18, rows: () => storagePage(world, undefined, selected.id)?.rows ?? [] });
     if (owner.resizeZone) actions.push(control('stockpile-expand', 'Agrandir la zone', () => owner.resizeZone!('stockpile', currentZoneId(), false)), control('stockpile-shrink', 'Réduire la zone', () => owner.resizeZone!('stockpile', currentZoneId(), true)));
+    actions.push(...renameZoneControls657(world, 'stockpile', currentZoneId));
     actions.push(control('delete-stockpile', 'Supprimer la zone', () => send({ type: 'delete-zone', kind: 'stockpile', zoneId: currentZoneId() })));
   }
   else if (selected.kind === 'growing') {
     const zone = world.growingZones.find(zone => zone.id === selected.id); if (zone) rows.push(row('growing-size', 'Surface de culture', `${zone.cells.length} cases`), booleanRow('allow-sow', 'Autoriser les semis', zone.allowSow, allowSow => send({ type: 'growing-policy', zoneId: zone.id, allowSow, allowCut: zone.allowCut })), booleanRow('allow-cut', 'Couper les plantes indésirables', zone.allowCut, allowCut => send({ type: 'growing-policy', zoneId: zone.id, allowSow: zone.allowSow, allowCut })));
     if (owner.resizeZone) actions.push(control('growing-expand', 'Agrandir la zone', () => owner.resizeZone!('growing', selected.id, false)), control('growing-shrink', 'Réduire la zone', () => owner.resizeZone!('growing', selected.id, true)));
+    actions.push(...renameZoneControls657(world, 'growing', () => selected.id));
     actions.push(command('delete-growing', 'Supprimer la zone', { type: 'delete-zone', kind: 'growing', zoneId: selected.id }));
   } else if (selected.kind === 'plan') {
     // Schema 369: Plan.GetInspectString and the plan gizmos (hide, expand,
@@ -1281,10 +1296,18 @@ function animalPage(world: World, animalId: number): NativePage | null {
     for (const skill of world.schemaVersion>=414?['obedience','release','rescue','haul'] as const:['obedience','haul'] as const) { const training = readAnimalTraining282(animal, skill), reason = trainingRefusal282(world, animal, skill); rows.push({ id: `training-${skill}`, label: ANIMAL_TRAINING_LABELS_282[skill], value: `${training.steps} / ${training.maxSteps}${training.learned ? ' · Acquis' : ''}`, detail: reason, controls: [command(`train-${skill}`, training.wanted ? 'Ne plus demander' : 'Demander', { type: 'animal-training', animalId, skill, wanted: !training.wanted }, dead || !!reason)] }); }
     if (supportsAnimalAreas287(animal.species) && world.schemaVersion >= 287) { const choice = currentAnimalAreaChoice287(world, animal); rows.push({ id: 'animal-area', label: 'Zone autorisée', value: choice === null ? 'Sans restriction' : choice.kind === 'home' ? 'Foyer' : world.allowedAreas?.find(area => area.id === choice.areaId)?.label ?? 'Zone absente', controls: [command('animal-unrestricted', 'Sans restriction', { type: 'animal-area-assign', animalId, choice: null }, dead), command('animal-home', 'Foyer', { type: 'animal-area-assign', animalId, choice: { kind: 'home' } }, dead), ...(world.allowedAreas ?? []).map(area => command(`animal-area-${area.id}`, area.label, { type: 'animal-area-assign', animalId, choice: { kind: 'allowed', areaId: area.id } }, dead))] }); }
     const masterId = animal.training?.masterId ?? animal.startingPet?.masterId;
-    if (masterId !== undefined) rows.push(row('animal-master', 'Maître', world.pawns.find(pawn => pawn.id === masterId)?.name ?? world.campaignPeople?.find(person => person.id === masterId)?.name ?? 'Personne hors carte'));
+    const obedient = world.schemaVersion >= 407 && readAnimalTraining282(animal, 'obedience').learned;
+    if (obedient && !dead) {
+      // TrainableUtility.MasterSelectButton, as in the Animals table.
+      const people = masterCandidates657(world), currentMaster = masterId === undefined ? 'animal-master-none' : `animal-master-${masterId}`;
+      const entries = [command('animal-master-none', '(aucun)', { type: 'animal-master', animalId, masterId: null }),
+        ...masterId === undefined || people.some(p => p.id === masterId) ? [] : [control(`animal-master-${masterId}`, world.campaignPeople?.find(person => person.id === masterId)?.name ?? 'Personne hors carte', () => undefined, true)],
+        ...people.map(p => { const refusal = masterRefusal657(world, animal, p); return command(`animal-master-${p.id}`, masterLabel657(p, animal) + (refusal ? ` (${refusal})` : ''), { type: 'animal-master', animalId, masterId: p.id }, !!refusal, p.id === masterId, refusal); })];
+      rows.push({ id: 'animal-master', label: 'Maître', controls: [selectOf('animal-master-select', entries.find(entry => entry.id === currentMaster)?.label ?? '(aucun)', currentMaster, entries)] });
+    } else if (masterId !== undefined) rows.push(row('animal-master', 'Maître', world.pawns.find(pawn => pawn.id === masterId)?.name ?? world.campaignPeople?.find(person => person.id === masterId)?.name ?? 'Personne hors carte'));
     const bondId = animal.startingPet?.bondedPawnId;
     if (bondId !== undefined) rows.push(row('animal-bond', 'Lien', world.pawns.find(pawn => pawn.id === bondId)?.name ?? world.campaignPeople?.find(person => person.id === bondId)?.name ?? 'Personne hors carte'));
-    if(world.schemaVersion>=407&&masterId!==undefined&&readAnimalTraining282(animal,'obedience').learned)for(const [setting,label,key] of [
+    if(obedient)for(const [setting,label,key] of [
       ['drafted','Suivre en mobilisation','followDrafted407'],['fieldwork','Suivre sur le terrain','followFieldwork407'],
     ] as const)rows.push(booleanRow('animal-follow-'+setting,label,!!animal.training?.[key],
       enabled=>send({type:'animal-master-follow',animalId:animal.id,setting,enabled})));
@@ -1306,7 +1329,8 @@ function animalPage(world: World, animalId: number): NativePage | null {
   }
   const tame = tameRefusal(world, animal), slaughter = slaughterRefusal(world, animal), hunted = world.hunting?.targets.includes(animalId) ?? false;
   const actions: NativeControl[] = animal.domestic ? [command('animal-slaughter', animal.domestic.slaughter ? 'Annuler l’abattage' : 'Abattre', { type: 'slaughter', animalId, enabled: !animal.domestic.slaughter }, dead || !!slaughter, !!animal.domestic.slaughter, slaughter),
-    ...(isExecuteRelease364(world.schemaVersion) ? [command('animal-release-wild', animal.domestic.release364 ? 'Annuler la remise en liberté' : 'Relâcher dans la nature', { type: 'release-wild', animalId, enabled: !animal.domestic.release364 }, dead, !!animal.domestic.release364, 'Un soigneur emmène l’animal dehors puis le relâche : il redevient sauvage et quitte la colonie.')] : [])] : [command('animal-hunt', hunted ? 'Annuler la chasse' : 'Chasser', { type: 'hunt', animalId, enabled: !hunted }, dead, hunted), command('animal-tame', animal.taming?.designated ? 'Annuler l’apprivoisement' : 'Apprivoiser', { type: 'tame', animalId, enabled: !animal.taming?.designated }, dead || !animal.taming?.designated && !!tame, !!animal.taming?.designated, tame ?? `Animaux ${handlingSkill(animal.species)} minimum`)];
+    ...(isExecuteRelease364(world.schemaVersion) ? [command('animal-release-wild', animal.domestic.release364 ? 'Annuler la remise en liberté' : 'Relâcher dans la nature', { type: 'release-wild', animalId, enabled: !animal.domestic.release364 }, dead, !!animal.domestic.release364, 'Un soigneur emmène l’animal dehors puis le relâche : il redevient sauvage et quitte la colonie.')] : []),
+    ...(Number(world.schemaVersion) >= NAMES_SCHEMA_657 && !dead ? [control('animal-rename', 'Renommer', () => openRename657('animal-rename-dialog', 'Renommer l’animal', animal.startingPet?.numerical ? '' : actualAnimalName256(animal) ?? '', 16, name => ({ type: 'rename-657', target: 'animal', id: animalId, name }), '1 à 16 lettres ou chiffres, espaces, apostrophes, points ou tirets.'), false, false, 'Donner un nom à cet animal.')] : [])] : [command('animal-hunt', hunted ? 'Annuler la chasse' : 'Chasser', { type: 'hunt', animalId, enabled: !hunted }, dead, hunted), command('animal-tame', animal.taming?.designated ? 'Annuler l’apprivoisement' : 'Apprivoiser', { type: 'tame', animalId, enabled: !animal.taming?.designated }, dead || !animal.taming?.designated && !!tame, !!animal.taming?.designated, tame ?? `Animaux ${handlingSkill(animal.species)} minimum`)];
   paneSpec = animalPane(world, animal, rows, dead);
   return { id: `inspect-animal-${animalId}`, title: actualAnimalName256(animal) ?? `${animalTitle(animal.species, species.label)} ${animalId}`, subtitle: animalDescription(animal.species), rows, actions, layout: 'inspector' };
 }
@@ -1555,8 +1579,8 @@ function buildNativeInspectorPage(state: NativeUiState, actions: NativeUiActions
     const structure=world.structures.find(s=>s.id===target.structureId),bill=structure?.bills?.find(b=>b.id===target.billId);
     if(structure&&bill){
       const close=()=>{if(subpage!==target)return;subpage=undefined;repaint();};
-      return {id:`bill-config-${bill.id}`,title:PRODUCTION_RECIPES[bill.recipe].label,layout:'dialog',modal:true,forcePause:true,
-        width:630,rows:billRows(world,structure,bill.id),actions:[control('bills-back','Fermer',close)],onClose:close,onAccept:close};
+      return {id:`bill-config-${bill.id}`,title:billLabel657(world,bill.id,PRODUCTION_RECIPES[bill.recipe].label),layout:'dialog',modal:true,forcePause:true,
+        width:630,rows:billRows(world,structure,bill.id),actions:[...Number(world.schemaVersion)>=NAMES_SCHEMA_657?[control(`bill-rename-${bill.id}`,'Renommer',()=>openRename657(`bill-rename-${bill.id}-dialog`,'Renommer la facture',billLabel657(world,bill.id,PRODUCTION_RECIPES[bill.recipe].label),LABEL_LIMIT_657,name=>({type:'rename-657',target:'bill',id:bill.id,name})),false,false,'Donner un nom à cette facture.')]:[],control('bills-back','Fermer',close)],onClose:close,onAccept:close};
     }
     subpage=undefined;
   }

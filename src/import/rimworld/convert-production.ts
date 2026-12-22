@@ -1,6 +1,7 @@
 /** Import persistent production orders after the actual station, actor,
  * research and item owners exist. A Core Bill is not a current job: keep
  * the ordered bill list, even completed (repeatCount=0) or suspended bills. */
+import {importName657} from '../../sim/names-657.ts';
 import type {ImportContext} from './convert.ts';
 import type {CookingBill} from '../../sim/cooking-types.ts';
 import type {ItemId} from '../../sim/items.ts';
@@ -201,6 +202,7 @@ export function importProductionBills(ctx:ImportContext):void {
    const bill=newCookingBill(w.nextId,recipe,w.schemaVersion),changes=configureImportedBill(bill,node,name,ctx.thingIds,w.schemaVersion);
    if(!validBillSettings(bill,recipe,w.schemaVersion)){notes.def('production',name,'dropped',recipe,'Réglages hors du domaine valide.');continue;}
    w.nextId++;station.bills.push(bill);
+   importName657(w,bill.id,text(node,'playerCustomName'));
    const loadId=num(node,'loadID')??0;
    ctx.thingIds.set('Bill_'+name+'_'+loadId,bill.id);
    kept++;notes.countAfter('production');

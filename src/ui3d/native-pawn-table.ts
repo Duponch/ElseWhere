@@ -104,16 +104,16 @@ export interface PawnTableSpec{
 /** Matrix columns of a table, in the order of the page. `labels` are the
  * headings (their longest word keeps the column from cutting a word). */
 export function pawnTableColumns(kind:PawnTableKind,labels:readonly string[],wordWidth:(text:string)=>number):PawnColumnWidth[]{
-  const word=(label:string)=>Math.ceil(Math.max(0,...label.split(/\s+/).map(wordWidth)))+2;
+  const word=(label:string)=>Math.ceil(Math.max(0,...label.split(/\s+/).map(wordWidth)))+6;
   const widen=(c:PawnColumnWidth,label:string)=>{const w=word(label);return col(Math.max(c.min,w),Math.max(c.optimal,w),Math.max(c.max,w));};
   if(kind==='work')return labels.map((_,i)=>i<2?col(58):PAWN_COLUMN.work);
   if(kind==='schedule')return labels.map((_,i)=>i<2?col(58):PAWN_COLUMN.hour);
   if(kind==='animals'||kind==='wildlife'){
     // Text and button cells of the animal tables: the heading's longest word is the floor.
-    const animal:Record<string,PawnColumnWidth>={Sexe:col(40,64),Âge:col(56,70),Maturité:col(80,100),Soins:col(120,150),'Zone / enclos':col(150,200),Produit:col(90,110),Transport:col(90,110),Abattre:col(130,170),Repérer:col(70,80),Dossier:col(70,80),Position:col(70,90),Chasse:col(150,170),'Rage si blessé':col(96,110),Apprivoiser:col(170,200),'Rage si raté':col(96,110),Tirer:col(60,70),Mêlée:col(60,70)};
+    const animal:Record<string,PawnColumnWidth>={Sexe:col(40,64),Âge:col(56,70),Maturité:col(80,100),Soins:col(120,150),'Zone / enclos':col(150,200),Produit:col(90,110),Transport:col(62,80),Gestation:col(70,80),Familiarité:col(62,80),Obéissance:col(62,80),Combat:col(62,80),Sauvetage:col(62,80),'Suit mobilisé':col(62,80),'Suit au travail':col(62,80),Maître:col(110,170),Lien:col(60,72),Stériliser:col(90,110),Relâcher:col(62,80),Abattre:col(62,80),Repérer:col(70,80),Dossier:col(70,80),Position:col(70,90),Chasse:col(150,170),'Rage si blessé':col(96,110),Apprivoiser:col(170,200),'Rage si raté':col(96,110),Tirer:col(60,70),Mêlée:col(60,70)};
     return labels.map(label=>widen(animal[label.replace(/ [↑↓]$/,'')]??col(80,100),label));
   }
-  const base:Record<string,PawnColumnWidth>={Hostilité:col(84,90),Tenue:PAWN_COLUMN.policy,Auto:col(56,60),'Port forcé':col(76),Régime:PAWN_COLUMN.policy,Drogues:PAWN_COLUMN.policy,Lecture:PAWN_COLUMN.policy,Zone:PAWN_COLUMN.area};
+  const base:Record<string,PawnColumnWidth>={Hostilité:col(84,90),Soins:col(140,150),Tenue:PAWN_COLUMN.policy,Auto:col(56,60),'Port forcé':col(76),Régime:PAWN_COLUMN.policy,Drogues:PAWN_COLUMN.policy,Lecture:PAWN_COLUMN.policy,Zone:PAWN_COLUMN.area};
   return labels.map(label=>widen(base[label.replace(/ [↑↓]$/,'')]??PAWN_COLUMN.policy,label));
 }
 /** The whole table: name, matrix, activity. `screen` is the usable content width. */

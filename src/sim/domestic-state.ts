@@ -91,7 +91,7 @@ export type ActiveAnimalCareTask=AnimalCareTask|UnlocatedVeterinaryCollection488
 export type DomesticCommand =
   | {type:'animal-surgery466';animalId:number;operation?:import('./animal-surgery-466.ts').AnimalSurgeryOperation466}
   | {type:'animal-cure-scaria';animalId:number;enabled:boolean}
-  | {type:'animal-training';animalId:number;skill:Exclude<import('./animal-training-state-282.ts').AnimalTrainingSkill282,'tameness'>;wanted:boolean}
+  | {type:'animal-training';animalId:number;skill:import('./animal-training-state-282.ts').AnimalTrainingSkill282;wanted:boolean}
   | {type:'order-animal-rescue';pawnId:number;animalId:number}
   | {type:'animal-spot-medical';spotId:number;enabled:boolean}
   | {type:'slaughter';animalId:number;enabled:boolean}

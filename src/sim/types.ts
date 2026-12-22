@@ -398,6 +398,8 @@ export interface World {
   autoHomeOff578?: true;
   /** Schema 656: PlaySettings.autoRebuild; absent means off, Core's default. */
   autoRebuild656?: true;
+  /** Schema 657: names given by the player to the faction, settlements, zones and bills. */
+  names657?: import('./names-657.ts').Names657;
   /** Schema 607: Core PlaySettings.showWorldFeatures switched off (absent =
    * the region names are shown). See world-features-607.ts. */
   worldFeaturesHidden607?: true;
@@ -460,6 +462,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./utility-apparel-416.ts').UtilityApparelCommand416
   | import('./animal-defense-415.ts').ReleaseTrainedAnimals415
   | import('./animal-master-follow-407.ts').AnimalMasterFollow407
+  | import('./animal-master-657.ts').AnimalMasterCommand657
   | import('./pen-settings-407.ts').PenCommand407
   | {type:'pen-species';markerId:number;species:import('./animal-species.ts').AnimalSpeciesId;accepted:boolean}
   | {type:'adopt-economy'}
@@ -533,6 +536,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./work-tab-344.ts').WorkTabCommand344
   | import('./auto-home-578.ts').AutoHomeCommand578
   | import('./auto-rebuild-656.ts').AutoRebuildCommand656
+  | import('./names-657.ts').NameCommand657
   | import('./world-features-607.ts').WorldFeaturesCommand607
   | import('./letters-352.ts').LetterCommand352
   | import('./tutorial-347.ts').TutorialCommand347
