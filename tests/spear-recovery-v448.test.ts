@@ -40,7 +40,7 @@ test('all six spears preserve their material HP, unrounded price basis, market f
 test('only the five metal spears enter recovery and every fractional yield uses one real draw',()=>{
  for(const item of SPEAR_ITEMS_272){
   const wood=item==='wood-spear',precious=item==='silver-spear'||item==='gold-spear',bill=newCookingBill(2,'smelt-weapon'),pile:MaterialPile={id:1,kind:'weapon',item,quantity:1,owner:{type:'ground',x:2,z:2},weapon:newWeaponState(item)};
-  expect(SMELTING_WEAPONS.includes(item)).toBe(!wood);expect(bill.filters[item]).toBe(wood?undefined:false);bill.filters[item]=true;expect(smeltingIngredientAllowed(bill,pile)).toBe(!wood);expect(validSmeltingIngredients([{item,quantity:1}])).toBe(!wood);
+  expect(SMELTING_WEAPONS.includes(item)).toBe(!wood);expect(bill.filters[item]).toBe(wood?undefined:true);bill.filters[item]=true;expect(smeltingIngredientAllowed(bill,pile)).toBe(!wood);expect(validSmeltingIngredients([{item,quantity:1}])).toBe(!wood);
   if(wood){expect(()=>smeltingProduct(item)).toThrow();expect(()=>smeltingYield(item,()=>0)).toThrow();continue;}
   expect(smeltingProduct(item)).toBe(item.slice(0,-6));let calls=0;expect(smeltingYield(item,()=>{calls++;return 0;})).toBe(precious?188:19);expect(calls).toBe(1);expect(smeltingYield(item,()=>.999999)).toBe(precious?187:18);
   pile.weapon!.quality='legendary';pile.weapon!.hitPoints=1;expect(smeltingIngredientAllowed(bill,pile)).toBe(true);pile.weapon!.forbidden=true;expect(smeltingIngredientAllowed(bill,pile)).toBe(false);

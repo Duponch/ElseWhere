@@ -19,7 +19,7 @@ export {BURN_APPAREL_INPUTS,BURN_APPAREL_WORK_TICKS,isDisposalRecipe,isDisposalR
 const BURNABLE_APPAREL=new Set(BURN_APPAREL_INPUTS);
 const ORDINARY_BURN_FIELDS=new Set(['quality','hitPoints','material','forbidden','forced']);
 function burnApparelIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolean {
-  if(bill.recipe!=='burn-apparel'||!validSmeltFilter(bill.smeltFilter)||!isApparelItem(pile.item)
+  if(bill.recipe!=='burn-apparel'||!validSmeltFilter(bill.smeltFilter)||!isApparelItem(pile.item)||!burnable660(pile.item)
     ||!BURNABLE_APPAREL.has(pile.item)||pile.kind!=='apparel'||pile.quantity!==1||bill.filters[pile.item]!==true
     ||!pile.apparel||pile.apparel.forbidden!==undefined)return false;
   const item=pile.item,state=pile.apparel,definition=APPAREL[item],quality=WEAPON_QUALITIES.indexOf(state.quality);
@@ -48,11 +48,15 @@ export const DISPOSAL_INPUTS={
   'burn-weapon':BURNABLE_WEAPONS,'destroy-weapon':WEAPONS,
   'burn-drugs':['beer','ambrosia',...CORE_DRUG_ITEMS_395,'penoxycyline'] as const,
 } as const;
-export const disposalDefaultAllowed=(recipe:DisposalRecipe,item:string)=>recipe==='burn-apparel'?false:
+/** RecipeDef.defaultIngredientFilter. Older bills to burn apparel began with
+ * nothing ticked; Core begins with every garment but the two belts. */
+export const disposalDefaultAllowed=(recipe:DisposalRecipe,item:string,version:number=SCHEMA_VERSION)=>recipe==='burn-apparel'?version>=SPECIAL_FILTERS_SCHEMA_660&&item!=='shield-belt'&&item!=='smokepop-belt':
+  recipe==='destroy-apparel'&&version>=SPECIAL_FILTERS_SCHEMA_660?item!=='orbital-power-beam-targeter'&&item!=='orbital-bombardment-targeter':
   recipe==='burn-drugs'?item!=='penoxycyline'&&item!=='luciferium':recipe!=='destroy-weapon'||!FIREPROOF_ORDNANCE.has(item);
 
 export function disposalIngredientAllowed(bill:CookingBill,pile:MaterialPile):boolean {
   const recipe=bill.recipe;
+  if(!specialFiltersAccept660(bill.refused660,pile))return false;
   if(recipe==='burn-apparel')return burnApparelIngredientAllowed(bill,pile);
   if(!isDisposalRecipe(recipe)||!materialAllowedForPlayer256(pile)||!bill.filters[pile.item as ProductionIngredient]
     ||!(DISPOSAL_INPUTS[recipe] as readonly string[]).includes(pile.item)||!validSmeltFilter(bill.smeltFilter))return false;
@@ -76,3 +80,4 @@ export function validDisposalIngredients(recipe:DisposalRecipe,parts:readonly un
     &&DISPOSAL_INPUTS[recipe].some(item=>item===part.item);
 }
 import {billAllowsWeaponBiocode497} from './bill-weapon-biocode-497.ts';
+import {SPECIAL_FILTERS_SCHEMA_660,burnable660,specialFiltersAccept660} from './special-filters-660.ts';

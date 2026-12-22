@@ -1,3 +1,4 @@
+import {specialFiltersAccept660} from './special-filters-660.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import { CREMATION_FILTER_KEYS,CREMATION_INPUTS,isCremationRecipe } from './cremation-content.ts';
 import { validCorpseRot,validCorpseShape } from './corpse-save.ts';
@@ -23,6 +24,7 @@ export function validCremationIngredients(parts:readonly {item:unknown;quantity:
 export function cremationIngredientAllowed(world:World,bill:CookingBill,pile:MaterialPile):boolean {
   if(!isCremationRecipe(bill.recipe)||!validCremationFilter(bill.cremationFilter)||!corpseItem(pile.item)
     ||pile.kind!=='corpse'||pile.quantity!==1||pile.owner.type==='grave'||bill.filters[pile.item]!==true)return false;
+  if(!specialFiltersAccept660(bill.refused660,pile,world.pawns))return false;
   const filter=bill.cremationFilter;
   if(pile.item==='human-corpse'){
     const c=pile.humanCorpse;

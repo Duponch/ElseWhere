@@ -12,7 +12,7 @@ export function patchShelfPolicy(world: World, structureId: number, settings: St
   const structure = world.structures.find(s => s.id === structureId && (isShelfKind(s.kind)));
   if(structure&&!targetBuildingPlayerUse263(world,structure))return {ok:false,reason:'Cette étagère appartient à une autre faction.'};
   if (!structure?.shelf) return { ok: false, reason: 'Étagère installée absente.' };
-  const keys = new Set(['filters', 'items', 'priority', 'capacity', 'quality', 'hitPoints', 'allowFresh', 'allowRotten']);
+  const keys = new Set(['filters', 'items', 'priority', 'capacity', 'quality', 'hitPoints', 'allowFresh', 'allowRotten', 'refused660']);
   const filterKeys = new Set<string>(['furniture',...Object.values(ITEM_DEFINITIONS).map(item=>item.kind)]);
   if (!settings || typeof settings !== 'object' || Array.isArray(settings) || Reflect.ownKeys(settings).some(key => typeof key!=='string'||!keys.has(key))
     || !validStorageSettings(settings, world.schemaVersion)
@@ -24,6 +24,7 @@ export function patchShelfPolicy(world: World, structureId: number, settings: St
     ...structure.shelf.settings.items ? { items: { ...structure.shelf.settings.items } } : {},
     ...structure.shelf.settings.quality ? { quality: { ...structure.shelf.settings.quality } } : {},
     ...structure.shelf.settings.hitPoints ? { hitPoints: { ...structure.shelf.settings.hitPoints } } : {},
+    ...structure.shelf.settings.refused660 ? { refused660: { ...structure.shelf.settings.refused660 } } : {},
     id: structure.id, x: structure.x, z: structure.z };
   patchStockpilePolicy(next, settings);
   // This legacy policy field is meaningful only on ground zones. Shelves

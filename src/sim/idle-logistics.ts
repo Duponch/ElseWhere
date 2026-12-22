@@ -4,7 +4,7 @@ import { hopperAccepts,hopperCapacity,hopperFillWanted } from './nutrient-paste.
 import { automaticallyHaulable } from './mining-rules.ts';
 import { ITEM_DEFINITIONS, type ItemId } from './items.ts';
 import { storageAccepts } from './storage-filters.ts';
-import { storageConditionKey } from './storage-condition.ts';
+import { storageConditionKey,storageConditional } from './storage-condition.ts';
 import type { World } from './types.ts';
 import { structuresOfKind } from './structure-navigation.ts';
 
@@ -21,12 +21,12 @@ export function mayImproveStorage(world:World):boolean {
   // candidates are shared by item; state admission is cached separately per
   // immutable equivalence class, for this decision only.
   const freshnessConditional=cells.some(z=>z.allowFresh===false||z.allowRotten===false);
-  const conditional=freshnessConditional||cells.some(z=>z.quality!==undefined||z.hitPoints!==undefined);
+  const conditional=freshnessConditional||cells.some(storageConditional);
   const candidates=conditional?new Map<ItemId,Map<string,StorageCell>>():undefined;
   const items=conditional?[...new Set(piles.map(p=>p.item))]:Object.keys(ITEM_DEFINITIONS) as ItemId[];
   for(const zone of cells) {
     const occupants=byCell.get(zone.z*world.width+zone.x)??[],pile=occupants[0];
-    const policy=candidates?`${zone.quality?.min??'-'}:${zone.quality?.max??'-'}:${zone.hitPoints?.min??'-'}:${zone.hitPoints?.max??'-'}:${zone.allowFresh??true}:${zone.allowRotten??true}:${zone.shelfId===undefined?'ground':zone.bookcase?'bookcase':'shelf'}`:'';
+    const policy=candidates?`${zone.quality?.min??'-'}:${zone.quality?.max??'-'}:${zone.hitPoints?.min??'-'}:${zone.hitPoints?.max??'-'}:${zone.allowFresh??true}:${zone.allowRotten??true}:${zone.shelfId===undefined?'ground':zone.bookcase?'bookcase':'shelf'}${zone.refused660?`:${Object.keys(zone.refused660).sort().join()}`:''}`:'';
     const maxStacks=zone.bookcase?5:3;
     for(const item of items) {
       const definition=ITEM_DEFINITIONS[item];
@@ -47,7 +47,7 @@ export function mayImproveStorage(world:World):boolean {
     const coarse=best.get(pile.item)??0;
     if(coarse<=current)continue;
     if(!candidates)return true;
-    const key=`${storageConditionKey(pile,world.tick,freshnessConditional,world.schemaVersion)}:${pile.kind==='corpse'?shelfFixedAccepts(pile):''}`;
+    const key=`${storageConditionKey(pile,world.tick,freshnessConditional,world.schemaVersion,world.pawns)}:${pile.kind==='corpse'?shelfFixedAccepts(pile):''}`;
     let admitted=stateBest.get(key);
     if(admitted===undefined){
       admitted=0;

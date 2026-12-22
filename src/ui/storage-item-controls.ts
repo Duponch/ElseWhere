@@ -164,6 +164,7 @@ export interface StorageControlSettings extends StorageConditionSelection {
   priority:number;
   allowFresh?:boolean;
   allowRotten?:boolean;
+  refused660?:import('../sim/special-filters-660').SpecialRefusals660;
 }
 export interface MountedStorageControls {
   element:HTMLElement;
@@ -191,7 +192,7 @@ export function mountStorageControls(parent:HTMLElement,settings:StorageControlS
   const element=document.createElement('section');element.className='storage-core-controls';element.setAttribute('aria-label','Réglages du stockage');
   const prefix=`storage-controls-${++storageControlSerial}`;
   const events=new AbortController(),listen=(node:HTMLElement,event:string,callback:()=>void)=>node.addEventListener(event,callback,{signal:events.signal});
-  let selected=new Set<StorageLeafId>(),disposed=false;
+  let selected=new Set<StorageLeafId>(),disposed=false,refused:StorageControlSettings['refused660'];
   let lastIncomingSettingsKey:string|undefined;
   const priorityLabel=document.createElement('label'),priority=document.createElement('select');
   priorityLabel.className='storage-core-priority';priorityLabel.append(document.createTextNode('Priorité'),priority);element.append(priorityLabel);
@@ -285,18 +286,18 @@ export function mountStorageControls(parent:HTMLElement,settings:StorageControlS
     const qualities=quality.values(),points=hp.values();return {
       ...storageTreePermissions(selected),priority:Number(priority.value),hitPoints:points.min===0&&points.max===100?undefined:points,
       quality:qualities.min===0&&qualities.max===WEAPON_QUALITIES.length-1?undefined:{min:WEAPON_QUALITIES[qualities.min]!,max:WEAPON_QUALITIES[qualities.max]!},
-      allowFresh:freshChecks.allowFresh.checked,allowRotten:freshChecks.allowRotten.checked,
+      allowFresh:freshChecks.allowFresh.checked,allowRotten:freshChecks.allowRotten.checked,...refused?{refused660:refused}:{},
     };
   }
   function show(next:StorageControlSettings,force=false):void{
     const incoming=storageTreeSelection(next.filters,next.items);
     const key=JSON.stringify([STORAGE_LEAVES.map(id=>incoming.has(id)?1:0),next.priority,
       next.hitPoints?.min??0,next.hitPoints?.max??100,next.quality?.min??'awful',next.quality?.max??'legendary',
-      next.allowFresh!==false,next.allowRotten!==false]);
+      next.allowFresh!==false,next.allowRotten!==false,Object.keys(next.refused660??{}).sort()]);
     // Publications of the same policy must not erase a local slider drag (nor
     // touch hundreds of DOM controls). Root can force a rollback after refusal.
     if(!force&&key===lastIncomingSettingsKey)return;
-    lastIncomingSettingsKey=key;selected=incoming;priority.value=String(next.priority);
+    lastIncomingSettingsKey=key;selected=incoming;refused=next.refused660;priority.value=String(next.priority);
     hp.show(next.hitPoints?.min??0,next.hitPoints?.max??100);
     quality.show(WEAPON_QUALITIES.indexOf(next.quality?.min??'awful'),WEAPON_QUALITIES.indexOf(next.quality?.max??'legendary'));
     freshChecks.allowFresh.checked=next.allowFresh!==false;freshChecks.allowRotten.checked=next.allowRotten!==false;

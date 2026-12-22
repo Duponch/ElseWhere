@@ -1,5 +1,6 @@
 import {smeltCosts433,smeltOrDestroyTotal433,type ReclaimedMetal433} from './smelt-or-destroy-content-433.ts';
 import {smeltingIngredientAllowed,validSmeltingIngredients} from './smelting-rules.ts';
+import {isWiderSmelterInput660} from './smelting-content.ts';
 import {cookingSpot,ingredientWithinReach,validBillSettings} from './cooking-bills.ts';
 import {productionStationUsable} from './production-recipes.ts';
 import {planGroundPlacement} from './ground-placement.ts';
@@ -22,7 +23,7 @@ import type {Cell,Pawn,World} from './types.ts';
  * Toils_Recipe drops secondary products and carries only the first product. */
 export function finishSmeltOrDestroy433(w:World,p:Pawn,bill:CookingBill,context:ProductionContext):boolean {
  const task=p.cooking,part=task?.ingredients[0],source=part&&pileById(w,part.pileId);
- if(w.schemaVersion<433||!task||task.recipe!=='smelt-or-destroy'||task.phase!=='work'||!part||!source
+ if(w.schemaVersion<433||!task||task.recipe!=='smelt-or-destroy'&&!((task.recipe==='smelt-weapon'||task.recipe==='smelt-apparel')&&isWiderSmelterInput660(part?.item))||task.phase!=='work'||!part||!source
   ||task.progress!==smeltOrDestroyTotal433(source.item)||!validSmeltingIngredients(task.ingredients,task.recipe)
   ||part.stage!=='placed'||part.quantity!==1||part.item!==source.item||!smeltingIngredientAllowed(bill,source,w.schemaVersion)
   ||source.owner.type!=='ground'||source.owner.x!==part.cell.x||source.owner.z!==part.cell.z

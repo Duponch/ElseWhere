@@ -10,7 +10,7 @@ import {patchStockpilePolicy} from './stockpile-zones.ts';
 import type {ShelfStorageSettings} from './shelf-storage.ts';
 import type {StorageSettings} from './types.ts';
 
-const keys=['filters','priority','capacity','items','quality','hitPoints','allowFresh','allowRotten'];
+const keys=['filters','priority','capacity','items','quality','hitPoints','allowFresh','allowRotten','refused660'];
 const filterKeys=new Set<string>(['plant','furniture',...Object.values(ITEM_DEFINITIONS).map(d=>d.kind)]);
 /** Policies are small data records. Never invoke a caller's accessor, accept
  * hidden fields, or equate a missing option with an own undefined option. */
@@ -22,11 +22,11 @@ export function validLinkedShelfPolicy286(value:unknown,version:number=SCHEMA_VE
  return isSchema286OrLater(version)&&dataRecord(value)&&['filters','priority','capacity'].every(k=>Object.hasOwn(value,k))&&Reflect.ownKeys(value).every(k=>typeof k==='string'&&keys.includes(k))&&dataRecord(value.filters)&&validNovelStorageFilters295(value.filters,version)&&validAiCoreStorageFilters298(value.filters,version)
   &&Object.entries(value.filters).every(([key,v])=>filterKeys.has(key)&&(key!=='dye'||version>=382)&&typeof v==='boolean')
   &&Number.isInteger(value.priority)&&Number(value.priority)>=1&&Number(value.priority)<=5&&value.capacity===500
-  &&validStorageItems(value.items,isSchema298OrLater(version)?version:(version===295||(version===296||isCorePhysicalSchema297(version)))?295:286)&&validStorageConditions(value,286);
+  &&validStorageItems(value.items,isSchema298OrLater(version)?version:(version===295||(version===296||isCorePhysicalSchema297(version)))?295:286)&&validStorageConditions(value,value.refused660===undefined?286:version);
 }
 /** No effective/hidden/caller record shares a mutable policy leaf. */
 export function cloneLinkedShelfPolicy286(value:ShelfStorageSettings):ShelfStorageSettings{
- return {...value,filters:{...value.filters},...(Object.hasOwn(value,'items')?{items:{...value.items}}:{}),...(Object.hasOwn(value,'quality')?{quality:{...value.quality!}}:{}),...(Object.hasOwn(value,'hitPoints')?{hitPoints:{...value.hitPoints!}}:{})};
+ return {...value,filters:{...value.filters},...(Object.hasOwn(value,'items')?{items:{...value.items}}:{}),...(Object.hasOwn(value,'quality')?{quality:{...value.quality!}}:{}),...(Object.hasOwn(value,'hitPoints')?{hitPoints:{...value.hitPoints!}}:{}),...(Object.hasOwn(value,'refused660')?{refused660:{...value.refused660!}}:{})};
 }
 function sameData(a:object,b:object,depth=0):boolean{
  if(depth>2)return false;

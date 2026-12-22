@@ -16,6 +16,8 @@ import { cookingSpot,ingredientWithinReach } from './cooking-bills.ts';
 import { workPriority } from './work-types.ts';
 import { isSmeltingRecipe,smeltingIngredientAllowed,smeltingProduct,smeltingYield,validSmeltingIngredients } from './smelting-rules.ts';
 import type { CookingBill } from './cooking-types.ts';
+import {isWiderSmelterInput660} from './smelting-content.ts';
+import {finishSmeltOrDestroy433} from './smelt-or-destroy-433.ts';
 import type { ProductionContext } from './production-output.ts';
 import type { Pawn,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
@@ -23,6 +25,7 @@ import { structureById } from './structure-navigation.ts';
 /** One indivisible input becomes one complete legal metal pile after preflight. */
 export function finishSmelting(world:World,pawn:Pawn,bill:CookingBill,context:ProductionContext):boolean {
   const task=pawn.cooking;
+  if((task?.recipe==='smelt-weapon'||task?.recipe==='smelt-apparel')&&isWiderSmelterInput660(task.ingredients[0]?.item))return finishSmeltOrDestroy433(world,pawn,bill,context);
   if(world.schemaVersion<222||!task||task.recipe==='smelt-or-destroy'||task.recipe==='smelt-apparel'&&world.schemaVersion<267||task.recipe==='smelt-slag'&&!isSchema256Or257(world.schemaVersion)||!isSmeltingRecipe(task.recipe)||task.phase!=='work'||task.progress!==productionWorkTotal(task.recipe)
     ||!validSmeltingIngredients(task.ingredients,task.recipe)||task.ingredients[0]!.stage!=='placed'||(pawn.motion?.end??0)>world.tick||pawn.stun||pawn.draft
     ||pawn.state==='dead'||pawn.state==='downed'||pawnBody(pawn).capacities.manipulation<=0||backgroundWorkRefusal(pawn,'craft'))return false;

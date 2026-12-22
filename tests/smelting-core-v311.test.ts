@@ -12,6 +12,7 @@ import { healthRandom } from '../src/sim/health.ts';
 import { pawnBody } from '../src/sim/health-rules.ts';
 import { productionResearchUnlocked,productionWorkerQualified } from '../src/sim/machining.ts';
 import { PRODUCTION_WORK_SCALE,productionWorkTotal,productionStationUsable } from '../src/sim/production-recipes.ts';
+import {isWiderSmelterInput660} from '../src/sim/smelting-content.ts';
 import { SMELTING_WEAPONS,SMELTING_WORK_TICKS,smeltingIngredientAllowed,smeltingHitPointsPercent,smeltingProduct,smeltingSpeed,smeltingYield,validSmeltFilter,validSmeltingProduct } from '../src/sim/smelting-rules.ts';
 import { finishSmelting } from '../src/sim/smelting.ts';
 import type { WeaponItem,WeaponState } from '../src/sim/equipment-rules.ts';
@@ -77,8 +78,8 @@ test('filters use rounded midpoint-to-even HP, ordered quality, and never inspec
   expect(smeltingIngredientAllowed(bill,{...weapon!,weapon:{...weapon!.weapon!,future:true} as WeaponState})).toBe(false);
 });
 
-test('defaults opt out of all four types; forbidden and foreign owned objects cannot be collected',()=>{
-  const fresh=newCookingBill(1,'smelt-weapon');for(const item of SMELTING_WEAPONS)expect(fresh.filters[item]).toBe(false);
+test('defaults opt out until schema 660, in as RecipeDef does since; forbidden and foreign owned objects cannot be collected',()=>{
+  const old=newCookingBill(1,'smelt-weapon',659),fresh=newCookingBill(1,'smelt-weapon');for(const item of SMELTING_WEAPONS){expect(old.filters[item]).toBe(isWiderSmelterInput660(item)?undefined:false);expect(fresh.filters[item]).toBe(true);}
   for(const owner of ['equipment','inventory','pawn'] as const){const {w,p,station,weapon}=camp();weapon!.owner={type:owner,pawnId:p.id};expect(planCookingOrder(w,p,station.id).order).toBeUndefined();}
   const {w,p,station,weapon,bill}=camp();weapon!.weapon!.forbidden=true;
   expect(smeltingIngredientAllowed(bill,weapon!)).toBe(false);expect(planCookingOrder(w,p,station.id).order).toBeUndefined();
@@ -94,7 +95,7 @@ test('queued production and an equipment pickup share the indivisible source res
   expect(reservedSource(w,weapon!.id)).toBe(1);expect(planCookingOrder(w,p,station.id).order).toBeUndefined();
 });
 
-test.each(SMELTING_WEAPONS)('%s keeps identity through real movement, consumes once after160 neutral ticks and delivers the metal',item=>{
+test.each(SMELTING_WEAPONS.filter(item=>!isWiderSmelterInput660(item)))('%s keeps identity through real movement, consumes once after160 neutral ticks and delivers the metal',item=>{
   const {w,p,station,bill,weapon}=staged(item),inputId=weapon!.id;
   expect(w.piles.find(q=>q.id===inputId)).toBe(weapon);expect(weapon!.owner.type).toBe('ground');expect(p.x).not.toBe(8);
   const skills=structuredClone(p.skills),rng=w.rng,projection={rng},expected=smeltingYield(item,()=>healthRandom(projection)),ctx=context(w);

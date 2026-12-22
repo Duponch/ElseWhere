@@ -25,8 +25,9 @@ import {futureMortarItem404} from './mortar-shells-404.ts';
 import {isIedSchema357,isShellItem357} from './ied-traps-357.ts';
 import {isFlakPantsSchema375} from './flak-pants-375.ts';
 import { storageConditionAccepts,type StorageConditions } from './storage-condition.ts';
+import {specialFiltersAdmitItem660} from './special-filters-660.ts';
 import { isPerishable } from './food-preservation.ts';
-import { SCHEMA_VERSION,type MaterialPile,type StockpileCell } from './types.ts';
+import { SCHEMA_VERSION,type MaterialPile,type Pawn,type StockpileCell } from './types.ts';
 
 /** One prospective category flag. Inspect its descriptor before a caller can
  * enumerate/read policy values; an absent historical choice stays absent. */
@@ -64,11 +65,11 @@ export function validStorageItems(items:unknown,version:number=SCHEMA_VERSION):b
 
 /** A missing item list is the historical category-only rule. Once present,
  * the list is explicit: an omitted item is refused even when its category is on. */
-export function storageAccepts(zone: Pick<StockpileCell, 'filters'> & StorageConditions & { items?: Partial<Record<ItemId, boolean>> }, subject: ItemId|MaterialPile,tick?:number,version?:number): boolean {
+export function storageAccepts(zone: Pick<StockpileCell, 'filters'> & StorageConditions & { items?: Partial<Record<ItemId, boolean>> }, subject: ItemId|MaterialPile,tick?:number,version?:number,people?:readonly Pawn[]): boolean {
   const item=typeof subject==='string'?subject:subject.item;
   return zone.filters[ITEM_DEFINITIONS[item].kind] === true && (zone.items === undefined || zone.items[item] === true)
     &&(typeof subject==='string'
-      ?zone.allowFresh!==false&&zone.allowRotten!==false?true:ITEM_DEFINITIONS[item].kind==='corpse'?zone.allowFresh!==false||zone.allowRotten!==false
-        :!isPerishable(item)&&ITEM_DEFINITIONS[item].nutrition<=0||zone.allowFresh!==false
-      :storageConditionAccepts(zone,subject,tick,version));
+      ?specialFiltersAdmitItem660(zone.refused660,item)&&(zone.allowFresh!==false&&zone.allowRotten!==false?true:ITEM_DEFINITIONS[item].kind==='corpse'?zone.allowFresh!==false||zone.allowRotten!==false
+        :!isPerishable(item)&&ITEM_DEFINITIONS[item].nutrition<=0||zone.allowFresh!==false)
+      :storageConditionAccepts(zone,subject,tick,version,people));
 }

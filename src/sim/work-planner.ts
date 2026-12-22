@@ -73,7 +73,7 @@ import { asideCapacity, findAsideDestination } from './haul-aside.ts';
 import { storageCapacity,createGroundCapacityReader,type StorageGeometry } from './ground-placement.ts';
 import {groundOccupancyAllowsIndexed,storageOccupancyAllowsIndexed} from './occupancy.ts';
 import { legacyItem, type ItemId } from './items.ts';
-import { storageConditionKey } from './storage-condition.ts';
+import { storageConditionKey,storageConditional } from './storage-condition.ts';
 import { constructionCapacity, constructionRecipe, deliveredMaterial } from './construction-materials.ts';
 import { fixBreakdownWanted } from './breakdowns.ts';
 import { footprintCells, JOB_WOOD_COST } from './definitions.ts';
@@ -720,7 +720,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       // Same-priority storage pairs cannot win; avoid their pure capacity scan.
       if(destination.destination.type==='stockpile') {
         const zone=zonesByCell.get(cellIndex(world,destination.target.x,destination.target.z))!;
-        const key=`${destination.destination.stockpileId}:${zone.quality||zone.hitPoints||zone.allowFresh===false||zone.allowRotten===false?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false):pile.item}`;
+        const key=`${destination.destination.stockpileId}:${storageConditional(zone)?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false,world.schemaVersion,world.pawns):pile.item}`;
         let cached=storageCapacities.get(key);
         if(cached===undefined){cached=storageCapacity(world,zone,pile,undefined,storageGeometry,placementFacts);storageCapacities.set(key,cached);}
         capacity=cached;
@@ -768,7 +768,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       }));
       const storageFor=new Map<string,{levels:StorageLevel[];usable:Map<number,boolean>}>();
       const storageOf=(pileIndex:number)=>{
-        const pile=sources[pileIndex]!,key=storageConditionKey(pile,world.tick,true,world.schemaVersion);
+        const pile=sources[pileIndex]!,key=storageConditionKey(pile,world.tick,true,world.schemaVersion,world.pawns);
         let entry=storageFor.get(key);if(entry)return entry;
         const byPriority=new Map<number,StorageLevel>();
         // The destination indexes are already ascending. Append directly to
@@ -787,7 +787,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       const usable=(pileIndex:number,destinationIndex:number,known:Map<number,boolean>):boolean=>{
         let ok=known.get(destinationIndex);if(ok!==undefined)return ok;
         const pile=sources[pileIndex]!,d=destinations[destinationIndex]!,zone=zonesByCell.get(cellIndex(world,d.target.x,d.target.z))!;
-        const capacityKey=`${(d.destination as {stockpileId:number}).stockpileId}:${zone.quality||zone.hitPoints||zone.allowFresh===false||zone.allowRotten===false?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false):pile.item}`;
+        const capacityKey=`${(d.destination as {stockpileId:number}).stockpileId}:${storageConditional(zone)?storageConditionKey(pile,world.tick,zone.allowFresh===false||zone.allowRotten===false,world.schemaVersion,world.pawns):pile.item}`;
         let capacity=storageCapacities.get(capacityKey);
         if(capacity===undefined){capacity=storageCapacity(world,zone,pile,undefined,storageGeometry,placementFacts);storageCapacities.set(capacityKey,capacity);}
         ok=capacity>0&&(d.candidateReach??=canReach(world,d.target,candidateReach,true));

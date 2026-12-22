@@ -93,6 +93,12 @@ Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Appriv
 - **Réserve d'une facture** : dans les détails d'une facture, **Livraison du produit** propose, après « Meilleur stockage » et « Déposer au sol », chacune de vos réserves (« Vers : … »). Pour une facture « jusqu'à avoir », **Compter dans** limite le comptage à une réserve. Si vous supprimez cette réserve, un message vous prévient.
 - **Recherche d'une tribu** : une tribu paie une fois et demie le coût d'un projet médiéval et deux fois celui d'un projet industriel ou spatial, comme dans RimWorld. La fenêtre de recherche affiche ce coût et explique l'écart. [Portée et limites](../development/gestion-colonie-656-20261222.md).
 
+## Régler finement les réserves et la fonte — schéma 660
+
+- **Zone « Dépotoir »** : l'outil **Dépotoir** de l'Architecte (Zones) crée une réserve qui n'accepte que les cadavres, les rochers et les scories. Placez-la loin des chambres et des cuisines.
+- **Filtres étoilés** : dans les réglages d'une réserve ou d'une étagère, ouvrez une catégorie : les premières lignes, marquées d'une étoile, trient selon l'état des objets. Vêtements de mort à part, armes à fondre près de la fonderie, corps d'étrangers dans une autre zone que ceux de vos colons.
+- **Fonte** : **Fondre une arme** et **Fondre une armure** acceptent tout objet contenant du métal, gilets pare-balles, armures de marine et armes à charge comprises. **Attention** : comme dans RimWorld, une nouvelle facture de fonte ou « Brûler des vêtements » a tout coché au départ. Suspendez-la ou réglez ses filtres avant que quelqu'un s'en occupe. [Portée et limites](../development/reserves-filtres-20261222.md)
+
 ## Nommer, lire le terrain et choisir un maître — schéma 657
 
 - **Noms** : après quelques jours calmes, un colon vous demande de nommer votre faction et votre colonie. **Renommer** existe aussi sur une zone de stockage ou de culture, dans la fenêtre d'une facture, sur la fiche d'un animal et, pour la colonie et la faction, dans l'onglet Monde.
@@ -1035,7 +1041,7 @@ Mobilisation, crise et certaines étapes de mission suspendent l’effet sans ef
 
 Dans **Architecte → Production**, construisez une **Fonderie électrique** sur terrain sec compatible :170acier,2composants,Construction4 et une emprise3×1. Gardez l’avant accessible, raccordez-la au réseau pour700W et protégez l’appareil de la pluie. Une coupure, panne ou commutation arrête le travail ; la fonderie ne fonctionne pas manuellement hors tension.
 
-Ajoutez **Fondre une arme** dans ses factures. Les quatre types sont d’abord décochés : choisissez seulement les armes que vous acceptez de sacrifier, puis les bornes dePV et dequalité. Le mode nombre compte les armes détruites ; **Toujours** poursuit tant qu’une source admissible existe. Il n’y a pas de mode « jusqu’àX métal ». Rayon, suspendre et destination réserve/dépôt restent disponibles. L’avertissement rappelle que la fusion détruit l’arme et récupère25%des métaux, **aucun composant**.
+Ajoutez **Fondre une arme** dans ses factures. Depuis le schéma 660, tous les types sont cochés au départ, comme dans RimWorld : décochez les armes que vous voulez garder, puis réglez les bornes dePV et dequalité. Le mode nombre compte les armes détruites ; **Toujours** poursuit tant qu’une source admissible existe. Il n’y a pas de mode « jusqu’àX métal ». Rayon, suspendre et destination réserve/dépôt restent disponibles. L’avertissement rappelle que la fusion détruit l’arme et récupère25%des métaux, **aucun composant**.
 
 Activez **Artisanat** pour un colon libre capable de manipulation. Aucune compétence minimale ni arme portée n’est nécessaire. Une arme déjà équipée doit d’abord être déposée par son circuit normal ; interdite, hors filtre ou réservée par un autre travail, elle n’est pas choisie. Le colon rejoint la source, porte la même arme, la dépose au staging puis travaille160ticks neutres ajustés à ses capacités et à l’environnement. LesPV/qualités servent au choix ; ils ne modifient pas le métal récupéré.
 

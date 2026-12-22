@@ -14,7 +14,9 @@ import { WEAPON_QUALITIES,isWeaponItem,weaponMaxHitPoints,type WeaponItem } from
 import { pawnBody } from './health-rules.ts';
 import type { CookingBill,SmeltFilter } from './cooking-types.ts';
 import type { MaterialPile,Pawn } from './types.ts';
-import { isSmeltingRecipe,SMELTING_WEAPONS } from './smelting-content.ts';
+import { isSmeltingRecipe,isWiderSmelterInput660,SMELTING_APPAREL_INPUTS267,SMELTING_WEAPONS } from './smelting-content.ts';
+import {SPECIAL_FILTERS_SCHEMA_660,specialFiltersAccept660} from './special-filters-660.ts';
+import {isApparelItem} from './apparel-rules.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import {validApparelProvenance284} from './apparel-provenance-284.ts';
 import {validStartingApparelColor256} from './starting-apparel-color-256.ts';
@@ -38,6 +40,10 @@ export function smeltingHitPointsPercent(hitPoints:number,maxHitPoints:number):n
 }
 /** Ownership belongs to the caller: this same filter applies to ground and held stages. */
 export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile,version:number=SCHEMA_VERSION):boolean {
+  if(!specialFiltersAccept660(bill.refused660,pile))return false;
+  // The wider catalogue shares the shape checks of the mixed recipe.
+  if((bill.recipe==='smelt-weapon'&&isWeaponItem(pile.item)||bill.recipe==='smelt-apparel'&&isApparelItem(pile.item))&&isWiderSmelterInput660(pile.item))
+    return version>=SPECIAL_FILTERS_SCHEMA_660&&smeltingIngredientAllowed({...bill,recipe:'smelt-or-destroy'},pile,version);
   if(bill.recipe==='smelt-or-destroy'){
     // ThingFilter ignores a quality range when the actual Thing has no
     // CompQuality. Its normalized local state may still contain 'normal'.
@@ -73,7 +79,7 @@ export function smeltingIngredientAllowed(bill:CookingBill,pile:MaterialPile,ver
 }
 export function validSmeltingIngredients(parts:readonly {item:unknown;quantity:number}[],recipe:unknown='smelt-weapon'):boolean {
   if(recipe==='smelt-or-destroy')return parts[0]?.item!=='elephant-tusk'&&parts.length===1&&parts[0]!.quantity===1&&[...DISPOSAL_INPUTS['destroy-weapon'],...DISPOSAL_INPUTS['destroy-apparel']].some(item=>item===parts[0]!.item);
-  return parts.length===1&&parts[0]!.quantity===1&&(recipe==='smelt-slag'?parts[0]!.item==='slag-steel-chunk':recipe==='smelt-apparel'?isSmithingApparel267(parts[0]!.item)&&smithingApparelStuff267(parts[0]!.item)!=='wood':isWeaponItem(parts[0]!.item)&&SMELTING_WEAPONS.includes(parts[0]!.item));
+  return parts.length===1&&parts[0]!.quantity===1&&(recipe==='smelt-slag'?parts[0]!.item==='slag-steel-chunk':recipe==='smelt-apparel'?(SMELTING_APPAREL_INPUTS267 as readonly unknown[]).includes(parts[0]!.item):isWeaponItem(parts[0]!.item)&&SMELTING_WEAPONS.includes(parts[0]!.item));
 }
 /** Smelting has no skill or learning; delivered WorkSpeedGlobal remains neutral. */
 export function smeltingSpeed(pawn:Pawn):number {
@@ -95,6 +101,9 @@ export function smeltingYield(item:WeaponItem|SmithingApparel267,random:()=>numb
 }
 export function validSmeltingProduct(item:unknown,quantity:unknown,recipe:unknown='smelt-weapon',version:number=SCHEMA_VERSION):boolean {
   if(recipe==='smelt-or-destroy')return version>=433&&Number.isSafeInteger(quantity)&&Number(quantity)>=1&&Number(quantity)<=425&&['steel','plasteel','uranium','silver','gold'].includes(String(item));
+  // A carrier may have left part of its load on a stack that was nearly full.
+  if(recipe==='smelt-apparel'&&version>=SPECIAL_FILTERS_SCHEMA_660)return Number.isSafeInteger(quantity)&&Number(quantity)>=1&&(['steel','plasteel','uranium'].includes(String(item))?Number(quantity)<=43:['silver','gold'].includes(String(item))&&Number(quantity)<=425);
+  if(recipe==='smelt-weapon'&&version>=SPECIAL_FILTERS_SCHEMA_660&&item==='steel')return Number.isSafeInteger(quantity)&&Number(quantity)>=1&&Number(quantity)<=40;
   if(recipe==='smelt-apparel')return Number.isInteger(quantity)&&(['steel','plasteel','uranium'].includes(String(item))?[10,42,43].includes(Number(quantity)):['silver','gold'].includes(String(item))&&[100,425].includes(Number(quantity)));
   if(recipe==='smelt-slag')return item==='steel'&&typeof quantity==='number'&&Number.isInteger(quantity)&&quantity>=1&&quantity<=15;
   // Output can already have deposited a fraction into a partly filled stack.

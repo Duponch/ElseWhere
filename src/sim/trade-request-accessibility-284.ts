@@ -20,11 +20,7 @@ import {actualAnimalProfile256} from './actual-animal-profile-256.ts';
 import {bodySizeAtAge} from './animal-life.ts';
 import {corpseProducts} from './corpses.ts';
 import {captureDuckFlyerOwners256} from './duck-owner-capture-256.ts';
-import {SMELTING_WEAPONS,SMELTING_APPAREL_INPUTS267,smeltingProduct} from './smelting-content.ts';
-import {isSmithingApparel267,smithingApparelUnits267} from './smithing-apparel-267.ts';
-import {isMaceItem269,maceMaterial269,maceUnits269} from './mace-content-269.ts';
-import {isLongswordItem270,longswordMaterial270,longswordUnits270} from './longsword-content-270.ts';
-import {isSpearItem272,spearMaterial272,spearUnits272} from './spear-content-272.ts';
+import {smeltCosts433} from './smelt-or-destroy-content-433.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {CampaignState} from './world-map-state.ts';
 import type {ItemId} from './items.ts';
@@ -93,15 +89,8 @@ export function captureTradeRequestAvailability284(root:CampaignState,home:World
   if(p.corpse&&!seenAnimals.has(p.corpse.animalId)){
    seenAnimals.add(p.corpse.animalId);const products=corpseProducts(p);if(products?.leather.item)add(products.leather.item,roundEven284(products.leather.quantity));
   }
-  if(!(SMELTING_WEAPONS as readonly string[]).includes(p.item)&&!(SMELTING_APPAREL_INPUTS267 as readonly string[]).includes(p.item))return;
-  const item=p.item;
-  let units:number;
-  if(isSmithingApparel267(item))units=smithingApparelUnits267(item);
-  else if(isSpearItem272(item))units=spearUnits272(spearMaterial272(item));
-  else if(isLongswordItem270(item))units=longswordUnits270(longswordMaterial270(item));
-  else if(isMaceItem269(item))units=maceUnits269(maceMaterial269(item));
-  else units=item==='plasteel-knife'?30:item==='bolt-action-rifle'?60:item==='emp-launcher'?75:30;
-  add(smeltingProduct(p.item as Parameters<typeof smeltingProduct>[0]),roundEven284(units*.25)*p.quantity);
+  // Every metal the object holds, not one amount guessed for all the guns.
+  for(const cost of smeltCosts433(p.item)??[])add(cost.item,roundEven284(cost.quantity*.25)*p.quantity);
  };
  const packed=(packs:readonly PackedFurniture[])=>{for(const p of packs)building(p.building);};
  const building=(s:Structure,map?:World)=>{

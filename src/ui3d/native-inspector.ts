@@ -62,6 +62,7 @@ import { animalDescription, animalTitle, buildingDescription, buildingTitle, ite
 import { plantInspection } from '../ui/plant-inspection';
 import { STORAGE_FILTER_TREE, storageTreeSelection, storageTreePermissions, storageNodeLeaves, STORAGE_LEAVES, type StorageLeafId } from '../ui/storage-filter-tree';
 import {nativeStorageTreeRows} from './native-storage-editor';
+import {billSpecialFilters660,SPECIAL_FILTERS_SCHEMA_660,SPECIAL_FILTER_LABELS_660,withSpecialFilters660,type SpecialFilter660,type SpecialRefusals660} from '../sim/special-filters-660';
 import { readShelfInspection,storageFurnitureControlOptions } from '../ui/shelf-inspection';
 import {isBookcaseKind383} from '../sim/bookcase-383';
 import { ITEM_DEFINITIONS } from '../sim/items';
@@ -803,6 +804,11 @@ function billCountRow(world: World, bill: CookingBill, edit: BillEdit): NativeRo
   const value = entries.find(item => item.id === current)?.label ?? 'Réserve disparue';
   return { id, label: 'Compter dans', value, compact: true, controls: [selectOf(id, value, current, entries)] };
 }
+/** Core ThingFilter.SetAllow(category): its special filters follow. Nothing is sent when nothing changes. */
+function specialPatch(refused:SpecialRefusals660|undefined,filters:readonly SpecialFilter660[],allow:boolean):Pick<StorageSettings,'refused660'> {
+  const next=withSpecialFilters660(refused,filters,allow);
+  return next||refused?{refused660:next}:{};
+}
 function billRows(world: World, structure: Structure, billId?:number): NativeRow[] {
   const rows: NativeRow[] = [];
   // ITab_Bills: one « add a bill » button that opens the list of recipes.
@@ -856,7 +862,13 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
     rows.push(status,choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-or-destroy','smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à en avoir X', forever: 'Sans limite' })[mode]),
       numberRow(`bill-target-${bill.id}`, 'Quantité', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
       sliderRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
-    for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));
+    for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => {
+      settings.filters[item] = allowed;
+      // This row stands for Core's whole category, which carries its two filters.
+      if(item==='human-corpse'&&bill.recipe==='butcher-creature'&&world.schemaVersion>=SPECIAL_FILTERS_SCHEMA_660){
+        const next=withSpecialFilters660(settings.refused660,['corpse-colonist','corpse-stranger'],allowed);if(next)settings.refused660=next;else delete settings.refused660;
+      }
+    })));
     if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(billDestinationRow(world, bill, edit));
     if (bill.mode === 'until' && world.schemaVersion >= 656 && supportsCountStore656(bill.recipe)) rows.push(billCountRow(world, bill, edit));
     if (bill.smeltFilter) {
@@ -866,6 +878,12 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
 
     }
     if (bill.cremationFilter) for (const [field, label] of [['colonists', 'Colons'], ['strangers', 'Étrangers'], ['fresh', 'Corps frais'], ['rotting', 'Corps pourris'], ['desiccated', 'Corps desséchés']] as const) rows.push(booleanRow(`cremate-${bill.id}-${field}`, label, bill.cremationFilter[field], value => edit(settings => { settings.cremationFilter![field] = value; })));
+    if(world.schemaVersion>=SPECIAL_FILTERS_SCHEMA_660)for(const filter of billSpecialFilters660(bill.recipe)){
+      const {label,hint}=SPECIAL_FILTER_LABELS_660[filter];
+      rows.push({...booleanRow(`bill-special-${bill.id}-${filter}`,label,bill.refused660?.[filter]!==true,allow=>edit(settings=>{
+        const next=withSpecialFilters660(settings.refused660,[filter],allow);if(next)settings.refused660=next;else delete settings.refused660;
+      })),hint});
+    }
     if(world.schemaVersion>=BILL_WEAPON_BIOCODE_SCHEMA_497&&supportsBillWeaponBiocode497(bill.recipe)){
       const allowsCoded=(filter:BillSettings['biocodeFilter497'])=>filter!=='uncoded-only'&&filter!=='neither';
       const allowsUncoded=(filter:BillSettings['biocodeFilter497'])=>filter!=='coded-only'&&filter!=='neither';
@@ -947,7 +965,7 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   const rows: NativeRow[] = [choices('storage-priority','Priorité',current.priority,world.schemaVersion>=219?[1,2,3,4,5]:[1,2,3,4],priority=>update({priority}),value=>['','Basse','Normale','Préférée','Importante','Critique'][value]??String(value)), capacity,
     booleanRow('fresh', 'Accepter les produits frais', current.allowFresh !== false, allowFresh => update({ allowFresh })), booleanRow('rotten', 'Accepter les produits pourris', current.allowRotten !== false, allowRotten => update({ allowRotten }))];
   rows.push({ id: 'storage-copy-settings', label: 'Réglages', detail: 'Filtres, priorité, qualité, état et fraîcheur. Les capacités physiques de chaque stockage sont conservées.', controls: [
-    control('storage-copy', 'Copier', () => { const policy = currentPolicy(); storageClipboard = structuredClone({ filters: policy.filters, items: policy.items, priority: policy.priority, quality: policy.quality, hitPoints: policy.hitPoints, allowFresh: policy.allowFresh, allowRotten: policy.allowRotten }); feedback = 'Réglages copiés.'; }),
+    control('storage-copy', 'Copier', () => { const policy = currentPolicy(); storageClipboard = structuredClone({ filters: policy.filters, items: policy.items, priority: policy.priority, quality: policy.quality, hitPoints: policy.hitPoints, allowFresh: policy.allowFresh, allowRotten: policy.allowRotten, refused660: policy.refused660 }); feedback = 'Réglages copiés.'; }),
     control('storage-paste', 'Coller', () => { currentPolicy(); if (!storageClipboard) throw Error('Copiez d’abord les réglages d’un stockage.'); return update(structuredClone(storageClipboard)); }, !storageClipboard),
   ] });
   const quality = current.quality ?? { min: WEAPON_QUALITIES[0], max: WEAPON_QUALITIES.at(-1)! }, hp = current.hitPoints ?? { min: 0, max: 100 };
@@ -960,15 +978,15 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   }
   for (const entry of rows) { entry.region = 'details'; entry.compact = true; entry.presentation = 'plain'; }
   const fixedAllows = structureId === undefined ? undefined : storageFurnitureControlOptions(structure?.kind).fixedAllows;
-  const setAllowed = (allowed:readonly StorageLeafId[],allow:boolean) => edit(policy=>{
+  const setAllowed = (allowed:readonly StorageLeafId[],allow:boolean,specials:readonly SpecialFilter660[]) => edit(policy=>{
     const next=storageTreeSelection(policy.filters,policy.items);
     for(const leaf of allowed)if(!fixedAllows||fixedAllows(leaf)){if(allow)next.add(leaf);else next.delete(leaf);}
-    return storageTreePermissions(next);
+    return {...storageTreePermissions(next),...specialPatch(policy.refused660,specials,allow)};
   });
   const setAll = (allow:boolean) => edit(policy=>{
     const next = storageTreeSelection(policy.filters, policy.items);
     for (const node of STORAGE_FILTER_TREE) for (const leaf of storageNodeLeaves(node)) if (!fixedAllows || fixedAllows(leaf)) { if (allow) next.add(leaf); else next.delete(leaf); }
-    return storageTreePermissions(next);
+    return {...storageTreePermissions(next),...policy.refused660?{refused660:undefined}:{}};
   });
   rows.push({ id: 'storage-search', label: 'Rechercher', region: 'navigation', compact: true, presentation: 'plain', input: {
     value: navigation.search, placeholder: 'Objet ou catégorie…', maxLength: 160,
@@ -978,12 +996,13 @@ function storagePage(world: World, structureId?: number, stockpileId?: number): 
   ] });
   const treeRows = nativeStorageTreeRows({ id: 'storage', selected, expanded: navigation.expanded, search: navigation.search, disabled: latest.busy, fixedAllows,
     onExpand: id => { if (navigation.expanded.has(id)) navigation.expanded.delete(id); else navigation.expanded.add(id); },
-    onSetAllowed:(allowed,allow)=>setAllowed(allowed,allow),
-    onToggle: (_node, _state, allowed) => edit(policy=>{
+    refused:current.refused660,...world.schemaVersion>=SPECIAL_FILTERS_SCHEMA_660?{onSpecial:(filters:readonly SpecialFilter660[],allow:boolean)=>edit(policy=>({refused660:withSpecialFilters660(policy.refused660,filters,allow)}))}:{},
+    onSetAllowed:(allowed,allow,specials)=>setAllowed(allowed,allow,specials),
+    onToggle: (_node, _state, allowed, specials) => edit(policy=>{
       const next = storageTreeSelection(policy.filters, policy.items);
-      const all = allowed.every(leaf => next.has(leaf));
+      const all = allowed.every(leaf => next.has(leaf))&&!specials.some(filter=>policy.refused660?.[filter]);
       for (const leaf of allowed) { if (all) next.delete(leaf); else next.add(leaf); }
-      return storageTreePermissions(next);
+      return {...storageTreePermissions(next),...specialPatch(policy.refused660,specials,!all)};
     }),
   });
   // Reuse the inspector's existing fresh-state/map/busy guards and repaint path.
@@ -1052,6 +1071,70 @@ function lampColorPage434(world:World,target:NonNullable<typeof subpage>):Native
   const apply=async()=>{if(!valid())return;await send({type:'light-color',structureIds:ids,hue:target.hue??0,saturation:target.saturation??0});close();};
   return {id:'light-color-picker',title:ids.length>1?`Couleur des ${ids.length} lampes`:'Couleur de lumière',layout:'dialog',modal:true,forcePause:true,width:680,rows,
     actions:[control('light-color-default','Couleur d’origine',()=>{const c=lampHueSaturation434({red:214,green:148,blue:94});choose(c.hue,c.saturation);}),control('light-color-cancel','Annuler',close),control('light-color-apply','Appliquer',apply)],onClose:close,onAccept:apply};
+}
+/** CompPower.lastManualReconnector and recentlyConnectedNets: the networks
+ * already tried by hand while the same device is clicked, shared by all. */
+let reconnected660:{epoch:number|undefined;structureId:number;parents:number[]}|undefined;
+async function reconnectPowerDevice660(structureId:number):Promise<void> {
+  const parentOf=()=>((owner.readState?.()??latest).world?.structures.find(s=>s.id===structureId)?.power?.parentId)??null;
+  if(!reconnected660||reconnected660.structureId!==structureId||reconnected660.epoch!==latest.epoch)reconnected660={epoch:latest.epoch,structureId,parents:[]};
+  const tried=reconnected660,before=parentOf();
+  if(before!==null&&!tried.parents.includes(before))tried.parents=[...tried.parents,before].slice(-64);
+  await send({type:'power-reconnect-660',structureId,recent:tried.parents});
+  // No untried network was left: the round starts again.
+  const after=parentOf();if(after!==null&&tried.parents.includes(after))tried.parents=[];
+}
+/** Schema 660: one click is one command, whatever the number of things. */
+function sendTogether660(commands:readonly Command[]):Promise<unknown> {
+  return send(commands.length===1?commands[0]!:{type:'gizmo-group-660',commands});
+}
+/** The buttons several selected things share (Core GizmoGridDrawer), beside
+ * the reverse designators of `mapObjectGroupActions`. */
+function groupControls660(world:World,objects:readonly MapObjectSelection[]):{actions:NativeControl[];rows:NativeRow[]} {
+  const structures=groupStructures660(world,objects),rows:NativeRow[]=[];
+  const actions=groupGizmos660(world,objects).map(g=>control(g.id,`${g.label} (${g.commands.length})`,()=>{
+    const beds=g.id==='special-prison-bed'?g.commands.flatMap(c=>c.type==='prison-bed'?[c]:[]):[];
+    return beds.length?confirmPrisonBeds660(latest,owner,beds.map(c=>c.bedId),beds[0]!.enabled,()=>sendTogether660(g.commands)):sendTogether660(g.commands);
+  },!g.commands.length,g.active===true,g.hint));
+  const mortars=structures.filter(s=>s.mortar404&&Number(world.schemaVersion)>=649&&!foreignMortar644(world,s)),launchers=[...mortars,...structures.filter(s=>s.rocketSwarm414&&s.fuel?.ticks===ROCKET_SWARM_414.capacity)];
+  if(launchers.length&&owner.targetMortar)actions.push({...control('mortar-target','Fixer la cible',()=>owner.targetMortar!(launchers[0]!.id,launchers.slice(1).map(s=>s.id)),false,false,'Choisir la case que toute la sélection vise.'),hotKey:'Misc4'});
+  // StorageSettingsClipboard: the first of the group is copied, all receive.
+  const stores=structures.filter(s=>s.shelf&&isShelfKind(s.kind));
+  if(stores.length){
+    const first=stores[0]!.shelf!.settings;
+    actions.push({...control('storage-copy','Copier les réglages',()=>{storageClipboard=structuredClone({filters:first.filters,items:first.items,priority:first.priority,quality:first.quality,hitPoints:first.hitPoints,allowFresh:first.allowFresh,allowRotten:first.allowRotten,refused660:first.refused660});feedback='Réglages copiés.';},false,false,'Copier les réglages de stockage du premier meuble choisi.'),hotKey:'Misc4'},
+      {...control('storage-paste',`Coller les réglages (${stores.length})`,()=>storageClipboard&&sendTogether660(stores.map(s=>({type:'shelf-policy',structureId:s.id,settings:structuredClone(storageClipboard!)}))),!storageClipboard,false,'Appliquer les réglages copiés à tous ces meubles.'),hotKey:'Misc5'});
+    if(stores.length>1&&world.schemaVersion>=286){
+      // StorageGroupUtility.StorageGroupMemberGizmos.
+      const groups=new Set(stores.map(s=>s.shelf!.linked286?.groupId)),linked=stores.filter(s=>s.shelf!.linked286);
+      actions.push(control('storage-link','Lier les réglages',()=>send({type:'shelf-link',structureIds:stores.map(s=>s.id)}),groups.size===1&&linked.length>0,false,'Partager les réglages du premier meuble choisi avec tous les autres.'));
+      if(linked.length)actions.push(control('storage-unlink',`Délier les réglages (${linked.length})`,()=>sendTogether660(linked.map(s=>({type:'shelf-unlink',structureId:s.id}))),false,false,'Chaque meuble garde ses réglages et redevient indépendant.'));
+    }
+  }
+  if(mortars.length){
+    const shells=allowedShells649(mortars[0]!);
+    actions.push(control('mortar-shells-copy','Copier les obus autorisés',()=>{mortarShellClipboard660=[...shells];feedback='Obus autorisés copiés.';}),
+      control('mortar-shells-paste',`Coller les obus autorisés (${mortars.length})`,()=>mortarShellClipboard660&&sendTogether660(mortars.map(s=>({type:'mortar-shells',structureId:s.id,shells:[...mortarShellClipboard660!]}))),!mortarShellClipboard660));
+  }
+  const graves=structures.filter(s=>s.grave&&s.grave.corpseId===undefined);
+  if(graves.length){
+    const colonists=graves.every(s=>s.grave!.colonists),strangers=graves.every(s=>s.grave!.strangers);
+    actions.push(control('grave-colonists',`Accepter les colons (${graves.length})`,()=>sendTogether660(graves.map(s=>({type:'grave-policy',graveId:s.id,colonists:!colonists,strangers:s.grave!.strangers}))),false,colonists),
+      control('grave-strangers',`Accepter les étrangers (${graves.length})`,()=>sendTogether660(graves.map(s=>({type:'grave-policy',graveId:s.id,colonists:s.grave!.colonists,strangers:!strangers}))),false,strangers));
+  }
+  // BillUtility.Clipboard: the copied bill on every bench that makes it.
+  const copy=billClipboard(latest.epoch),benches=copy?structures.filter(s=>s.bills&&!billPasteRefusal(world,s,copy)):[];
+  if(copy&&benches.length)actions.push(control('bill-paste',`Coller la facture (${benches.length})`,()=>sendTogether660(benches.map(s=>({type:'bill-paste-660',structureId:s.id,recipe:copy.recipe,settings:structuredClone(copy.settings),...copy.worker?{worker:copy.worker}:{},...copy.pause?{pause:copy.pause}:{}}))),false,false,`Ajouter « ${PRODUCTION_RECIPES[copy.recipe].label} » avec ses réglages à chaque poste qui peut la faire.`));
+  // BuildCopyCommand: the same construction for the whole selection.
+  const copies=structures.length===objects.length?structures.map(s=>buildCopy346(world,s)):[];
+  if(copies.length&&copies.every(c=>c&&c.tool===copies[0]!.tool&&c.material===copies[0]!.material))actions.push(control('object-action-copy','Copier',()=>{owner.tool(copies[0]!.tool);if(copies[0]!.material)owner.material(copies[0]!.material);},false,false,'Choisir la même construction et le même matériau dans l’Architecte.'));
+  for(const choice of groupChoices660(world,objects,growingPlantLabel291)){
+    if(choice.level){rows.push(numberRow(choice.id,choice.label,choice.level.value,0,choice.level.max,value=>sendTogether660(choice.commands(String(value)))));continue;}
+    const select=control(choice.id,choice.label,()=>undefined,false,false,choice.hint);
+    select.select={value:choice.value??'',options:[...choice.value?[]:[{value:'',label:'Plusieurs',disabled:true}],...choice.options??[]],onChange:async value=>{const commands=choice.commands(value);if(commands.length)await sendTogether660(commands);}};
+    rows.push({id:choice.id,label:choice.label,hint:choice.hint,controls:[select]});
+  }
+  return {actions,rows};
 }
 function objectPage(world: World, objects: readonly MapObjectSelection[]): NativePage {
   const selected = objects[0]!, rows: NativeRow[] = [];

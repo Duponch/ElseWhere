@@ -522,6 +522,7 @@ const copyStorageConditions=(settings:StorageSettings)=>({
   ...(settings.allowRotten!==undefined?{allowRotten:settings.allowRotten}:{}),
   ...(settings.quality!==undefined?{quality:{...settings.quality}}:{}),
   ...(settings.hitPoints!==undefined?{hitPoints:{...settings.hitPoints}}:{}),
+  ...(settings.refused660!==undefined?{refused660:{...settings.refused660}}:{}),
 });
 /** The existing human provider retains its own work/clinical notifications;
  * new animal promises share its finite physical drop plan before any write. */

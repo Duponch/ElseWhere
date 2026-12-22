@@ -1,3 +1,4 @@
+import {specialFiltersAccept660} from './special-filters-660.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
 import {pileById} from './pile-identity-directory.ts';
@@ -120,6 +121,7 @@ export function queuedCookingReason(world:World,order:CookingOrder,pawn?:Pawn):s
     const pile=pileById(view,i.pileId);
     if(isCremationRecipe(bill.recipe)&&!canStandAt(view,i.cell))return 'Dépôt des ingrédients inaccessible.';
     if(isCremationRecipe(bill.recipe)&&(!pile||!cremationIngredientAllowed(view,bill,pile)||pile.humanCorpse&&burialClaim(view,pile.humanCorpse.pawnId,author?.id)))return 'Dépouille interdite par les filtres, indisponible ou réservée pour une inhumation.';
+    if(bill.recipe==='butcher-creature'&&pile&&!specialFiltersAccept660(bill.refused660,pile,view.pawns))return 'Dépouille interdite par les filtres de la facture.';
     if(isDisposalRecipe(bill.recipe)&&(!pile||!disposalIngredientAllowed(bill,pile)))return 'Vêtement interdit, non brûlable ou hors des filtres de type, état et qualité.';
     if(isSmeltingRecipe(bill.recipe)&&(!pile||!smeltingIngredientAllowed(bill,pile,world.schemaVersion)))return bill.recipe==='smelt-or-destroy'?'Objet interdit ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-apparel'?'Armure interdite ou hors des filtres de type, état et qualité.':bill.recipe==='smelt-slag'?'Scorie interdite ou absente de la facture.':'Arme interdite ou hors des filtres de type, état et qualité de la facture.';
     const work=pile?.prostheticWork273??pile?.smithingWork??pile?.artWork??pile?.gunWork??pile?.flakWork??pile?.componentWork??pile?.unfinished,bound=work?.billId===bill.id;

@@ -43,12 +43,12 @@ test.each(['campfire','electric-crematorium'] as const)('V395 %s exposes only bu
   expect(form.querySelector('[data-field="mode"]')!.children.filter(c=>c instanceof NodeFixture).map(c=>(c as NodeFixture).value)).toEqual(['times','forever']);
   expect(form.querySelector('[data-field="destination"]')).toBeNull();
   expect(form.querySelector('[data-field="flak-helmet"]')).toBeNull();
-  for(const item of BURN_APPAREL_INPUTS)expect(form.querySelector(`[data-field="${item}"]`)!.checked,item).toBe(false);
+  for(const item of BURN_APPAREL_INPUTS)expect(form.querySelector(`[data-field="${item}"]`)!.checked,item).toBe(item!=='shield-belt'&&item!=='smokepop-belt');
   expect(form.querySelector('.bill-cost')!.textContent).toBe(burnApparelDescription);
   expect(form.textContent).not.toContain('25 % des métaux');
   expect(form.querySelector('[data-field="hpMin"]')!.max).toBe('100');
   expect(form.querySelector('[data-field="hpMax"]')!.max).toBe('100');
-  form.querySelector('[data-field="cloth-shirt"]')!.checked=true;
+  for(const item of BURN_APPAREL_INPUTS)form.querySelector(`[data-field="${item}"]`)!.checked=item==='cloth-shirt';
   form.querySelector('[data-field="hpMin"]')!.value='0';form.querySelector('[data-field="hpMax"]')!.value='50';
   form.querySelector('[data-field="qualityMin"]')!.value='normal';form.querySelector('[data-field="qualityMax"]')!.value='excellent';
   form.querySelector(`[data-apply-bill="${bill.id}"]`)!.onclick!();

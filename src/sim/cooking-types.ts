@@ -37,6 +37,8 @@ export interface CookingBill {
   smeltFilter?:SmeltFilter;
   biocodeFilter497?:import('./bill-weapon-biocode-497.ts').BillWeaponBiocode497;
   cremationFilter?:CremationFilter;
+  /** Schema 660: special filters of the ingredients this bill unticked. */
+  refused660?:import('./special-filters-660.ts').SpecialRefusals660;
   apparelCount?:ApparelCountFilter278;
   worker?:import('./bill-worker-state-283.ts').BillWorkerPolicy283;
   reservePause?:import('./bill-pause-state-289.ts').BillReservePause289;

@@ -831,6 +831,21 @@ export const WORK_DOMAIN: RuleDomain = {
       notes: ['docs/development/inventaire-personnel-657-20261222.md'], related: ['besoins.nourriture', 'fusion-piles'],
     }),
     rule(W, {
+      id: 'filtres-reserves', title: 'Ce qu’une réserve accepte',
+      text: 'Une nouvelle zone de stockage accepte tout sauf les plantes, les blocs et les cadavres ; l’outil « Dépotoir » crée une zone qui n’accepte que les blocs et les cadavres. Chaque réserve a sa liste d’objets, ses bornes de points de vie et de qualité, le frais et le pourri, et des filtres spéciaux qui regardent l’état de l’objet : cadavre d’un colon, d’un étranger ou de grande taille, ouvrage inachevé, arme ou vêtement à fondre ou à brûler, arme à verrou biométrique, vêtement porté par un mort. Un filtre décoché retire les objets qu’il reconnaît, même s’ils sont dans la liste. Cocher ou décocher une catégorie fait suivre ses filtres.',
+      sources: [sim('special-filters-660.ts', 'specialFiltersAccept660'), sim('storage-filters.ts', 'storageAccepts')],
+      fidelity: 'core', fidelityNote: 'ThingFilter, SpecialThingFilterDef et StorageSettingsPreset du jeu de base, depuis le schéma 660. Trémies, tombes et mortiers n’ont pas encore d’onglet de stockage.',
+      notes: ['docs/development/reserves-filtres-20261222.md'], related: ['fusion-piles', 'reserve-facture'],
+    }),
+    rule(W, {
+      id: 'fonte', title: 'Fondre, brûler, détruire',
+      text: 'La fonderie électrique détruit une arme ou un vêtement qui contient du métal et rend {share} % de chacun de ses métaux, arrondis au hasard vers le haut ou vers le bas ; les composants sont perdus. La qualité et l’usure ne changent rien au métal rendu. Une nouvelle facture de fonte a tout coché, et « Brûler des vêtements » tout sauf les ceintures : réglez les filtres avant de laisser faire. Un feu de camp ou un crématorium ne brûle que ce qui est en tissu, en cuir ou en bois.',
+      values: [pinned('share', 'Part de chaque métal rendue', 25, sim('smelt-or-destroy-433.ts', 'smeltCosts433'), 'cost.quantity*.25', '%')],
+      sources: [sim('smelt-or-destroy-content-433.ts', 'smeltCosts433'), sim('smelting-content.ts', 'SMELTING_WEAPONS')],
+      fidelity: 'core', fidelityNote: 'Recettes SmeltWeapon, SmeltApparel et BurnApparel du jeu de base. Une facture créée avant le schéma 660 garde ses cases d’origine.',
+      notes: ['docs/development/reserves-filtres-20261222.md'], related: ['filtres-reserves'],
+    }),
+    rule(W, {
       id: 'reserve-facture', title: 'Réserve d’une facture',
       text: 'Une facture livre ses produits dans le meilleur stockage, les dépose au sol, ou les porte dans une seule réserve choisie (zone, étagère ou groupe d’étagères liées), même s’il en existe une plus proche ou plus prioritaire. Quand cette réserve est pleine, le produit est déposé au sol. Une facture « jusqu’à avoir » peut compter une seule réserve au lieu de toute la colonie ; elle ne compte alors ni ce qui est porté, ni ce qui est ailleurs. L’abattage, la taille de pierre et la destruction n’ont pas ce choix de comptage. Si la réserve choisie disparaît, la facture dépose ses produits au sol ; si c’est la réserve comptée, elle compte de nouveau toute la colonie. Un message le signale.',
       sources: [sim('bill-stores-656.ts', 'billStoreGroups656'), sim('bill-stores-656.ts', 'validateBillStore656')],

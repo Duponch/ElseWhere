@@ -1,3 +1,4 @@
+import {specialFiltersAccept660} from './special-filters-660.ts';
 import {butcherYieldFactor646} from './game-profile.ts';
 import {pileById,appendPileEntries} from './pile-identity-directory.ts';
 import {planAnimalBodyRetirement256} from './animal-body-retirement-256.ts';
@@ -26,7 +27,7 @@ import { MALNUTRITION_UNIT } from './malnutrition.ts';
  * reach, while the first output uses the existing single-cargo delivery task. */
 export function finishButchery(world:World,pawn:Pawn,bill:CookingBill,context:ProductionContext):boolean {
   const task=pawn.cooking!,corpse=pileById(world,task.ingredients[0]?.pileId);
-  if(!corpse||!canButcherCorpse422(world,corpse,pawn.id)||corpse.owner.type!=='ground')return false;
+  if(!corpse||!canButcherCorpse422(world,corpse,pawn.id)||!specialFiltersAccept660(bill.refused660,corpse,world.pawns)||corpse.owner.type!=='ground')return false;
   const skill=completedCookingSkill(pawn,task.workTicks??0),worker={...pawn,skills:{...pawn.skills,cooking:skill}};
   const station=structureById(world,task.stationId);if(!station)return false;
   const person=corpse.humanCorpse?corpsePawn(world,corpse):undefined;

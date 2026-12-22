@@ -16,6 +16,7 @@ import {BUILDING_MAP} from './map-buildings.ts';
 import {lookup,isDropped} from './mapping.ts';
 import {at,items,text,type XmlNode} from './xml.ts';
 import {STORAGE_PRIORITY} from './map-colony.ts';
+import {SPECIAL_FILTERS_660,withSpecialFilters660,type SpecialFilter660,type SpecialRefusals660} from '../../sim/special-filters-660.ts';
 
 const itemIds=(def:string):ItemId[]=>Object.hasOwn(ITEM_DEFINITIONS,def)?[def as ItemId]:[];
 const allIds=()=>Object.keys(ITEM_DEFINITIONS) as ItemId[];
@@ -70,6 +71,18 @@ export function qualityRange(value:string|undefined):StorageConditions['quality'
  return min&&max?{min,max}:undefined;
 }
 
+/** SpecialThingFilterDef names of Core, against the filters kept here. */
+const SPECIAL_FILTER_DEFS_660:Readonly<Record<SpecialFilter660,string>>=Object.freeze({
+ 'corpse-colonist':'AllowCorpsesColonist','corpse-stranger':'AllowCorpsesStranger','corpse-large':'AllowLargeCorpses',unfinished:'AllowUnfinished',
+ 'apparel-smeltable':'AllowSmeltableApparel','apparel-non-smeltable':'AllowNonSmeltableApparel','apparel-burnable':'AllowBurnableApparel','apparel-non-burnable':'AllowNonBurnableApparel',
+ 'apparel-clean':'AllowNonDeadmansApparel','apparel-tainted':'AllowDeadmansApparel',
+ 'weapon-smeltable':'AllowSmeltable','weapon-non-smeltable':'AllowNonSmeltableWeapons','weapon-burnable':'AllowBurnableWeapons','weapon-non-burnable':'AllowNonBurnableWeapons',
+ 'weapon-biocoded':'AllowBiocodedWeapons','weapon-non-biocoded':'AllowNonBiocodedWeapons',
+});
+/** `only`: the filters one bill shows; Core leaves the others at their default. */
+export function specialRefusalsFromCore660(disallowed:ReadonlySet<string>,only?:readonly SpecialFilter660[]):SpecialRefusals660|undefined {
+ return withSpecialFilters660(undefined,(only??SPECIAL_FILTERS_660).filter(filter=>disallowed.has(SPECIAL_FILTER_DEFS_660[filter])),false);
+}
 export interface ImportedStorageSettings extends StorageConditions {filters:StorageFilters;items:Partial<Record<ItemId,boolean>>;priority:number}
 export function storageSettingsFromCore(node:XmlNode|undefined):ImportedStorageSettings|undefined {
  if(!node||node.attrs?.IsNull==='True')return;
@@ -93,5 +106,7 @@ export function storageSettingsFromCore(node:XmlNode|undefined):ImportedStorageS
  if(q&&(q.min!=='awful'||q.max!=='legendary'))result.quality=q;
  if(disallowed.has('AllowFresh'))result.allowFresh=false;
  if(disallowed.has('AllowRotten'))result.allowRotten=false;
+ const refused=specialRefusalsFromCore660(disallowed);
+ if(refused)result.refused660=refused;
  return result;
 }

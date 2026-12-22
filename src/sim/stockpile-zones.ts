@@ -27,7 +27,7 @@ function sortedRecord(value:object|undefined):unknown {
 }
 export function stockpilePolicyKey(cell:StockpileCell):string {
   return JSON.stringify([sortedRecord(cell.filters),sortedRecord(cell.items),cell.priority,cell.capacity,
-    cell.quality??null,cell.hitPoints??null,cell.allowFresh??true,cell.allowRotten??true]);
+    cell.quality??null,cell.hitPoints??null,cell.allowFresh??true,cell.allowRotten??true,...cell.refused660?[sortedRecord(cell.refused660)]:[]]);
 }
 /** Legacy saves had no zone identity. Join only cardinal neighbours with the
  * same policy; preserve every physical ID, owner, reservation and pile. */
@@ -79,7 +79,7 @@ export function zoneCellComponents(width:number,cells:readonly number[]):number[
 /** Settings are copied per cell: no mutable policy object is shared between
  * owners or with the input command. Explicit undefined clears optional fields. */
 export function patchStockpilePolicy(cell:StockpileCell,settings:StorageSettings):void {
-  for(const key of ['items','quality','hitPoints'] as const)if(Object.hasOwn(settings,key)){
+  for(const key of ['items','quality','hitPoints','refused660'] as const)if(Object.hasOwn(settings,key)){
     const value=settings[key];if(value===undefined)delete cell[key];else Object.assign(cell,{[key]:{...value}});
   }
   for(const key of ['allowFresh','allowRotten'] as const)if(Object.hasOwn(settings,key)){
@@ -111,5 +111,5 @@ function sameRecord(a:object|undefined,b:object|undefined):boolean {
 }
 function sameStockpilePolicy(a:StockpileCell,b:StockpileCell):boolean {
   return a.priority===b.priority&&a.capacity===b.capacity&&(a.allowFresh??true)===(b.allowFresh??true)&&(a.allowRotten??true)===(b.allowRotten??true)
-    &&sameRecord(a.filters,b.filters)&&sameRecord(a.items,b.items)&&sameRecord(a.quality,b.quality)&&sameRecord(a.hitPoints,b.hitPoints);
+    &&sameRecord(a.filters,b.filters)&&sameRecord(a.items,b.items)&&sameRecord(a.quality,b.quality)&&sameRecord(a.hitPoints,b.hitPoints)&&sameRecord(a.refused660,b.refused660);
 }

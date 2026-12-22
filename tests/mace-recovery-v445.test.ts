@@ -47,7 +47,7 @@ test('all six real items keep their material HP, nominal price, condition, freig
 test('only the five metals can enter smelting; each real material draws once and keeps old output frontiers strict',()=>{
  for(const item of MACE_ITEMS_269){
   const wood=item==='wood-mace',bill=newCookingBill(2,'smelt-weapon'),pile:MaterialPile={id:1,item,kind:'weapon',quantity:1,owner:{type:'ground',x:2,z:2},weapon:newWeaponState(item)};
-  expect(SMELTING_WEAPONS.includes(item)).toBe(!wood);expect(bill.filters[item]).toBe(wood?undefined:false);
+  expect(SMELTING_WEAPONS.includes(item)).toBe(!wood);expect(bill.filters[item]).toBe(wood?undefined:true);
   bill.filters[item]=true;expect(smeltingIngredientAllowed(bill,pile)).toBe(!wood);expect(validSmeltingIngredients([{item,quantity:1}])).toBe(!wood);
   if(wood){expect(()=>smeltingProduct(item)).toThrow();expect(()=>smeltingYield(item,()=>0)).toThrow();continue;}
   const metal=item.slice(0,-5),precious=metal==='silver'||metal==='gold';let calls=0;

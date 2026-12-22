@@ -39,6 +39,7 @@ import {APPAREL,type ApparelItem} from '../../src/sim/apparel-rules.ts';
 import {NATIVE_APPAREL_DURABILITY_SCHEMA_525} from '../../src/sim/apparel-durability-525.ts';
 import {NATIVE_STARTING_HUMAN_SCHEMA_496,nativeHumanNameLabel256,type NativeHumanIdentity256} from '../../src/sim/native-human-identity-256.ts';
 import {SCHEMA_593} from '../../src/sim/schema-593.ts';
+import {isWiderSmelterInput660} from '../../src/sim/smelting-content.ts';
 import {tamenessPeriod593} from '../../src/sim/legacy-pets-593.ts';
 import type {WildAnimal} from '../../src/sim/wildlife-state.ts';
 import {PAWN_WEALTH_SCHEMA} from '../../src/sim/pawn-wealth-schema.ts';
@@ -434,6 +435,12 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
   if(version<656){delete o.store656;delete o.count656;}
+  // Schema 660 (reserves-filtres): special filters and the whole smelting list.
+  if(version<660){
+    delete o.refused660;
+    if((o.recipe==='smelt-weapon'||o.recipe==='smelt-apparel')&&o.filters&&typeof o.filters==='object')
+      for(const item of Object.keys(o.filters))if(isWiderSmelterInput660(item))delete (o.filters as Record<string,unknown>)[item];
+  }
   // Schema 650 (sapeurs-butin-650): the goods of a raider still in its pod or
   // of a raid machine; the sappers' Lord, a sapping job at a wall or struck in
   // melee, a machine's one, and the grenade of JobGiver_AISapper.

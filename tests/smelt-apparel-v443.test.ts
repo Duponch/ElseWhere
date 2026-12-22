@@ -1,3 +1,4 @@
+import {isWiderSmelterInput660} from '../src/sim/smelting-content.ts';
 import {expect,test} from 'vitest';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {fixturePower} from './scenarios/power.ts';
@@ -47,10 +48,10 @@ function passiveSkills(p:Pawn,before:Pawn['skills'],fromTick:number,toTick:numbe
 }
 
 test('recovery admits only the actual Stuff, one whole garment, explicit filters and permitted condition; quality/HP never multiply yield',()=>{
- expect(SMELTING_APPAREL_INPUTS267).toHaveLength(10);expect(BURN_APPAREL_INPUTS).toContain('wood-plate-armor');
+ expect(SMELTING_APPAREL_INPUTS267.filter(item=>!isWiderSmelterInput660(item))).toHaveLength(10);expect(BURN_APPAREL_INPUTS).toContain('wood-plate-armor');
  for(const item of SMITHING_APPAREL_ITEMS267){
   const garment:MaterialPile={id:1,item,kind:'apparel',quantity:1,owner:{type:'ground',x:2,z:2},apparel:newApparelState(item)},smelt=newCookingBill(2,'smelt-apparel'),burn=newCookingBill(3,'burn-apparel'),wood=smithingApparelStuff267(item)==='wood';
-  expect(smelt.filters[item]??false).toBe(false);smelt.filters[item]=true;burn.filters[item]=true;
+  expect(smelt.filters[item]??false).toBe(!wood);smelt.filters[item]=true;burn.filters[item]=true;
   expect(smeltingIngredientAllowed(smelt,garment),item).toBe(!wood);expect(disposalIngredientAllowed(burn,garment),item).toBe(wood);
   expect(validSmeltingIngredients([{item,quantity:1}],'smelt-apparel')).toBe(!wood);expect(validSmeltingIngredients([{item,quantity:2}],'smelt-apparel')).toBe(false);
   if(wood){expect(()=>smeltingYield(item,()=>0)).toThrow();continue;}

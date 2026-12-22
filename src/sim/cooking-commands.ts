@@ -76,6 +76,7 @@ export function applyBillCommand(world:World,command:BillCommand,drops:DropPlan)
     if(s.biocodeFilter497===undefined)delete bill.biocodeFilter497;
     else bill.biocodeFilter497=s.biocodeFilter497;
     if(isCremationRecipe(bill.recipe))bill.cremationFilter={...s.cremationFilter!};
+    if(s.refused660)bill.refused660={...s.refused660};else delete bill.refused660;
     if(s.store656)bill.store656={...s.store656};else delete bill.store656;
     if(s.count656)bill.count656={...s.count656};else delete bill.count656;
     validateBillStore656(world,bill);

@@ -100,7 +100,8 @@ test('inactive minified station retains its real bills and cannot acquire a fuel
   f.w.schemaVersion=221 as World['schemaVersion'];refused(f.w);
 });
 test('strict bill defaults, inclusive ranges and half-even HP keep historical until mode valid',()=>{
-  const current=newCookingBill(1,'smelt-weapon');expect(new Set(Object.values(current.filters))).toEqual(new Set([false]));
+  // RecipeDef gives a recipe without a default filter all that its fixed filter allows.
+  const current=newCookingBill(1,'smelt-weapon');expect(new Set(Object.values(current.filters))).toEqual(new Set([true]));
   expect(validBillSettings(current,'smelt-weapon')).toBe(true);
   const bill=newCookingBill(1,'smelt-weapon',222);
   expect(bill.filters).toEqual({revolver:false,'bolt-action-rifle':false,'emp-launcher':false,'plasteel-knife':false});
@@ -134,10 +135,10 @@ test('a started bill keeps its paid work while its original weapon is gathered a
   const f=prepared();f.p.cooking!.progress=1;exact(f.w);
 });
 test('output refuses weapon metadata and quantities beyond each metal envelope',()=>{
-  for(const [item,limit] of [['steel',19],['plasteel',8]] as const){
+  for(const [item,limit,most] of [['steel',19,40],['plasteel',8,25]] as const){
     expect(validSmeltingProduct(item,limit,'smelt-weapon',222)).toBe(true);
     expect(validSmeltingProduct(item,limit+1,'smelt-weapon',222)).toBe(false);
-    exact(output(prepared(),item,25).w);refused(output(prepared(),item,26).w);
+    exact(output(prepared(),item,most).w);refused(output(prepared(),item,most+1).w);
   }
   const f=output(prepared());f.w.piles[0]!.weapon={quality:'normal',hitPoints:100};refused(f.w);
 });

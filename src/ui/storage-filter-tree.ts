@@ -4,14 +4,17 @@ import { isRangedWeaponItem } from '../sim/equipment-rules';
 import {COOKING_FERTILIZED_EGGS_353,COOKING_UNFERTILIZED_EGGS_353} from '../sim/cooking-ingredients-353';
 import {KIBBLE_VEGETABLE_INPUTS} from '../sim/fodder-recipes';
 import type { StorageFilters } from '../sim/types';
+import {SPECIAL_FILTER_LABELS_660,specialFilterCanMatch660,type SpecialFilter660} from '../sim/special-filters-660';
 
 /** Furniture is a real storage permission, but has no mechanical ItemId. */
 export type StorageLeafId=ItemId|'furniture';
-export interface StorageFilterNode {id:string;label:string;children?:readonly StorageFilterNode[];item?:StorageLeafId}
+export interface StorageFilterNode {id:string;label:string;children?:readonly StorageFilterNode[];item?:StorageLeafId;
+  /** ThingCategoryDef.childSpecialFilters, listed first inside the category. */
+  special?:readonly SpecialFilter660[]}
 const entries=Object.entries(ITEM_DEFINITIONS) as [ItemId,(typeof ITEM_DEFINITIONS)[ItemId]][];
 const leaves=(accept:(id:ItemId,kind:string)=>boolean):StorageFilterNode[]=>entries
   .filter(([id,def])=>accept(id,def.kind)).map(([id,def])=>({id,label:def.label,item:id}));
-const branch=(id:string,label:string,children:readonly StorageFilterNode[]):StorageFilterNode=>({id,label,children});
+const branch=(id:string,label:string,children:readonly StorageFilterNode[],special?:readonly SpecialFilter660[]):StorageFilterNode=>({id,label,children,...special?{special}:{}});
 const kind=(name:string)=>leaves((_id,k)=>k===name);
 const rawPlantFood=new Set<ItemId>(KIBBLE_VEGETABLE_INPUTS.filter(id=>id!=='hay'));
 const fertilizedEggs=new Set<ItemId>(COOKING_FERTILIZED_EGGS_353);
@@ -57,31 +60,46 @@ export const STORAGE_FILTER_TREE:readonly StorageFilterNode[]=[
     branch('unfinished','Inachevé',kind('unfinished')),branch('books','Livres',kind('book')),
     branch('artifacts','Artefacts',leaves(id=>id==='psychic-animal-pulser'||id==='psychic-soothe-pulser')),
     ...leaves((id,k)=>k==='ai-core'||k==='neurotrainer'||id==='skull'||id==='techprof-subpersona-core'),
-  ]),
+  ],['unfinished']),
   branch('weapons','Armes',[
     branch('ranged','Armes à distance',leaves((id,k)=>k==='weapon'&&isRangedWeaponItem(id))),
     branch('melee','Armes de mêlée',leaves((id,k)=>k==='weapon'&&!isRangedWeaponItem(id))),
-  ]),
+  ],['weapon-smeltable','weapon-non-smeltable','weapon-burnable','weapon-non-burnable','weapon-biocoded','weapon-non-biocoded']),
   branch('apparel','Vêtements',[
     branch('armor','Armures',[
       branch('armor-headgear','Casques',leaves(id=>id==='flak-helmet'||id==='recon-helmet'||id==='marine-helmet')),
       ...leaves(id=>id==='flak-vest'||id==='flak-jacket'||id==='recon-armor'||id==='marine-armor'),
     ]),
     branch('apparel-misc','Divers',leaves((id,k)=>k==='apparel'&&id!=='recon-armor'&&id!=='flak-vest'&&id!=='flak-jacket'&&id!=='flak-helmet'&&id!=='recon-helmet'&&id!=='marine-helmet'&&id!=='marine-armor')),
-  ]),
+  ],['apparel-smeltable','apparel-non-smeltable','apparel-burnable','apparel-non-burnable','apparel-clean','apparel-tainted']),
   branch('buildings','Constructions',[{id:'furniture',label:'Constructions emballées',item:'furniture'}]),
   branch('chunks','Morceaux',[
     branch('stone-chunks','Morceaux de roches',leaves((id,k)=>k==='chunk'&&id!=='legacy-chunk')),
     ...leaves(id=>id==='legacy-chunk'),
   ]),
   branch('corpses','Cadavres',[
-    branch('human-corpses','Cadavres d’humanoïdes',leaves(id=>id==='human-corpse')),
+    branch('human-corpses','Cadavres d’humanoïdes',leaves(id=>id==='human-corpse'),['corpse-colonist','corpse-stranger']),
     branch('animal-corpses','Carcasses d’animaux',leaves((id,k)=>k==='corpse'&&id!=='human-corpse')),
     branch('mech-corpses','Carcasses de mécanoïdes',kind('mech-corpse')),
-  ]),
+  ],['corpse-large']),
 ];
 
 const searchText=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+const wholeSpecials=new WeakMap<StorageFilterNode,readonly SpecialFilter660[]>();
+/** The special filters a category itself lists: those some kind it may hold can
+ * match (Listing_TreeThingFilter.CalculateHiddenSpecialFilters). */
+export function storageNodeSpecials660(node:StorageFilterNode,fixedAllows?:(item:StorageLeafId)=>boolean):readonly SpecialFilter660[] {
+  if(!node.special)return [];
+  const known=fixedAllows?undefined:wholeSpecials.get(node);if(known)return known;
+  const items=storageNodeLeaves(node).filter((leaf):leaf is ItemId=>leaf!=='furniture'&&(!fixedAllows||fixedAllows(leaf)));
+  const found=node.special.filter(filter=>items.some(item=>specialFilterCanMatch660(filter,item)));
+  if(!fixedAllows)wholeSpecials.set(node,found);
+  return found;
+}
+/** ThingCategoryDef.DescendantSpecialThingFilterDefs: ticking a category ticks them all. */
+export function storageBranchSpecials660(node:StorageFilterNode,fixedAllows?:(item:StorageLeafId)=>boolean):readonly SpecialFilter660[] {
+  return [...storageNodeSpecials660(node,fixedAllows),...(node.children??[]).flatMap(child=>child.children?storageBranchSpecials660(child,fixedAllows):[])];
+}
 const catalogueIndex=new WeakMap<StorageFilterNode,{leaves:readonly StorageLeafId[];label:string;id:string}>();
 function indexCatalogueLeaves(node:StorageFilterNode):readonly StorageLeafId[] {
   const leaves=Object.freeze<StorageLeafId[]>(node.item?[node.item]:(node.children??[]).flatMap(indexCatalogueLeaves));
@@ -121,7 +139,8 @@ export function storageSearchNodes(query:string):ReadonlySet<string>{
     const indexed=catalogueIndex.get(node)!;
     const own=parentMatch||indexed.label.includes(needle)||indexed.id.includes(needle);
     let child=false;for(const next of node.children??[])if(visit(next,own))child=true;
-    if(own||child){visible.add(node.id);return true;}return false;
+    const special=node.special?.some(filter=>searchText(SPECIAL_FILTER_LABELS_660[filter].label).includes(needle));
+    if(own||child||special){visible.add(node.id);return true;}return false;
   }
   for(const node of STORAGE_FILTER_TREE)visit(node,false);return visible;
 }

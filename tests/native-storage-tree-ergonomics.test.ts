@@ -66,7 +66,7 @@ describe('compact native storage preserves permissions and local navigation',()=
     const page={id:'physical',title:'Stockage',rows},parent=findRow(page,'physical-node-corpses');
     expect(parent.tree?.state).toBe('mixed');
     await findControl(page,'physical-node-corpses-permission').onActivate();
-    expect(toggle).toHaveBeenCalledExactlyOnceWith(corpses,'mixed',admissible);
+    expect(toggle).toHaveBeenCalledExactlyOnceWith(corpses,'mixed',admissible,[]);
     expect(findControl(page,'physical-node-buildings-permission').disabled).toBe(true);
     await findControl(page,'physical-node-buildings-permission').onActivate();
     expect(toggle).toHaveBeenCalledTimes(1);

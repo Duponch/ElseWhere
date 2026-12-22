@@ -16,7 +16,8 @@ import {newCookingBill,validBillSettings} from '../../sim/cooking-bills.ts';
 import {supportsBillReservePause289} from '../../sim/bill-pause-rules-289.ts';
 import {BILL_STORES_SCHEMA_656,supportsCountStore656,type BillStoreRef656} from '../../sim/bill-stores-656.ts';
 import {items as listItems,at,text,num,type XmlNode} from './xml.ts';
-import {filterItemIds,qualityRange,numberRange} from './colony-filters.ts';
+import {filterItemIds,qualityRange,numberRange,specialRefusalsFromCore660} from './colony-filters.ts';
+import {SPECIAL_FILTERS_SCHEMA_660,billSpecialFilters660} from '../../sim/special-filters-660.ts';
 import {referencedThingId} from './rws-save.ts';
 import {lookup,isDropped} from './mapping.ts';
 import {STUFF_MAP,ITEM_MAP} from './map-items.ts';
@@ -162,6 +163,10 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  if(bill.cremationFilter){
   const special=new Set(listItems(ingredientFilter,'disallowedSpecialFilters').map(n=>n.text.trim()));
   bill.cremationFilter={colonists:!special.has('AllowCorpsesColonist'),strangers:!special.has('AllowCorpsesStranger'),fresh:!special.has('AllowFresh'),rotting:!special.has('AllowRotten'),desiccated:!special.has('AllowDessicated')&&!special.has('AllowDesiccated')};
+ }
+ if(version>=SPECIAL_FILTERS_SCHEMA_660){
+  const refused=specialRefusalsFromCore660(new Set(listItems(ingredientFilter,'disallowedSpecialFilters').map(n=>n.text.trim())),billSpecialFilters660(bill.recipe));
+  if(refused)bill.refused660=refused;else delete bill.refused660;
  }
  if(bill.apparelCount){
   const hp=numberRange(text(node,'hpRange'),0,100,100),quality=qualityRange(text(node,'qualityRange'));
