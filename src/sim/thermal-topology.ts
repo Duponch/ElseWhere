@@ -1,6 +1,6 @@
 import {isShipPartKind276} from './ship-part-content-276.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
-import {roofCells,roofIdentity,sameRoofIdentity,type RoofIdentity} from './roof-rules.ts';
+import {isThickRoof,roofCells,roofIdentity,sameRoofIdentity,type RoofIdentity} from './roof-rules.ts';
 import {captureStructureNavigation,structureMembershipToken,structuresOfKind,type StructureNavigationGeometry} from './structure-navigation.ts';
 import {START_STRUCTURE_PHYSICS_256} from './player-start-physics-256.ts';
 import { isRoomDoor } from './door-rules.ts';
@@ -10,7 +10,8 @@ import type { Structure,World } from './types.ts';
 import {terrainReadScope,terrainJournalReadOwner} from './terrain-read-scope.ts';
 import {terrainWriteCount,verifyTerrainWriteCaches,captureTerrainReadCursor,readTerrainJournal,type TerrainJournalCursor} from './terrain-mutation-journal.ts';
 
-export interface ThermalRoom {cells:number[];unroofed:number;equalize:number[];door?:boolean;isolatedDoor?:boolean}
+/** thick: cells under overhead mountain (RoomTempTracker.thickRoofCoverage), absent when none. */
+export interface ThermalRoom {cells:number[];unroofed:number;thick?:number;equalize:number[];door?:boolean;isolatedDoor?:boolean}
 export interface ThermalDoor {id:number;cell:number;neighbors:number[]}
 export interface ThermalVent {id:number;structureIndex:number;sides:readonly [number,number]}
 export interface ThermalLayout {rooms:ThermalRoom[];doors:ThermalDoor[];indices:Int32Array;vents?:ThermalVent[]}
@@ -54,7 +55,7 @@ function preservesThermalAppend(world:World,previous:StructureNavigationGeometry
  * Unvisited mutations cannot invalidate it; no tick/array-identity shortcut. */
 export class ThermalTopologyCache {
   private layout?:ThermalLayout;
-  private key='';
+  private key='';private thickRoof?:readonly number[];
   private checks=new Map<number,number>();
   /* Exact fast path. The layout is a function of the structures (membership,
    * order, kinds, positions, orientations: one shared membership token), the
@@ -157,7 +158,10 @@ export class ThermalTopologyCache {
     const key=[world.width,world.height,...roofs,'doors',...doors.map(s=>s.id+'@'+s.x+':'+s.z),'vents',...vents.map(({s,i})=>i+'@'+s.id+':'+s.x+':'+s.z+':'+s.orientation),...faceKey].join(',');
 
     const kind=(i:number)=>buildings.get(i)??(world.tiles[i]!.terrain==='rock'||geographic&&world.tiles[i]!.collapsedRock?1:0);
-    if(this.layout&&key===this.key){
+    // The key holds the covered cells, not the kind of roof above them.
+    const thickRoof=world.roofing?.natural?.thick,sameThick=this.thickRoof===thickRoof||!!this.thickRoof&&!!thickRoof&&this.thickRoof.length===thickRoof.length&&this.thickRoof.every((c,k)=>c===thickRoof[k]);
+    if(this.layout&&key===this.key&&sameThick){
+      this.thickRoof=thickRoof;
       let unchanged=true;for(const [i,k] of this.checks)if(kind(i)!==k){unchanged=false;break;}
       if(unchanged)return this.layout;
     }
@@ -170,14 +174,14 @@ export class ThermalTopologyCache {
       const rootKind=read(root);
       if(rootKind===2){rooms.push({cells:[root],unroofed:0,equalize:[],door:true,isolatedDoor:!neighbors(root).some(i=>read(i)===0)});continue;}
       if(rootKind||visited.has(root))continue;
-      const cells:number[]=[],seen=new Set([root]),queue=[root];let unroofed=0,outdoor=false;
+      const cells:number[]=[],seen=new Set([root]),queue=[root];let unroofed=0,thick=0,outdoor=false;
       for(let head=0;head<queue.length;head++) {
-        const i=queue[head]!;cells.push(i);visited.add(i);if(!roofs.has(i))unroofed++;
+        const i=queue[head]!;cells.push(i);visited.add(i);if(!roofs.has(i))unroofed++;else if(isThickRoof(world,i))thick++;
         const x=i%world.width,z=Math.floor(i/world.width);
         if(!x||!z||x===world.width-1||z===world.height-1||unroofed*3>=roofs.size){outdoor=true;break;}
         for(const next of neighbors(i))if(read(next)===0&&!seen.has(next)){seen.add(next);queue.push(next);}
       }
-      if(!outdoor&&unroofed*4<cells.length)rooms.push({cells:cells.sort((a,b)=>a-b),unroofed,equalize:[]});
+      if(!outdoor&&unroofed*4<cells.length)rooms.push({cells:cells.sort((a,b)=>a-b),unroofed,...(thick?{thick}:{}),equalize:[]});
     }
     rooms.sort((a,b)=>a.cells[0]!-b.cells[0]!);
     const indices=new Int32Array(world.width*world.height);indices.fill(-1);
@@ -200,6 +204,6 @@ export class ThermalTopologyCache {
       const sides=ventFaces(s).map(c=>{const n=indexAt(c.x,c.z);return n===undefined||faceSolids.has(n)||read(n)===1?undefined:Math.max(-1,indices[n]!);});
       if(sides[0]!==undefined&&sides[1]!==undefined)ventPorts.push({id:s.id,structureIndex:i,sides:[sides[0],sides[1]]});
     }
-    this.key=key;this.checks=checks;return this.layout={rooms,doors:portals,indices,vents:ventPorts};
+    this.key=key;this.thickRoof=thickRoof;this.checks=checks;return this.layout={rooms,doors:portals,indices,vents:ventPorts};
   }
 }

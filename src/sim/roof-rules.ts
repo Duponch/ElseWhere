@@ -12,6 +12,8 @@ function containsRoofCell(cells:readonly number[]|undefined,index:number):boolea
 export function roofKindAt(world:Pick<World,'roofing'>,index:number):RoofKind|undefined {
  const r=world.roofing;if(containsRoofCell(r?.constructed,index))return 'constructed';if(containsRoofCell(r?.natural?.thin,index))return 'natural-thin';if(containsRoofCell(r?.natural?.thick,index))return 'natural-thick';return undefined;
 }
+/** RoofDef.isThickRoof: only overhead mountain, never a built or thin roof. */
+export const isThickRoof=(world:Pick<World,'roofing'>,index:number):boolean=>containsRoofCell(world.roofing?.natural?.thick,index);
 /** Decision/snapshot work only, never a frame scan or maintained world index. */
 export function roofCoverage(world:Pick<World,'roofing'>):readonly number[] {
  const r=world.roofing;if(!r)return [];if(!r.natural)return r.constructed;

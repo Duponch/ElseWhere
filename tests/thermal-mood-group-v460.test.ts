@@ -17,7 +17,7 @@ function preparedAway():{world:World;group:AwayGroup} {
   const world=medicalCamp(3,16),members=world.pawns.slice(0,2);
   for(const p of members){
     delete p.background;delete p.traits;delete p.health;
-    p.age=legacyHumanAge();p.hunger=80;p.rest=70;p.mood=30;
+    p.age=legacyHumanAge();p.hunger=80;p.rest=70;p.mood=24;
     p.state='idle';p.path=[];p.moveCooldown=0;p.bedId=null;p.memories=[];
     p.recreation=initialRecreation(40);
   }
@@ -53,10 +53,10 @@ test.each([{air:15,id:'environment-cold'},{air:27,id:'environment-hot'}])('curre
   expect(advanceGroupPersonal(coldOrHot.group,exposed.context)).toEqual({deceased:[],incapableIds:[]});
   expect(advanceGroupPersonal(comfortable.group,neutral.context)).toEqual({deceased:[],incapableIds:[]});
   expect(thermal(coldOrHot.group,exposed.context,air)).toMatchObject([{id,offset:-4,kind:'situation'}]);
-  expect(moodTarget(thoughts(coldOrHot.group,exposed.context,air))).toBe(28);
-  expect(moodTarget(thoughts(comfortable.group,neutral.context,21))).toBe(32);
-  expect(coldOrHot.group.members[0]!.mood).toBeCloseTo(30-MOOD_FALL_PER_HOUR*24/TICKS_PER_DAY,12);
-  expect(comfortable.group.members[0]!.mood).toBeCloseTo(30+MOOD_RISE_PER_HOUR*24/TICKS_PER_DAY,12);
+  expect(moodTarget(thoughts(coldOrHot.group,exposed.context,air))).toBe(22);
+  expect(moodTarget(thoughts(comfortable.group,neutral.context,21))).toBe(26);
+  expect(coldOrHot.group.members[0]!.mood).toBeCloseTo(24-MOOD_FALL_PER_HOUR*24/TICKS_PER_DAY,12);
+  expect(comfortable.group.members[0]!.mood).toBeCloseTo(24+MOOD_RISE_PER_HOUR*24/TICKS_PER_DAY,12);
   expect(withoutMood(coldOrHot.group)).toEqual(withoutMood(comfortable.group));
   expect(coldOrHot.group.members.every(p=>p.health===undefined)).toBe(true);
   expect(coldOrHot.group.ledger).toEqual(ledger);
@@ -77,9 +77,9 @@ test.each([15,27])('only the current person wearing the actual shirt protects ag
     const items=structuredClone(run.group.items),rng=run.world.rng,c=personal(run.world,run.group,air);
     advanceGroupPersonal(run.group,c.context);
     const protectedPerson=run===worn;
-    expect(moodTarget(thoughts(run.group,c.context,air))).toBe(protectedPerson?32:28);
+    expect(moodTarget(thoughts(run.group,c.context,air))).toBe(protectedPerson?26:22);
     expect(thermal(run.group,c.context,air)).toHaveLength(protectedPerson?0:1);
-    expect(run.group.members[0]!.mood).toBeCloseTo(30+(protectedPerson?MOOD_RISE_PER_HOUR:-MOOD_FALL_PER_HOUR)*24/TICKS_PER_DAY,12);
+    expect(run.group.members[0]!.mood).toBeCloseTo(24+(protectedPerson?MOOD_RISE_PER_HOUR:-MOOD_FALL_PER_HOUR)*24/TICKS_PER_DAY,12);
     expect(run.group.items).toEqual(items);expect(run.group.members.every(p=>p.health===undefined)).toBe(true);
     expect(run.world.rng).toBe(rng);expect(c.draws()).toBe(0);
   }
@@ -107,7 +107,7 @@ test('the current cold tile never borrows old room comfort, beauty or a former b
     advanceGroupPersonal(run.group,c.context);
     expect(thoughts(run.group,c.context,15).filter(t=>t.id.includes('comfort')||t.id.endsWith('environment'))).toEqual([]);
     expect(thermal(run.group,c.context,15)).toMatchObject([{id:'environment-cold',offset:-4}]);
-    expect(moodTarget(thoughts(run.group,c.context,15))).toBe(28);
+    expect(moodTarget(thoughts(run.group,c.context,15))).toBe(22);
     expect(run.world.rng).toBe(rng);expect(c.draws()).toBe(0);
   }
   expect(luxurious.group.members[0]!.mood).toBe(ugly.group.members[0]!.mood);
@@ -128,8 +128,8 @@ test.each([15,27])('historical281 keeps its personal mood in air %s without acqu
   const before=personal(historical.world,historical.group,air,true,281),control=personal(neutral.world,neutral.group,21,true,281);
   advanceGroupPersonal(historical.group,before.context);advanceGroupPersonal(neutral.group,control.context);
   expect(historical.group).toEqual(neutral.group);
-  expect(historical.group.members[0]!.mood).toBeCloseTo(30+MOOD_RISE_PER_HOUR*24/TICKS_PER_DAY,12);
+  expect(historical.group.members[0]!.mood).toBeCloseTo(24+MOOD_RISE_PER_HOUR*24/TICKS_PER_DAY,12);
   expect(thermal(historical.group,before.context)).toEqual([]);
-  expect(moodTarget(thoughts(historical.group,before.context))).toBe(32);
+  expect(moodTarget(thoughts(historical.group,before.context))).toBe(26);
   expect(historical.world.rng).toBe(neutral.world.rng);expect(before.draws()).toBe(0);expect(control.draws()).toBe(0);
 });

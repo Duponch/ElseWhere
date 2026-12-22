@@ -58,6 +58,9 @@ export function temperatureAt(world:World,cell:Cell):number {
   return outdoorTemperature(world);
 }
 
+/** RoomTempTracker.DeepEqualizationTempChangePerInterval: 15 °C, 5E-05 per Core tick. */
+export const DEEP_ROOF_TEMPERATURE=15,DEEP_ROOF_EXCHANGE=.00005;
+
 export class TemperatureView {
   private temperatures?:Map<number,number>;
   /* Without a layout: region slot + 1 per cell (0: no region) and the region
@@ -92,8 +95,10 @@ export class TemperatureView {
 
 /** Core MapTemperature runs the passive room exchange at Core 7 modulo120.
  * This physical-frontier entry point leaves active sources and portals on
- * their existing clocks. Mean wall exchange and thin roofs remain the
- * existing model; no sampled wall cycle or thick-roof physics is implied. */
+ * their existing clocks. Wall exchange is the mean of every wall cell, not
+ * Core's sampled fifth. RoomTempTracker: a thin roof exchanges with outside, no
+ * roof fourteen times faster; overhead mountain isolates and only cools the
+ * room towards DEEP_ROOF_TEMPERATURE. */
 export function advancePassiveTemperature468(world:World):boolean {
   if(world.schemaVersion<468||effectiveCore297(world)%120!==7)return false;
   const before=world.thermal,layout=reconcileTemperature(world),regions=world.thermal?.regions;
@@ -106,8 +111,10 @@ export function advancePassiveTemperature468(world:World):boolean {
     if(shape.door)continue;
     const difference=outside-temperature;
     const adjusted=Math.abs(difference)<100?difference:Math.sign(difference)*100+5*(difference-Math.sign(difference)*100);
-    let change=adjusted*((1-shape.unroofed/r.cells.length)*.00005+shape.unroofed/r.cells.length*.0007)*120;
+    const open=shape.unroofed/r.cells.length,thick=(shape.thick??0)/r.cells.length;
+    let change=adjusted*((1-open-thick)*.00005+open*.0007)*120;
     for(const i of shape.equalize){const target=layout.indices[i]!;change+=((target===-2?(temperature+outside)/2:air(target))-temperature)*.00017*120/r.cells.length;}
+    if(thick>=.001&&temperature>DEEP_ROOF_TEMPERATURE)change+=(DEEP_ROOF_TEMPERATURE-temperature)*thick*DEEP_ROOF_EXCHANGE*120;
     r.temperature=Math.max(-273.15,Math.min(1000,temperature+change));
     changed||=r.temperature!==temperature;
   }

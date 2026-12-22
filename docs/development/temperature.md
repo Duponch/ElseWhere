@@ -38,6 +38,10 @@ V37 est validée strictement avant passage en V38. Aucun ancien âge, trajet, ob
 
 Pour V87, V86 est également validée avant migration. Une ancienne colonie conserve son air, ses âges et son cycle historique ; l'adoption explicite du climat commence prospectivement et ne rejoue ni hiver ni exposition passée. Date civile, temps écoulé et origines météo/vent sont distincts. Les températures extrêmes dues aux incendies restent bornées par le contrat de sauvegarde, sans rendre l'âge alimentaire négatif ni rajeunir une pile refroidie.
 
+## Roche épaisse (22 décembre 2026)
+
+Comme `RoomTempTracker` de Core, chaque pièce compte trois parts de toit : sans toit (0,0007 par tic), toit mince ou construit (0,00005) et roche épaisse. La part sous la roche épaisse n'échange plus rien avec l'extérieur ; quand la pièce dépasse 15 °C (`DEEP_ROOF_TEMPERATURE`), elle la ramène vers 15 °C à 0,00005 par tic. En dessous de 15 °C elle ne chauffe pas. Une base creusée dans la montagne reste donc fraîche en été ; ses murs échangent toujours. Avant, la roche épaisse comptait comme un toit mince. Le changement vaut pour toutes les parties, sans nouveau champ. Tests : `tests/thick-roof-temperature.test.ts`. Reste adapté : la moyenne de tous les murs remplace le cinquième tiré par Core, et le taux souterrain (0,002) des cartes sous terre n'a pas d'objet dans le jeu de base.
+
 ## Limites ouvertes
 
 [Refroidissement passif V40](passive-cooling.md) et [climatiseur V75](cold-store.md) sont livrés. Chauffage électrique, cycle annuel du profil, météo de surface, mortalité végétale au froid et perte de feuilles des baies sont implémentés dans V87. Cela ne livre pas un climat librement sélectionnable sur un globe, tous les biomes, la variation irrégulière de température, l'épaisseur de neige, les toits naturels ou les échanges souterrains.

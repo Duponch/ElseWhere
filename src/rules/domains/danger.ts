@@ -34,6 +34,7 @@ import { COLD_SNAP_MAX_OFFSET, COLD_SNAP_COOLDOWN } from '../../sim/cold-snap.ts
 import { VOLCANIC_WINTER_TEMPERATURE310 } from '../../sim/volcanic-winter-state-310.ts';
 import { TOXIC_FALLOUT_COOLDOWN_DAYS294, TOXIC_FALLOUT_FIRST_DAY294 } from '../../sim/toxic-fallout-state-294.ts';
 import { POWER_OUTPUT, CONNECTION_RANGE, isPowerTrader, powerDemand } from '../../sim/power-rules.ts';
+import { DEEP_ROOF_TEMPERATURE } from '../../sim/temperature.ts';
 import { SOLAR_MAX_OUTPUT } from '../../sim/solar-rules.ts';
 import { WIND_RATED_OUTPUT } from '../../sim/wind-rules.ts';
 import { GEOTHERMAL_POWER_WATTS_264 } from '../../sim/geothermal-state-264.ts';
@@ -508,8 +509,8 @@ export const CLIMATE_DOMAIN: RuleDomain = {
     }),
     rule(W, {
       id: 'pieces', title: 'Température des pièces',
-      text: 'Chaque pièce échange sa chaleur avec l’extérieur selon sa part sans toit et avec ses voisines à travers murs et portes. Un radiateur chauffe moins à mesure que la pièce approche de {heaterMax} °C ; un climatiseur déplace la chaleur d’un côté vers l’autre.',
-      values: [pinned('heaterMax', 'Arrêt du radiateur', 120, sim('heater.ts', 'applyHeaterHeat'), '(120-room.temperature)/100')],
+      text: 'Chaque pièce échange sa chaleur avec l’extérieur selon sa part sans toit et avec ses voisines à travers murs et portes. Sous la roche épaisse, le toit n’échange rien avec l’extérieur et rafraîchit la pièce vers {deepRoof} °C quand elle est plus chaude : une base creusée dans la montagne reste fraîche en été. Un radiateur chauffe moins à mesure que la pièce approche de {heaterMax} °C ; un climatiseur déplace la chaleur d’un côté vers l’autre.',
+      values: [code('deepRoof', 'Température sous la roche épaisse (°C)', DEEP_ROOF_TEMPERATURE, sim('temperature.ts', 'DEEP_ROOF_TEMPERATURE')), pinned('heaterMax', 'Arrêt du radiateur', 120, sim('heater.ts', 'applyHeaterHeat'), '(120-room.temperature)/100')],
       sources: [sim('temperature.ts', 'advanceTemperature'), sim('cooler.ts', 'newCoolerState')],
       fidelity: 'adaptation', fidelityNote: 'La moyenne de tous les murs remplace l’échantillon aléatoire du jeu de base.', notes: ['docs/development/temperature.md', 'docs/gameplay/vent-v383.md'], related: ['temperature-exterieure', 'energie.consommation'],
     }),
