@@ -81,7 +81,11 @@ export function validMechanoidComposition(value:unknown,ranged=false,version=0):
 export function chooseMechanoidComposition(budget:number,random:{rng:number},ranged=false,version=0):MechanoidRaidComposition|null {
   if(ranged){
     if(!Number.isFinite(budget)||budget<110||budget>10000)return null;
-    const envelope=budget<150?181:budget<400?251:281,draw=raidRandom(random)*envelope;
+    // PawnGroupMakerUtility.TryGetRandomPawnGroupMaker draws among the makers
+    // CanGenerateFrom keeps: no centipede group while one costs more than the
+    // cap (about 1 920 points), instead of a raid that never comes.
+    const centipedes=version>=612?mechanoidRaidCost('centipede-blaster')<=Math.min(budget,mechMaxPawnCost(budget)):budget>=400;
+    const envelope=budget<150?181:centipedes?281:251,draw=raidRandom(random)*envelope;
     if(draw>=180&&draw<250&&budget>=150)return {budget,roster:Array.from({length:Math.floor(budget/150)},()=> 'scyther' as const)};
     if(version>=612&&(draw<100||draw>=180)){
       // all [0,100), centipede [250,280) from 400 points, breach the last unit.

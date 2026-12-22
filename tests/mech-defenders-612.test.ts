@@ -125,7 +125,8 @@ describe('schema 612 centipede blaster, centipede gunner and termite',()=>{
   const kinds=new Set<MechanoidKind>();
   for(let seed=1;seed<12000;seed++){
    const rng=(Math.imul(seed,2654435761)>>>0)||1,budget=200+(seed*37)%5000,result=chooseMechanoidComposition(budget,{rng},true,612);
-   if(!result)continue;
+   // Core keeps only the makers this budget can pay: a mechanoid raid always comes.
+   if(!result)throw Error(`no group at ${budget} points`);
    for(const k of result.roster)kinds.add(k);
    expect(validMechanoidComposition(result,true,612)).toBe(true);
    const cap=mechMaxPawnCost(budget);expect(result.roster.every(k=>mechanoidDefinition(k).combatPower<=cap)).toBe(true);
@@ -134,7 +135,7 @@ describe('schema 612 centipede blaster, centipede gunner and termite',()=>{
    if(old)expect(old.roster.every(k=>k==='scyther'||k==='pikeman'||k==='lancer')).toBe(true);
   }
   for(const kind of ['centipede-blaster','centipede-gunner','centipede-burner','termite','pikeman','lancer','scyther'] as const)expect(kinds.has(kind),kind).toBe(true);
-  // A centipede maker below 1922 points has no option under the cap: no raid.
+  // A centipede maker below 1922 points has no option under the cap: it is not drawn.
   expect(validMechanoidComposition({budget:1500,roster:['centipede-blaster']},true,612)).toBe(false);
   expect(validMechanoidComposition({budget:110,roster:['termite']},true,612)).toBe(true);
   expect(validMechanoidComposition({budget:110,roster:['termite']},true,611)).toBe(false);

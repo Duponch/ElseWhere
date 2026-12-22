@@ -15,8 +15,9 @@ Lot du 22 décembre 2026 (session principale), dans le schéma 657 qui n'était 
 - La recherche du point de regroupement a son propre flux de hasard, dérivé de celui du raid : elle ne décale aucun autre tirage.
 - Une machine qui attend tient un rayon de 28 cases autour du point de son groupe (`LordToil_Stage`), et ne marche plus vers la case exacte.
 
-## Écart corrigé en chemin
+## Écarts corrigés en chemin
 
+- Entre 400 et 1 920 points environ, un raid de mécanoïdes sur neuf n'arrivait jamais : le tirage tombait sur le groupe de mille-pattes, trop cher pour les points. Comme dans Core (`TryGetRandomPawnGroupMaker`), seuls les groupes que les points peuvent payer sont tirés.
 - Les capsules du raid mécanoïde provoqué par le réacteur du vaisseau n'étaient pas dessinées. Elles le sont.
 
 ## Fichiers

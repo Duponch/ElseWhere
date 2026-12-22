@@ -76,6 +76,13 @@ try {
   console.log(`Contrôle des octets : ${ok} bons, ${bad.length} mauvais${bad.length?` : ${bad.slice(0,5).join(' ; ')}`:''}`);
   console.log(`Déploiement ${id} (commit ${hash})`);
   if(bad.length)process.exitCode=1;
+  // Earlier copies are rebuildable from their commit (520 MB each): only their logs stay.
+  else for(const name of readdirSync(join(repo,'tmp')).filter(f=>/^publication-\d{8}/.test(f))){
+    const old=join(repo,'tmp',name,'source');
+    if(join(repo,'tmp',name)===dir||!existsSync(old))continue;
+    if(existsSync(join(old,'node_modules'))||existsSync(join(old,'tmp')))continue; // a junction: never deleted through
+    rmSync(old,{recursive:true,force:true});console.log(`Ancienne copie retirée : ${name}/source`);
+  }
 } finally {
   if(existsSync(junction))spawnSync('cmd',['/c','rmdir',`"${junction}"`],{shell:true});
   writeFileSync(join(dir,'result.json'),JSON.stringify(result,null,1));

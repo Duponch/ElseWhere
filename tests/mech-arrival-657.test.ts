@@ -13,12 +13,13 @@ import type {World} from '../src/sim/types.ts';
 
 /** Declared fixture: the prepared 64 x 64 colony of the 650 raids, with the machines' raids adopted. */
 function colony():World {const w=raidCamp650('none');enableMechanoidRaids(w);return w;}
-/** The first staged machine raid of `points` that arrives as `mode`. */
-function raid(mode:RaidArrivalMode333,points=1000):{w:World;g:MechanoidRaidGroup} {
+/** The first staged machine raid of `points` that arrives as `mode`; `shooters` leaves out the
+ * scythers, which chase a visible enemy across the map even while the raid gathers (Core Defend). */
+function raid(mode:RaidArrivalMode333,points=1000,shooters=false):{w:World;g:MechanoidRaidGroup} {
   const base=colony();
   for(let seed=1;seed<200;seed++){
     const random={rng:seed*40503+7},plan=drawMechArrival657(base,points,random);if(plan.resolved.mode!==mode)continue;
-    const w=structuredClone(base),composition=chooseMechanoidComposition(plan.points,random,true,w.schemaVersion);if(!composition)continue;
+    const w=structuredClone(base),composition=chooseMechanoidComposition(plan.points,random,true,w.schemaVersion);if(!composition||shooters&&composition.roster.includes('scyther'))continue;
     plan.space=new RaidArrivalSpace333(w);
     const g=createMechanoidRaid(w,composition,random,undefined,false,undefined,points,plan);
     // The registry's campaign is not in the fixture: a whole save goes without it.
@@ -37,7 +38,7 @@ test('the four edge modes of StageThenAttack are drawn for the machines; groups 
 });
 
 test('machines fall in pods, come out one by one with their reserved identity, and gather together',()=>{
-  const {w,g}=raid('edge-drop'),before=w.mechanoids?.length??0;
+  const {w,g}=raid('edge-drop',1000,true),before=w.mechanoids?.length??0;
   expect(before).toBe(0);expect(raidPodsPending333(g.arrival657)).toBe(g.members.length);
   expect(mechanicalRaidState([g],[]).summary).toMatch(/capsules en approche · regroupement$/);
   expect((w.letters352!.archive.at(-1) as {targets?:unknown[]}).targets?.[0]).toMatchObject({kind:'cell'});
