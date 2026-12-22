@@ -21,7 +21,7 @@ import type {LoreCategoryId,LoreCategoryInfo,LoreEntry,LoreSourceRef} from './lo
 
 /** The Architect categories whose tools build a building (orders, zones and
  * floors are left out: actions, areas and surfaces). */
-export const LORE_BUILDING_CATEGORIES:readonly string[]=Object.freeze(['structure','furniture','temperature','recreation','power','production','ship']);
+export const LORE_BUILDING_CATEGORIES:readonly string[]=Object.freeze(['structure','furniture','temperature','recreation','power','security','misc','production','ship']);
 
 type Fields=Partial<Pick<LoreEntry,'title'|'shortTitle'|'titleFemale'|'shortTitleFemale'|'description'|'words'|'reference'|'note'>>;
 const src=(file:string,symbol:string):LoreSourceRef=>Object.freeze({file,symbol});

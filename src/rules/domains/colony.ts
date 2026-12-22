@@ -1,6 +1,7 @@
 import type { RuleDomain } from '../rules-types.ts';
 import { ROPE_WORK_TICKS377 } from '../../sim/animal-leading-377.ts';
 import { REVENGE_WARNING_CHANCE } from '../../sim/animal-area-orders.ts';
+import { BUILD_CATEGORIES } from '../../ui/architect-order.ts';
 import { BASE_HUMAN_COMBAT_POWER_648, HUMANLIKE_PREY_MALUS_648 } from '../../sim/wildlife-predation.ts';
 import { PREDATOR_WARNING_INTERVAL_CORE_648, PREDATOR_WARNING_RADIUS_648 } from '../../sim/predator-notices-648.ts';
 import { ROAM_ANYWHERE_RADIUS_648, ROAM_CHECK_CORE_648, ROAM_COOLDOWN_CORE_648, ROAM_EDGE_WAIT_MAX_648, ROAM_EDGE_WAIT_MIN_648, ROAM_GRACE_CORE_648, ROAM_MAX_CORE_648, ROAM_WAIT_MAX_648, ROAM_WAIT_MIN_648, ROAM_WANDER_RADIUS_648 } from '../../sim/roaming-648.ts';
@@ -378,6 +379,14 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       sources: [sim('animal-area-orders.ts', 'applyThingArea'), sim('animal-area-orders.ts', 'cancelAnimalOrders'), sim('hunting.ts', 'isHuntingWeapon')],
       fidelity: 'core', fidelityNote: 'Designator_Hunt, Designator_Tame, Designator_Slaughter, Designator_Cancel et WorkGiver_HunterHunt.HasHuntingWeapon du jeu de base.',
       notes: ['docs/development/ordres-rectangle-animaux-20261222.md'], related: ['apprivoisement'],
+    }),
+    rule(A, {
+      id: 'architecte-categories', title: 'Catégories de l’Architecte',
+      text: 'Les {count} catégories de construction suivent l’ordre de RimWorld : Structure, Production, Mobilier, Énergie, Sécurité, Divers, Sols, Loisirs, Vaisseau, Température. Chaque catégorie montre d’abord ses ordres (Annuler, Déconstruire, puis Lisser ou Retirer), ensuite ses bâtiments rangés comme dans RimWorld. Un ordre pris depuis une catégorie la laisse ouverte telle quelle.',
+      values: [code('count', 'Catégories de construction', BUILD_CATEGORIES.length, { file: 'src/ui/architect-order.ts', symbol: 'BUILD_CATEGORIES' })],
+      sources: [{ file: 'src/ui/architect-order.ts', symbol: 'BUILD_CATEGORIES' }, { file: 'src/ui/architect-order.ts', symbol: 'CATEGORY_ORDERS' }],
+      fidelity: 'core', fidelityNote: 'DesignationCategories.xml, designationCategory et uiOrder du jeu de base.',
+      notes: ['docs/development/architecte-categories-20261222.md'], related: ['ordres-rectangle'],
     }),
     rule(A, {
       id: 'attache', title: 'Poste d’attache de caravane',

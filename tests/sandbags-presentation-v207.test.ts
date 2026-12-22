@@ -26,7 +26,7 @@ test('fixed low-cover model stays within one cell, reads only confirmed structur
 
 test('Architecte exposes fabric and leather recipes with the sandbag icon and real protection limits',()=>{
   const tool=toolDefinitions.find(t=>t.id==='sandbags')!;
-  expect(tool.category).toBe('structure');expect(tool.title).toBe(buildingLabels.sandbags);
+  expect(tool.category).toBe('security');expect(tool.title).toBe(buildingLabels.sandbags);
   expect(tool.hint).toContain('55 %');expect(tool.hint).toContain('300 PV');expect(tool.hint).toContain('sans arrêt');
   for(const selected of ['wood','steel'] as const)expect(placementMaterial('sandbags',selected)).toBe('cloth');
   expect(placementMaterial('sandbags','light-leather')).toBe('light-leather');

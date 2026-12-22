@@ -18,7 +18,7 @@ const mapSizeLabels: Record<number, string> = { 32: 'terrain d’essai', 64: 'co
 
 export type Tool = import('../sim/surface-paint-state-438').PaintTool438 | 'fill-in' | 'open-container' | 'mine-vein' | 'allow' | 'forbid' | 'strip' | import('../sim/animal-area-orders').ThingAreaAction | 'snow-clear' | 'remove-snow-clear' | BuildableFloorKind | 'home' | 'remove-home' | 'ignore-roof' | 'haul-chunks' | 'select' | 'allowed-expand' | 'allowed-shrink' | Exclude<JobKind, 'sow'|'repair'|'fix-breakdown'|'flick'|'lay-floor'> | 'cancel' | 'stockpile' | 'remove-stockpile' | 'growing' | 'remove-growing' | 'smooth-surface' | 'plan' | 'remove-plan';
 export type Panel = 'quests' | 'world' | 'animals' | 'wildlife' | 'research' | 'architect' | 'work' | 'schedule' | 'assign' | 'history' | 'menu' | null;
-export type ArchitectCategory = 'orders' | 'zones' | 'structure' | 'floors' | 'furniture' | 'temperature' | 'recreation' | 'production' | 'power' | 'ship';
+export type ArchitectCategory = 'orders' | 'zones' | 'structure' | 'floors' | 'furniture' | 'temperature' | 'recreation' | 'production' | 'power' | 'security' | 'misc' | 'ship';
 /** Visible Core work order (naturalPriority), omitting Smithing and Tailoring
  * because Lisière has no distinct priorities for them. The same sequence owns
  * both headings and controls so a display-only reorder cannot shift a pawn's
@@ -43,11 +43,11 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'ship-reactor',title:'Réacteur stellaire',hint:'6 × 7 orientable · 350 acier + 280 plastacier + 70 uranium + 8 composants avancés · Construction 8 · terrain lourd sans toit · 1 000 W dès construction · recherche Réacteur stellaire · Q / E pour tourner',key:'',category:'ship'},
   {id:'ship-engine',title:'Moteur Johnson–Tanaka',hint:'3 × 4 orientable · 260 acier + 140 plastacier + 70 uranium + 6 composants avancés · Construction 8 · terrain lourd sans toit · recherche Moteur Johnson–Tanaka · Q / E pour tourner',key:'',category:'ship'},
   ...FLOOR_KINDS.map(id=>({id,title:FLOOR_DEFINITIONS[id].label,hint:`${flooringRecipe(id).ingredients.map(i=>`${i.quantity} ${ITEM_DEFINITIONS[i.item].label}`).join(' + ')} par case · Construction ${FLOOR_DEFINITIONS[id].skill}${FLOOR_DEFINITIONS[id].research==='stonecutting'?' · recherche Taille de pierre':FLOOR_DEFINITIONS[id].research==='smithing'?' · recherche Forge':FLOOR_DEFINITIONS[id].research==='sterile-materials'?' · recherche Matériaux stériles':FLOOR_DEFINITIONS[id].research==='carpet-making'?' · beauté +2, nettoyage deux fois plus long · recherche Fabrication de tapis':id==='straw-matting'?' · beauté −1, retient très peu de saleté (étables), brûle facilement':''} · cliquer ou tracer un rectangle`,key:'',category:'floors' as const})),
-  {id:'build-bridge',title:'Pont en bois',hint:'Fondation sur marais ou eau peu profonde · support léger uniquement · tracer une ligne ou un rectangle',key:'',category:'floors'},
-  {id:'remove-bridge',title:'Retirer le pont',hint:'Travail de Construction · récupère 6 bois · refusé si une construction perd son support',key:'',category:'floors'},
+  {id:'build-bridge',title:'Pont en bois',hint:'Fondation sur marais ou eau peu profonde · support léger uniquement · tracer une ligne ou un rectangle',key:'',category:'structure'},
+  {id:'remove-bridge',title:'Retirer le pont',hint:'Travail de Construction · récupère 6 bois · refusé si une construction perd son support',key:'',category:'structure'},
   {id:'smooth-floor',title:'Lisser le sol',hint:'Construction · roche dégagée · sans matériau ni recherche · le travail doit être repris après un abandon',key:'',category:'floors'},
   {id:'remove-floor',title:'Retirer le sol',hint:'Travail de Construction · récupère environ la moitié du matériau · conserve le terrain naturel',key:'',category:'floors'},
-  {id:'grave',title:'Tombe',hint:'1 × 2 · creusée sans matériau · un corps · Q / E pour tourner',key:'',category:'furniture'},
+  {id:'grave',title:'Tombe',hint:'1 × 2 · creusée sans matériau · un corps · Q / E pour tourner',key:'',category:'misc'},
   { id: 'select', title: 'Inspecter', hint: 'Choisir un colon, un objet ou une zone ; survoler le terrain pour le lire', key: 'Échap', category: 'orders' },
   {id:'allow',title:'Autoriser',hint:'Cliquer ou tracer un rectangle pour autoriser les objets au sol connus. Les plantes et bâtiments ne sont pas concernés.',key:'U',category:'orders'},
   {id:'forbid',title:'Interdire',hint:'Cliquer ou tracer un rectangle pour interdire les objets au sol connus. Les plantes et bâtiments ne sont pas concernés.',key:'F',category:'orders'},
@@ -79,20 +79,20 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'wall', title: 'Mur', hint: 'cliquer ou tracer une ligne droite · mur de 2,80 m · Échap annule le tracé', key: '', category: 'structure' },
   {id:'smooth-wall',title:'Lisser les murs',hint:'Construction · mur de roche naturelle découvert, ni filon ni mur construit · 6 500 de travail · beauté 1 (marbre 2), valeur 7 · sans matériau ni recherche',key:'',category:'structure'},
   {id:'animal-flap',title:'Chatière',hint:'25 tissu ou cuir · laisse passer le bétail',key:'',category:'structure'},
-  {id:'rocket-swarm-turret',title:'Tourelle lance-roquettes',hint:'2 × 2 · 150 W · salve manuelle de douze roquettes',key:'',category:'structure'},
-  {id:'uranium-slug-turret',title:'Tourelle à uranium',hint:'2 × 2 · 150 W · uranium',key:'',category:'structure'},
-  {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger',key:'',category:'structure'},
-  {id:'caravan-packing-spot',title:'Point d’attache de caravane',hint:'Rassemblement des voyageurs et du bétail',key:'',category:'structure'},
-  {id:'pod-launcher',title:'Lanceur de capsules',hint:'50 acier · 1 composant · chimiocarburant',key:'',category:'structure'},
-  {id:'transport-pod',title:'Capsule de transport',hint:'60 acier · 1 composant · port de ravitaillement',key:'',category:'structure'},
-  {id:'foam-turret',title:'Tourelle à mousse',hint:'80 W · feux visibles · carburant',key:'',category:'structure'},
-  {id:'mortar',title:'Mortier',hint:'2 × 2 · tir indirect · poste à servir',key:'',category:'structure'},
-  {id:'mini-turret',title:'Mini-tourelle automatique',hint:'1 × 1 fixe · 100 acier + 3 composants · Construction 5 · recherche Tourelles automatiques · 180 ticks neutres · 100 PV · 80 W · canon 60 coups · acier livré pour réarmer · portée géométrique 28,9 · danger explosif 3,9 · désinstallation indisponible',key:'',category:'structure'},
-  { id:'sandbags',title:'Sacs de sable',hint:'1 × 1 · 5 tissu · 18 ticks de construction neutres · couvert bas 55 % selon la direction du tir · 300 PV · ininflammable · traversée lente, sans arrêt sur la case · sans rotation',key:'',category:'structure' },
-  { id:'barricade',title:'Barricade',hint:'1 × 1 · couvert 55 % · freine le passage et bloque certains animaux',key:'',category:'structure' },
+  {id:'rocket-swarm-turret',title:'Tourelle lance-roquettes',hint:'2 × 2 · 150 W · salve manuelle de douze roquettes',key:'',category:'security'},
+  {id:'uranium-slug-turret',title:'Tourelle à uranium',hint:'2 × 2 · 150 W · uranium',key:'',category:'security'},
+  {id:'autocannon-turret',title:'Tourelle autocanon',hint:'2 × 2 · 150 W · canon à recharger',key:'',category:'security'},
+  {id:'caravan-packing-spot',title:'Point d’attache de caravane',hint:'Rassemblement des voyageurs et du bétail',key:'',category:'misc'},
+  {id:'pod-launcher',title:'Lanceur de capsules',hint:'50 acier · 1 composant · chimiocarburant',key:'',category:'misc'},
+  {id:'transport-pod',title:'Capsule de transport',hint:'60 acier · 1 composant · port de ravitaillement',key:'',category:'misc'},
+  {id:'foam-turret',title:'Tourelle à mousse',hint:'80 W · feux visibles · carburant',key:'',category:'security'},
+  {id:'mortar',title:'Mortier',hint:'2 × 2 · tir indirect · poste à servir',key:'',category:'security'},
+  {id:'mini-turret',title:'Mini-tourelle automatique',hint:'1 × 1 fixe · 100 acier + 3 composants · Construction 5 · recherche Tourelles automatiques · 180 ticks neutres · 100 PV · 80 W · canon 60 coups · acier livré pour réarmer · portée géométrique 28,9 · danger explosif 3,9 · désinstallation indisponible',key:'',category:'security'},
+  { id:'sandbags',title:'Sacs de sable',hint:'1 × 1 · 5 tissu · 18 ticks de construction neutres · couvert bas 55 % selon la direction du tir · 300 PV · ininflammable · traversée lente, sans arrêt sur la case · sans rotation',key:'',category:'security' },
+  { id:'barricade',title:'Barricade',hint:'1 × 1 · couvert 55 % · freine le passage et bloque certains animaux',key:'',category:'security' },
   { id: 'fence', title: 'Clôture', hint: 'cliquer ou tracer une ligne droite · limite physique pour les herbivores errants', key: '', category: 'structure' },
   { id: 'fence-gate', title: 'Portillon', hint: 'accès nécessaire pour conduire les animaux dans un enclos', key: '', category: 'structure' },
-  { id: 'pen-marker', title: 'Marqueur d’enclos', hint: 'désigne un enclos pour les herbivores errants', key: '', category: 'structure' },
+  { id: 'pen-marker', title: 'Marqueur d’enclos', hint: 'désigne un enclos pour les herbivores errants', key: '', category: 'misc' },
   {id:'animal-sleeping-box',title:'Caisse de couchage pour animal',hint:'Taille maximale 0,55 · Repos 93 % · sans recherche',key:'',category:'furniture'},
   {id:'animal-bed',title:'Lit pour animal',hint:'40 textiles ou cuirs · Toute taille · Repos 100 % · sans recherche',key:'',category:'furniture'},
   {id:'animal-sleeping-spot',title:'Emplacement de couchage animal',hint:'Gratuit et immédiat · 1 × 1 traversable · sommeil ou secours · usage médical dans son inspection',key:'',category:'furniture'},
@@ -104,8 +104,8 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id:'double-bed',title:'Lit double',hint:'2 × 2 · deux places civiles · recherche Mobilier complexe · Q / E pour tourner',key:'',category:'furniture' },
   { id:'royal-bed',title:'Lit royal',hint:'2 × 2 · deux places · 100 matière + 50 or · Construction 8 · Mobilier complexe · Q / E pour tourner',key:'',category:'furniture' },
   { id: 'hospital-bed', title: 'Lit d’hôpital', hint: '1 × 2 · Construction 8 · recherche Lit d’hôpital · usage médical initial · Q / E pour tourner', key: '', category: 'furniture' },
-  {id:'egg-box',title:'Boîte à œufs',hint:'1 × 1 · travail 2 000 (bois ×0,7) · 50 PV · sans recherche · les animaux de la colonie y pondent jusqu’à 25 œufs ; les porteurs la vident à partir de 20 vers une réserve · protège les œufs de l’usure, pas de la température',key:'',category:'furniture'},
-  {id:'vitals-monitor',title:'Moniteur vital',hint:'1 × 1 · 50 acier + 3 composants · Construction 8 · recherche Moniteur vital · 80 W · à côté d’un lit d’hôpital : soins +7 points, immunité +2 points, chirurgie +0,05 · plusieurs lits possibles, sans cumul',key:'',category:'furniture'},
+  {id:'egg-box',title:'Boîte à œufs',hint:'1 × 1 · travail 2 000 (bois ×0,7) · 50 PV · sans recherche · les animaux de la colonie y pondent jusqu’à 25 œufs ; les porteurs la vident à partir de 20 vers une réserve · protège les œufs de l’usure, pas de la température',key:'',category:'misc'},
+  {id:'vitals-monitor',title:'Moniteur vital',hint:'1 × 1 · 50 acier + 3 composants · Construction 8 · recherche Moniteur vital · 80 W · à côté d’un lit d’hôpital : soins +7 points, immunité +2 points, chirurgie +0,05 · plusieurs lits possibles, sans cumul',key:'',category:'misc'},
   { id: 'table', title: 'Table', hint: '1 × 2 · placer des tabourets contre le bord · Q / E pour tourner', key: '', category: 'furniture' },
   { id:'table-square',title:'Table carrée',hint:'2 × 2 · Q / E pour tourner',key:'',category:'furniture'},
   { id:'table-long',title:'Table longue',hint:'2 × 4 · Q / E pour tourner',key:'',category:'furniture'},
@@ -127,10 +127,10 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'game-of-ur-board', title: 'Plateau du jeu royal d’Ur', hint: '1 × 1 orientable · 35 bois, métal ou pierre · aucune recherche · colonies tribales seulement · 2 joueurs, sur un siège adjacent ou à même le sol · entraîne l’Intellect', key: '', category: 'recreation' },
   { id: 'poker-table', title: 'Table de poker', hint: '2 × 2 · 50 bois, métal ou pierre + 50 tissu + 25 bois · Construction 6 · Mobilier complexe · 4 joueurs maximum avec sièges adjacents · entraîne l’Intellect', key: '', category: 'recreation' },
   { id:'tube-television',title:'Télévision cathodique',hint:'1 × 1 orientable · 80 acier + 4 composants · recherche Télévision cathodique · Construction 7 · 1 000 ticks neutres · 100 PV · 200 W · places visibles à 2–4 cases devant l’écran, siège réel requis · survol : zone géométrique, accès et sièges à vérifier · plaisir seulement sur place et sous courant',key:'',category:'recreation' },
-  {id:'flatscreen-television',title:'Télévision à écran plat',hint:'330 W · loisir dans la même pièce, de deux à six cases devant l’écran · deux cases de largeur',key:'',category:'furniture'},
+  {id:'flatscreen-television',title:'Télévision à écran plat',hint:'330 W · loisir dans la même pièce, de deux à six cases devant l’écran · deux cases de largeur',key:'',category:'recreation'},
   {id:'ornate-door',title:'Porte ouvragée',hint:'Deux cases de passage · 75 unités de matière et 50 or · Mobilier complexe',key:'',category:'structure'},
-  {id:'watermill-generator',title:'Moulin à eau',hint:'1 100 W · roue sur l’eau courante · 330 W si un moulin voisin partage le débit',key:'',category:'structure'},
-  {id:'moisture-pump',title:'Pompe à humidité',hint:'150 W · assèche le terrain jusqu’à 6,9 cases en 60 jours de marche',key:'',category:'structure'},
+  {id:'watermill-generator',title:'Moulin à eau',hint:'1 100 W · roue sur l’eau courante · 330 W si un moulin voisin partage le débit',key:'',category:'power'},
+  {id:'moisture-pump',title:'Pompe à humidité',hint:'150 W · assèche le terrain jusqu’à 6,9 cases en 60 jours de marche',key:'',category:'misc'},
   {id:'wall-torch',title:'Torche murale',hint:'15 bois · fixation à un mur ou à la roche · lumière et chaleur tant que la torche est alimentée',key:'',category:'furniture'},
   {id:'torch-lamp',title:'Lampe-torche',hint:'Support léger · pleine après construction · sans réseau électrique · ravitaillement physique · aucun bois rendu au retrait',key:'',category:'furniture'},
   {id:'vent',title:'Bouche d’aération',hint:'30 acier · Mobilier complexe · deux faces libres · démolir le mur avant pose · Q/E : tourner',key:'',category:'temperature'},
@@ -154,18 +154,18 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'campfire', title: 'Feu de camp', hint: 'combustible initial inclus · brûle 10 bois par jour', key: '', category: 'temperature' },
   {id:'hydroponics-basin',title:'Bac hydroponique',hint:'1 × 4 · 100 acier + 1 composant · Construction 4 · recherche Hydroponie · 70 W continus · fertilité 280 % · riz, pommes de terre, coton ou racine médicinale · lumière et température nécessaires · sans courant, les plantes dépérissent · Q / E pour tourner',key:'',category:'production'},
   {id:'deep-drill',title:'Foreuse profonde',hint:'1 × 1 · 100 acier + 2 composants · Construction 4 · Forage profond · 200 W · travail Minage au contact · réserves souterraines finies · scanner alimenté pour voir les gisements · Q / E pour tourner',key:'',category:'production'},
-  {id:'ground-scanner',title:'Scanner de sol',hint:'3 × 3 · 150 acier + 4 composants + 1 composant avancé · Construction 8 · Scanner de sol · 700 W · aucune case sous toit · travail Recherche au contact · découvre des gisements, sans créer de stock au sol · Q / E pour tourner',key:'',category:'production'},
-  {id:'orbital-beacon',title:'Balise orbitale',hint:'1 × 1 fixe · 40 acier + 1 composant · Microélectronique · 40 W · couverture 7,9 cases sans traverser les portes, murs ou roche · biens et argent au sol · peut fonctionner sous toit',key:'',category:'production'},
-  {id:'comms-console',title:'Console de communication',hint:'3 × 2 · 120 acier + 4 composants · Construction 5 · Microélectronique · 200 W · négociateur au contact et balise alimentée · vaisseaux de passage à stock fini · Q / E pour tourner',key:'',category:'production'},
+  {id:'ground-scanner',title:'Scanner de sol',hint:'3 × 3 · 150 acier + 4 composants + 1 composant avancé · Construction 8 · Scanner de sol · 700 W · aucune case sous toit · travail Recherche au contact · découvre des gisements, sans créer de stock au sol · Q / E pour tourner',key:'',category:'misc'},
+  {id:'orbital-beacon',title:'Balise orbitale',hint:'1 × 1 fixe · 40 acier + 1 composant · Microélectronique · 40 W · couverture 7,9 cases sans traverser les portes, murs ou roche · biens et argent au sol · peut fonctionner sous toit',key:'',category:'misc'},
+  {id:'comms-console',title:'Console de communication',hint:'3 × 2 · 120 acier + 4 composants · Construction 5 · Microélectronique · 200 W · négociateur au contact et balise alimentée · vaisseaux de passage à stock fini · Q / E pour tourner',key:'',category:'misc'},
   {id:'nutrient-paste-dispenser',title:'Distributeur de pâte nutritive',hint:'3 × 4 · 125 acier + 3 composants · Construction 5 · recherche Pâte nutritive · 200 W · 6 aliments crus dans les trémies voisines → 1 repas · retrait au contact · Q / E pour tourner',key:'',category:'production'},
   {id:'hopper',title:'Trémie',hint:'1 × 1 · 15 acier · sans énergie · placer contre un bord du distributeur ou de son plan, sans diagonale · stockage fixe d’aliments crus · priorité Important · remplissage par Transport · Q / E pour tourner',key:'',category:'production'},
   {id:'research-bench',title:'Bureau de recherche simple',hint:'3 × 2 · Q / E pour tourner',key:'',category:'production'},
   {id:'tailor-bench',title:'Établi de tailleur',hint:'3 × 1 · nécessite Vêtements complexes',key:'',category:'production'},
   {id:'drug-lab',title:'Laboratoire de chimie',hint:'3 × 1 · manuel · Construction 4 · Production de drogues',key:'',category:'production'},
-  {id:'firefoam-popper',title:'Diffuseur de mousse',hint:'1 × 1 · 75 acier + 1 composant · Construction 5 · Recherche Mousse anti-incendie · Usage unique, reconstruction payée',key:'',category:'structure'},
-  {id:'spike-trap',title:'Piège à pointes',hint:'1 × 1 · Construction 3 · Piège consommé au déclenchement · Aucun piège sur une case voisine, même en diagonale · Reconstruction payée si activée',key:'',category:'structure'},
-  {id:'ied-high-explosive',title:'Piège EEI explosif',hint:'1 × 1 · 2 obus explosifs · Construction 3 · Recherche EEI · Explose au contact ou sous une balle : bombe de rayon 3,9 · Aucun piège sur une case voisine · Reconstruction payée si activée',key:'',category:'structure'},
-  {id:'ied-incendiary',title:'Piège EEI incendiaire',hint:'1 × 1 · 2 obus incendiaires · Construction 3 · Recherche EEI · Explose au contact ou sous une balle : flammes et incendie sur un rayon de 3,9 · Aucun piège sur une case voisine · Reconstruction payée si activée',key:'',category:'structure'},
+  {id:'firefoam-popper',title:'Diffuseur de mousse',hint:'1 × 1 · 75 acier + 1 composant · Construction 5 · Recherche Mousse anti-incendie · Usage unique, reconstruction payée',key:'',category:'misc'},
+  {id:'spike-trap',title:'Piège à pointes',hint:'1 × 1 · Construction 3 · Piège consommé au déclenchement · Aucun piège sur une case voisine, même en diagonale · Reconstruction payée si activée',key:'',category:'security'},
+  {id:'ied-high-explosive',title:'Piège EEI explosif',hint:'1 × 1 · 2 obus explosifs · Construction 3 · Recherche EEI · Explose au contact ou sous une balle : bombe de rayon 3,9 · Aucun piège sur une case voisine · Reconstruction payée si activée',key:'',category:'security'},
+  {id:'ied-incendiary',title:'Piège EEI incendiaire',hint:'1 × 1 · 2 obus incendiaires · Construction 3 · Recherche EEI · Explose au contact ou sous une balle : flammes et incendie sur un rayon de 3,9 · Aucun piège sur une case voisine · Reconstruction payée si activée',key:'',category:'security'},
   {id:'electric-crematorium',title:'Crématorium électrique',hint:'3 × 2 · 150 blocs de pierre + 20 acier + 2 composants · Construction 4 · 250 W · Détruit les dépouilles choisies par facture et leurs possessions encore attachées · Q / E pour tourner',key:'',category:'production'},
   {id:'electric-smelter',title:'Fonderie électrique',hint:'3 × 1 · 170 acier + 2 composants · Construction 4 · 350 ticks neutres · 180 PV · 700 W · Fondre les armes choisies par facture pour récupérer 25 % des métaux, aucun composant · Q / E pour tourner',key:'',category:'production'},
   {id:'fueled-smithy',title:'Forge à combustible',hint:'3 × 1 · 100 acier · Construction 4 · Forgeage · 50 bois max, 80/jour de travail · Artisanat : plaques et casques · Q / E pour tourner',key:'',category:'production'},
@@ -176,9 +176,9 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   {id:'art-bench',title:'Atelier de sculpture',hint:'3 × 1 · manuel · petites et grandes sculptures · Q / E pour tourner',key:'',category:'production'},
   {id:'machining-table',title:'Atelier d’usinage',hint:'3 × 1 · 150 acier + 5 composants · 350 W · Construction 4 · Usinage',key:'',category:'production'},
   {id:'hi-tech-research-bench',title:'Bureau de recherche haute technologie',hint:'5 × 2 · 250 acier + 10 composants · 250 W · Construction 6 · Microélectronique',key:'',category:'production'},
-  {id:'cryptosleep-casket',title:'Caisson de cryptosommeil',hint:'1 × 2 · 180 acier + 5 uranium + 4 composants + 1 composant avancé · Construction 8 · Sans électricité',key:'',category:'furniture'},
-  {id:'multi-analyzer',title:'Multi-analyseur',hint:'2 × 2 · 40 acier + 50 plastacier + 20 or + 8 composants · 200 W · Construction 8',key:'',category:'production'},
-  {id:'tool-cabinet',title:'Armoire à outils',hint:'2 × 1 · 200 acier · Construction 4 · Mobilier complexe · un établi en vue à 8 cases au plus gagne +6 % de vitesse de travail par armoire, deux armoires au plus · Q / E pour tourner',key:'',category:'production'},
+  {id:'cryptosleep-casket',title:'Caisson de cryptosommeil',hint:'1 × 2 · 180 acier + 5 uranium + 4 composants + 1 composant avancé · Construction 8 · Sans électricité',key:'',category:'misc'},
+  {id:'multi-analyzer',title:'Multi-analyseur',hint:'2 × 2 · 40 acier + 50 plastacier + 20 or + 8 composants · 200 W · Construction 8',key:'',category:'misc'},
+  {id:'tool-cabinet',title:'Armoire à outils',hint:'2 × 1 · 200 acier · Construction 4 · Mobilier complexe · un établi en vue à 8 cases au plus gagne +6 % de vitesse de travail par armoire, deux armoires au plus · Q / E pour tourner',key:'',category:'misc'},
   {id:'fabrication-bench',title:'Établi de fabrication',hint:'5 × 2 · 200 acier + 12 composants + 2 composants avancés · 250 W · Construction 6',key:'',category:'production'},
   {id:'electric-tailor-bench',title:'Établi de tailleur électrique',hint:'3 × 1 · 120 W · Construction 4',key:'',category:'production'},
   {id:'crafting-spot',title:'Emplacement d’artisanat',hint:'Gratuit et immédiat · 60 tissus → tenue tribale · Q / E pour tourner',key:'',category:'production'},
@@ -255,8 +255,8 @@ export function gameLayout(): string {
       <div class="panel-heading"><h2>Architecte</h2><button data-close-panel aria-label="Fermer Architecte">×</button></div>
       <div class="architect-body"><nav class="architect-categories" aria-label="Catégories de construction">
         <button data-category="orders" class="active">Ordres</button><button data-category="zones">Zones</button>
-        <button data-category="temperature">Température</button><button data-category="structure">Structure</button><button data-category="floors">Sols</button><button data-category="furniture">Meubles</button>
-        <button data-category="recreation">Loisirs</button><button data-category="production">Production</button><button data-category="power">Énergie</button><button data-category="ship" hidden>Vaisseau</button><button disabled>Sécurité</button>
+        <button data-category="structure">Structure</button><button data-category="production">Production</button><button data-category="furniture">Mobilier</button><button data-category="power">Énergie</button><button data-category="security">Sécurité</button>
+        <button data-category="misc">Divers</button><button data-category="floors">Sols</button><button data-category="recreation">Loisirs</button><button data-category="ship" hidden>Vaisseau</button><button data-category="temperature">Température</button>
       </nav><div class="architect-content">
         <div class="tools">${toolDefinitions.map(tool => `<button data-tool="${tool.id}" data-tool-category="${tool.category}" title="${tool.hint}" aria-label="${tool.title}" aria-pressed="false" class="tool"><span class="tool-icon" aria-hidden="true"></span><span>${tool.title}</span><kbd>${tool.key}</kbd></button>`).join('')}</div>
         <div class="architect-options"><p id="tool-instruction">Choisissez un ordre, puis cliquez sur la carte.</p>

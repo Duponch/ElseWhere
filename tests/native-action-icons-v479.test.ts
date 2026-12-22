@@ -31,7 +31,7 @@ afterEach(()=>vi.restoreAllMocks());
 
 describe('native cardboard action pictograms · V479',()=>{
   it('has visible named artwork for every delivered tool, floor, category and research project',()=>{
-    const categories=['structure','floors','furniture','temperature','recreation','production','power','ship','orders','zones'];
+    const categories=['structure','floors','furniture','temperature','recreation','production','power','security','misc','ship','orders','zones'];
     const ids=new Set([...toolDefinitions.map(tool=>tool.id),...researchProjects.map(project=>project.id),...categories]);
     for(const id of ids){
       const paint=stream(id);

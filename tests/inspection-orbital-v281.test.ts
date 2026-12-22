@@ -17,7 +17,7 @@ function fixture(){
 
 test('Architecte exposes the exact two machines with fixed steel and existing research',()=>{
   for(const kind of ['orbital-beacon','comms-console'] as const){
-    const tool=toolDefinitions.find(t=>t.id===kind)!;expect(tool.category).toBe('production');
+    const tool=toolDefinitions.find(t=>t.id===kind)!;expect(tool.category).toBe('misc');
     expect(tool.hint).toContain('Microélectronique');expect(placementMaterial(kind,'wood')).toBe('steel');
     expect(buildingLabels[kind]).toBeTruthy();expect(ARCHITECT_ICON_ORDER).toContain(kind);expect(ARCHITECT_ICON_MAPPING[kind]).toBeDefined();
   }

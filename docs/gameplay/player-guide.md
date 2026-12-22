@@ -60,7 +60,7 @@ Dans **Travail**, **Copier** au bout de la ligne d'un colon retient ses priorit�
 
 ## Boîte à œufs et vêtements de mort — V374
 
-**Architecte → Mobilier → Boîte à œufs** (20 bois ou acier, sans recherche) : posez-la près de vos canards, dindes ou autres pondeuses. Un animal de la colonie prêt à pondre, à 30 cases au plus, va pondre dedans (la boîte la plus pleine d'abord) tant qu'elle tient moins de 25 œufs ; une boîte pleine ou introuvable le fait pondre au sol comme avant. Les œufs d'une boîte ne s'abîment pas en plein air mais pourrissent et incubent normalement ; un œuf fécondé éclot autour de la boîte. Dès 20 œufs, un colon chargé du Transport vide la boîte vers une réserve qui accepte les œufs ; sélectionnez la boîte pour voir son contenu. Les animaux sauvages pondent toujours au sol.
+**Architecte → Divers → Boîte à œufs** (20 bois ou acier, sans recherche) : posez-la près de vos canards, dindes ou autres pondeuses. Un animal de la colonie prêt à pondre, à 30 cases au plus, va pondre dedans (la boîte la plus pleine d'abord) tant qu'elle tient moins de 25 œufs ; une boîte pleine ou introuvable le fait pondre au sol comme avant. Les œufs d'une boîte ne s'abîment pas en plein air mais pourrissent et incubent normalement ; un œuf fécondé éclot autour de la boîte. Dès 20 œufs, un colon chargé du Transport vide la boîte vers une réserve qui accepte les œufs ; sélectionnez la boîte pour voir son contenu. Les animaux sauvages pondent toujours au sol.
 
 Dans **Assignations → Tenues**, chaque politique règle **Vêtements de mort** (autorisés par défaut) : interdits, ils ne sont plus enfilés et un colon qui en porte un l'enlève. Sur une facture de vêtement « jusqu'à X en réserve », **Compter les vêtements de mort** est décochée par défaut : un vêtement pris sur un mort ne remplit pas la réserve. [Règles et adaptations V374](egg-box-v374.md).
 
@@ -77,6 +77,10 @@ Sélectionnez un seul colon **mobilisé** et faites un clic droit sur une arme, 
 Dans l'inspecteur d'un bâtiment, **Copier** choisit la même construction et le même matériau dans l'Architecte ; posez-la ensuite comme d'habitude.
 
 Dans la barre des colons, un portrait teinté d'or, d'orange ou de rouge signale un risque de crise mineure, majeure ou extrême. Les petites icônes en bas à gauche indiquent : prépare une caravane, crise (« ! »), repos médical, dort, fuit, attaque, inoccupé (à partir du deuxième jour), en feu, inspiré (un petit soleil, V360) ; survolez le portrait pour lire leur nom. [Portée et limites](everyday-orders-v346.md).
+
+## Trouver une construction dans l'Architecte
+
+Les catégories suivent l'ordre de RimWorld : Structure, Production, Mobilier, Énergie, **Sécurité** (sacs de sable, pièges, tourelles, mortier), **Divers** (tombe, balise orbitale, console, capsules, scanners, poste d'attache…), Sols, Loisirs, Vaisseau et Température. Chacune commence par ses ordres : Annuler, Déconstruire, puis Lisser ou Retirer selon la catégorie. Le champ de recherche trouve une construction dans toutes les catégories à la fois.
 
 ## Chasser, apprivoiser, abattre et revendiquer au rectangle
 
@@ -215,11 +219,11 @@ La soie du diable se coud comme le tissu dans tous les vêtements de tissu, tuqu
 
 ## Pièges EEI — V357
 
-Après la recherche **EEI** (500 points, tout bureau), **Architecte > Structure** propose le **piège EEI explosif** et le **piège EEI incendiaire**, à côté du piège à pointes. Chacun demande **deux obus** de son type, que vous achetez aux caravanes de **fournisseur militaire** (ou au marchand d'esclaves) ; rangez-les dans une zone qui accepte la catégorie **Obus de mortier**. Comme pour le piège à pointes, aucun autre piège ne peut être voisin, même en diagonale. Un pillard qui marche dessus allume la mèche : un quart de seconde plus tard, l'explosion (rayon 3,9) blesse ou brûle tout ce qui se trouve autour, colons compris, et l'incendiaire met le feu. Vos colons connaissent le piège et le contournent ; s'ils marchent dessus malgré tout, ils le déclenchent une fois sur 200. Une balle, un incendie ou l'explosion d'un autre piège le font aussi sauter : tenez-les loin des réserves et des murs en bois. Dans l'inspecteur, **Reconstruire automatiquement** pose un nouveau plan après l'explosion, qui attend deux nouveaux obus.
+Après la recherche **EEI** (500 points, tout bureau), **Architecte > Sécurité** propose le **piège EEI explosif** et le **piège EEI incendiaire**, à côté du piège à pointes. Chacun demande **deux obus** de son type, que vous achetez aux caravanes de **fournisseur militaire** (ou au marchand d'esclaves) ; rangez-les dans une zone qui accepte la catégorie **Obus de mortier**. Comme pour le piège à pointes, aucun autre piège ne peut être voisin, même en diagonale. Un pillard qui marche dessus allume la mèche : un quart de seconde plus tard, l'explosion (rayon 3,9) blesse ou brûle tout ce qui se trouve autour, colons compris, et l'incendiaire met le feu. Vos colons connaissent le piège et le contournent ; s'ils marchent dessus malgré tout, ils le déclenchent une fois sur 200. Une balle, un incendie ou l'explosion d'un autre piège le font aussi sauter : tenez-les loin des réserves et des murs en bois. Dans l'inspecteur, **Reconstruire automatiquement** pose un nouveau plan après l'explosion, qui attend deux nouveaux obus.
 
 ## Armoire à outils et tapis — V355
 
-Dans **Architecte > Production**, l'**armoire à outils** (200 acier, Construction 4, après Mobilier complexe, acquis au départ) se pose avec **Q/E** comme une commode. Placez-la à moins de 8 cases d'un établi et en vue de lui : sans mur, porte ni roche entre les deux. Chaque armoire liée ajoute **+6 %** de vitesse de travail aux factures de cet établi, deux armoires au plus par établi ; une seule armoire peut servir plusieurs établis. Sélectionnez l'établi ou l'armoire pour voir les liens tracés au sol ; l'inspection de l'établi les liste. Les cuisinières, la brasserie, la fonderie et les bureaux de recherche n'en profitent pas.
+Dans **Architecte > Divers**, l'**armoire à outils** (200 acier, Construction 4, après Mobilier complexe, acquis au départ) se pose avec **Q/E** comme une commode. Placez-la à moins de 8 cases d'un établi et en vue de lui : sans mur, porte ni roche entre les deux. Chaque armoire liée ajoute **+6 %** de vitesse de travail aux factures de cet établi, deux armoires au plus par établi ; une seule armoire peut servir plusieurs établis. Sélectionnez l'établi ou l'armoire pour voir les liens tracés au sol ; l'inspection de l'établi les liste. Les cuisinières, la brasserie, la fonderie et les bureaux de recherche n'en profitent pas.
 
 Après la recherche **Fabrication de tapis** (800 points, tout bureau), **Architecte > Sols** propose une tuile **Tapis** : choisissez sa couleur parmi les 63 teintes dans la ligne **Couleur**, puis tracez comme pour un autre sol. Chaque case coûte 7 tissus et donne +2 de beauté à la pièce, mais se nettoie deux fois plus lentement et brûle facilement.
 
@@ -914,7 +918,7 @@ Un humain ne mange jamais de foin. Des croquettes autorisées par son régime co
 
 ## Utiliser les pièges à pointes — V315
 
-Dans **Architecte > Structure**, choisissez **Piège à pointes** puis son matériau. Une case traversable demande45matériaux et un bâtisseur de Construction3 ; les huit cases voisines doivent être libres d’un autre piège, de son plan ou d’une réinstallation prévue. Les zones et piles au sol sont conservées.
+Dans **Architecte > Sécurité**, choisissez **Piège à pointes** puis son matériau. Une case traversable demande45matériaux et un bâtisseur de Construction3 ; les huit cases voisines doivent être libres d’un autre piège, de son plan ou d’une réinstallation prévue. Les zones et piles au sol sont conservées.
 
 Sélectionnez le piège terminé pour changer **Reconstruire automatiquement**. Après un déclenchement, le piège est entièrement perdu : son éventuel remplacement réclame une nouvelle livraison de45matériaux et un nouveau chantier. Les alliés essaient de contourner le piège mais gardent un risque de0,5% à chaque nouvelle entrée physique. Le réglage initial suit la zone domicile ; une modification manuelle reste sauvegardée.
 
@@ -1188,7 +1192,7 @@ La **54e scène « Télévision · recherche et loisirs »** prépare trois colo
 
 ## Construire et utiliser un couvert bas — V207
 
-Dans **Architecte → Structure → Sacs de sable**, posez un plan près de la position à défendre et affectez un colon à **Construction** dans **Travail**. Chaque case demande **cinq tissus**, obtenus par le coton existant. Le colon les prend et les livre avant **18 ticks neutres** de travail, modulés par compétence, capacités et lumière. Aucune recherche ni compétence minimale ; cuir et autres textiles ne remplacent pas le tissu. L'ouvrage a **300 PV**, une seule orientation et aucune qualité ; il ne peut pas être désinstallé en paquet.
+Dans **Architecte → Sécurité → Sacs de sable**, posez un plan près de la position à défendre et affectez un colon à **Construction** dans **Travail**. Chaque case demande **cinq tissus**, obtenus par le coton existant. Le colon les prend et les livre avant **18 ticks neutres** de travail, modulés par compétence, capacités et lumière. Aucune recherche ni compétence minimale ; cuir et autres textiles ne remplacent pas le tissu. L'ouvrage a **300 PV**, une seule orientation et aucune qualité ; il ne peut pas être désinstallé en paquet.
 
 Placez le défenseur derrière le sac du côté opposé au tireur. Le couvert dépend de la direction et des cellules voisines ; **55 % est son remplissage**, pas une garantie de protection ni une réduction constante des dégâts. Les tirs peuvent passer au-dessus ou être interceptés. Le sac laisse passer la ligne de vue et les personnes, ralentit l'entrée de **4,2 ticks** sans répéter ce supplément entre ouvrages qualifiés, mais ne ferme pas une pièce et ne porte pas un toit. Les déplacements ordinaires ne s'arrêtent pas dessus ; l'exception Core des positions de tir sur PassThroughOnly est adaptée dans cette version. Il ne protège pas des coups de mêlée.
 
@@ -2306,7 +2310,7 @@ Un colon décédé n'agit plus ; son dossier et sa date de décès restent consu
 
 ## Transporter et inhumer les morts — V89
 
-Dans **Architecte → Meubles → Tombe**, placez un ouvrage de deux cases sur un terrain naturel creusable ; Q/E change son orientation. La tombe ne coûte aucune matière ni recherche, mais doit être creusée par un constructeur. Elle accueille un seul corps humain. Son inspection permet d'autoriser les colons et les étrangers, ou d'affecter la tombe à un colon nommé. Cette affectation prime sur les filtres ; retirez-la pour modifier ceux-ci. Une tombe occupée ne se réaffecte pas instantanément.
+Dans **Architecte → Divers → Tombe**, placez un ouvrage de deux cases sur un terrain naturel creusable ; Q/E change son orientation. La tombe ne coûte aucune matière ni recherche, mais doit être creusée par un constructeur. Elle accueille un seul corps humain. Son inspection permet d'autoriser les colons et les étrangers, ou d'affecter la tombe à un colon nommé. Cette affectation prime sur les filtres ; retirez-la pour modifier ceux-ci. Une tombe occupée ne se réaffecte pas instantanément.
 
 Activez **Transport**, ou sélectionnez un défunt et utilisez **Inhumer** avec un transporteur et une tombe admissibles. Le colon rejoint le corps, le porte réellement puis l'inhume au contact. Si une interruption ne permet aucun dépôt au sol, il conserve sa cargaison. Vêtements et possessions encore attachées suivent la dépouille ; une arme déjà lâchée reste un objet indépendant. Déconstruire la tombe restitue le même corps quand une place est disponible.
 

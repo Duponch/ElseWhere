@@ -261,7 +261,8 @@ export interface NativeUiActions {
   openLetter352?:(id:number)=>void;
   panel:(panel:Panel)=>void|Promise<unknown>;
   category:(category:ArchitectCategory)=>void;
-  tool:(tool:Tool)=>void;
+  /** `keepCategory`: an order armed from the Architect keeps its category open, as in Core. */
+  tool:(tool:Tool,keepCategory?:true)=>void;
   selectPawn:(id:number)=>void;
   toggleFollowPawn?:(id:number)=>void;
   /** Core equipment/melee target gizmos, distinct from a contextual attack. */

@@ -12,7 +12,7 @@ const HIGHLIGHT_TAGS:Readonly<Record<string,readonly string[]>>=Object.freeze({
   // Drafting: Draft.
   drafting:['draft'],
   // BuildOrbitalTradeBeacon: MainTab-Architect-Closed, DesignationCategoryButton-Misc-Closed, Designator-Build-OrbitalTradeBeacon.
-  'orbital-beacon':['tab:architect','category:production','tool:orbital-beacon'],
+  'orbital-beacon':['tab:architect','category:misc','tool:orbital-beacon'],
   // BillsTab: ITab-Bills-Closed.
   bills:['inspector:bills'],
   // DrugAddiction: ITab-Needs-Closed.
@@ -129,7 +129,7 @@ export const LEARNING_CONCEPTS:readonly LearningConcept[]=Object.freeze([
   self('forbidding','Forbidding',40,'Interdire et autoriser',
     'Un objet interdit n’est ni pris ni transporté par vos colons. Inspectez-le pour l’autoriser ou l’interdire, ou appliquez l’ordre sur un rectangle.'),
   self('beds','Elsewhere',38,'Couchages',
-    'Architecte → Meubles : un couchage au sol est gratuit et immédiat, un lit demande des matériaux et du travail mais repose mieux. Sans murs ni toit, aucun couchage n’abrite du froid ou de la pluie.'),
+    'Architecte → Mobilier : un couchage au sol est gratuit et immédiat, un lit demande des matériaux et du travail mais repose mieux. Sans murs ni toit, aucun couchage n’abrite du froid ou de la pluie.'),
   self('growing','GrowingFood',37,'Cultures',
     'Zones → Culture trace un champ ; choisissez la plante dans son inspection. Un colon affecté à Culture sème puis récolte : la nourriture n’arrive qu’à maturité.'),
   self('equipping-weapons','EquippingWeapons',30,'S’équiper d’une arme',

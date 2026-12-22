@@ -18,7 +18,7 @@ const cache=new Map<string,PictoArtwork|null>();
 const urls=new Map<string,string>();
 const aliases:Readonly<Record<string,string>>={
  architect:'architecte',work:'travail',schedule:'planning',assign:'assignations',animals:'animaux',wildlife:'faune',research:'recherches',quests:'quetes',world:'monde',history:'historique',orders:'ordres',
- electricity:'power',structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoes',production:'workbench',ship:'rocket',
+ electricity:'power',structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoes',production:'workbench',security:'mini-turret',misc:'beacon',ship:'rocket',
  pointer:'select',clock:'planning',people:'assignations',leaf:'growing',layers:'zones',eye:'eye',chop:'axe',cut:'scissors','haul-chunks':'haul','build-roof':'roof','ignore-roof':'roof-ignore','snow-clear':'snow',
  'remove-growing':'growing-remove','remove-stockpile':'stockpile-remove','remove-home':'home-remove','remove-roof':'roof-remove','remove-snow-clear':'snow-remove','remove-floor':'floor-remove','build-bridge':'bridge','remove-bridge':'bridge-remove',
  'extract-tree':'extract','replant-tree':'replant',allow:'check',forbid:'forbid',strip:'shirt',hunt:'target','animal-hunt':'target','animal-tame':'tame','animal-slaughter':'slaughter','animal-release-wild':'release-wild',close:'cancel',delete:'cancel',remove:'cancel',settings:'settings',options:'settings',resume:'play',start:'play',info:'information',

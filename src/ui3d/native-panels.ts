@@ -33,7 +33,8 @@ import {nativeArrivalRows} from './native-arrivals';
 import {NATIVE_HISTORY,NATIVE_MENU,NATIVE_QUESTS} from './native-main-tab-metrics';
 import {NATIVE_MESSAGE} from './native-dialog-metrics';
 import {nativeTextEntitiesFor} from './native-text-entities';
-import {ORDERS_PALETTE_ORDER,toolDefinitions,workColumns,productionToolOrder} from './native-catalog';
+import {ORDERS_PALETTE_ORDER,toolDefinitions,workColumns} from './native-catalog';
+import {BUILD_CATEGORIES as categories,CATEGORY_ORDERS,compareArchitectTools} from '../ui/architect-order';
 import type {ArchitectCategory,Tool} from '../ui/layout';
 import {architectCategoryAvailable,architectToolAvailable} from '../ui/architect-availability';
 import {isColonist} from '../sim/affiliation';
@@ -105,7 +106,6 @@ let lastIdentity='',lastTick=-1;
 let panelSessionRevision=0;
 let dispatching=false;
 let architectSearch='',architectIdentity='',architectCollapsed=false,architectCategory:ArchitectCategory|undefined;
-const categories:readonly [ArchitectCategory,string][]=[['temperature','Température'],['structure','Structure'],['floors','Sols'],['furniture','Mobilier'],['recreation','Loisirs'],['production','Production'],['power','Énergie'],['ship','Vaisseau']];
 const assignmentLabels:Record<ScheduleAssignment,string>={anything:'Temps libre',work:'Travail',sleep:'Dormir',recreation:'Loisir'};
 const assignmentSymbols:Record<ScheduleAssignment,string>={anything:'·',work:'T',sleep:'Z',recreation:'L'};
 const stageLabels={baby:'Petit',juvenile:'Jeune',adult:'Adulte'} as const;
@@ -220,13 +220,13 @@ function bulkOrderMenu(tool:NativeBulkOrder,state:NativeUiState,actions:NativeUi
    }
   }),{disabled:count===0,disabledReason:count===0?'Aucune cible correspondante sur la carte.':undefined})])]});
 }
-function nativeToolControl(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions):NativeControl {
+function nativeToolControl(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions,keepCategory=false):NativeControl {
  const id=tool.id,selected=state.tool===id,entity=selected?constructionToolObject(id,state.constructionMaterial):undefined;
  return button(`tool-${tool.id}-select`,tool.title,architectGuard(state,actions,(current,gesture?:NativeGesture)=>{
   if((tool.id==='paint-building'||tool.id==='paint-floor')&&actions.paintColor438){const chosen=tool.id;const colors=Object.entries(PAINT_COLORS_438) as [PaintColor438,number][];const page=detailPage('paint-colors-438','Couleur de peinture',[{id:'paint-colors',label:'Une teinture par surface',compact:true,presentation:'plain',controls:colors.map(([color,rgb],i)=>button(`paint-color-${i}`,Object.values(CARPET_COLORS_355).find(c=>c.core===color)?.label??color,()=>actions.paintColor438!(color,chosen),{color:'#'+rgb.toString(16).padStart(6,'0'),caption:state.paintColor438===color?'Choisie':undefined,hint:'Choisir la couleur puis tracer les surfaces à peindre.'}))}],[],()=>open(buildNativeToolPalette(current,actions,'orders')));page.width=600;open(page);return;}
   if(tool.id==='plan'&&actions.planColor369)return planColorPage369(current,actions);
   if(CONSTRUCTION_STUFF_KINDS.has(tool.id))return constructionMaterialMenu(tool,current,actions,gesture);
-  return actions.tool(tool.id);
+  return keepCategory?actions.tool(tool.id,true):actions.tool(tool.id);
  }),{
   icon:tool.id,caption:tool.key||undefined,hint:`${entity?constructionThingLabel(tool.title,entity):tool.title}${tool.key?` · ${tool.key}`:''}\n${[entity?constructionCostText(entity,true):'',tool.hint].filter(Boolean).join('\n')}`,active:selected,
   ...hasBulkOrder(id)?{onSecondary:architectGuard(state,actions,(current,gesture?:NativeGesture)=>bulkOrderMenu(id,current,actions,gesture))}:{},
@@ -241,12 +241,15 @@ function architect(state:NativeUiState,actions:NativeUiActions,world:World):Nati
  // Schema 355: one carpet tile (Core's Floor_Carpet dropdown); its colour is chosen below.
  const carpetShown=isCarpetFloor355(state.tool)?state.tool:CARPET_FLOORS_355[0];
  const tools=toolDefinitions.filter(tool=>(query?categories.some(([id])=>id===tool.category)&&colonistSearchText(tool.title).includes(query):!architectCollapsed&&tool.category===category)&&architectToolAvailable(world,tool.id)&&(!isCarpetFloor355(tool.id)||tool.id===carpetShown));
- if(category==='production')tools.sort((a,b)=>{const ai=productionToolOrder.indexOf(a.id),bi=productionToolOrder.indexOf(b.id);return (ai<0?productionToolOrder.length:ai)-(bi<0?productionToolOrder.length:bi);});
+ tools.sort((a,b)=>compareArchitectTools(a.id,b.id));
+ // Core: the orders of the category come first, then its buildings.
+ const orders=query||architectCollapsed?[]:CATEGORY_ORDERS[category].flatMap(id=>architectToolAvailable(world,id)?toolDefinitions.filter(tool=>tool.id===id):[]);
+ const shown=[...orders,...tools.filter(tool=>!orders.includes(tool))];
  const selected=tools.find(tool=>tool.id===state.tool),materials=selected?constructionMaterials(selected.id):[];
  const rows:NativeRow[]=[
   {id:'architect-categories',label:'',region:'navigation',controlStyle:'navigation',controls:categories.filter(([id])=>architectCategoryAvailable(world,id)).map(([id,label])=>button(`category-${id}`,label,architectGuard(state,actions,()=>{architectCollapsed=id===category?!architectCollapsed:false;architectCategory=id;architectSearch='';actions.category(id);redraw();}),{icon:id,hint:`${label}\nAfficher ou refermer les constructions de cette catégorie.`,active:id===category&&!architectCollapsed}))},
   {id:'architect-search',label:'',region:'catalogue',compact:true,input:{value:architectSearch,placeholder:'Rechercher une construction…',maxLength:100,onCommit:architectGuard(state,actions,(_current,value:string)=>{architectSearch=value;redraw();})}},
-  {id:'architect-tools',label:'',region:'catalogue',controlStyle:'tile',controls:tools.map(tool=>nativeToolControl(tool,state,actions))},
+  {id:'architect-tools',label:'',region:'catalogue',controlStyle:'tile',controls:shown.map(tool=>nativeToolControl(tool,state,actions,orders.includes(tool)))},
  ];
  if(query&&!tools.length)rows.push({...row('architect-no-results','Aucune construction disponible.'),region:'catalogue',emphasis:'muted'});
  if(selected){

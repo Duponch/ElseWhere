@@ -20,7 +20,7 @@ function fixture(){
 test('architect and research expose the complete two-building chain and fixed ingredients',()=>{
   for(const id of ['deep-drill','ground-scanner'] as const){
     const tool=toolDefinitions.find(t=>t.id===id)!;
-    expect(tool.category).toBe('production');expect(placementMaterial(id,'wood')).toBe('steel');
+    expect(tool.category).toBe(id==='ground-scanner'?'misc':'production');expect(placementMaterial(id,'wood')).toBe('steel');
     expect(buildingLabels[id]).toBeTruthy();expect(ARCHITECT_ICON_ORDER).toContain(id);expect(ARCHITECT_ICON_MAPPING[id]).toBeDefined();
   }
   expect(toolDefinitions.find(t=>t.id==='ground-scanner')!.hint).toContain('1 composant avancé');

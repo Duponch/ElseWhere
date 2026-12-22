@@ -243,7 +243,7 @@ export function readNeedDefenses(world:World,free:readonly Pawn[]):StatusAlert|u
   if(days<2||days>5||!isPlayerHomeMap(world))return;
   if(!free.length&&!world.structures.length)return;
   if(world.structures.some(s=>DEFENSE_KINDS.has(s.kind)))return;
-  return {key:'need-defenses',text:'Défenses nécessaires',targets:[],context:{panel:'architect',category:'structure'},explanation:
+  return {key:'need-defenses',text:'Défenses nécessaires',targets:[],context:{panel:'architect',category:'security'},explanation:
     'Des pillards peuvent bientôt attaquer. Préparez des sacs de sable, des pièges ou une tourelle, et armez les colons.'};
 }
 

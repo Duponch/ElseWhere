@@ -244,9 +244,9 @@ describe('surbrillance des commandes natives (Core UIHighlighter)',()=>{
       expect((concept.highlightTags?.length??0)>0,concept.id).toBe(coreTagged.has(concept.core));
     }
     // Every tag a notion names is carried by an existing control id.
-    const ids=['tab:world','group-formation-open','draft-pawn','tab:architect','category-production','tool-orbital-beacon-select','station-bills','pawn-tab-needs','tab:assign',
+    const ids=['tab:world','group-formation-open','draft-pawn','tab:architect','category-misc','tool-orbital-beacon-select','station-bills','pawn-tab-needs','tab:assign',
       'assign-drug-7-edit','pawn-tab-prisoner','tool-shelf-select','assign-reading-7','hud:speed:0','map-dock:zones','tool-stockpile-select','object-action-material-permission',
-      'category-furniture','tool-sleeping-spot-select','tool-bed-select','tool-growing-select','hud:alert:downed','map-dock:orders','tool-mine-select','tab:research','tab:work',
+      'category-furniture','tool-sleeping-spot-select','tool-bed-select','tool-growing-select','hud:alert:downed','map-dock:orders','tool-mine-select','tool-tame-select','tab:research','tab:work',
       'door-forbidden','tab:wildlife','wildlife-12-tame','train-haul','primary-information','stockpile-settings','tool-home-select','assign-response-3','zones-areas-open',
       'tab:schedule','assign-apparel-7-edit','tab:history'];
     const carried=new Set(ids.map(id=>nativeHighlightTag(id)));

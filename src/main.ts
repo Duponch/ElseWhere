@@ -2081,10 +2081,12 @@ function applyTool(tool: Tool) {
   el('storage-options').hidden = tool !== 'stockpile';
   updateMapHover(true);
 }
-function setTool(tool: Tool) {
+function setTool(tool: Tool,keepCategory?:true) {
   if(!snapshot||!architectToolAvailable(snapshot,tool))return;
   const definition = toolDefinitions.find(item => item.id === tool);
   if(!definition)return;
+  // An order armed from the Architect leaves its category as it was (Core).
+  if(nativeUi&&keepCategory){applyTool(tool);setPanel(null,true);return;}
   if(nativeUi&&(definition.category==='orders'||definition.category==='zones')){setPanel(null,true);setCategory(definition.category);applyTool(tool);showNativeToolPalette(definition.category,false);return;}
   setCategory(definition.category);
   setPanel('architect');
@@ -3494,7 +3496,7 @@ document.addEventListener('keydown', event => {
   // Core designator keys of the open Orders or Zones palette come first (H is Harvest there).
   const paletteTool=snapshot&&letter?paletteHotkeyTool(nativeToolPalette,letter):undefined;
   if(paletteTool){event.preventDefault();setTool(paletteTool);return;}
-  if(snapshot&&currentPanel==='architect'&&(letter==='c'||letter==='x')){event.preventDefault();setTool(letter==='c'?'cancel':'deconstruct');return;}
+  if(snapshot&&currentPanel==='architect'&&(letter==='c'||letter==='x')){event.preventDefault();setTool(letter==='c'?'cancel':'deconstruct',true);return;}
   if(nativeUi&&snapshot&&!nativeUi.hasOpenGamePage(true)&&(letter==='g'||letter==='t')){event.preventDefault();if(!event.repeat)applyNativeViewControl(letter==='g'?'room-stats':'beauty');return;}
   // Core OpenMapSearch: the Z key by position (W on an AZERTY keyboard).
   if(nativeUi&&snapshot&&letter==='z'){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}

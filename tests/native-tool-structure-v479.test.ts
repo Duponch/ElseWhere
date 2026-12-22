@@ -5,7 +5,9 @@ import {constructionMaterials} from '../src/sim/construction-materials';
 import {ITEM_DEFINITIONS} from '../src/sim/items';
 import {architectToolAvailable} from '../src/ui/architect-availability';
 import {researchProjects} from '../src/ui/research-projects';
-import {productionToolOrder,toolDefinitions} from '../src/ui3d/native-catalog';
+import {ORDERS_PALETTE_ORDER,toolDefinitions} from '../src/ui3d/native-catalog';
+import {BUILD_CATEGORIES,CATEGORY_ORDERS,CORE_BUILD_CATEGORY,compareArchitectTools} from '../src/ui/architect-order';
+import {toolDefinitions as legacyToolDefinitions} from '../src/ui/layout';
 import {buildNativePanel,buildNativeToolPalette} from '../src/ui3d/native-panels';
 import type {NativeControl,NativePage,NativeUiActions,NativeUiState} from '../src/ui3d/native-contract';
 
@@ -35,7 +37,7 @@ describe('native Architect keeps the former three-part workbench',()=>{
   expect(page.layout).toBe('architect');expect([page.width,page.height]).toEqual([1420,900]);
   const navigation=page.rows.find(row=>row.region==='navigation')!,catalogue=page.rows.filter(row=>row.region==='catalogue'&&row.controlStyle==='tile');
   expect(navigation.id).toBe('architect-categories');expect(navigation.controlStyle).toBe('navigation');
-  expect(navigation.controls!.map(control=>control.label)).toEqual(['Température','Structure','Sols','Mobilier','Loisirs','Production','Énergie']);
+  expect(navigation.controls!.map(control=>control.label)).toEqual(['Structure','Production','Mobilier','Énergie','Sécurité','Divers','Sols','Loisirs','Température']);
   expect(navigation.controls!.every(control=>control.icon&&control.hint)).toBe(true);
   expect(navigation.controls!.filter(control=>control.active).map(control=>control.id)).toEqual(['category-structure']);
   expect(catalogue).toHaveLength(1);expect(catalogue[0]!.controlStyle).toBe('tile');
@@ -80,12 +82,34 @@ describe('native Architect keeps the former three-part workbench',()=>{
   expect(f.controls(f.page()).some(control=>control.id==='category-ship')).toBe(true);
  });
 
- it('keeps the full available production catalogue in the existing workbench order',()=>{
+ it('files every construction under its Core category, in both catalogues',()=>{
+  for(const catalogue of [toolDefinitions,legacyToolDefinitions])for(const tool of catalogue){
+   if(tool.category==='orders'||tool.category==='zones'||tool.category==='floors')continue;
+   expect(CORE_BUILD_CATEGORY.get(tool.id),tool.id).toBe(tool.category);
+  }
+  for(const tool of CORE_BUILD_CATEGORY.keys())expect(toolDefinitions.some(item=>item.id===tool),tool).toBe(true);
+ });
+
+ it('shows the orders of the category first, then the security and misc buildings in Core order',async()=>{
+  const f=fixture();for(const project of researchProjects)f.complete(project.id);
+  const shown=(category:NativeUiState['category'])=>{f.state.category=category;return f.page().rows.find(row=>row.id==='architect-tools')!.controls!.map(control=>control.id.slice(5,-7));};
+  expect(shown('security')).toEqual(['cancel','deconstruct','sandbags','barricade','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain',
+   'mini-turret','autocannon-turret','uranium-slug-turret','mortar','foam-turret','rocket-swarm-turret']);
+  expect(shown('misc').slice(0,6)).toEqual(['cancel','deconstruct','marriage-spot','party-spot','caravan-packing-spot','grave']);
+  expect(shown('structure')).toEqual(['cancel','deconstruct','smooth-wall','remove-bridge','wall','door','autodoor','ornate-door','fence','fence-gate','animal-flap','build-bridge']);
+  expect(shown('floors').slice(0,6)).toEqual(['cancel','remove-floor','remove-bridge','smooth-floor','paint-floor','remove-floor-paint']);
+  // An order armed here leaves the category as it is.
+  f.state.category='security';await f.control(f.page(),'tool-cancel-select').onActivate();
+  expect(f.actions.tool).toHaveBeenLastCalledWith('cancel',true);expect(f.actions.category).not.toHaveBeenCalled();
+  for(const [category] of BUILD_CATEGORIES)expect(new Set(shown(category)).size,category).toBe(shown(category).length);
+ });
+
+ it('keeps the full available production catalogue in the Core workbench order',()=>{
   const f=fixture();for(const project of researchProjects)f.complete(project.id);f.state.category='production';
   const page=f.page(),catalogue=page.rows.find(row=>row.id==='architect-tools')!.controls!;
   const expected=toolDefinitions.filter(tool=>tool.category==='production'&&architectToolAvailable(f.world,tool.id))
-   .sort((a,b)=>{const ai=productionToolOrder.indexOf(a.id),bi=productionToolOrder.indexOf(b.id);return (ai<0?productionToolOrder.length:ai)-(bi<0?productionToolOrder.length:bi);});
-  expect(catalogue.map(control=>control.id)).toEqual(expected.map(tool=>`tool-${tool.id}-select`));
+   .sort((a,b)=>compareArchitectTools(a.id,b.id));
+  expect(catalogue.map(control=>control.id)).toEqual([...CATEGORY_ORDERS.production,...expected.map(tool=>tool.id)].map(id=>`tool-${id}-select`));
   expect(catalogue.map(control=>control.id)).toContain('tool-fabrication-bench-select');
   expect(page.rows.filter(row=>row.region==='catalogue'&&row.controlStyle==='tile')).toHaveLength(1);
  });
@@ -103,7 +127,10 @@ describe('native Ordres and Zones keep their independent icon trays',()=>{
 
  it('retains every ordinary order, shortcut hint, active state and tool callback',async()=>{
   const f=fixture();f.state.tool='mine';const palette=buildNativeToolPalette(f.state,f.actions,'orders');
-  expect(f.controls(palette).map(control=>control.id)).toEqual(toolDefinitions.filter(tool=>tool.category==='orders'&&tool.id!=='select'&&architectToolAvailable(f.world,tool.id)).map(tool=>`tool-${tool.id}-select`));
+  const available=toolDefinitions.filter(tool=>tool.category==='orders'&&tool.id!=='select'&&architectToolAvailable(f.world,tool.id)).map(tool=>tool.id);
+  expect(f.controls(palette).map(control=>control.id).sort()).toEqual(available.map(id=>`tool-${id}-select`).sort());
+  // Core's order (DesignationCategories.xml), locked by the palette list.
+  expect(f.controls(palette).map(control=>control.id).filter(id=>ORDERS_PALETTE_ORDER.some(tool=>id===`tool-${tool}-select`))).toEqual(ORDERS_PALETTE_ORDER.filter(tool=>available.includes(tool)).map(id=>`tool-${id}-select`));
   const mine=f.control(palette,'tool-mine-select');expect(mine.active).toBe(true);expect(mine.hint).toContain('Miner · L'); // Core Designator_Mine key Misc10 in the Orders palette (alerts lot C)
   await mine.onActivate();expect(f.actions.tool).toHaveBeenCalledWith('mine');
   palette.onClose!();expect(f.actions.closePage).toHaveBeenCalledOnce();expect(f.actions.panel).toHaveBeenCalledWith(null);
