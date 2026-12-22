@@ -66,10 +66,10 @@ export function applyServiceOrder439(w:World,c:ServiceCommand439):CommandResult{
  for(const p of w.pawns)p.planCooldown=0;return {ok:true};
 }
 export interface ServiceProposal439 {giver:'Open'|'EjectFuel'|'FillIn';cell:Cell;path:Cell[];task:ServiceTask439}
-export function serviceProposal439(w:World,p:Pawn,reach:Reachability,allows:(c:Cell)=>boolean,giver:ServiceProposal439['giver']):ServiceProposal439|undefined{
+export function serviceProposal439(w:World,p:Pawn,reach:Reachability,allows:(c:Cell)=>boolean,giver:ServiceProposal439['giver'],only?:number):ServiceProposal439|undefined{
  if(!serviceWanted439(w)||!serviceWorkerCapable439(w,p))return;
  const kind:ServiceKind439=giver==='FillIn'?'fill-in':giver==='Open'?'open':'eject-fuel';
- const orders=map(w).service439!.filter(d=>d.kind===kind).map(d=>({d,s:w.structures.find(s=>s.id===d.targetId)})).filter((v):v is {d:ServiceDesignation439;s:Structure}=>!!v.s&&serviceTargetAvailable439(w,v.s,kind)&&!serviceTargetClaimed439(w,v.s.id,p.id)&&!deconstructionReserved(w,v.s.id,p.id)&&!(kind==='eject-fuel'&&fuelStationReserved(w,v.s.id,p.id)))
+ const orders=map(w).service439!.filter(d=>d.kind===kind&&(only===undefined||d.targetId===only)).map(d=>({d,s:w.structures.find(s=>s.id===d.targetId)})).filter((v):v is {d:ServiceDesignation439;s:Structure}=>!!v.s&&serviceTargetAvailable439(w,v.s,kind)&&!serviceTargetClaimed439(w,v.s.id,p.id)&&!deconstructionReserved(w,v.s.id,p.id)&&!(kind==='eject-fuel'&&fuelStationReserved(w,v.s.id,p.id)))
   .sort((a,b)=>(a.s.x-p.x)**2+(a.s.z-p.z)**2-((b.s.x-p.x)**2+(b.s.z-p.z)**2)||a.s.id-b.s.id);
  for(const {d,s}of orders){const preliminary=kind==='fill-in'?routeToJob(w,s,reach):undefined,spot=kind==='fill-in'?(preliminary?.at(-1)??{x:p.x,z:p.z}):serviceInteraction439(w,s);if(kind==='fill-in'&&!preliminary||!allows(spot)||reservedServiceCells(w,p.id).has(spot.z*w.width+spot.x))continue;const path=preliminary??routeToCell(w,spot,reach);if(path)return {giver,cell:spot,path,task:{...d,spot,phase:'approach',progressCore:0,lastWorkedAt:w.tick}};}
 }

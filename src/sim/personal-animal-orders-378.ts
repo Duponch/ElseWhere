@@ -33,7 +33,7 @@ type Plan={reason:string}|{pawn:Pawn;drops:DropPlan;proposal:Proposal};
 /** Admission reads a private post-release actor and the existing planned
  * drops. The actual owners, routes, animal and food stay untouched until all
  * eligibility and route checks have succeeded. */
-function afterRelease(world:World,pawn:Pawn,drops:DropPlan):{world:World;pawn:Pawn} {
+export function afterRelease378(world:World,pawn:Pawn,drops:DropPlan):{world:World;pawn:Pawn} {
   const actor={...pawn,orders:{active:null,queue:[]},recreation:{...pawn.recreation}};
   // The real coupled/party notifier runs only on commit. This private own
   // record has no pair or event side effects and grants no simulation work.
@@ -88,7 +88,7 @@ function plan(world:World,command:PersonalAnimalOrderCommand378):Plan {
   }
   const drops=planCommandDrops(world,{type:'clear-orders',pawnId:pawn.id});
   if(!drops)return {reason:"Pas de place pour déposer la cargaison avant ce travail."};
-  const view=afterRelease(world,pawn,drops),reach=reachableCells(view.world,view.pawn,blockedCells(view.world),new Set());
+  const view=afterRelease378(world,pawn,drops),reach=reachableCells(view.world,view.pawn,blockedCells(view.world),new Set());
   if(command.action==='hunt'){
     const value=huntingProposal(view.world,view.pawn,reach,animal.id);
     return value?{pawn,drops,proposal:{kind:'hunt',value}}:{reason:'Aucune position de chasse accessible avec cette arme.'};

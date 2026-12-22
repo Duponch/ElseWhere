@@ -111,6 +111,8 @@ export function tutorialCommandActions349(command:Command,world:World|undefined)
     case 'power-flick':case 'refuel-policy':case 'gather-spot':case 'spike-trap-auto-rebuild':case 'wind-auto-cut':case 'heater-adjust':case 'cooler-adjust':case 'cooler-target':
     case 'firefoam-auto-rebuild':case 'firefoam-trigger':case 'cut-blighted-crops':case 'install':
       return both({tag:'TutorTagNotSet'});
+    // Schema 660: a grouped button has the tag of the button it groups.
+    case 'gizmo-group-660':return command.commands[0]?tutorialCommandActions349(command.commands[0],world):{};
     case 'research-project':return command.project===null?{}:{event:{tag:'StartResearchProject'}};
     case 'choose-storyteller':return both({tag:'ChooseStoryteller'});
     default:return {};

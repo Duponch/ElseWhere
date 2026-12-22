@@ -265,7 +265,7 @@ export class OrderMenu {
           const queued=event.shiftKey||Number(world.schemaVersion)<386&&queue;
           if(Number(world.schemaVersion)<378&&option.openCasketId!==undefined&&queued){this.report('Ouvrir est un ordre direct ; relâchez Maj.',true);return;}
           if(Number(world.schemaVersion)<378&&option.consumePileId!==undefined&&queued){this.report('Consommer est un ordre direct ; relâchez Maj.',true);return;}
-          this.close();void this.client.command(personalOrderCommands378(world,option.animalId!==undefined&&option.animalAction
+          this.close();void this.client.command(personalOrderCommands378(world,option.work660?option.work660:option.animalId!==undefined&&option.animalAction
             ? {type:'order-animal-378',pawnId:pawn.id,animalId:option.animalId,action:option.animalAction,queue:false}
             : option.animalRescueId!==undefined
             ? {type:'order-animal-rescue',pawnId:pawn.id,animalId:option.animalRescueId}

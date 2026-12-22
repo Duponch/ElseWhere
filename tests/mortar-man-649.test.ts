@@ -103,12 +103,15 @@ test('a forced target is kept without an operator, checked against the range, an
   expect(m.forced649).toEqual({x:50,z:60});
   expect(m.order).toBeUndefined();
   m.shell='shell-smoke';
+  // Building_TurretGun: holding fire forgets the forced target (ResetForcedTarget).
   ok(w,{type:'mortar-hold-fire',structureId:mortar.id,enabled:true});
+  expect(m.forced649).toBeUndefined();
   ok(w,{type:'mortar-man',structureId:mortar.id,pawnId:p.id});
   until(w,()=>!!mannedBy649(w,mortar),800);
   stepWorld(w,5);
   expect(m.order).toBeUndefined();
   ok(w,{type:'mortar-hold-fire',structureId:mortar.id,enabled:false});
+  ok(w,{type:'mortar-fire',structureId:mortar.id,target:{x:50,z:60}});
   stepWorld(w,1);
   expect(m.order).toMatchObject({pawnId:p.id,target:{x:50,z:60}});
   const save=serializeWorld(w);
@@ -145,8 +148,11 @@ test('the shell filter extracts a loaded shell it no longer allows; old schemas 
   m.shell='shell-emp';
   ok(w,{type:'mortar-shells',structureId:mortar.id,shells:['shell-high-explosive']});
   expect(m.shells649).toEqual(['shell-high-explosive']);
+  // CanExtractShell && MannedByColonist: it stays loaded until somebody serves.
   stepWorld(w,1);
-  expect(m.shell).toBeNull();
+  expect(m.shell).toBe('shell-emp');
+  ok(w,{type:'mortar-man',structureId:mortar.id,pawnId:p.id});
+  until(w,()=>!m.shell,800);
   expect(w.piles.find(q=>q.item==='shell-emp')?.owner.type).toBe('ground');
   ok(w,{type:'mortar-shells',structureId:mortar.id,shells:[...MORTAR_DEFAULT_SHELLS_649]});
   expect(m.shells649).toBeUndefined();

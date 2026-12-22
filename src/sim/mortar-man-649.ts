@@ -51,7 +51,8 @@ export interface MortarMan649 {
 export type MortarManCommand649=
   |{type:'mortar-man';structureId:number;pawnId:number}
   |{type:'mortar-hold-fire';structureId:number;enabled:boolean}
-  |{type:'mortar-shells';structureId:number;shells:MortarShell404[]};
+  |{type:'mortar-shells';structureId:number;shells:MortarShell404[]}
+  |{type:'mortar-extract-660';structureId:number};
 
 const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
 const sq=(a:Cell,b:Cell)=>(a.x-b.x)**2+(a.z-b.z)**2;
@@ -150,7 +151,8 @@ export function applyMortarMan649(w:World,c:MortarManCommand649):CommandResult {
   const m=s.mortar404!;
   if(c.type==='mortar-hold-fire'){
     if(typeof c.enabled!=='boolean')return fail('Réglage invalide.');
-    if(c.enabled){m.holdFire649=true;delete m.order;}else delete m.holdFire649;
+    // Building_TurretGun's toggle also resets the forced target.
+    if(c.enabled){m.holdFire649=true;delete m.order;delete m.forced649;}else delete m.holdFire649;
     return {ok:true};
   }
   if(c.type==='mortar-shells'){
@@ -158,6 +160,10 @@ export function applyMortarMan649(w:World,c:MortarManCommand649):CommandResult {
     const sorted=(Object.keys(MORTAR_SHELLS_404) as MortarShell404[]).filter(x=>c.shells.includes(x));
     if(sorted.length===MORTAR_DEFAULT_SHELLS_649.length&&sorted.every((x,i)=>x===MORTAR_DEFAULT_SHELLS_649[i]))delete m.shells649;else m.shells649=sorted;
     return {ok:true};
+  }
+  if(c.type==='mortar-extract-660'){
+    if(!m.shell)return fail('Ce mortier n’a pas d’obus chargé.');
+    return extractShell660(w,s)?{ok:true}:fail('Aucune place à proximité pour l’obus.');
   }
   const p=w.pawns.find(q=>q.id===c.pawnId);
   if(!p||!operatorAvailable(p))return fail('Ce colon ne peut pas servir le mortier.');
@@ -266,6 +272,15 @@ export function findMortarTarget649(w:World,s:Structure):Cell|undefined {
   return pool.at(-1)!.cell;
 }
 
+/** Building_TurretGun.ExtractShell: the loaded shell lies near the mortar. */
+function extractShell660(w:World,s:Structure):boolean {
+  const m=s.mortar404!;
+  if(!m.shell||!Number.isSafeInteger(w.nextId+1))return false;
+  const pile:MaterialPile={id:w.nextId,kind:'shell',item:m.shell,quantity:1,owner:{type:'ground',x:s.x,z:s.z}};
+  if(!dropRetainingIdentity(w,pile,mortarContact404(s)))return false;
+  w.nextId++;appendPileEntries(w.piles,pile);m.shell=null;delete m.order;refreshStock(w);
+  return true;
+}
 /** Building_TurretGun.Tick: the burst cooldown runs down only while the
  * mortar is manned (burstCooldownTicksLeft); a player mortar left alone
  * keeps the rest of its cooldown. Called once a world tick (10 Core ticks). */
@@ -275,12 +290,9 @@ export function tickPlayerMortars649(w:World):void {
   for(const s of structuresOfKind(w,'mortar')){
     const m=s.mortar404;
     if(!m||foreignMortar644(w,s))continue;
-    // A loaded shell the filter no longer allows is extracted (ExtractShell).
-    if(m.shell&&!allowedShells649(s).includes(m.shell)&&Number.isSafeInteger(w.nextId+1)){
-      const pile:MaterialPile={id:w.nextId,kind:'shell',item:m.shell,quantity:1,owner:{type:'ground',x:s.x,z:s.z}};
-      if(dropRetainingIdentity(w,pile,mortarContact404(s))){w.nextId++;appendPileEntries(w.piles,pile);m.shell=null;delete m.order;refreshStock(w);}
-    }
     const manned=mannedBy649(w,s);
+    // Its operator takes out a loaded shell the filter no longer allows.
+    if(manned&&m.shell&&!allowedShells649(s).includes(m.shell))extractShell660(w,s);
     // Not manned: Building_TurretGun.Tick resets the current target.
     if(m.order&&!manned&&!mortarCapable404(w,s,m.order.pawnId))delete m.order;
     if(m.cooldownUntilCore>core&&!manned)m.cooldownUntilCore+=10;

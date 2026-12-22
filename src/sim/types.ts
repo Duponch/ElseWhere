@@ -118,6 +118,10 @@ export interface Pawn extends Cell {
   animalRescue?:import('./animal-rest-state.ts').AnimalRescueTask;
   wildMan470?:import('./wild-man-state-470.ts').WildMan470;
   wildManTame470?:import('./wild-man-state-470.ts').WildManTame470;
+  /** Schema 660: the running task was ordered by the player (work-order-state-660). */
+  workOrder660?:import('./work-order-state-660.ts').ForcedWork660;
+  /** Schema 660: a repair or a switch ordered to a drafted colonist (drafted-work-660). */
+  draftedWork660?:import('./drafted-work-660.ts').DraftedWork660;
   brewing?:import('./fermentation-state-265.ts').BarrelExtractionTask265;
   drugPolicyId?:number;
   deepWork?:import('./deep-drilling-rules.ts').DeepWorkTask;
@@ -503,6 +507,10 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./dress-633.ts').DressCommand633
   | import('./administer-drug-640.ts').AdministerCommand640
   | import('./personal-stock-657.ts').PersonalStockCommand657
+  | import('./work-order-state-660.ts').WorkOrderCommand660
+  | import('./gizmo-group-660.ts').GizmoGroupCommand660
+  | import('./gizmo-group-660.ts').BillPasteCommand660
+  | import('./power.ts').PowerReconnectCommand660
   | import('./doors.ts').DoorCommand
   | ({type:'install';structureId:number;orientation:Orientation} & Cell)
   | import('./player-orders.ts').OrderCommand

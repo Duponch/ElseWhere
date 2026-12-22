@@ -100,10 +100,11 @@ export function eggBoxStorage374(w:World,p:Pawn,pile:MaterialPile,box:Cell,reach
 }
 export interface EggBoxProposal374 {boxId:number;pileId:number;quantity:number;stockpileId:number;cell:Cell;path:Cell[]}
 /** WorkGiver_EmptyEggBox, closest box first (scanner order). */
-export function eggBoxEmptyProposal374(w:World,p:Pawn,reach:Reachability,allows:(cell:Cell)=>boolean,storeReachable:(cell:StorageCell)=>boolean):EggBoxProposal374|undefined {
+export function eggBoxEmptyProposal374(w:World,p:Pawn,reach:Reachability,allows:(cell:Cell)=>boolean,storeReachable:(cell:StorageCell)=>boolean,only?:number):EggBoxProposal374|undefined {
  if(!isEggBoxSchema374(w.schemaVersion)||!capable(w,p))return;
  const boxes=eggBoxes374(w).map((box,order)=>({box,order,d:horizontalDistanceSquared(p,box)})).sort((a,b)=>a.d-b.d||a.order-b.order);
  for(const {box} of boxes){
+  if(only!==undefined&&box.id!==only)continue;
   const pile=eggBoxContent374(w,box.id);
   if(!eggBoxCanEmpty374(pile)||!allows(box)||eggBoxClaimed374(w,box.id,p.id)||reservedSource(w,pile!.id,p.id)>0)continue;
   const storage=eggBoxStorage374(w,p,pile!,box,storeReachable,allows);if(!storage)continue;

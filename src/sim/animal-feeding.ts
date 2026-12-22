@@ -32,9 +32,9 @@ export function animalFeedingWanted(w:World,doctor:Pawn):boolean {
 }
 /** Patient/spot and quantitative source reservations are proposals only. No
  * animal is frozen by a distant approach, and stock stays physical. */
-export function animalFeedingProposal(w:World,doctor:Pawn,reach:Reachability):AnimalFeedingProposal|undefined {
+export function animalFeedingProposal(w:World,doctor:Pawn,reach:Reachability,only?:number):AnimalFeedingProposal|undefined {
   if(!animalFeedingDoctorReady(w,doctor))return;
-  const patients=(w.wildlife?.animals??[]).filter(a=>!knownAnimalFeedingReason379(w,doctor,a))
+  const patients=(w.wildlife?.animals??[]).filter(a=>(only===undefined||a.id===only)&&!knownAnimalFeedingReason379(w,doctor,a))
     .sort((a,b)=>(a.x-doctor.x)**2+(a.z-doctor.z)**2-(b.x-doctor.x)**2-(b.z-doctor.z)**2||a.id-b.id);
   if(!patients.length)return;
   const reserved=reservedServiceCells(w,doctor.id);

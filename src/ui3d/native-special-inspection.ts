@@ -80,6 +80,8 @@ import { IMMUNE_DISEASE_UNIT } from '../sim/immune-diseases-rules';
 import { FOOD_POISON_UNIT } from '../sim/food-poisoning';
 import { ANESTHETIC_UNIT } from '../sim/anesthetic';
 import { lungRotRows632 } from '../ui/lung-rot-inspection';
+import { prisonBedOwners660 } from '../ui/group-gizmos-660';
+import { capturePrisonTopology } from '../sim/prison-space';
 
 type ExtendedState = NativeUiState & { epoch?: number };
 type ExtendedActions = NativeUiActions & { readState?: () => NativeUiState; closePage?: () => void };
@@ -117,6 +119,15 @@ async function send(command: Command): Promise<void> {
 async function sendPersonal(world:World,command:Command,gesture?:NativeGesture):Promise<void>{for(const order of personalOrderCommands378(world,command,!!gesture?.shift))await send(order);}
 function confirm(title: string, message: string, action: () => Promise<unknown>, extra: NativeRow[] = []): void {
   show(title, [row('special-confirmation', message), ...extra], [button('special-confirm', 'Confirmer', async () => { await action(); close(); })]);
+}
+/** Building_Bed.SetBedOwnerTypeByInterface: asks before other people lose the
+ * beds of the room, for one bed or a group of them. */
+export function confirmPrisonBeds660(state: NativeUiState, nativeActions: NativeUiActions, bedIds: readonly number[], enabled: boolean, apply: () => Promise<unknown>): Promise<unknown> | void {
+  lastState = state; actions = nativeActions;
+  const world = worldNow(), rooms = capturePrisonTopology(world);
+  const names = prisonBedOwners660(world, bedIds, enabled, bed => { const room = rooms.at(bed.x, bed.z); return room?.kind === 'space' && !room.touchesMapEdge ? room.id : undefined; });
+  if (!names.length) return apply();
+  confirm(enabled ? 'Lits de prison' : 'Lits de colons', `${enabled ? 'Tous les lits de la pièce seront réservés aux prisonniers.' : 'Tous les lits de la pièce redeviendront des lits de colons.'} Ces personnes perdront leur lit : ${names.join(', ')}.`, apply);
 }
 /** ITab_PenAnimals: every species that lives in a pen, in label order. */
 function penSpeciesPage(scope: Scope, markerId: number): void {
@@ -271,7 +282,7 @@ function bedPolicyRows(world: World, bed: Structure, scope: Scope): NativeRow[] 
   }
   if (!isBedKind(bed.kind)) return [];
   const double = isDoubleBedKind(bed.kind), rows: NativeRow[] = [];
-  if (!double) rows.push(toggle('special-medical-bed', 'Usage médical', !!bed.medical, async enabled => { assertScope(scope); await send({ type: 'medical-bed', bedId: bed.id, enabled }); }), toggle('special-prison-bed', 'Réservé aux prisonniers', !!bed.prisoner, async enabled => { assertScope(scope); await send({ type: 'prison-bed', bedId: bed.id, enabled }); }));
+  if (!double) rows.push(toggle('special-medical-bed', 'Usage médical', !!bed.medical, async enabled => { assertScope(scope); await send({ type: 'medical-bed', bedId: bed.id, enabled }); }), toggle('special-prison-bed', 'Réservé aux prisonniers', !!bed.prisoner, async enabled => { assertScope(scope); await confirmPrisonBeds660(now(), actions, [bed.id], enabled, () => send({ type: 'prison-bed', bedId: bed.id, enabled })); }));
   else rows.push(row('double-bed-civil', 'Deux places civiles indépendantes', undefined, 'Usage médical et prisonniers indisponibles. Une attribution automatique dans le lit d’un autre colon est réservée à son partenaire.'));
   const assigned=captureBedOwners(world).get(bed.id)??[];
   if(bed.medical){

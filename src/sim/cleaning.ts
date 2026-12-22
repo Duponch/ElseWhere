@@ -1,7 +1,7 @@
 import {incrementRecord652} from './pawn-records-652.ts';
 import {snowClearingWanted,snowClearingProposal,processSnowClearing} from './snow-clearing.ts';
 import { workPriority } from './work-types.ts';
-import { allowedAreaAllows,allowedAreaReason,captureAllowedArea,type AllowedAreaPolicy } from './allowed-area-state.ts';
+import { allowedAreaAllows,captureAllowedArea,type AllowedAreaPolicy } from './allowed-area-state.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { isColonist } from './affiliation.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
@@ -27,6 +27,8 @@ const distance=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
  * every pawn's targets for each filth (Set and includes share SameValueZero). */
 const claimedByOthers=(w:World,p:Pawn):ReadonlySet<number>=>{const ids=new Set<number>();for(const q of w.pawns)if(q!==p&&q.cleaning)for(const id of q.cleaning.targets)ids.add(id);return ids;};
 const eligible=(w:World,p:Pawn,f:FilthRecord,forced=false,policy?:AllowedAreaPolicy,claimed?:ReadonlySet<number>)=>(!policy||allowedAreaAllows(w,p,f,policy))&&inHome(w,f.z*w.width+f.x)&&(forced||w.tick*10-f.grownCore>=600)&&!(claimed?claimed.has(f.id):w.pawns.some(q=>q!==p&&q.cleaning?.targets.includes(f.id)));
+/** WorkGiver_CleanFilth.HasJobOnThing: in the home area and 600 ticks after the last thickening, forced or not. */
+export const filthCleanable660=(w:World,f:FilthRecord):boolean=>inHome(w,f.z*w.width+f.x)&&w.tick*10-f.grownCore>=600;
 const able=(p:Pawn)=>isColonist(p)&&!p.prisoner&&!p.draft&&!p.mental?.crisis&&!p.burning&&!medicalWorkRefusal(p);
 export function cleaningWanted(w:World,p:Pawn):boolean {const policy=captureAllowedArea(w,p);if(!workPriority(p,'clean')||!able(p))return false;const claimed=claimedByOthers(w,p);return !!(filthInHome379(w)??w.filth?.items)?.some(f=>eligible(w,p,f,false,policy,claimed))||snowClearingWanted(w,p);}
 function route(w:World,p:Pawn,f:FilthRecord,reach:Reachability):Cell[]|null {
@@ -42,27 +44,28 @@ function sameCleaningRoom(w:World,origin:Cell,target:Cell,capture:CleanlinessCap
  * (WorkGiver_CleanFilth: the first of the 4 nearest regions holding filth,
  * the closest filth in it, else the closest filth overall, in straight-line
  * distance); otherwise by the historical Manhattan distance. */
-export function cleaningProposal(w:World,p:Pawn,reach:Reachability,search?:RegionSearch):CleaningProposal|undefined {
+/** `only` (schema 660) keeps one filth as the first target, for a direct order. */
+export function cleaningProposal(w:World,p:Pawn,reach:Reachability,search?:RegionSearch,only?:number):CleaningProposal|undefined {
   if(!workPriority(p,'clean')||!able(p))return;
   const policy=captureAllowedArea(w,p),claimed=claimedByOthers(w,p),eligibleFilth=(filthInHome379(w)??w.filth?.items??[]).filter(f=>eligible(w,p,f,false,policy,claimed));
   if(!eligibleFilth.length&&!snowClearingWanted(w,p))return;
   const targets=search?eligibleFilth.map(f=>({f,key:search.key(f,'CleanFilth'),near:(f.x-p.x)**2+(f.z-p.z)**2})).sort((a,b)=>compareSearchKeys(a.key,b.key)||a.near-b.near||a.f.id-b.f.id).map(e=>e.f)
     :eligibleFilth.sort((a,b)=>distance(a,p)-distance(b,p)||a.id-b.id);
-  for(const f of targets){const path=route(w,p,f,reach);if(!path)continue;
+  for(const f of only===undefined?targets:targets.filter(f=>f.id===only)){const path=route(w,p,f,reach);if(!path)continue;
     const capture=captureCleanliness(w),near:FilthRecord[]=[];
     for(const v of targets)if(v!==f&&(v.x-f.x)**2+(v.z-f.z)**2<=30&&sameCleaningRoom(w,f,v,capture)){near.push(v);if(near.length===14)break;}
     return {id:f.id,target:{x:f.x,z:f.z},path,task:{targets:[f.id,...near.map(v=>v.id)],forced:false,phase:'approach',progress:0}};
   }
-  return snowClearingProposal(w,p,reach);
+  if(only===undefined)return snowClearingProposal(w,p,reach);
 }
 export function startCleaning(p:Pawn,proposal:CleaningProposal):void {p.cleaning=proposal.task;p.path=proposal.path;p.state=proposal.path.length?'moving':'working';}
 /** Explicit room command: unlike automatic WorkGiver, Core does not enforce
  * the 600-Core aging delay here. It still requires home, room and real access. */
 export function applyCleanRoom(w:World,command:CommandCleaning,preview=false):string|null {
   const p=w.pawns.find(p=>p.id===command.pawnId);if(!p||!able(p))return 'Ce colon ne peut pas nettoyer maintenant.';
-  const areaReason=allowedAreaReason(w,p,command);if(areaReason)return areaReason;
+  // FloatMenuOptionProvider_CleanRoom: only a colonist who can never clean is
+  // excluded; a priority of 0 does not count, and the area is read per filth.
   const refusal=backgroundWorkRefusal(p,'clean');if(refusal)return refusal;
-  if(!workPriority(p,'clean'))return 'Le nettoyage est désactivé pour ce colon.';
   const capture=captureCleanliness(w),room=capture.room(command);
   if(!room||room.cells.size-room.covered>=300)return 'Choisissez une pièce fermée qui ne soit pas un grand espace à ciel ouvert.';
   const policy=captureAllowedArea(w,p),claimed=claimedByOthers(w,p),candidates=(w.filth?.items??[]).filter(f=>eligible(w,p,f,true,policy,claimed)&&sameCleaningRoom(w,command,f,capture)).sort((a,b)=>distance(a,p)-distance(b,p)||a.id-b.id);

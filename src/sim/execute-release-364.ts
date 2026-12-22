@@ -97,18 +97,18 @@ export function executionWanted364(w:World,actor:Pawn):boolean {
 export interface ExecutionProposal364 {task:WardExecuteTask364;path:Cell[]}
 /** Regionwise search from the warden, then straight-line distance (as the
  * other warden givers of the 301 family). */
-export function executionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch):ExecutionProposal364|undefined {
+export function executionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch,only?:number):ExecutionProposal364|undefined {
   if(!executionWardenReady364(w,actor))return;
   // Schema 616: WorkGiver_ExecuteGuiltyColonist shares priorityInType 110;
   // JobGiver_Work keeps the nearer target, DoExecution winning a tie.
-  const prisoner=prisonerExecutionProposal364(w,actor,reach,search),guilty=guiltyExecutionProposal616(w,actor,reach);
+  const prisoner=prisonerExecutionProposal364(w,actor,reach,search,only),guilty=guiltyExecutionProposal616(w,actor,reach,only);
   if(!guilty)return prisoner;
   if(!prisoner)return {task:guilty.task,path:guilty.path};
   const victim=w.pawns.find(p=>p.id===prisoner.task.patientId)!;
   return guilty.distance<(victim.x-actor.x)**2+(victim.z-actor.z)**2?{task:guilty.task,path:guilty.path}:prisoner;
 }
-function prisonerExecutionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch):ExecutionProposal364|undefined {
-  const targets=w.pawns.filter(p=>executionTarget364(w,actor,p));
+function prisonerExecutionProposal364(w:World,actor:Pawn,reach:Reachability,search?:RegionSearch,only?:number):ExecutionProposal364|undefined {
+  const targets=w.pawns.filter(p=>(only===undefined||p.id===only)&&executionTarget364(w,actor,p));
   const ordered=search?targets.map(p=>({p,key:search.key(p,'DoExecution'),near:(p.x-actor.x)**2+(p.z-actor.z)**2})).sort((a,b)=>compareSearchKeys(a.key,b.key)||a.near-b.near||a.p.id-b.p.id).map(e=>e.p)
     :[...targets].sort((a,b)=>a.id-b.id);
   for(const p of ordered){
@@ -227,9 +227,9 @@ export function releaseWildWanted364(w:World,p:Pawn):boolean {
   return releaseWildHandlerReady364(w,p)&&!!w.wildlife?.animals.some(a=>a.domestic?.release364&&releaseWildTargetAvailable364(w,a,p));
 }
 export interface ReleaseWildProposal364 {task:ReleaseWildTask364;path:Cell[];target:WildAnimal}
-export function releaseWildProposal364(w:World,p:Pawn,reach:Reachability):ReleaseWildProposal364|undefined {
+export function releaseWildProposal364(w:World,p:Pawn,reach:Reachability,only?:number):ReleaseWildProposal364|undefined {
   if(!releaseWildHandlerReady364(w,p))return;
-  const animals=(w.wildlife?.animals??[]).filter(a=>a.domestic?.release364&&releaseWildTargetAvailable364(w,a,p))
+  const animals=(w.wildlife?.animals??[]).filter(a=>(only===undefined||a.id===only)&&a.domestic?.release364&&releaseWildTargetAvailable364(w,a,p))
     .sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-((b.x-p.x)**2+(b.z-p.z)**2)||a.id-b.id);
   for(const a of animals){
     const path=slaughterContact(w,p,a)?[]:routeToJob(w,a,reach,false);if(!path)continue;

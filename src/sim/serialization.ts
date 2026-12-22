@@ -1213,6 +1213,10 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
       }else if(haul.destination.type==='turret'){
         const kind=structureById(world,haul.destination.structureId)?.kind;
         if(version<193||pile?.item!==(kind==='uranium-slug-turret'?'uranium':'steel')||turretReloadPawnReason(pawn)||turretReloadCapacity(world,haul.destination.structureId,pawn.id,haul.destination.forced)<haul.quantity)errors.push('Invalid turret service reservation.');
+      } else if (haul.destination.type === 'fermenting-barrel') {
+        // The capacity and the claims are those of validFermentationWorld265; the
+        // storage branch below refused every save made during such a delivery.
+        if(version<265||pile?.item!=='wort')errors.push('Invalid barrel delivery reservation.');
       } else if (haul.destination.type === 'hopper') {
         if(version<217||!pile||hopperCapacity(world,haul.destination.structureId,pile.item,pawn.id)<haul.quantity)errors.push('Invalid hopper delivery reservation.');
       } else if (haul.destination.type === 'fuel') {

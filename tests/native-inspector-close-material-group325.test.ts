@@ -47,9 +47,10 @@ test('the Core mixed-group permission deactivates the allowed gizmos in both sel
   expect(piles.map(materialAllowedForPlayer256)).toEqual([false,false,false]);expect({tick:world.tick,rng:world.rng,nextId:world.nextId,rows:piles.map(p=>[p.id,p.quantity,{...p.owner}])}).toEqual(before);
  }
 });
-test('the real Native group waits for ACK and stops at refusal before touching a later pile',async()=>{
- const {world,piles}=permissionFixture();for(const p of piles)setMaterialForbidden256(p,true);const state=baseState(world);state.selectedObjects=piles.map(p=>({kind:'pile',id:p.id}));const h=host(state),calls:Command[]=[];let release!:()=>void;const ack=new Promise<void>(resolve=>{release=resolve;});
- h.actions.command=async command=>{calls.push(command);if(calls.length===1){await ack;return applyCommand(world,command);}return {ok:false,reason:'Declared second-pile refusal'};};h.refresh();const action=h.page!.actions!.find(c=>c.id==='group-action-material-permission')!;
- const pending=action.onActivate();expect(calls).toHaveLength(1);expect(piles.map(materialAllowedForPlayer256)).toEqual([false,false,false]);release();await pending;
- expect(calls).toHaveLength(2);expect(piles.map(materialAllowedForPlayer256)).toEqual([true,false,false]);expect(h.page?.rows.some(r=>r.label.includes('Declared second-pile refusal'))).toBe(true);
+test('the real Native group sends one command, waits for its ACK, and a refused group changes nothing',async()=>{
+ const {world,piles}=permissionFixture();for(const p of piles)setMaterialForbidden256(p,true);const state=baseState(world);state.selectedObjects=piles.map(p=>({kind:'pile',id:p.id}));const h=host(state),calls:Command[]=[];let release!:()=>void;const ack=new Promise<void>(resolve=>{release=resolve;});let refuse=true;
+ h.actions.command=async command=>{calls.push(command);if(refuse)return {ok:false,reason:'Declared group refusal'};await ack;return applyCommand(world,command);};h.refresh();const click=()=>h.page!.actions!.find(c=>c.id==='group-action-material-permission')!.onActivate();
+ await click();expect(calls).toHaveLength(1);expect(piles.map(materialAllowedForPlayer256)).toEqual([false,false,false]);expect(h.page?.rows.some(r=>r.label.includes('Declared group refusal'))).toBe(true);
+ refuse=false;const pending=click();expect(calls).toHaveLength(2);expect(calls[1]).toMatchObject({type:'gizmo-group-660',commands:piles.map(p=>({type:'material-forbid',pileId:p.id}))});expect(piles.map(materialAllowedForPlayer256)).toEqual([false,false,false]);release();await pending;
+ expect(calls).toHaveLength(2);expect(piles.map(materialAllowedForPlayer256)).toEqual([true,true,true]);
 });

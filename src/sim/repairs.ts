@@ -22,9 +22,11 @@ function repairCellBusy382(world:World,s:Structure,busy:ReadonlySet<number>):boo
   return world.jobs.some(j=>j.x===s.x&&j.z===s.z&&sharesConstructionLayer(j.deconstruction?.kind??j.furniture?.kind??j.flick?.kind??j.fixBreakdown?.kind??(j.repair?structureById(world,j.repair.structureId)?.kind:undefined)??j.kind,s.kind,world.schemaVersion,j.orientation,s.orientation));
 }
 export function inHome(world:World,index:number):boolean {const a=world.home??[];let lo=0,hi=a.length;while(lo<hi){const mid=(lo+hi)>>>1;if(a[mid]!<index)lo=mid+1;else hi=mid;}return a[lo]===index;}
+/** Schema 660: a drafted colonist was ordered to repair it and holds it. */
+const draftedRepair660=(world:World,s:Structure):boolean=>world.pawns.some(p=>p.draftedWork660?.repair?.structureId===s.id);
 export function repairWanted(world:World,j:Job):boolean {
   const s=structureById(world,j.repair?.structureId);
-  return !!s&&roadPropCanRepair256(world,s)&&!s.breakdown&&(world.schemaVersion>=87?isRepairableStructure(s):isBarrier(s))&&!!s.damage&&inHome(world,s.z*world.width+s.x)&&!world.jobs.some(other=>other.deconstruction?.structureId===s.id);
+  return !!s&&roadPropCanRepair256(world,s)&&!s.breakdown&&(world.schemaVersion>=87?isRepairableStructure(s):isBarrier(s))&&!!s.damage&&inHome(world,s.z*world.width+s.x)&&!world.jobs.some(other=>other.deconstruction?.structureId===s.id)&&!draftedRepair660(world,s);
 }
 /** Sparse automatic intentions reuse construction priorities, reservations and
  * direct/queued orders. No scan per pawn, no terrain-sized work per tick. */
@@ -38,7 +40,7 @@ export function reconcileRepairs(world:World):void {
   // Same conjunction of pure tests, the rare one first: almost every structure
   // is undamaged, and only a damaged one needs the job-cell set.
   const repairable=world.schemaVersion>=87?isRepairableStructure:isBarrier;let busy:Set<number>|undefined;
-  for(const s of damagedStructures379(world))if(s.damage&&roadPropCanRepair256(world,s)&&!s.breakdown&&repairable(s)&&inHome(world,s.z*world.width+s.x)&&!repairCellBusy382(world,s,busy??=new Set(world.jobs.map(j=>j.z*world.width+j.x)))&&Number.isSafeInteger(world.nextId+1)) {
+  for(const s of damagedStructures379(world))if(s.damage&&roadPropCanRepair256(world,s)&&!s.breakdown&&repairable(s)&&inHome(world,s.z*world.width+s.x)&&!repairCellBusy382(world,s,busy??=new Set(world.jobs.map(j=>j.z*world.width+j.x)))&&!draftedRepair660(world,s)&&Number.isSafeInteger(world.nextId+1)) {
     world.jobs.push({id:world.nextId++,kind:'repair',repair:{structureId:s.id},x:s.x,z:s.z,orientation:s.orientation,footprint:s.footprint,status:'pending',reservedBy:null,progress:0,escrow:{wood:0,food:0}});
   }
 }

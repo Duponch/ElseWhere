@@ -55,7 +55,7 @@ export function advanceAnimalProducts(world:World):void {
     a.domestic.productFullness=Math.min(1,previous+productGrowthFactor(a)/(def.days*TICKS_PER_DAY));
   }
 }
-const availableProductKind=(a:WildAnimal):AnimalProductKind|undefined=>!!a.domestic&&productFullness(a)>=1&&a.state!=='dead'&&a.state!=='downed'&&a.state!=='sleeping'&&a.state!=='eating'
+export const availableProductKind=(a:WildAnimal):AnimalProductKind|undefined=>!!a.domestic&&productFullness(a)>=1&&a.state!=='dead'&&a.state!=='downed'&&a.state!=='sleeping'&&a.state!=='eating'
   &&!a.stun&&!a.burning&&!a.flee&&!a.threat&&!a.retaliation&&!a.strike&&!a.meal?productKind(a):undefined;
 const available=(a:WildAnimal):boolean=>availableProductKind(a)!==undefined;
 export const productHandlerAvailable=(p:Pawn):boolean=>{
@@ -70,13 +70,13 @@ export function productWanted(world:World,pawn:Pawn):boolean {
   return false;
 }
 export interface ProductProposal {task:ProductTask;path:Cell[];target:Cell}
-export function productProposal(world:World,pawn:Pawn,reach:Reachability):ProductProposal|undefined {
+export function productProposal(world:World,pawn:Pawn,reach:Reachability,only?:number):ProductProposal|undefined {
   if(!productHandlerAvailable(pawn))return;
   let reserved:Set<number>|undefined;
   const animals:{animal:WildAnimal;rank:number;kind:AnimalProductKind;distance:number}[]=[];
   // Candidate definition, ranking and distance are computed once in this
   // pure read, before the route search; no claim survives this proposal.
-  for(const animal of world.wildlife?.animals??[]){const kind=availableProductKind(animal);if(!kind||!allowedAreaAllows(world,pawn,animal)||(reserved??=claimed(world)).has(animal.id))continue;
+  for(const animal of world.wildlife?.animals??[]){if(only!==undefined&&animal.id!==only)continue;const kind=availableProductKind(animal);if(!kind||!allowedAreaAllows(world,pawn,animal)||(reserved??=claimed(world)).has(animal.id))continue;
    const def=isAnimalSpecies256(animal.species)?animalProductDefinition256(animal)!:ANIMAL_PRODUCTS[kind];animals.push({animal,rank:def.rank,kind,distance:(animal.x-pawn.x)**2+(animal.z-pawn.z)**2});}
   animals.sort((a,b)=>a.rank-b.rank||a.distance-b.distance||a.animal.id-b.animal.id);
   for(const {animal,kind} of animals){

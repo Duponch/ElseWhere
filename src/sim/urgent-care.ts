@@ -1,3 +1,4 @@
+import {isForcedWorkOrder660} from './work-order-state-660.ts';
 import { allowedAreaAllows } from './allowed-area-state.ts';
 import { urgentTreatment } from './care-rules.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
@@ -34,7 +35,7 @@ export function urgentMedicalTask(pawn:Pawn,world?:Pick<World,'schemaVersion'>):
 /** Returns true when a decision must wait for navigation capacity. A failed
  * access check never releases the current bed or consumes a resource. */
 export function planUrgentCare(world:World,pawn:Pawn,search:()=>Reachability|null):boolean {
-  if(world.schemaVersion<50||pawn.orders.active!==null||pawn.interruptedCargo||pawn.collapsePending
+  if(world.schemaVersion<50||pawn.orders.active!==null||isForcedWorkOrder660(pawn)||pawn.interruptedCargo||pawn.collapsePending
     ||world.restRules==='legacy'&&pawn.rest===0||pawn.jobId!==null||pawn.haul||pawn.research||pawn.cooking||pawn.ward||pawn.feed||pawn.tend||pawn.surgery||pawn.rescue||pawn.recreation.task)return false;
   if(pawn.need&&(pawn.need.kind!=='sleep'||pawn.need.phase!=='sleep'||!medicalBedReview(world,pawn)))return false;
   if(!pawn.need&&pawn.planCooldown>0)return false;

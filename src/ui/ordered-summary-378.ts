@@ -1,5 +1,6 @@
 import type {Pawn,World} from '../sim/types';
 import {isCookingOrder} from '../sim/order-types';
+import {WORK_ORDER_LABELS_660} from '../sim/work-order-state-660';
 /** Player-facing descriptions of accepted jobs, independent from the command
  * discriminants used by the Worker. No target becomes a new work order. */
 const labels:Readonly<Record<string,string>>={
@@ -19,6 +20,6 @@ export function queuedOrderLabels378(w:World,p:Pawn):string[] {
  const legacy=p.orders.queue.map(order=>typeof order==='number'
   ?w.jobs.some(job=>job.id===order)?'Travail prioritaire':'Travail planifié'
   :isCookingOrder(order)?'Production':'Transport');
- const personal=(p.orderedQueue378??[]).map(c=>c.type==='order-animal-378'?({hunt:'Chasser',tame:'Apprivoiser',slaughter:'Abattre'})[c.action]:labels[c.type]??'Travail imposé');
+ const personal=(p.orderedQueue378??[]).map(c=>c.type==='order-animal-378'?({hunt:'Chasser',tame:'Apprivoiser',slaughter:'Abattre'})[c.action]:c.type==='order-work-660'?WORK_ORDER_LABELS_660[c.giver]:labels[c.type]??'Travail imposé');
  return [...legacy,...(p.draft?.queue??[]).map(()=> 'Se déplacer'),...personal];
 }

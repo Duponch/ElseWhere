@@ -38,7 +38,7 @@ export function validateDrafting(world:World,onlyPawnIds?:ReadonlySet<number>):s
     // equipment validator checks the task itself).
     const equipping=isDraftedEquipment346(world,p);
     // Schema 351: an ordered Strip of a drafted colonist (strip-351.ts checks the job).
-    const stripping=isDraftedStrip351(world,p);
+    const stripping=isDraftedStrip351(world,p)||!!p.draftedWork660;
     const invalidEquipping=equipping&&(d.target!==null||d.queue.length>0||p.orders.queue.length>0||p.priorityWork!==undefined
       ||p.need!==null||p.melee||p.shooting||p.bombRefuge||p.heatRefuge||p.tactics||p.flee||p.burning
       ||p.transitExit||p.interruptedCargo);

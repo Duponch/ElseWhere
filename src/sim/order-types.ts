@@ -28,6 +28,7 @@ export type OrderedCommand378 =
  | {type:'order-open-casket';pawnId:number;casketId:number}
  | {type:'order-animal-378';pawnId:number;animalId:number;action:'hunt'|'tame'|'slaughter';queue:false}
  | {type:'order-animal-rescue';pawnId:number;animalId:number}
+ | import('./work-order-state-660.ts').WorkOrderCommand660
  | {type:'order-bury';pawnId:number;bodyPawnId:number;graveId?:number;queue:false}
  | {type:'clean-room';pawnId:number;x:number;z:number}
  | {type:'order-extinguish';pawnId:number;fireId:number}
@@ -47,6 +48,7 @@ export const queuedOrderCount378=(p:Pick<import('./types.ts').Pawn,'orders'|'dra
 export type OrderedTargetKind378='pawn'|'animal'|'pile'|'structure'|'job'|'orbital-ship';
 export function orderedTarget378(c:OrderedCommand378):{kind:OrderedTargetKind378;id:number}|undefined {
  if(c.type==='shoot'||c.type==='melee'||c.type==='draft-move'||c.type==='clean-room'||c.type==='order-extinguish')return;
+ if(c.type==='order-work-660')return c.target.kind==='cell'||c.target.kind==='filth'?undefined:{kind:c.target.kind,id:c.target.id};
  if('patientId' in c)return {kind:'pawn',id:c.patientId};
  if('bodyPawnId' in c)return {kind:'pawn',id:c.bodyPawnId};
  if('traderId' in c)return {kind:'pawn',id:c.traderId};
@@ -70,6 +72,7 @@ export function orderedTargets378(c:OrderedCommand378):{kind:OrderedTargetKind37
  return result;
 }
 export function orderedTargetMatches378(c:OrderedCommand378,kind:OrderedTargetKind378,id:number):boolean {
+ if(c.type==='order-work-660')return c.target.kind===kind&&c.target.id===id;
  if(kind==='pawn')return 'patientId' in c&&c.patientId===id||'bodyPawnId' in c&&c.bodyPawnId===id||'traderId' in c&&c.traderId===id||c.type==='order-strip'&&c.targetId===id||c.type==='order-carry-ship-casket'&&c.patient.kind==='human'&&c.patient.id===id;
  if(kind==='animal')return 'animalId' in c&&c.animalId===id||c.type==='order-carry-ship-casket'&&c.patient.kind==='animal'&&c.patient.id===id;
  if(kind==='pile')return 'pileId' in c&&c.pileId===id||'itemId' in c&&c.itemId===id||'bookId' in c&&c.bookId===id||c.type==='order-haul'&&c.target.type==='pile'&&c.target.pileId===id;

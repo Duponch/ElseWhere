@@ -34,8 +34,8 @@ function route(w:World,target:Cell,reach:Reachability):Cell[]|null {
  return routeToBestCellByCostAndLength(w,cells,reach);
 }
 /** Snow is the last Cleaning supplier, using the same actor activity/release. */
-export function snowClearingProposal(w:World,p:Pawn,reach:Reachability):CleaningProposal|undefined {
- for(const i of candidates(w,p)){const target=cell(w,i),path=route(w,target,reach);if(path)return {id:i+1,target,path,task:{targets:[],snowCell:i,forced:false,phase:'approach',progress:0}};}
+export function snowClearingProposal(w:World,p:Pawn,reach:Reachability,only?:number):CleaningProposal|undefined {
+ for(const i of candidates(w,p)){if(only!==undefined&&i!==only)continue;const target=cell(w,i),path=route(w,target,reach);if(path)return {id:i+1,target,path,task:{targets:[],snowCell:i,forced:false,phase:'approach',progress:0}};}
 }
 export function editSnowArea(w:World,indices:readonly number[],add:boolean,drops:DropPlan):void {
  const area=new Set(w.snowClearArea);for(const i of indices)if(add)area.add(i);else area.delete(i);

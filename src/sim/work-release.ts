@@ -1,3 +1,4 @@
+import {SUSTAINED_WORK_660,isForcedWorkOrder660} from './work-order-state-660.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {hasPersonalCivilTask,MAP_NEED_CADENCE_SCHEMA_467} from './map-need-cadence-467.ts';
 import {stopUtilityApparel416} from './utility-apparel-416.ts';
@@ -205,7 +206,11 @@ export function releaseWork(world:World,pawn:Pawn,plan?:DropPlan,ownerLoss=false
   const held=world.piles.find(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id);
   if(held&&!commitDrop(world,held,pawn,plan))return false;
   delete pawn.interruptedCargo;
+  // Schema 660: a task that ends by itself leaves the order of a giver that
+  // sustains its priority; a command (which brings its drops) ends it.
+  const sustained=plan===undefined&&isForcedWorkOrder660(pawn)&&SUSTAINED_WORK_660.has(pawn.workOrder660!.giver)?pawn.workOrder660:undefined;
   releaseAssignments(world,pawn,false,ownerLoss);
+  if(sustained)pawn.workOrder660=sustained;
   return true;
 }
 /** Release task/service claims independently of ownership. Only involuntary or tactical
@@ -258,7 +263,7 @@ export function clearReleasedPawnAssignments259(pawn:Pawn):void {
   if(pawn.coupleTask285)throw Error('Entered couple stage requires its actual pair release before own-record cleanup');
   releaseIdleWander300(pawn,false);
   delete pawn.frameToil301;delete pawn.postureUntilCore301;
-  delete pawn.wildManTame470;
+  delete pawn.wildManTame470;delete pawn.workOrder660;delete pawn.draftedWork660;
   delete (pawn as FactionCommsPawn298).factionComms298;
   delete pawn.brewing;delete pawn.orbitalTrade;delete pawn.deepWork;delete pawn.animalHandling;delete pawn.animalCare;delete pawn.animalFeed;delete pawn.burial;delete pawn.cleaning;delete pawn.trade;delete pawn.firefighting;delete pawn.ward;delete pawn.heatRefuge;delete pawn.research;delete pawn.tend;delete pawn.feed;delete pawn.medicalSleep;delete pawn.equipmentTask;
   delete pawn.shipCasketTask277;delete pawn.cryptosleepTask;delete pawn.rescue;delete pawn.animalRescue;delete pawn.surgery;delete pawn.hunting;delete pawn.openCasket;delete pawn.firefoamTask290;delete pawn.strip351;delete pawn.paintTask438;delete pawn.serviceTask439;

@@ -45,8 +45,10 @@ export interface WardenProposal {task:WardTask;path:Cell[]}
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const secure=(p:Pawn)=>!!p.prisoner&&!prisonBreakActive(p)&&!p.prisoner.escape&&p.prisoner.releasedAt===undefined&&p.state!=='dead'&&!p.mental?.crisis;
 const actorReady=(p:Pawn)=>isColonist(p)&&!p.prisoner&&workPriority(p,'warden')>0&&p.state!=='downed'&&p.state!=='dead'&&!p.draft&&!p.mental?.crisis&&!p.interruptedCargo;
-function chatEligible(world:World,actor:Pawn,p:Pawn):boolean {
-  return allowedAreaAllows(world,actor,p)&&secure(p)&&prisonerChatReady(world,p)&&pawnBody(actor).capacities.talking>0&&pawnBody(p).canBeAwake
+function chatEligible(world:World,actor:Pawn,p:Pawn):boolean {return prisonerChatReady(world,p)&&wardenChatPossible660(world,actor,p);}
+/** Everything but the interval between two conversations (WorkGiver_Warden_Chat). */
+export function wardenChatPossible660(world:World,actor:Pawn,p:Pawn):boolean {
+  return allowedAreaAllows(world,actor,p)&&secure(p)&&pawnBody(actor).capacities.talking>0&&pawnBody(p).canBeAwake
     &&p.state!=='sleeping'&&!p.medicalSleep&&(!p.need||p.need.kind==='sleep')&&(p.state!=='downed'||p.need?.kind==='sleep'&&p.need.bedId!==null&&p.need.phase==='sleep')&&!carrierOf(world,p.id);
 }
 /** Available room meals count toward every hungry resident, not just this job.
@@ -64,6 +66,7 @@ function roomHasFood(world:World,patient:Pawn,map:RoomTopology):boolean {
 function foodEligible(world:World,p:Pawn,enclosure:()=>RoomTopology):boolean {
   return secure(p)&&p.prisoner!.mode!=='release'&&p.state!=='downed'&&p.hunger<FEED_HUNGER&&!needsAssistedFeeding(p,world.schemaVersion)&&!carrierOf(world,p.id)&&!!prisonRoom(world,p,enclosure())&&!roomHasFood(world,p,enclosure());
 }
+export const prisonerFoodWanted660=(world:World,p:Pawn):boolean=>foodEligible(world,p,()=>capturePrisonTopology(world));
 export function wardenWanted(world:World,actor:Pawn):boolean {
   let map:RoomTopology|undefined;const enclosure=()=>map??=capturePrisonTopology(world);
   return actorReady(actor)&&world.pawns.some(p=>p!==actor&&allowedAreaAllows(world,actor,p)&&secure(p)&&!patientClaimed(world,p.id,actor)&&(chatEligible(world,actor,p)||!medicalWorkRefusal(actor)&&foodEligible(world,p,enclosure)))
@@ -87,21 +90,22 @@ function foodSpot(world:World,actor:Pawn,patient:Pawn,item:World['piles'][number
 /** With `search` (schema 301 family), each giver takes its prisoners in
  * RimWorld's order (region search from the warden, then straight-line
  * distance); otherwise by identifier. Food delivery still precedes chats. */
-export function wardenProposal(world:World,actor:Pawn,reach:Reachability,search?:RegionSearch):WardenProposal|undefined {
+/** `only` (schema 660) is the one prisoner and the one service of a direct order. */
+export function wardenProposal(world:World,actor:Pawn,reach:Reachability,search?:RegionSearch,only?:{id:number;kind:'food'|'chat'}):WardenProposal|undefined {
   if(!actorReady(actor))return;
   let map:RoomTopology|undefined;const enclosure=()=>map??=capturePrisonTopology(world);
-  const eligible=world.pawns.filter(p=>p!==actor&&allowedAreaAllows(world,actor,p)&&secure(p)&&!patientClaimed(world,p.id,actor));
+  const eligible=world.pawns.filter(p=>p!==actor&&(!only||p.id===only.id)&&allowedAreaAllows(world,actor,p)&&secure(p)&&!patientClaimed(world,p.id,actor));
   const ordered=(giver:'DeliverFoodToPrisoner'|'ChatWithPrisoner')=>search
     ?eligible.map(p=>({p,key:search.key(p,giver),near:(p.x-actor.x)**2+(p.z-actor.z)**2})).sort((a,b)=>compareSearchKeys(a.key,b.key)||a.near-b.near||a.p.id-b.p.id).map(e=>e.p)
     :[...eligible].sort((a,b)=>a.id-b.id);
-  for(const p of ordered('DeliverFoodToPrisoner'))if(!medicalWorkRefusal(actor)&&foodEligible(world,p,enclosure)){
+  if(only?.kind!=='chat')for(const p of ordered('DeliverFoodToPrisoner'))if(!medicalWorkRefusal(actor)&&foodEligible(world,p,enclosure)){
     const piles=world.piles.filter(i=>i.kind==='food'&&i.owner.type==='ground'&&!prisonRoom(world,i.owner,enclosure())&&i.quantity>reservedSource(world,i.id));
     const food=selectFood(world,actor,piles,reach,p,enclosure());if(!food)continue;
     const pile=piles.find(i=>i.id===food.id)!,quantity=mealQuantity(p,pile,pile.quantity-reservedSource(world,pile.id));
     const spot=foodSpot(world,actor,p,pile.item,quantity,reach,enclosure());if(!spot)continue;
     return {task:{kind:'food',patientId:p.id,sourcePileId:pile.id,carryPileId:null,quantity,spot,phase:'pickup'},path:food.path};
   }
-  for(const p of ordered('ChatWithPrisoner'))if(chatEligible(world,actor,p)){
+  if(only?.kind!=='food')for(const p of ordered('ChatWithPrisoner'))if(chatEligible(world,actor,p)){
     const access=bedsideAccess(world,actor,p,reach,undefined,false,'interaction');if(access)return {task:{kind:'chat',patientId:p.id,spot:access.spot,phase:'approach',progress:0,rapports:0},path:access.path};
   }
 }

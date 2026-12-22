@@ -26,6 +26,8 @@ import {animalRescueOrderReason378} from './animal-rescue.ts';
 import {personalAnimalOrderReason378} from './personal-animal-orders-378.ts';
 import {orderTrade} from './trade-contact.ts';
 import {orderOrbitalTrade} from './orbital.ts';
+import {workOrderReason660} from './work-orders-660.ts';
+import {isForcedWorkOrder660,validWorkOrderCommand660} from './work-order-state-660.ts';
 import type {Command,CommandResult,Pawn,World} from './types.ts';
 
 export type {OrderedCommand378,QueueOrderCommand378} from './order-types.ts';
@@ -52,6 +54,7 @@ export function isOrderedCommand378(v:unknown):v is OrderedCommand378 {
  }
  if(c.type==='order-equipment')return keys(c,['type','pawnId','itemId','action','queue'])&&id(c.itemId)&&c.queue===false&&['equip','drop','wear','remove','use-neurotrainer','use-pulser','use-artifact411'].includes(String(c.action));
  if(c.type==='order-animal-378')return keys(c,['type','pawnId','animalId','action','queue'])&&id(c.animalId)&&c.queue===false&&['hunt','tame','slaughter'].includes(String(c.action));
+ if(c.type==='order-work-660')return validWorkOrderCommand660(c);
  if(c.type==='order-bury')return keys(c,['type','pawnId','bodyPawnId','queue'],['graveId'])&&id(c.bodyPawnId)&&c.queue===false&&(!Object.hasOwn(c,'graveId')||id(c.graveId));
  if(c.type==='clean-room')return keys(c,['type','pawnId','x','z'])&&Number.isSafeInteger(c.x)&&Number(c.x)>=0&&Number.isSafeInteger(c.z)&&Number(c.z)>=0;
  const direct:Record<string,string>={'order-strip':'targetId','order-open-casket':'casketId','order-animal-rescue':'animalId','order-extinguish':'fireId','read-book-295':'bookId','order-open-cryptosleep':'casketId','order-enter-ship-casket':'casketId','firefoam-trigger':'structureId','order-trade':'traderId'};
@@ -72,7 +75,7 @@ export function validOrderedQueuePawn378(raw:unknown,version:number):boolean {
  if(!descriptor.enumerable||!Object.hasOwn(descriptor,'value'))return false;
  if(version<378||!dense(descriptor.value)||!p.orderedQueue378!.length||p.orderedQueue378!.length+(p.orders?.queue?.length??0)+(p.draft?.queue?.length??0)>MAX_QUEUED_ORDERS)return false;
  if(!isColonist(p)||p.prisoner||['dead','downed'].includes(p.state)||p.health?.death||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)return false;
- return p.orderedQueue378!.every(c=>isOrderedCommand378(c)&&(c.type!=='order-equipment'||(version>=400||c.action!=='use-neurotrainer')&&(version>=405||c.action!=='use-pulser')&&(version>=411||c.action!=='use-artifact411'))&&orderedCommandPawnId378(c)===p.id);
+ return p.orderedQueue378!.every(c=>isOrderedCommand378(c)&&(c.type!=='order-equipment'||(version>=400||c.action!=='use-neurotrainer')&&(version>=405||c.action!=='use-pulser')&&(version>=411||c.action!=='use-artifact411'))&&(version>=660||c.type!=='order-work-660')&&orderedCommandPawnId378(c)===p.id);
 }
 export function validateOrderedQueues378(w:World,version:number):string[] {
  const errors:string[]=[];
@@ -87,7 +90,7 @@ export function validateOrderedQueues378(w:World,version:number):string[] {
 }
 /** A held draft destination is idle on arrival; committed travel still finishes. */
 export function orderedQueueBusy378(w:World,p:Pawn):boolean {
- return p.jobId!==null||p.orders.active!==null||p.orders.queue.length>0||p.moveCooldown>0||(p.motion?.end??0)>w.tick
+ return isForcedWorkOrder660(p)||!!p.draftedWork660||p.jobId!==null||p.orders.active!==null||p.orders.queue.length>0||p.moveCooldown>0||(p.motion?.end??0)>w.tick
  ||!!(p.shipCasketTask277||p.cryptosleepTask||p.openCasket||p.strip351||p.firefoamTask290||p.hunting||p.heatRefuge||p.bombRefuge||p.research||p.equipmentTask||p.ward||p.feed||p.tend||p.surgery||p.rescue||p.haul||p.cooking||p.need||p.recreation.task||p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.burial||p.cleaning||p.firefighting||p.orbitalTrade||p.deepWork||p.trade||p.allowedAreaReturn||p.flee||p.tactics||factionCommsTask298(p)||p.shooting?.order&&!p.shooting.order.auto||p.shooting?.stance?.phase==='cooldown'||p.melee?.order&&!p.melee.order.auto||p.melee?.strike)
  ||!!p.draft&&(p.draft.queue.length>0||!!p.draft.target&&(p.x!==p.draft.target.x||p.z!==p.draft.target.z))
  ||w.schemaVersion>=386&&!!(p.brewing||p.coupleTask285||p.postureUntilCore301!==undefined||p.interruptedCargo);
@@ -106,6 +109,7 @@ export function orderedCommandReason378(w:World,c:OrderedCommand378):string|unde
  const p=w.pawns.find(p=>p.id===orderedCommandPawnId378(c)),a=actorReason(w,p,c);if(a||!p)return a;
  if(orderedTargets378(c).some(t=>orderedTargetClaimed378(w,t.kind,t.id,p.id)))return 'Cette cible est réservée par un ordre en file.';
  if(c.type==='order-animal-378')return personalAnimalOrderReason378(w,c);
+ if(c.type==='order-work-660')return workOrderReason660(w,c);
  if(c.type==='order-animal-rescue')return animalRescueOrderReason378(w,p,c.animalId);
  if(c.type==='order-drafted-tend'){const patient=w.pawns.find(q=>q.id===c.patientId);return draftedTendingReason(w,p,patient)??(!patient||!draftedTendingProposal(w,p,patient,reachableCells(w,p,blockedCells(w),new Set()))?'Aucune place accessible au contact du patient.':undefined);}
  if(c.type==='draft-move'){const r=applyDraftCommand(w,c,true);return r.ok?undefined:r.reason;}
@@ -128,7 +132,7 @@ type Direct=(command:Command)=>CommandResult;
 /** Ordinary tactical travel owns its established reserved-prefix queue.
  * A real personal task or attack requires the generalized FIFO tail. */
 function generalDraftOwner378(w:World,p:Pawn):boolean {
- if(w.schemaVersion>=386&&!!(p.brewing||p.coupleTask285||p.postureUntilCore301!==undefined||p.interruptedCargo||p.shooting?.stance?.phase==='cooldown'||p.melee?.strike))return true;
+ if(isForcedWorkOrder660(p)||w.schemaVersion>=386&&!!(p.brewing||p.coupleTask285||p.postureUntilCore301!==undefined||p.interruptedCargo||p.shooting?.stance?.phase==='cooldown'||p.melee?.strike))return true;
  return !!p.orderedQueue378?.length||p.jobId!==null||p.orders.active!==null||p.orders.queue.length>0
   ||!!(p.equipmentTask||p.tend||p.rescue||p.need||p.haul||p.cooking||p.strip351||p.shipCasketTask277||p.cryptosleepTask||p.openCasket||p.firefoamTask290||p.hunting||p.research||p.ward||p.feed||p.surgery||p.recreation.task||p.animalHandling||p.animalCare||p.animalFeed||p.animalRescue||p.burial||p.cleaning||p.firefighting||p.orbitalTrade||p.deepWork||p.trade||factionCommsTask298(p)||p.shooting?.order&&!p.shooting.order.auto||p.melee?.order&&!p.melee.order.auto);
 }

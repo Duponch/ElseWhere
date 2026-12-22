@@ -15,6 +15,12 @@ function orderCell(world: World, command: OrderedCommand378): Cell | undefined {
   switch (command.type) {
     case 'draft-move': return command.target;
     case 'clean-room': return command;
+    case 'order-work-660': {
+      const {target} = command;
+      if (target.kind === 'cell') return target;
+      if (target.kind === 'filth') return world.filth?.items.find(item => item.id === target.id);
+      break;
+    }
     case 'shoot': return combatTarget(world, command.targetId);
     case 'melee': return command.structure
       ? world.structures.find(structure => structure.id === command.targetId)

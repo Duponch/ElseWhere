@@ -10,6 +10,7 @@ import {excisableCarcinomas460} from '../sim/excise-carcinoma-460.ts';
 import {generalRemovalOptions459,generalRemovalRequestReason459} from '../sim/general-removal-459';
 import {COMMON_SURGERIES_458,commonSurgeryLabel458} from '../sim/common-surgery-458';
 import {serviceInspectionActions439} from '../ui/service-order-ui-439';
+import {groupChoices660,groupGizmos660,groupStructures660} from '../ui/group-gizmos-660';
 import {smeltOrDestroyDescription433} from '../sim/smelt-or-destroy-content-433';
 import {advancedLightsUnlocked430} from '../sim/advanced-lights-430';
 import {colorLampPlayerUse434,lampColor434,lampHueSaturation434,lampColorFromHue434,lampDisplayColor434,lampTemperature434,LAMP_PRESETS_434} from '../sim/advanced-lights-434';
@@ -22,7 +23,10 @@ import {adjustedCount} from './native-quantity';
 import {MEDICAL_PARTS_405,isNonReplacingImplant405,isOrgan405,type OrganSite405} from '../sim/medical-parts-405';
 import {foreignMortar644,mortarOperator404} from '../sim/mortar-404';
 import {allowedShells649,mannedBy649} from '../sim/mortar-man-649';
-import {MORTAR_SHELLS_404,isMortarShell404} from '../sim/mortar-shells-404';
+import {MORTAR_SHELLS_404,isMortarShell404,type MortarShell404} from '../sim/mortar-shells-404';
+import {isShelfKind} from '../sim/shelf-storage';
+import {growingPlantLabel291} from '../sim/forestry-content-291';
+import {isPowerConnector} from '../sim/power-grid';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
 import {mainKeyLabel} from '../ui/key-bindings';
 import {canFollowPawn} from '../render/pawn-camera-follow';
@@ -138,7 +142,7 @@ import { targetBuildingPlayerUse263 } from '../sim/world-target-building-263';
 import { healthCapacityTooltip, healthPartTooltip, healthSurgeryView } from '../ui/health-inspection';
 import { backgroundInspectionRows, backgroundRestrictionRows } from '../ui/background-inspection';
 import type { TooltipContent } from '../ui/tooltip';
-import { nativeSpecialRows, nativeClinicalConditionRows } from './native-special-inspection';
+import { confirmPrisonBeds660, nativeSpecialRows, nativeClinicalConditionRows } from './native-special-inspection';
 import { itemInformation } from '../ui/item-information';
 import {knownPosition256} from '../ui/exploration-readers-256';
 import { learningFactor, XP_SCALE, xpRequired, constructionSpeed } from '../sim/skills';
@@ -292,6 +296,7 @@ const billEdits = new Map<string, Promise<void>>();
 const storageEdits = new Map<string, Promise<unknown>>();
 const billWorkers = new Map<string, BillWorkerOptions283>();
 let storageClipboard: StorageSettings | undefined;
+let mortarShellClipboard660: MortarShell404[] | undefined;
 let storageNavigation: {target:string;search:string;expanded:Set<string>} | undefined;
 const lightCache = new LightEnvironmentCache();
 
@@ -1141,8 +1146,9 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   if (objects.length > 1) {
     const counts = new Map<string, number>(); for (const object of objects) { const label = objectLabel(world, object); counts.set(label, (counts.get(label) ?? 0) + 1); }
     for (const [label, count] of counts) rows.push(row(`group-${rows.length}`, label, String(count)));
-    const actions = mapObjectGroupActions(world, objects).map(action => control(`group-action-${action.id}`, `${action.label} (${action.commands.length})`, async () => { for (const value of action.commands) await send(value); },false,false,mapGizmoHint(action.id)));
+    const actions = mapObjectGroupActions(world, objects).map(action => control(`group-action-${action.id}`, `${action.label} (${action.commands.length})`, () => sendTogether660(action.commands),!action.commands.length,false,mapGizmoHint(action.id)));
     actions.push(...lampActions434(world,objects));
+    const together=groupControls660(world,objects);actions.push(...together.actions);rows.push(...together.rows);
     // Core InspectPaneUtility.AdjustedLabelFor: one definition label (items
     // without their count) or « Divers », then « x » and the summed stack count.
     let base: string | undefined, same = true, total = 0;
@@ -1201,6 +1207,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (use && structure.door) rows.push(booleanRow('door-hold', 'Maintenir ouverte', !!structure.door.holdOpen, value => send({ type: 'door-policy', structureId: structure.id, setting: 'holdOpen', value })), booleanRow('door-forbidden', 'Interdire le passage', !!structure.door.forbidden, value => send({ type: 'door-policy', structureId: structure.id, setting: 'forbidden', value })));
     const toggle=requestedPowerToggle(world,structure);
     if(toggle){const power=booleanRow('power',structure.kind==='vent'?'Ouverture demandée':'Interrupteur demandé',toggle.active,on=>send(toggle.command(on)));power.controls![0]!.hint=`${mainKeyLabel('Command_TogglePower')?`Raccourci ${mainKeyLabel('Command_TogglePower')} · un`:'Un'} colon effectuera le changement demandé.`;rows.push(power);}
+    if(use&&isPowerConnector(structure.kind)&&structure.power&&structure.power.parentId!==null)actions.push(control('power-reconnect','Reconnecter',()=>reconnectPowerDevice660(structure.id),false,false,'Relier l’appareil à un autre réseau électrique proche. Un nouvel appui essaie le suivant.'));
     if (use && structure.fuel) rows.push(booleanRow('refuel', 'Autoriser le remplissage', structure.fuel.autoRefuel, enabled => send({ type: 'refuel-policy', structureId: structure.id, enabled })));
     if (use && ['table', 'table-square', 'table-long', 'table-large', 'campfire'].includes(structure.kind)) rows.push(booleanRow('gather-spot', 'Point de rencontre', structure.gatherSpot !== false, enabled => {
       const fresh = latest.world, current = fresh?.structures.find(current => current.id === structure.id);
@@ -1253,6 +1260,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
         row('mortar-shells','Obus autorisés',shells));
       if(use){
         rows.push({id:'mortar-fire',label:'Cible',controls:[control('mortar-target','Fixer la cible',()=>owner.targetMortar?.(structure.id)),...(m.forced649||m.order?[command('mortar-cancel','Annuler la cible',{type:'mortar-cancel',structureId:structure.id})]:[])]});
+        if(m.shell)actions.push(command('mortar-extract','Retirer l’obus',{type:'mortar-extract-660',structureId:structure.id},false,false,'Sortir l’obus chargé et le poser à côté du mortier.'));
         rows.push(booleanRow('mortar-hold-fire','Cesser le feu',!!m.holdFire649,enabled=>send({type:'mortar-hold-fire',structureId:structure.id,enabled})));
         const allowed=allowedShells649(structure);
         for(const id of Object.keys(MORTAR_SHELLS_404) as (keyof typeof MORTAR_SHELLS_404)[])

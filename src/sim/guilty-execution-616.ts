@@ -87,9 +87,9 @@ export function guiltyExecutionTarget616(w:World,actor:Pawn,p:Pawn):boolean {
 export const guiltyExecutionWanted616=(w:World,actor:Pawn):boolean=>isBanishExecution616(w.schemaVersion)&&w.pawns.some(p=>guiltyExecutionTarget616(w,actor,p));
 /** GenClosest.ClosestThing_Global_Reachable: straight-line distance, then
  * identity, the first one the warden can touch. */
-export function guiltyExecutionProposal616(w:World,actor:Pawn,reach:Reachability):{task:WardExecuteTask364;path:Cell[];distance:number}|undefined {
+export function guiltyExecutionProposal616(w:World,actor:Pawn,reach:Reachability,only?:number):{task:WardExecuteTask364;path:Cell[];distance:number}|undefined {
  if(!isBanishExecution616(w.schemaVersion))return;
- const targets=w.pawns.filter(p=>guiltyExecutionTarget616(w,actor,p)).map(p=>({p,d:(p.x-actor.x)**2+(p.z-actor.z)**2})).sort((a,b)=>a.d-b.d||a.p.id-b.p.id);
+ const targets=w.pawns.filter(p=>(only===undefined||p.id===only)&&guiltyExecutionTarget616(w,actor,p)).map(p=>({p,d:(p.x-actor.x)**2+(p.z-actor.z)**2})).sort((a,b)=>a.d-b.d||a.p.id-b.p.id);
  for(const {p,d} of targets){
   const access=bedsideAccess(w,actor,p,reach,undefined,false,'interaction');
   if(access)return {task:{kind:'execute',patientId:p.id,spot:{...access.spot},phase:'approach'},path:access.path,distance:d};

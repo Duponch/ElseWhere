@@ -8,7 +8,8 @@ import { sunLampScheduled } from './sun-lamp.ts';
 import { electricityDisabledAtCore } from './cassandra-world.ts';
 import { empStructureActive } from './emp-state.ts';
 import { BATTERY_START_RESERVE,BATTERY_START_THRESHOLD,batteryQuanta,leakBattery,chargeBatteries,dischargeBatteries,type BatteryOwner } from './power-battery.ts';
-import type { World, Structure } from './types.ts';
+import {targetBuildingPlayerUse263} from './world-target-building-263.ts';
+import type { CommandResult, World, Structure } from './types.ts';
 
 const isConnectorKind=(s:Structure):boolean=>isPowerConnector(s.kind);
 const owners=new WeakMap<World,PowerTopologyCache>();
@@ -31,6 +32,22 @@ export function reconcilePower(world:World):void {
       if(parent===null)p.on=false;
     }
   }
+}
+export type PowerReconnectCommand660={type:'power-reconnect-660';structureId:number;recent?:readonly number[]};
+/** CompPower.TryManualReconnect: the nearest transmitter outside the present
+ * network and those tried just before (`recent`, transmitters the interface
+ * remembers while the same device is clicked), else the nearest of all. The
+ * new connection leaves the device as it was; the network decides next tick. */
+export function reconnectPower660(world:World,command:PowerReconnectCommand660):CommandResult {
+  const recent=command.recent??[];
+  const s=world.structures.find(s=>s.id===command.structureId);
+  if(!Array.isArray(recent)||recent.length>64||recent.some(id=>!Number.isSafeInteger(id)))return {ok:false,code:'invalid-command',reason:'Reconnexion invalide.'};
+  if(!s?.power||!isPowerConnector(s.kind)||!targetBuildingPlayerUse263(world,s)||s.power.parentId===null)return {ok:false,code:'invalid-command',reason:'Cet appareil n’est relié à aucun réseau.'};
+  const topology=cache(world).read(world),version=world.schemaVersion;
+  const nets=new Set<number>([s.power.parentId,...recent].flatMap(id=>{const net=topology.netOf.get(id);return net===undefined?[]:[net];}));
+  const parent=bestPowerParent(topology,s,nets,version)??bestPowerParent(topology,s,undefined,version);
+  if(parent!==null)s.power.parentId=parent;
+  return {ok:true};
 }
 function randomPart<T>(world:World,parts:T[]):T {
   let n=world.rng;n^=n<<13;n^=n>>>17;n^=n<<5;world.rng=n>>>0;

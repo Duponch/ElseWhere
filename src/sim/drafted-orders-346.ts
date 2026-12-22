@@ -21,6 +21,8 @@ export function draftedOrderAdmitted346(world:Pick<World,'schemaVersion'>,comman
     ||world.schemaVersion>=378&&command.type==='order-open-casket'||world.schemaVersion>=384&&command.type==='order-arrest')
     ||world.schemaVersion>=633&&(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633'||command.type==='order-dress633')
     ||world.schemaVersion>=643&&(command.type==='order-carried-to-casket643'||command.type==='order-carried-to-pod643')
+    // Core FloatMenuOptionProvider_DraftedRepair, and the Flick giver (canBeDoneWhileDrafted).
+    ||world.schemaVersion>=660&&command.type==='order-work-660'&&(command.giver==='Repair'||command.giver==='Flick')
     // Core FloatMenuOptionProvider_PickUpItem: Drafted = true; the gear tab orders a drafted pawn too.
     ||world.schemaVersion>=657&&(command.type==='order-pick-up657'||command.type==='order-ingest-carried657');
 }

@@ -70,11 +70,11 @@ export function fermentationInspection265(w:World,s:Structure){
   return {...state,capacity:25,temperature,factor:fermentationSpeed265(temperature),fermented:state.wort>0&&state.progress>=1,fillAllowed:barrelFillAllowed265(w,s)};
 }
 export interface BarrelFillCandidate265 {priority:number;rank:number;distance:number;id:number;sourceId:number;quantity:number;destination:HaulDestination;target:Cell}
-export function fermentationHaulCandidates265(w:World,p:Pawn,reach:Reachability):BarrelFillCandidate265[] {
+export function fermentationHaulCandidates265(w:World,p:Pawn,reach:Reachability,only?:number):BarrelFillCandidate265[] {
   if(!isSchema265OrLater(w.schemaVersion)||!capable(w,p))return [];
   const results:BarrelFillCandidate265[]=[];
   for(const s of structureFamily379(w,'fermenting-barrels',kind=>kind==='fermenting-barrel')){
-    if(s.kind!=='fermenting-barrel')continue;
+    if(s.kind!=='fermenting-barrel'||only!==undefined&&s.id!==only)continue;
     const capacity=barrelFreeCapacity265(w,s.id,p.id);if(!capacity||!allowedAreaAllows(w,p,s)||!routeToJob(w,s,reach))continue;
     for(const pile of w.piles){
       if(pile.item!=='wort'||pile.owner.type!=='ground'||!materialAllowedForPlayer256(pile)||ticksUntilRot(pile,w.tick)<=0||!allowedAreaAllows(w,p,pile.owner))continue;
@@ -85,10 +85,10 @@ export function fermentationHaulCandidates265(w:World,p:Pawn,reach:Reachability)
   }
   return results;
 }
-export function barrelExtractionProposal265(w:World,p:Pawn,reach:Reachability):{task:BarrelExtractionTask265;path:Cell[]}|null {
+export function barrelExtractionProposal265(w:World,p:Pawn,reach:Reachability,only?:number):{task:BarrelExtractionTask265;path:Cell[]}|null {
   if(!isSchema265OrLater(w.schemaVersion)||!capable(w,p))return null;
   const reserved=reservedServiceCells(w,p.id);
-  for(const s of structureFamily379(w,'fermenting-barrels',kind=>kind==='fermenting-barrel').filter(s=>s.kind==='fermenting-barrel'&&s.fermentation&&s.fermentation.wort>0&&s.fermentation.progress>=1).sort((a,b)=>Math.abs(a.x-p.x)+Math.abs(a.z-p.z)-Math.abs(b.x-p.x)-Math.abs(b.z-p.z)||a.id-b.id)){
+  for(const s of structureFamily379(w,'fermenting-barrels',kind=>kind==='fermenting-barrel').filter(s=>s.kind==='fermenting-barrel'&&(only===undefined||s.id===only)&&s.fermentation&&s.fermentation.wort>0&&s.fermentation.progress>=1).sort((a,b)=>Math.abs(a.x-p.x)+Math.abs(a.z-p.z)-Math.abs(b.x-p.x)-Math.abs(b.z-p.z)||a.id-b.id)){
     if(!targetBuildingPlayerUse263(w,s)||blockedBarrel(w,s)||!allowedAreaAllows(w,p,s)||w.pawns.some(q=>q.id!==p.id&&q.brewing?.barrelId===s.id)||haulReservations(w,p.id).some(h=>h.destination.type==='fermenting-barrel'&&h.destination.structureId===s.id))continue;
     const path=routeToJob(w,s,reach);if(!path)continue;const spot=path.at(-1)??{x:p.x,z:p.z};
     if(reserved.has(spot.z*w.width+spot.x)||!allowedAreaAllows(w,p,spot))continue;

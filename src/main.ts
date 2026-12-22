@@ -1603,8 +1603,8 @@ function nativeActions():NativeUiActions {
       notify(target==='corpse'?'Choisissez une dépouille. Échap ou clic droit pour annuler.':'Choisissez une cible vivante. Échap ou clic droit pour annuler.');
       renderState();
     },
-    targetMortar:structureId=>{
-      utilityTarget416=undefined;mortarTarget404=structureId;shootingControls.cancel();
+    targetMortar:(structureId,others=[])=>{
+      utilityTarget416=undefined;mortarTarget404=structureId;mortarTargetGroup660=others;shootingControls.cancel();
       notify('Choisissez la case à viser. Échap ou clic droit pour annuler.');
       renderState();
     },
@@ -2242,6 +2242,8 @@ function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(!nativeUi)rebuildInspector(); renderState();
 }
 let mortarTarget404:number|undefined;
+/** Command_VerbTarget.groupedVerbs: the other selected guns take the same target. */
+let mortarTargetGroup660:readonly number[]=[];
 let utilityTarget416:{pawnId:number;itemId:number;target?:'corpse'|'cell'}|undefined;
 function pickUtilityTarget416(targetId:number|undefined):void {
   const pending=utilityTarget416;utilityTarget416=undefined;
@@ -2269,8 +2271,9 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=fa
     return;
   }
   if(applyArmedDevAction(x,z))return;
-  if(mortarTarget404!==undefined){const structureId=mortarTarget404;mortarTarget404=undefined;
-    if(knownPosition256(snapshot,{x,z}))void attempt(()=>client.command({type:snapshot?.structures.find(s=>s.id===structureId)?.kind==='rocket-swarm-turret'?'rocket-swarm-fire':'mortar-fire',structureId,target:{x,z}}));
+  if(mortarTarget404!==undefined){const ids=[mortarTarget404,...mortarTargetGroup660],kinds=new Map(snapshot.structures.map(s=>[s.id,s.kind]));mortarTarget404=undefined;
+    const fire=(structureId:number):Command=>({type:kinds.get(structureId)==='rocket-swarm-turret'?'rocket-swarm-fire':'mortar-fire',structureId,target:{x,z}});
+    if(knownPosition256(snapshot,{x,z}))void attempt(()=>client.command(ids.length===1?fire(ids[0]!):{type:'gizmo-group-660',commands:ids.map(fire)}));
     renderState();return;
   }
   if(shootingControls.active){
@@ -2425,7 +2428,7 @@ function activateMapGizmoShortcut(key:string):boolean {
   if(!snapshot||!selectedObjects.length||currentPanel!==null||currentTool!=='select'||mapGizmoShortcutBusy||nativeUi&&!nativeUi.allowsMapGizmoShortcuts())return false;
   const action=mapSelectionShortcut(snapshot,selectedObjects,key);if(!action?.commands.length)return false;
   const generation=session.generation,epoch=campaignPresentationEpoch;mapGizmoShortcutBusy=true;
-  void attempt(async()=>{try{for(const command of action.commands){if(session.generation!==generation||campaignPresentationEpoch!==epoch||!snapshot||replacingWorld||simulationStopped||graphicsFault)throw Error('La colonie ou la carte a changé.');await client.command(command);}renderState();}finally{mapGizmoShortcutBusy=false;}});
+  void attempt(async()=>{try{if(session.generation!==generation||campaignPresentationEpoch!==epoch||!snapshot||replacingWorld||simulationStopped||graphicsFault)throw Error('La colonie ou la carte a changé.');await client.command(action.commands.length===1?action.commands[0]!:{type:'gizmo-group-660',commands:action.commands});renderState();}finally{mapGizmoShortcutBusy=false;}});
   return true;
 }
 function objectGroupControls():void {
@@ -2443,7 +2446,7 @@ function objectGroupControls():void {
     button.onclick=()=>void attempt(async()=>{
       if(!snapshot)return;
       const commands=mapObjectGroupActions(snapshot,selectedObjects).find(a=>a.id===action.id)?.commands??[];
-      for(const command of commands)await client.command(command);
+      if(commands.length)await client.command(commands.length===1?commands[0]!:{type:'gizmo-group-660',commands});
       rebuildInspector();renderState();
     });return button;
   }));

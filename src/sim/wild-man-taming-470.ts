@@ -56,9 +56,9 @@ export function wildHumanHandlingWanted470(w:World,p:Pawn):boolean {
   &&!wildHumanTameClaimed470(w,a.id)&&allowedAreaAllows(w,p,a));
 }
 export interface WildHumanTameProposal470 {task:WildManTame470;path:Cell[];target:Cell}
-export function wildHumanTameProposal470(w:World,p:Pawn,reach:Reachability):WildHumanTameProposal470|undefined {
+export function wildHumanTameProposal470(w:World,p:Pawn,reach:Reachability,only?:number):WildHumanTameProposal470|undefined {
  if(!wildHumanHandlingWanted470(w,p))return;
- const targets=w.pawns.filter(a=>available(w,a)&&a.wildMan470?.designated&&!wildHumanTameClaimed470(w,a.id)
+ const targets=w.pawns.filter(a=>(only===undefined||a.id===only)&&available(w,a)&&a.wildMan470?.designated&&!wildHumanTameClaimed470(w,a.id)
   &&w.tick*10-(a.wildMan470.lastAttemptCore??-WILD_MAN_COOLDOWN_CORE_470)>=WILD_MAN_COOLDOWN_CORE_470&&allowedAreaAllows(w,p,a))
   .sort((a,b)=>(a.x-p.x)**2+(a.z-p.z)**2-((b.x-p.x)**2+(b.z-p.z)**2)||a.id-b.id);
  const sources=w.piles.filter(s=>(s.owner.type==='ground'&&allowedAreaAllows(w,p,s.owner)||s.owner.type==='inventory'&&s.owner.pawnId===p.id)&&!s.forbidden&&wildHumanTamingFood470(s.item))

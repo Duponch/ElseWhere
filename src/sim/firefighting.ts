@@ -1,3 +1,4 @@
+import {isForcedWorkOrder660} from './work-order-state-660.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import { workPriority } from './work-types.ts';
 import { urgentWorkEnabled } from './urgent-care.ts';
@@ -100,7 +101,7 @@ export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean 
   if(backgroundWorkRefusal(p,'firefight')||!isColonist(p)||p.prisoner||p.burning||medicalWorkRefusal(p)||p.mental?.crisis||p.interruptedCargo){delete p.firefighting;return false;}
   let task=p.firefighting;
   if(!task){
-    if(p.orders.active!==null||p.orders.queue.length||p.flee||p.melee||p.shooting||p.hunger<=0||p.rest<=0)return false;
+    if(p.orders.active!==null||isForcedWorkOrder660(p)||p.orders.queue.length||p.flee||p.melee||p.shooting||p.hunger<=0||p.rest<=0)return false;
     const priority=workPriority(p,'firefight');if(!priority)return false;
     const current=p.draft?null:currentPriority(w,p);
     // Ordinary idle work is ranked by planWork. This is only a running-task

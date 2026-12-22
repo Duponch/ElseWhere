@@ -27,7 +27,9 @@ const EXACT:Readonly<Record<string,CoreCommandBinding>>=Object.freeze({
   // CompTempControl: −10 Misc5, −1 Misc4, reset Misc1, +1 Misc2, +10 Misc3.
   'climate--10':'Misc5','climate--1':'Misc4','climate-null':'Misc1','climate-1':'Misc2','climate-10':'Misc3',
   // Building_TurretGun hold fire.
-  'turret-hold-fire':'Misc6',
+  'turret-hold-fire':'Misc6','mortar-hold-fire':'Misc6','mortar-target':'Misc4','mortar-cancel':'Misc5',
+  // CompPower.TryManualReconnect.
+  'power-reconnect':'Misc2','gather-spot':'Command_TogglePower','refuel':'Command_ItemForbid',
   // Zone.GetGizmos delete (Deconstruct key), Zone_Growing allow sowing (Forbid key), PlantToGrowSettableUtility (Misc12).
   'delete-stockpile':'Designator_Deconstruct','delete-growing':'Designator_Deconstruct','allow-sow':'Command_ItemForbid','special-crop-allowSow':'Command_ItemForbid','special-crop-select':'Misc12',
   // Plan.GetGizmos: hide Misc2, delete Deconstruct key.

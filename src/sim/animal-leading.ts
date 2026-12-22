@@ -67,14 +67,26 @@ export function leadingWanted(world:World,pawn:Pawn):boolean {
       return r?!r.cells.has(key(world,a)):!id&&(spots&&a.domestic?.rope643?.spotId===undefined||unnecessarilyRoped643(world,a));})());
 }
 const hitchServices:Hitch643Services={ropeable,handler,claimedIds,pen:(world,a,pawn)=>destination(world,a,pawn)};
+/** Schema 660: what a direct order may ask for this animal, before any route:
+ * its pen, a hitching spot, the unroping, or a roamer without a usable pen
+ * (AnimalPenUtility.GetPenAnimalShouldBeTakenTo gives a reason then). */
+export function leadingPurpose660(world:World,pawn:Pawn,a:WildAnimal):'pen'|'hitch'|'unrope'|'no-pen'|undefined {
+  if(!takeable(a))return;
+  const id=structuresOfKind(world,'pen-marker').length?destination(world,a,pawn):undefined,region=id&&usable(world,a,id);
+  if(region)return region.cells.has(key(world,a))?undefined:'pen';
+  if(unnecessarilyRoped643(world,a))return 'unrope';
+  if(a.domestic?.rope643?.spotId!==undefined)return;
+  if(hitchWorkPossible643(world)&&structuresOfKind(world,'caravan-packing-spot').length)return 'hitch';
+  return currentPen(world,a)?undefined:'no-pen';
+}
 export interface LeadingProposal {task:LeadingTask|AnimalHandlingTask;path:Cell[];target:Cell}
-export function leadingProposal(world:World,pawn:Pawn,reach:Reachability):LeadingProposal|undefined {
+export function leadingProposal(world:World,pawn:Pawn,reach:Reachability,only?:number):LeadingProposal|undefined {
   if(!handler(pawn))return;
   const claimed=claimedIds(world);
   let navigation:ReturnType<typeof animalNavigation>|undefined;
   // Schema 648: WorkGiver_TakeRoamingAnimalsToPen (priority 160) is tried
   // before WorkGiver_TakeToPen (130): roaming animals first.
-  const animals=(world.wildlife?.animals??[]).filter(a=>allowedAreaAllows(world,pawn,a)&&takeable(a)&&!claimed.has(a.id))
+  const animals=(world.wildlife?.animals??[]).filter(a=>(only===undefined||a.id===only)&&allowedAreaAllows(world,pawn,a)&&takeable(a)&&!claimed.has(a.id))
     .sort((a,b)=>Number(roaming648(b))-Number(roaming648(a))||(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2)||a.id-b.id);
   for(const a of animals){
     const proposal=penProposal(a);if(proposal)return proposal;
@@ -109,9 +121,10 @@ function* rebalances(world:World,pawn:Pawn):Generator<{a:WildAnimal;pens:(refuse
   }
 }
 export function rebalanceWanted(world:World,pawn:Pawn):boolean {return !rebalances(world,pawn).next().done;}
-export function rebalanceProposal(world:World,pawn:Pawn,reach:Reachability):LeadingProposal|undefined {
+export function rebalanceProposal(world:World,pawn:Pawn,reach:Reachability,only?:number):LeadingProposal|undefined {
   let navigation:ReturnType<typeof animalNavigation>|undefined;
   for(const {a,pens} of rebalances(world,pawn)){
+    if(only!==undefined&&a.id!==only)continue;
     // A better pen the animal cannot be led to does not hide the next one.
     const refused=new Set<number>();
     for(let id=pens(refused);id!==undefined;id=pens(refused)){

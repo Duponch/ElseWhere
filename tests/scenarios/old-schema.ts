@@ -511,6 +511,11 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 613 (guilt-613, guilt-thoughts-613): the guilt, the justified executions and the innocent prisoner's death.
   // Schema 657: the medicine to carry (personal-stock-657); tasks taking a count of a pile end.
+  // Schema 660: the mark of a task ordered from the work menu, and such orders in the queue.
+  if(version<660&&Object.hasOwn(o,'priorities')){
+    delete o.workOrder660;if(o.draftedWork660){delete o.draftedWork660;o.path=[];o.state='idle';}
+    if(Array.isArray(o.orderedQueue378)){o.orderedQueue378=(o.orderedQueue378 as {type?:unknown}[]).filter(c=>c?.type!=='order-work-660');if(!(o.orderedQueue378 as unknown[]).length)delete o.orderedQueue378;}
+  }
   if(version<657){
     delete o.personalStock657;
     if((o.trade as {dismiss657?:unknown}|undefined)?.dismiss657){delete o.trade;o.state='idle';o.path=[];}

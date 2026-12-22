@@ -73,6 +73,7 @@ function patientReady(w:World,a:WildAnimal,doctor?:Pawn):boolean {
     !!a.health&&!a.health.death&&(operation||cure||animalCareTargets(a).length>0)&&
     !animalCarrier(w,a.id)&&!animalClaimed(w,a.id,doctor?.id);
 }
+export const animalPatientReady660=patientReady;
 function doctorReady(p:Pawn):boolean {
   return isColonist(p)&&!p.prisoner&&!p.visitor&&!p.draft&&!p.burning&&!p.mental?.crisis&&
     !p.interruptedCargo&&workPriority(p,'doctor')>0&&!medicalWorkRefusal(p);
@@ -122,11 +123,11 @@ function reserveGroundMedicine(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareT
     task.phase='pickup';return path;
   }
 }
-export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability):AnimalCareProposal|undefined {
+export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability,only?:number):AnimalCareProposal|undefined {
   if(!animalCareWanted(w,doctor))return;
   const reserved=reservedServiceCells(w,doctor.id);
   let best:{target:WildAnimal;spot:Cell;path:Cell[];cost:number}|undefined;
-  for(const target of w.wildlife!.animals)if(patientReady(w,target,doctor))
+  for(const target of w.wildlife!.animals)if((only===undefined||target.id===only)&&patientReady(w,target,doctor))
     for(const spot of workNeighbours(target))if(canStandAt(w,spot)&&!reserved.has(spot.z*w.width+spot.x)){
       const path=routeToCell(w,spot,reach);if(!path)continue;
       const cost=routeCost(w,path,reach);

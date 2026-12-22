@@ -11,7 +11,7 @@ import type { Pawn,World } from './types.ts';
 export const hasTravellingCargo=(world:World,pawn:Pawn):boolean=>(pawn.motion?.end??0)>world.tick&&(world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id)||world.packed.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id));
 export function interruptWork(world:World,pawn:Pawn,retainTravellingCargo=false):void {
   if(pawn.health)cancelToxicVomit256(pawn.health);
-  clearQueuedOrders(world,pawn);delete pawn.priorityWork;
+  clearQueuedOrders(world,pawn);delete pawn.priorityWork;delete pawn.workOrder660;
   // Destruction explicitly retains any in-flight cargo. Other callers keep
   // their existing explicit-meal/tree exceptions over a captured edge;265
   // also retains the real beer from an interrupted automatic drink.

@@ -55,6 +55,8 @@ export interface MergeRead656 {
  cellReserved(cell:StorageCell):boolean;
  reach(cell:Cell):boolean;
  capacity(cell:StorageCell,pile:MaterialPile):number;
+ /** Schema 660: the one stack of a direct order. */
+ only?:number;
 }
 export interface MergeProposal656 {source:MaterialPile;held:MaterialPile;cell:StorageCell;quantity:number}
 const at=(pile:MaterialPile):Cell=>pile.owner as unknown as Cell;
@@ -70,7 +72,7 @@ export function mergeProposal656(world:World,pawn:Cell,read:MergeRead656):MergeP
  const sources=rows.flatMap(list=>list.map(entry=>({entry,list}))).sort((a,b)=>near(a.entry.pile)-near(b.entry.pile)||a.entry.pile.id-b.entry.pile.id);
  for(const {entry,list} of sources){
   const source=entry.pile;
-  if(read.pileReserved(source)||read.cellReserved(entry.cell))continue;
+  if(read.only!==undefined&&source.id!==read.only||read.pileReserved(source)||read.cellReserved(entry.cell))continue;
   const target=list.find(({pile,cell})=>pile!==source&&cell!==entry.cell&&pile.quantity>=source.quantity&&canMergeEggPile256(pile,source)
    &&!read.pileReserved(pile)&&!read.cellReserved(cell)&&storageCellAccepts(world,cell,source)
    &&!world.fires?.items.some(fire=>groundFire(fire)&&fire.x===cell.x&&fire.z===cell.z)

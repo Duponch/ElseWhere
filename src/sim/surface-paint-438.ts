@@ -45,6 +45,7 @@ function executable(w:World,d:PaintDesignation438):boolean {
  const c=paintCell438(w,d)!;
  return !w.jobs.some(j=>j.kind==='deconstruct'&&j.deconstruction?.structureId===d.id&&d.target==='building')&&!w.fires?.items.some(f=>{const at=firePosition(w,f);return at?.x===c.x&&at.z===c.z;});
 }
+export const paintExecutable660=executable;
 export function applySurfacePaint438(w:World,c:SurfacePaintCommand438):CommandResult {
  const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
  if(!c||typeof c!=='object'||Array.isArray(c))return fail('Ordre de peinture invalide.');
@@ -75,10 +76,10 @@ export function paintGiver438(d:PaintDesignation438):PaintProposal438['giver'] {
 const claimed=(w:World,d:PaintDesignation438,except:number)=>w.pawns.some(p=>p.id!==except&&(p.paintTask438?.targets.some(t=>samePaintTarget438(t,d))||d.target==='building'&&(p.cooking?.stationId===d.id||p.research?.stationId===d.id||p.need?.kind==='sleep'&&p.need.bedId===d.id)))||d.target==='building'&&(deconstructionReserved(w,d.id,except)||orderedTargetClaimed378(w,'structure',d.id,except));
 const surfaceCells=(w:World,d:PaintDesignation438):Cell[]=>d.target==='building'?footprintCells(w.structures.find(s=>s.id===d.id)!):[paintCell438(w,d)!];
 function paintPath(w:World,d:PaintDesignation438,reach:Reachability):Cell[]|null {let best:Cell[]|null=null;for(const c of surfaceCells(w,d)){const path=routeToJob(w,c,reach,true);if(path&&(!best||path.length<best.length))best=path;}return best;}
-export function paintProposal438(w:World,p:Pawn,reach:Reachability,allows:(c:Cell)=>boolean,giver:PaintProposal438['giver']):PaintProposal438|undefined {
+export function paintProposal438(w:World,p:Pawn,reach:Reachability,allows:(c:Cell)=>boolean,giver:PaintProposal438['giver'],only?:number):PaintProposal438|undefined {
  if(!paintWanted438(w))return;
  const available=w.paint438!.filter(d=>paintGiver438(d)===giver&&!claimed(w,d,p.id)&&executable(w,d)&&allows(paintCell438(w,d)!)).sort((a,b)=>dist(p,paintCell438(w,a)!)-dist(p,paintCell438(w,b)!));
- for(const first of available){
+ for(const first of only===undefined?available:available.filter(d=>d.id===only)){
   const cell=paintCell438(w,first)!,targetPath=paintPath(w,first,reach);if(!targetPath)continue;
   const sources:MaterialPile[]=[];let path=targetPath;
   if(first.color){

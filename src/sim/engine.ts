@@ -404,7 +404,7 @@ import { exitPrisoner } from './prisoner-exit.ts';
 import { feedingWork } from './feeding-rules.ts';
 import { tickSkills, constructionWorkRate } from './skills.ts';
 import { plantWorkRate } from './plant-skills.ts';
-import { advancePower, reconcilePower } from './power.ts';
+import { advancePower, reconcilePower,reconnectPower660 } from './power.ts';
 import { adoptRainElectrical,advanceRainElectrical } from './rain-electric.ts';
 import { isElectrical, newPowerState } from './power-rules.ts';
 import { autoRoofRooms, designateRoofArea, scheduleRoofs, reconcileRoofJobs, reconcileRoofSupport, finishRoofJob } from './roofing.ts';
@@ -429,6 +429,9 @@ import { constructionHaulId, constructionSiteFree, constructionWorkTarget, isCon
 import { advanceOrders, applyOrderCommand, reconcileOrders } from './player-orders.ts';
 import {advanceGeneralQueue378,applyGeneralQueue378,isOrderedCommand378,orderedQueueBusy378,orderedCommandPawnId378} from './ordered-queue-378.ts';
 import {orderRecoveryReason,orderedTargets378,orderedTargetClaimed378} from './order-types.ts';
+import {processDraftedWork660} from './drafted-work-660.ts';
+import {advanceWorkOrder660,applyWorkOrder660} from './work-orders-660.ts';
+import {applyBillPaste660,applyGizmoGroup660} from './gizmo-group-660.ts';
 import {applyPersonalAnimalOrder378} from './personal-animal-orders-378.ts';
 import {isForcedPersonalAnimalOrder378} from './personal-animal-order-state-378.ts';
 import {applyPawnIdentityCommand378,processBanishedPawn378,finalizeBanishedDepartures378} from './pawn-identity-378.ts';
@@ -651,7 +654,7 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
   } else if (command.action === 'stockpile') {
     const target=selection.targetZoneId===undefined?undefined:stockpileCellsByZoneId(world,selection.targetZoneId)[0];
     const settings=target??command;
-    markStockpileRowsChanged(world);
+    markStockpileRowsChanged(world);const dumped:number[]=[];
     for(const cells of zoneCellComponents(world.width,selection.cells)){
       const zoneId=target?stockpileZoneId(target):world.nextId;if(!target&&command.dumping===true)dumped.push(zoneId);
       for(const index of cells)world.stockpiles.push({id:world.nextId++,zoneId,x:index%world.width,z:Math.floor(index/world.width),filters:{...(settings.filters??{wood:true,food:true,...(world.schemaVersion>=382?{dye:true}:{}),...(isPenoxycyline337(world.schemaVersion)?{drug:true}:{}),...(world.schemaVersion>=265?{wort:true,beer:true}:{}),...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?{book:true}:{})})},...(settings.items!==undefined?{items:{...settings.items}}:{}),...copyStorageConditions(settings),priority:settings.priority??2,capacity:settings.capacity??ITEM_DEFINITIONS.silver.stackLimit});
@@ -907,6 +910,7 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
  * the tab is simple, workPriority reads 3 for each enabled work. */
 export function applyCommand(world: World, command: Command,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256): CommandResult {
  bindScenarioStats655(campaignAuthority(world));
+ if(command?.type==='gizmo-group-660')return applyGizmoGroup660(world,command,(own,part)=>applyCommand(own,part,caravans));
  return withWorkTabMode344(simpleWorkTab344(campaignAuthority(world)),()=>applyCommandInMode(world,command,caravans));
 }
 function applyCommandInMode(world: World, command: Command,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256): CommandResult {
@@ -957,6 +961,7 @@ registerBlueprintPlacer656((world,command)=>{
 function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command?.type==='game-ended-wanderers')return applyGameEnderWanderers627(world,command);
   if(command?.type==='scanner-target412')return applyScannerTarget412(world,command);
+  if(command?.type==='bill-paste-660')return applyBillPaste660(world,command,(own,part)=>applyLocalCommand(own,part as LocalCommand));
   if(command?.type==='pod-queue410'||command?.type==='pod-cancel-load410')return applyPodLoadCommand410(world,command);
   if(command?.type==='pod-load409'||command?.type==='pod-unload409'||command?.type==='pod-launch409'||command?.type==='pod-fuel-target409')
     return applyTransportCommand409(world,command);
@@ -1073,7 +1078,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='firefoam-auto-rebuild')return applyFirefoamAutoRebuild290(world,command);
   if(command.type==='rocket-swarm-fire'||command.type==='rocket-swarm-cancel')return applyRocketSwarm414(world,command);
   if(command.type==='mortar-load'||command.type==='mortar-fire'||command.type==='mortar-cancel')return applyMortarCommand404(world,command);
-  if(command.type==='mortar-man'||command.type==='mortar-hold-fire'||command.type==='mortar-shells')return applyMortarMan649(world,command);
+  if(command.type==='mortar-man'||command.type==='mortar-hold-fire'||command.type==='mortar-shells'||command.type==='mortar-extract-660')return applyMortarMan649(world,command);
   if(command.type==='utility-use'||command.type==='utility-reload'||command.type==='utility-cancel')return applyUtilityApparel416(world,command);
   if(command.type==='firefoam-trigger')return applyFirefoamTrigger290(world,command);
   if(command.type==='trade-request-answer'||command.type==='trade-request-dismiss'||command.type==='trade-request-fulfill')return applyTradeRequestCommand284(world,command);
@@ -1157,6 +1162,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-extinguish'){const reason=applyExtinguish(world,command);return reason?refusal('invalid-command',reason):{ok:true};}
   if(command.type==='light-color')return applyLampColor434(world,command.structureIds,command.hue,command.saturation);
   if(command.type==='power-flick')return requestPowerFlick(world,command.structureId,command.on);
+  if(command.type==='power-reconnect-660')return reconnectPower660(world,command);
   if(command.type==='cancel-unfinished')return world.piles.some(p=>p.id===command.itemId&&p.prostheticWork273)?cancelProstheticWork273(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.smithingWork)?cancelSmithingWork267(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.componentWork)?cancelComponentWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.flakWork)?cancelFlakWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.artWork)?cancelArtWork(world,command.itemId):world.piles.some(p=>p.id===command.itemId&&p.gunWork)?cancelGunWork(world,command.itemId):cancelUnfinished(world,command.itemId);
   if(command.type==='enable-wildlife'){enableWildlife(world);return {ok:true};}
   if(command.type==='enable-heatwaves'){if(world.gameProfile)return {ok:false,code:'invalid-command',reason:'Le calendrier de canicule historique n’est pas disponible avec ce narrateur.'};enableHeatwaves(world);return {ok:true};}
@@ -1208,6 +1214,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-administer640')return applyAdminister640(world,command);
   if(isPersonalStockCommand657(command))return applyPersonalStock657(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
+  if(command.type==='order-work-660')return applyWorkOrder660(world,command);
   if(command.type==='service-order')return applyServiceOrder439(world,command);
   if(command.type==='surface-paint')return applySurfacePaint438(world,command);
   if(command.type==='strip-designate')return designateStrip351(world,command);
@@ -1800,7 +1807,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       const pawn = world.schemaVersion>=271?actingHumans271[((world.tick-1)+offset)%actingCount271]!:world.pawns[((world.tick-1)+offset)%world.pawns.length]!;
       decidingPawn=pawn;
       if(world.schemaVersion>=271&&world.pawns!==actingHumans271&&!world.pawns.includes(pawn))continue;
-      sourceReservations379.human(pawn);
+      sourceReservations379.human(pawn);if(pawn.workOrder660)advanceWorkOrder660(world,pawn);
       if(trapContacts?.visit(pawn)){blocked=undefined;invalidateEnvironment();}
       const completedEdge=pawn.moveCooldown>0&&(pawn.motion?.end??0)<=world.tick;
       pawn.moveCooldown = Math.max(0, (pawn.motion?.end ?? world.tick) - world.tick); if (pawn.planCooldown > 0) pawn.planCooldown--;
@@ -1956,6 +1963,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
           if(pawn.openCasket&&processAncientCasketOpening256(world,pawn,needsContext)){pawn.draft.lastActiveTick=world.tick;continue;}
           // Schema 643: CarryToCryptosleepCasketDrafted.
           if(pawn.cryptosleepTask?.drafted643&&processCryptosleepTask271(world,pawn,needsContext)){pawn.draft.lastActiveTick=world.tick;continue;}
+          if(pawn.draftedWork660){pawn.draft.lastActiveTick=world.tick;if(processDraftedWork660(world,pawn,needsContext,pawn.draftedWork660.repair?workGlow(pawn):1,body))continue;}
           if(advanceGeneralQueue378(world,pawn,direct=>applyLocalCommand(world,direct as LocalCommand)))continue;
           processDraft(world,pawn,getBlocked,budget,getLight);if(pawn.moveCooldown===0)retryInterruptedCargo(world,pawn);
         }

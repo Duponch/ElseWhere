@@ -1,3 +1,4 @@
+import {draftedFlickJob660,draftedRepairable660} from '../sim/drafted-work-660.ts';
 import {offerHelpOption447} from '../sim/offer-help-447';
 import type {SimulationClient} from '../bridge/SimulationClient';
 import type {Cell, Command, Pawn, World} from '../sim/types';
@@ -60,6 +61,7 @@ function draftedCellContext346(world: World, actor: Pawn, at: Cell): boolean {
   return held633 || groundPilesAt(world, at).some(pile => pile.kind === 'weapon' || pile.kind === 'apparel' || Number(world.schemaVersion) >= 657 && mayPickUp657(world, actor, pile))
     || stripTargetsAt351(world, at).some(target => target.pawn !== actor)
     || contextConsumesFood(world, new Set([actor.id]), at)
+    || world.structures.some(structure => (draftedRepairable660(world, actor, structure) || !!draftedFlickJob660(world, structure)) && footprintContains(structure, at))
     || actor.x === at.x && actor.z === at.z && !!equippedWeapon(world, actor);
 }
 /** A downed outsider the actor may capture. */
@@ -71,6 +73,7 @@ function draftedTarget346(world: World, targetId: number,actor:Pawn): Pawn | und
 export function draftedOption346(option: OrderOption, targetId: number | undefined): boolean {
   const gesture = option.gesture633;
   if (gesture) return targetId === undefined || gesture.type === 'order-carry633' && gesture.patientId === targetId || gesture.type === 'order-trade' && gesture.traderId === targetId;
+  if (option.work660) return targetId === undefined;
   return targetId === undefined ? option.consumePileId !== undefined || option.equipmentItemId !== undefined || option.stripTargetId !== undefined : option.capturePatientId === targetId || option.arrestPatientId===targetId || option.stripTargetId === targetId;
 }
 
@@ -85,10 +88,13 @@ export function cancelNativeOrderPage(): void {
 
 const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const sameIds = (left: readonly number[], right: readonly number[]): boolean => left.length === right.length && [...left].sort((a, b) => a - b).every((id, index) => id === [...right].sort((a, b) => a - b)[index]);
-const optionKey = (option: OrderOption): string => JSON.stringify([option.jobId,option.offerHelpPatientId447, option.openCasketId, option.stripTargetId, option.consumePileId, option.arrestPatientId, option.capturePatientId, option.equipmentItemId, option.equipmentAction, option.feedPatientId, option.tendPatientId, option.rescuePatientId, option.cookStationId, option.haulTarget,option.animalId,option.animalAction,option.animalRescueId,option.gesture633]);
+/** Providers whose label is not "Prioritize …" in Core. */
+const DIRECT_WORK_660: ReadonlySet<string> = new Set(['clean-room', 'Repair']);
+const optionKey = (option: OrderOption): string => JSON.stringify([option.jobId,option.offerHelpPatientId447, option.openCasketId, option.stripTargetId, option.consumePileId, option.arrestPatientId, option.capturePatientId, option.equipmentItemId, option.equipmentAction, option.feedPatientId, option.tendPatientId, option.rescuePatientId, option.cookStationId, option.haulTarget,option.animalId,option.animalAction,option.animalRescueId,option.gesture633,option.work660]);
 
 function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Command {
   if(option.gesture633)return option.gesture633;
+  if(option.work660)return option.work660;
   if(option.offerHelpPatientId447!==undefined)return {type:'order-offer-help447',pawnId,patientId:option.offerHelpPatientId447};
   if(option.animalId!==undefined&&option.animalAction)return {type:'order-animal-378',pawnId,animalId:option.animalId,action:option.animalAction,queue};
   if(option.animalRescueId!==undefined)return {type:'order-animal-rescue',pawnId,animalId:option.animalRescueId};
@@ -112,6 +118,7 @@ function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Com
 /** FloatMenuOption Priority from Core providers; ordinary WorkGiver orders
  * are Default, not sorted by their translated names or work-table priority. */
 function optionPriority(option:OrderOption):number {
+  if(option.low660)return Priority.VeryLow;
   if(option.gesture633?.type==='order-trade')return Priority.InitiateSocial;
   if(option.gesture633)return option.gesture633.type==='order-carry633'||option.gesture633.type==='order-carried-to-bed633'||option.gesture633.type==='order-carried-to-casket643'||option.gesture633.type==='order-carried-to-pod643'?Priority.RescueOrCapture:Priority.High;
   if(option.offerHelpPatientId447!==undefined||option.rescuePatientId!==undefined||option.capturePatientId!==undefined||option.animalRescueId!==undefined)return Priority.RescueOrCapture;
@@ -219,7 +226,7 @@ export async function nativeOrderPage(
     || !actor346 && contextConsumesFood(world, selection, at, targetId)
     || targetId === undefined && world.structures.some(structure => (structure.kind === 'mini-turret'||structure.kind==='autocannon-turret'||structure.kind==='uranium-slug-turret') && structure.x === at.x && structure.z === at.z);
   const orderRow = (option: OrderOption, pawnId: number, cell: Cell = at): NativeRow => {
-    const direct = option.gesture633 !== undefined || option.openCasketId !== undefined || option.consumePileId !== undefined || option.arrestPatientId!==undefined || option.capturePatientId!==undefined;
+    const direct = option.gesture633 !== undefined || option.work660 && DIRECT_WORK_660.has(option.work660.type === 'order-work-660' ? option.work660.giver : option.work660.type) || option.openCasketId !== undefined || option.consumePileId !== undefined || option.arrestPatientId!==undefined || option.capturePatientId!==undefined;
     const label = option.enabled && !direct ? `${queue ? 'Mettre en file :' : 'Prioriser :'} ${option.label}` : option.label;
     return commandRow(`order-${optionKey(option)}`, label, option.enabled, option.reason, async () => {
       const queued = shift();

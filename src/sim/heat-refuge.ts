@@ -1,3 +1,4 @@
+import {isForcedWorkOrder660} from './work-order-state-660.ts';
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { comfortableTemperature,HEAT_SERIOUS } from './heat-rules.ts';
@@ -15,7 +16,7 @@ export interface HeatRefuge {target:Cell;until:number}
 export function processHeatRefuge(w:World,p:Pawn,context:NeedContext,layout:ThermalLayout):boolean {
   if(!allowedAreaServicesAllowed(w,p)){context.release();return false;}
   const active=p.heatRefuge;
-  if(!active&&Math.max(p.health?.heatstroke??0,p.health?.hypothermia??0)<HEAT_SERIOUS||p.orders.active!==null)return false;
+  if(!active&&Math.max(p.health?.heatstroke??0,p.health?.hypothermia??0)<HEAT_SERIOUS||p.orders.active!==null||isForcedWorkOrder660(p))return false;
   const view=new TemperatureView(w,layout),range=comfortableTemperature(w,p);
   const policy=captureAllowedArea(w,p),allows=(c:Cell)=>!policy||allowedAreaAllows(w,p,c,policy);
   const comfortable=(c:Cell)=>{const t=view.at(w,c);return t>=range.min&&t<=range.max;};

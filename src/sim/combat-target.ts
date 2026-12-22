@@ -1,3 +1,4 @@
+import {isForcedWorkOrder660} from './work-order-state-660.ts';
 import {animalCarrier} from './animal-rest-state.ts';
 import {humanById379} from './human-roster-379.ts';
 import {humanThreatCandidates379} from './human-threat-candidates-379.ts';
@@ -57,7 +58,7 @@ export const hostileCandidates=(w:World,p:Pawn,animals:readonly WildAnimal[]=w.w
 ];
 
 export const retaliationPermission=(p:Pawn):boolean=>isColonist(p)&&!p.prisoner&&!p.draft&&!p.mental?.crisis&&!violentWorkRefusal(p)
-  &&p.hostilityResponse==='attack'&&p.orders.active===null&&!p.orders.queue.length&&!p.priorityWork&&!p.equipmentTask
+  &&p.hostilityResponse==='attack'&&p.orders.active===null&&!p.orders.queue.length&&!isForcedWorkOrder660(p)&&!p.priorityWork&&!p.equipmentTask
   &&!p.orbitalTrade&&!p.trade&&!p.cleaning?.forced&&!p.firefighting?.forced;
 /** A real attempt establishes this short-lived threat even between allies.
  * It is distinct from faction hostility and cannot turn Flee/Ignore into Attack. */
