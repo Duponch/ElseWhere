@@ -8,6 +8,7 @@ import { isRoofed } from './roof-rules.ts';
 import { deconstructionReserved } from './deconstruction-rules.ts';
 import { isCookingOrder } from './order-types.ts';
 import { reservedDestination } from './materials.ts';
+import { targetBuildingPlayerUse263 } from './world-target-building-263.ts';
 import type { Structure, World } from './types.ts';
 
 /** Integer reserve units per physical fuel item; appliance rates remain distinct. */
@@ -53,7 +54,7 @@ export function fuelCapacity(world: World, id: number, exceptPawn?: number, forc
   return Math.max(0,refuelUnitsRemaining409(fire.kind,fire.fuel)-reservedDestination(world,{type:'fuel',structureId:id},exceptPawn));
 }
 export function wantsFuel(world: World, fire: Structure): boolean {
-  return !fire.rocketSwarm414?.order&&isFueledBuilding(fire.kind) && !!fire.fuel?.autoRefuel && fire.fuel.ticks <= fuelLimit(fire.kind)*(fire.kind==='pod-launcher'||fire.kind==='rocket-swarm-turret'?1:fire.kind==='foam-turret'?FOAM_TURRET_FUEL_406.autoThreshold:AUTO_REFUEL_THRESHOLD) && fuelCapacity(world,fire.id)>0;
+  return !fire.rocketSwarm414?.order&&isFueledBuilding(fire.kind) && targetBuildingPlayerUse263(world,fire) && !!fire.fuel?.autoRefuel && fire.fuel.ticks <= fuelLimit(fire.kind)*(fire.kind==='pod-launcher'||fire.kind==='rocket-swarm-turret'?1:fire.kind==='foam-turret'?FOAM_TURRET_FUEL_406.autoThreshold:AUTO_REFUEL_THRESHOLD) && fuelCapacity(world,fire.id)>0;
 }
 /** Reports a torch going dark, so an already captured decision light can be retired. */
 export function burnFuel(world: World): boolean {

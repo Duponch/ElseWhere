@@ -9,6 +9,9 @@ import type { Structure,World } from './types.ts';
 export const RAIN_ELECTRICAL_INTERVAL_CORE=97;
 /** Core 1.6.4871 shortCircuitInRain, restricted to the delivered catalogue. */
 export const RAIN_ELECTRICAL_KINDS=['megascreen-television','flatscreen-television','electric-smithy','electric-crematorium','electric-smelter','biofuel-refinery','nutrient-paste-dispenser','comms-console','vitals-monitor','mini-turret','battery','heater','electric-stove','electric-tailor-bench','machining-table','fabrication-bench','hi-tech-research-bench','multi-analyzer','sun-lamp','tube-television'] as const;
+/** Core's Turret_MiniTurret has no shortCircuitInRain (lot 651): its name stays
+ * in the list only to read the last discharge of an older game. */
+const rainElectrical=(value:unknown):value is RainElectricalKind=>isRainElectricalKind(value)&&value!=='mini-turret';
 export type RainElectricalKind=typeof RAIN_ELECTRICAL_KINDS[number];
 export interface RainElectricalContact {coreTick:number;structureId:number;kind:RainElectricalKind;x:number;z:number}
 export interface RainElectricalState {
@@ -20,7 +23,7 @@ export const isRainElectricalKind=(value:unknown):value is RainElectricalKind=>
 /** Eligibility follows selection: covered/inactive buildings still count in N.
  * A battery's rain condition is charge, independent of trader supply. */
 export function rainElectricalEligible(w:World,building:Structure):boolean {
-  if(!isRainElectricalKind(building.kind)||!w.structures.includes(building)||isRoofed(w,building.z*w.width+building.x))return false;
+  if(!rainElectrical(building.kind)||!w.structures.includes(building)||isRoofed(w,building.z*w.width+building.x))return false;
   return building.kind==='battery'?!!building.battery&&batteryWattDays(building.battery)>100:isPowerActive(building);
 }
 function random(state:RainElectricalState):number {
@@ -46,7 +49,7 @@ export function advanceRainElectrical(w:World):void {
   for(let core=first+(remainder===0?0:RAIN_ELECTRICAL_INTERVAL_CORE-remainder);
     core<=now;core+=RAIN_ELECTRICAL_INTERVAL_CORE){
     if(!chance(state,.02))continue;
-    const candidates=w.structures.filter(s=>isRainElectricalKind(s.kind));
+    const candidates=w.structures.filter(s=>rainElectrical(s.kind));
     if(!chance(state,.2*candidates.length*weatherRainRate(w)))continue;
     // RandomElement draws even for one element; rejected choices do not reroll.
     const building=candidates[Math.floor(random(state)*candidates.length)]!;

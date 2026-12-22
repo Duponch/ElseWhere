@@ -10,6 +10,7 @@ import {isNewMetalKnife502,METAL_KNIFE_SCHEMA_502} from '../../src/sim/metal-kni
 import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from '../../src/sim/metal-flak-helmet-503.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
+import {BASE_TARGET_KINDS_651} from '../../src/sim/world-target-building-263.ts';
 import {isAncientDecor628,isAncientActive630} from '../../src/sim/ancient-decor-data-628.ts';
 import {gunzipSync} from 'node:zlib';
 import {isCoreBackstoryId370} from '../../src/sim/core-backstories-370.ts';
@@ -413,6 +414,12 @@ function strip(value:unknown,version:number):void {
   // (the raider thinks its duty again), and the burst a breaching machine is
   // firing at the wall (the burst is lost; the machine warms up again).
   if(version<638)delete o.sap638;
+  // Schema 651 (colonies-etrangeres-651): the Lords of a settlement's defence
+  // and the faction of its new furniture (none carried one before).
+  if(version<651){
+    delete o.base651;
+    if((BASE_TARGET_KINDS_651 as readonly unknown[]).includes(o.kind)&&'factionId' in o&&'footprint' in o)delete o.factionId;
+  }
   // Schema 644 (siege-644): a raid group's siege Lord; a siege camp's faction
   // mortar or barricade (none existed before) loses its faction field.
   // Schema 647 (raids-enlevement-647): a home raid's assault Lord and a raider's steal job.

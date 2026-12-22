@@ -8,6 +8,7 @@ import { validateRescues,validRescueShape } from './rescue-save.ts';
 import { validateCare } from './care-save.ts';
 import { validateSurgeries } from './surgery-save.ts';
 import { validRoomExperience } from './room-experience.ts';
+import { validTargetBuildingFactionShape263 } from './world-target-building-263.ts';
 import type { Cell,Structure,World } from './types.ts';
 import type { OwnedGeometryReuseWitness } from './owned-validation-geometry.ts';
 
@@ -38,7 +39,9 @@ const fields=(v:Record<string,unknown>,required:readonly string[],optional:reado
   &&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 
 export function validHumanSleepingSpotShape(v:unknown,version:number,w:Pick<World,'width'|'height'|'nextId'>):v is Structure {
-  if(!dataRecord(v)||!(v.kind===SPOT||v.kind===DOUBLE_SPOT&&isFurnitureCSchema363(version))||version<232||!fields(v,['id','kind','x','z','orientation','footprint'],['medical','prisoner'])
+  if(!dataRecord(v)||!(v.kind===SPOT||v.kind===DOUBLE_SPOT&&isFurnitureCSchema363(version))||version<232||!fields(v,['id','kind','x','z','orientation','footprint'],['medical','prisoner',...version>=651?['factionId']:[]])
+    // Schema 651: a spot of a faction settlement carries its faction.
+    ||Object.hasOwn(v,'factionId')&&!validTargetBuildingFactionShape263(v,version)
     ||!integer(v.id,1,w.nextId-1)||!integer(v.x,0,w.width-1)||!integer(v.z,0,w.height-1)||!integer(v.orientation,0,3)
     ||v.footprint!=='standard'||Object.hasOwn(v,'medical')&&v.medical!==true||Object.hasOwn(v,'prisoner')&&v.prisoner!==true)return false;
   return footprintCells(v as unknown as Structure).every(c=>integer(c.x,0,w.width-1)&&integer(c.z,0,w.height-1));

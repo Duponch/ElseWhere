@@ -46,11 +46,13 @@ export const foreignMortar644=(w:World,s:Structure):boolean=>Object.hasOwn(s,'fa
 /** Its operator is a raider of the siege Lord of that faction (JobGiver_ManTurrets). */
 const siegeOperator644=(w:World,p:Pawn,s:Structure):boolean=>!!p.raid&&!p.raid.exiting&&s.factionId!==null&&s.factionId!==undefined
   &&(g=>g?.siege644?.factionId===s.factionId&&g.siege644.toil==='siege'&&g.siege644.builders.includes(p.id))(raidGroup261(w,p.raid.group));
+/** Schema 651: or the crew of a faction settlement's mortar (settlement-lord-651.ts). */
+const settlementOperator651=(w:World,p:Pawn,s:Structure):boolean=>w.worldDefence263?.factionId===s.factionId&&p.faction==='outlaws'&&!!w.worldDefence263?.base651?.crew.some(c=>c.pawnId===p.id);
 function capable(p:Pawn,w:World,s:Structure):boolean {
   const c=mortarContact404(s);
   // Schema 649: the colonist manning it, drafted or not (mortar-man-649.ts).
   const manning=s.mortar404?.man649?.pawnId===p.id&&s.mortar404.man649.phase==='man';
-  return p.x===c.x&&p.z===c.z&&(foreignMortar644(w,s)?siegeOperator644(w,p,s):(!!p.draft||manning)&&isColonist(p)&&!violentWorkRefusal(p))&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
+  return p.x===c.x&&p.z===c.z&&(foreignMortar644(w,s)?siegeOperator644(w,p,s)||settlementOperator651(w,p,s):(!!p.draft||manning)&&isColonist(p)&&!violentWorkRefusal(p))&&!p.prisoner&&!p.stun&&!p.burning&&!p.mental?.crisis
     &&p.state!=='downed'&&p.state!=='dead'&&(p.motion?.end??0)<=w.tick&&p.path.length===0&&!p.shooting?.order&&!p.melee?.order;
 }
 export const mortarOperator404=(w:World,s:Structure)=>w.pawns.find(p=>capable(p,w,s));

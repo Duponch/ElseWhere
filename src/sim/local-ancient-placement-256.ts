@@ -47,7 +47,8 @@ export function ancientRangeAllowed256(w:World,r:AncientRect256,used:readonly An
  return true;
 }
 import {footprintCells} from './definitions.ts';
-const importedContains=(b:World['structures'][number],x:number,z:number)=>footprintCells(b).some(c=>c.x===x&&c.z===z);
+// No building reaches 16 cells from its anchor: the far ones need no footprint.
+const importedContains=(b:World['structures'][number],x:number,z:number)=>Math.abs(b.x-x)<16&&Math.abs(b.z-z)<16&&footprintCells(b).some(c=>c.x===x&&c.z===z);
 export interface AncientScatterResult256 {requested:number;scattered:number;skipped:boolean;exhausted:boolean}
 /** Resolver must create+commit real contents on this World using this SAME
  * stream; it may report an actual ScatterAt no-op, never an empty substitute.

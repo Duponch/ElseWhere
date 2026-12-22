@@ -63,7 +63,7 @@ import {generateLocalRiverFlow256} from './local-river-flow-256.ts';
 import {packRiverWater256} from './river-water-owner-256.ts';
 import {isNaturalTerrain256,NATURAL_TERRAIN_DEFINITIONS_256} from './local-terrain-definitions-256.ts';
 import {footprintCells} from './definitions.ts';
-import {reconcilePower} from './power.ts';
+import {SETTLEMENT_POWER_651,connectSettlementPower651} from './settlement-power-651.ts';
 import {ESCAPE_SHIP_SEED_419} from './escape-ship-map-419.ts';
 import {constructWorldTarget400263,constructWorldSiteOutpost400263,worldTargetConstructionReason263,worldTargetSeedPart263,type WorldTargetConstruction263,type WorldTargetGenerated263} from './world-target-construction-263.ts';
 import {PRECIOUS_LUMP_SEED_412} from './mineral-site-412.ts';
@@ -181,7 +181,7 @@ function* assembleArrivalMap257(input:ArrivalMapInputs257,settlement:boolean,tar
    worldTarget263=constructWorldTarget400263(w,target263,usedRects,targetRandom);steps.push({phase,random:targetRandom.state});
    if(target263.kind==='foreign-settlement'){
     phase='SettlementPower401';yield {phase};
-    const powerRandom=stream(1186199651);reconcilePower(w);steps.push({phase,random:powerRandom.state});
+    const powerRandom=stream(SETTLEMENT_POWER_651.seedPart);connectSettlementPower651(w,target263.factionId,powerRandom);steps.push({phase,random:powerRandom.state});
    }
   }
   if(worldTarget263?.context.kind==='quest-site'){

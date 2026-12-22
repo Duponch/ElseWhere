@@ -2,6 +2,7 @@ import {finishEscapeShipSite419} from './escape-ship-site-419.ts';
 import {retireBanditPacks411} from './bandit-camp-411.ts';
 import {banditCampFailedLetter} from './bandit-camp-quest.ts';
 import {sendLetter352} from './letters-352.ts';
+import {advanceSettlementLord651} from './settlement-lord-651.ts';
 import type {World} from './types.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {noteTradeRequestDestinationLost284} from './trade-request-runtime-284.ts';
@@ -41,6 +42,7 @@ export function advanceForeignSettlementDefeat263(root:CampaignState):void {
  const factions=root.worldFactions,registry=root.worldSites263,core=root.tick*10;
  for(const record of root.worldMaps.sites){const t=record.target263;if(record.kind!=='foreign-settlement'||t?.kind!=='foreign-settlement'||t.destroyedSiteId!==undefined)continue;
   const settlement=factions.settlements.find(s=>s.id===t.settlementId),map=registeredMap(root,record.id);if(!settlement||!map||registeredMapId(map)!==record.id)continue;
+  advanceSettlementLord651(map);
   if(map.pawns.some(p=>p.worldAffiliation259?.factionId===t.factionId&&!p.prisoner&&activeThreat(p)))continue;
   if(!Number.isSafeInteger(registry.nextId+1))throw Error('World Site identity exhausted');
   const id=registry.nextId++;registry.entries.push({kind:'destroyed-settlement',id,tile:record.tile!,factionId:t.factionId,createdAtCore:core,mapId:record.id,sourceSettlementId:settlement.id});t.destroyedSiteId=id;

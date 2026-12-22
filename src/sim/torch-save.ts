@@ -4,6 +4,7 @@ import {carryQuantityBound379} from './carry-quantity-379.ts';
 import {validBuildingFuelShape} from './biofuel-save.ts';
 import {reservedSource} from './materials.ts';
 import {refuelUnitsRemaining409,REFUEL_WORK_TICKS} from './fuel.ts';
+import {validTargetBuildingFactionShape263} from './world-target-building-263.ts';
 import type {HaulTask,World} from './types.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -41,7 +42,7 @@ export function validTorchTransport(w:World,version:number):boolean {
     if(version<249)return validTorchHistoricalTransport(w,version);
     const torches=new Map(w.structures.filter(s=>isWoodTorch(s.kind)).map(s=>[s.id,s]));
     for(const s of torches.values())if(s.material!=='wood'||s.kind==='torch-lamp'&&s.orientation!==0||s.footprint!=='standard'
-      ||Object.keys(s).some(k=>!['id','kind','x','z','orientation','footprint','material','damage','fuel'].includes(k))
+      ||Object.keys(s).some(k=>!['id','kind','x','z','orientation','footprint','material','damage','fuel'].includes(k)&&!(k==='factionId'&&validTargetBuildingFactionShape263(s,version)))
       ||!validBuildingFuelShape(s.fuel,s.kind,version,w.tick))return false;
     for(const j of w.jobs){
       if(isWoodTorch(j.kind)&&(j.material!=='wood'||j.kind==='torch-lamp'&&j.orientation!==0||j.footprint!=='standard'||Object.hasOwn(j,'fuel')||Object.hasOwn(j,'power')))return false;

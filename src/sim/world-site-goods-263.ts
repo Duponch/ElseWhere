@@ -1,10 +1,5 @@
-import {appendPileEntries} from './pile-identity-directory.ts';
 import {isSchema298OrLater} from './schema-compatibility-257.ts';
-import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
-import {footprintCells} from './definitions.ts';
-import {captureActualLocalDistricts256} from './actual-local-districts-256.ts';
-import type {World,Cell} from './types.ts';
-import type {AncientRect256} from './local-ancient-placement-256.ts';
+import type {Cell} from './types.ts';
 import {ITEM_DEFINITIONS,type ItemId} from './items.ts';
 import {tradeCatalogueEntry} from './trade-catalogue.ts';
 import {freshRot} from './food-preservation.ts';
@@ -91,14 +86,4 @@ export function draftAiCoreSiteGoods298(siteId:number,nextId:number,rng:number,v
  if(!isSchema298OrLater(version)||![siteId,nextId].every(n=>Number.isSafeInteger(n)&&n>0)||!Number.isSafeInteger(nextId+1)||!Number.isInteger(rng)||rng<=0||rng>0xffffffff)return null;
  const def=ITEM_DEFINITIONS['ai-core'];if(!def||def.kind!=='ai-core'||def.stackLimit!==1)return null;
  return {items:[{id:nextId,kind:'ai-core',item:'ai-core',quantity:1,owner:{type:'world-site263',siteId}}],nextId:nextId+1,rng,targetValue:4000};
-}
-/** Default Settlement loot value1800, original current content adaptation.
- * New local Things are created only by a true fresh base generation. Re-entry
- * recalls the same retained people; it never copies their gear as loot. */
-export function generateForeignBaseLoot263(w:World,settlementId:number,storage:AncientRect256,rng:number):void {
- const tileId=w.site?.revision===3?w.site.tileId:undefined;
- if(!isSchema263OrLater(Number(w.schemaVersion))||tileId===undefined||!w.worldFactions?.settlements.some(s=>s.id===settlementId&&s.tile===tileId))throw Error('Actual foreign base loot parent required');
- const physical=captureActualLocalDistricts256(w),occupied=new Set(w.structures.flatMap(s=>footprintCells(s).map(c=>c.z*w.width+c.x))),cells:Cell[]=[];
- for(let z=storage.minZ+1;z<storage.maxZ;z++)for(let x=storage.minX+1;x<storage.maxX;x++){const c=z*w.width+x;if(physical.standable(c)&&!occupied.has(c)&&!w.resources.some(r=>r.x===x&&r.z===z)&&!w.piles.some(p=>p.owner.type==='ground'&&p.owner.x===x&&p.owner.z===z))cells.push({x,z});}
- const goods=draftOriginalTargetGoods263(settlementId,w.nextId,0,w.tick,rng,cells,w.schemaVersion);if(!goods)throw Error('No physical storage capacity for the actual base loot');appendPileEntries(w.piles,...goods.items);w.nextId=goods.nextId;
 }

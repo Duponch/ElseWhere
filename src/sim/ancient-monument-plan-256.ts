@@ -24,7 +24,7 @@ export function monumentCells256(t:Pick<MonumentThing256,'kind'|'x'|'z'|'orienta
 }
 export function monumentRect256(b:MonumentBuildable256):MonumentRect256 {const c=b.type==='floor'?[b]:monumentCells256(b);return {minX:Math.min(...c.map(p=>p.x)),minZ:Math.min(...c.map(p=>p.z)),maxX:Math.max(...c.map(p=>p.x)),maxZ:Math.max(...c.map(p=>p.z))};}
 export function occupiedMonumentRect256(rows:readonly MonumentBuildable256[]):MonumentRect256 {if(!rows.length)throw Error('Empty monument has no occupied center');const a=rows.map(monumentRect256);return {minX:Math.min(...a.map(r=>r.minX)),minZ:Math.min(...a.map(r=>r.minZ)),maxX:Math.max(...a.map(r=>r.maxX)),maxZ:Math.max(...a.map(r=>r.maxZ))};}
-export const thingAt256=(rows:readonly MonumentBuildable256[],x:number,z:number)=>rows.filter((b):b is MonumentThing256=>b.type==='thing'&&monumentCells256(b).some(p=>p.x===x&&p.z===z));
+export const thingAt256=(rows:readonly MonumentBuildable256[],x:number,z:number)=>rows.filter((b):b is MonumentThing256=>b.type==='thing'&&Math.abs(b.x-x)<3&&Math.abs(b.z-z)<3&&monumentCells256(b).some(p=>p.x===x&&p.z===z));
 export const floorAt256=(rows:readonly MonumentBuildable256[],x:number,z:number)=>rows.find((b):b is MonumentFloor256=>b.type==='floor'&&b.x===x&&b.z===z);
 export const passable256=(rows:readonly MonumentBuildable256[],x:number,z:number)=>!thingAt256(rows,x,z).some(t=>t.kind==='wall');
 export function addMonumentThing256(rows:MonumentBuildable256[],kind:MonumentKind256,x:number,z:number,material:MonumentStuff256,orientation:0|1|2|3=0,wipe=true):void {

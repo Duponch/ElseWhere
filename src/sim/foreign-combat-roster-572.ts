@@ -25,11 +25,12 @@ export interface CoreCombatPeople572 {people:Pawn[];items:MaterialPile[];nextId:
 
 /** Undefined: the faction is not a human raid family or the points are below
  * its minimum (a 35-point site guard of a tribe), the historical producer
- * stays. Null: the Core group could not be generated. */
-export function draftCoreCombatPeople572(w:World,factionId:number,points:number,random:{rng:number}):CoreCombatPeople572|null|undefined {
+ * stays. Null: the Core group could not be generated. `chosen` is a group
+ * another maker already composed (schema 651: a faction settlement's). */
+export function draftCoreCombatPeople572(w:World,factionId:number,points:number,random:{rng:number},chosen?:RaidComposition):CoreCombatPeople572|null|undefined {
   const family=raidFamilyOfFaction331(w,factionId);
   if(family===undefined||family==='mechanoid'||!Number.isFinite(points)||points<RAID_FAMILY_MIN_POINTS_331[family]||points>10000)return undefined;
-  const composition=family==='pirate'?choosePirateComposition571(points,random):chooseRaidComposition331(points,family,random);
+  const composition=chosen??(family==='pirate'?choosePirateComposition571(points,random):chooseRaidComposition331(points,family,random));
   // Core: a maker whose options all exceed the maximum pawn cost makes nobody.
   if(!composition.roster.length||composition.roster.length>256||!Number.isSafeInteger(w.nextId+composition.roster.length*64))return null;
   const people:Pawn[]=[],items:MaterialPile[]=[],tribe=family==='tribe';

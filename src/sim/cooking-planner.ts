@@ -35,6 +35,7 @@ import { planFlakWork } from './flak-work-plan.ts';
 import { planComponentWork } from './component-work-plan.ts';
 import { validBiofuelIngredients,MEDICINE_REQUIREMENTS,medicineRequirements,validMedicineIngredients,isGunRecipe,gunQuota,isFlakRecipe,flakRequirements,ADVANCED_COMPONENT_REQUIREMENTS,type AdvancedComponentMaterial } from './production-recipes.ts';
 import { isAnimalCorpseItem } from './biome-items.ts';
+import { targetBuildingPlayerUse263 } from './world-target-building-263.ts';
 import { foodStationUsable, usesCookingFuel } from './food-workstations.ts';
 import { canButcherCorpse422 } from './human-butchery-422.ts';
 import { ticksUntilRot } from './food-preservation.ts';
@@ -69,7 +70,7 @@ export function hasCookingWork(world:World,pawn:Pawn):boolean {
 }
 export function availableCookingStations(world:World,pawn:Pawn,claims:OrderedWorkClaims378=captureOrderedWorkClaims378(world,pawn.id)):Structure[] {
   const policy=captureAllowedArea(world,pawn);
-  return productionStations(world).filter(s=>!claims.structures?.has(s.id)&&(!policy||allowedAreaAllows(world,pawn,s,policy))&&(s.kind!=='electric-stove'||foodStationUsable(s))&&productionStationUsable(s)&&stationPriority(world,pawn,s)<5
+  return productionStations(world).filter(s=>!claims.structures?.has(s.id)&&targetBuildingPlayerUse263(world,s)&&(!policy||allowedAreaAllows(world,pawn,s,policy))&&(s.kind!=='electric-stove'||foodStationUsable(s))&&productionStationUsable(s)&&stationPriority(world,pawn,s)<5
     &&(s.kind!=='electric-crematorium'||(pawn.faction??'colony')==='colony'&&!pawn.prisoner&&!pawn.visitor&&!pawn.raid&&!pawn.podRescue&&!medicalWorkRefusal(pawn)&&!pawn.stun&&!pawn.draft&&!pawn.burning&&!pawn.mental?.crisis&&!pawn.collapsePending)
     &&!fuelStationReserved(world,s.id,pawn.id));
 }
@@ -187,6 +188,6 @@ export function planCooking(world:World,pawn:Pawn,reachable:Reachability,budget:
 export function productionPriority(world:World,pawn:Pawn,claims:OrderedWorkClaims378=captureOrderedWorkClaims378(world,pawn.id)):number {
   const policy=captureAllowedArea(world,pawn);
   let priority=5;
-  for(const s of productionStations(world))if(!claims.structures?.has(s.id)&&(!policy||allowedAreaAllows(world,pawn,s,policy))&&s.bills?.some(b=>billWanted(world,b))){const p=stationPriority(world,pawn,s);priority=Math.min(priority,p);}
+  for(const s of productionStations(world))if(!claims.structures?.has(s.id)&&targetBuildingPlayerUse263(world,s)&&(!policy||allowedAreaAllows(world,pawn,s,policy))&&s.bills?.some(b=>billWanted(world,b))){const p=stationPriority(world,pawn,s);priority=Math.min(priority,p);}
   return priority;
 }

@@ -80,6 +80,11 @@ import { TRADER_ANIMAL_RACES_407 } from '../../sim/trader-animal-facts-407.ts';
 import { MOOD_POOL_MEMORIES_350 } from '../../sim/mood-pool-memories-350.ts';
 import { GRUDGE_RULES } from '../../sim/grudge-rules.ts';
 import { CORPSE_MAX_HIT_POINTS, CORPSE_MEAT_STAT_BASE, CORPSE_VALUE_FACTOR, MECH_BUTCHER_PRODUCTS, animalCorpseBaseMarketValue, finalizeCorpseMarketValue, humanCorpseBaseMarketValue, mechCorpseBaseMarketValue } from '../../sim/corpse-market-value.ts';
+import { SETTLEMENT_CORE_651 } from '../../sim/base-gen-symbols-651.ts';
+import { SETTLEMENT_LOOT_651 } from '../../sim/settlement-loot-651.ts';
+import { SETTLEMENT_LORD_651 } from '../../sim/settlement-lord-651.ts';
+import { SETTLEMENT_POINTS_651 } from '../../sim/settlement-people-651.ts';
+import { SETTLEMENT_POWER_651 } from '../../sim/settlement-power-651.ts';
 import type { RaidRole } from '../../sim/raid-state.ts';
 import type { World } from '../../sim/types.ts';
 
@@ -709,7 +714,7 @@ const SHIP_PART_CONTENT: Readonly<Record<typeof SHIP_REQUIREMENTS_276[number]['i
 });
 export const WORLD_DOMAIN: RuleDomain = {
   id: M, label: 'Monde, planète et voyages', coverage: 'partial',
-  missing: ['Génération du relief, des rivières et des routes', 'Sites et établissements étrangers', 'Températures et pluies par biome'],
+  missing: ['Génération du relief, des rivières et des routes', 'Sites autres que la cache, le camp de bandits et les sauvetages', 'Températures et pluies par biome'],
   summary: 'Biomes, taille des cartes, difficulté, scénarios, déplacements sur la planète et vaisseau du départ.',
   rules: [
     rule(M, {
@@ -760,6 +765,40 @@ export const WORLD_DOMAIN: RuleDomain = {
         table('population', 'Population de la planète', ['Réglage', 'Multiplicateur'], POPULATION_MULTIPLIERS.map((m, i) => [i, m]), sim('world-climate-settings.ts', 'POPULATION_MULTIPLIERS')),
       ],
       fidelity: 'adaptation', fidelityNote: 'Les scénarios reprennent en partie ceux du jeu de base.', notes: ['docs/gameplay/new-game-preparation-v333.md', 'docs/gameplay/geographic-continuation-v417.md'], related: ['difficulte'],
+    }),
+    rule(M, {
+      id: 'colonies-etrangeres', title: 'Colonies étrangères : la carte d’une base attaquée',
+      text: 'Attaquer la colonie d’une autre faction ouvre une carte où sa base est générée comme dans le jeu de base : un rectangle de {sizeMin} à {sizeMax} cases de côté, coupé par des rues en bâtiments de pierre ou de bois. On y trouve toujours au moins un dortoir, puis des salles à manger, brasseries, salles de batteries, champs (au plus {farm} % de la surface) et génératrices ({plant} %), chacun tiré selon son poids ; brasseries et salles de batteries ne dépassent pas {brewery} % et {batteries} %. Un bâtiment sur {decorated} a un sol décoré. Une tribu s’éclaire à la torche, se chauffe au feu de camp, dort sur des lits, des sacs de couchage ou à même le sol et n’a ni électricité, ni tourelle, ni mortier ; une civilisation extérieure ou des pirates ont lampes, radiateurs, batteries chargées et extincteurs. Autour de la base, une ceinture de sacs de sable (une fois sur deux seulement pour une tribu) et, hors des tribus, une tourelle pour {turret} cases de contour et parfois un mortier pour {mortar} cases, servi par une personne avec {shellsMin} à {shellsMax} obus. Les appareils isolés sont ensuite reliés au réseau le plus proche ou reçoivent un panneau solaire et une batterie chargée de {batteryMin} à {batteryMax} %. Les habitants sont achetés avec {pointsMin} à {pointsMax} points dans le groupe « colonie » de leur faction. Le butin, interdit au départ, est d’une seule sorte (armes, vêtements, matières ou marchandises) : {lootMin} à {lootMax} piles valant jusqu’à {lootValue} ; les réserves de repas et de bière de la base s’y ajoutent. Les habitants défendent le centre de la base, puis passent tous à l’attaque quand ils ont perdu {lost} % des leurs, à {harm} % de chance par blessure reçue, à {building} % quand un bâtiment est endommagé, à {hourly} % chaque heure, au bout de {delay} heures, ou dès que l’un d’eux a moins de {hunger} % de nourriture. Les servants restent au mortier, vont chercher les obus à moins de {shellRadius} cases et tirent sur les assaillants. Quand plus aucun défenseur ne tient debout, la colonie est détruite : ses bâtiments peuvent être revendiqués ou démontés et tout peut être emporté en reformant la caravane.',
+      values: [
+        code('sizeMin', 'Côté de la base (minimum)', SETTLEMENT_CORE_651.size[0], sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), 'cases'),
+        code('sizeMax', 'Côté de la base (maximum)', SETTLEMENT_CORE_651.size[1], sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), 'cases'),
+        code('decorated', 'Sol décoré d’un bâtiment : une chance sur', 1 / SETTLEMENT_CORE_651.decoratedChance, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651')),
+        code('farm', 'Part de la base en champs (maximum)', SETTLEMENT_CORE_651.maxCoverage.farm * 100, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), '%'),
+        code('plant', 'Part de la base en génératrices (maximum)', SETTLEMENT_CORE_651.maxCoverage.powerPlant * 100, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), '%'),
+        code('brewery', 'Part de la base en brasseries (maximum)', SETTLEMENT_CORE_651.maxCoverage.brewery * 100, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), '%'),
+        code('batteries', 'Part de la base en salles de batteries (maximum)', SETTLEMENT_CORE_651.maxCoverage.batteryRoom * 100, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), '%'),
+        code('turret', 'Contour gardé par une tourelle', SETTLEMENT_CORE_651.cellsPerTurret, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), 'cases'),
+        code('mortar', 'Contour gardé par un mortier', SETTLEMENT_CORE_651.cellsPerMortar, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651'), 'cases'),
+        code('shellsMin', 'Obus par mortier (minimum)', SETTLEMENT_CORE_651.shells[0], sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651')),
+        code('shellsMax', 'Obus par mortier (maximum)', SETTLEMENT_CORE_651.shells[1], sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651')),
+        code('batteryMin', 'Charge d’une nouvelle batterie (minimum)', SETTLEMENT_POWER_651.newBatteryStored[0] * 100, sim('settlement-power-651.ts', 'SETTLEMENT_POWER_651'), '%'),
+        code('batteryMax', 'Charge d’une nouvelle batterie (maximum)', SETTLEMENT_POWER_651.newBatteryStored[1] * 100, sim('settlement-power-651.ts', 'SETTLEMENT_POWER_651'), '%'),
+        code('pointsMin', 'Points des habitants (minimum)', SETTLEMENT_POINTS_651[0], sim('settlement-people-651.ts', 'SETTLEMENT_POINTS_651')),
+        code('pointsMax', 'Points des habitants (maximum)', SETTLEMENT_POINTS_651[1], sim('settlement-people-651.ts', 'SETTLEMENT_POINTS_651')),
+        code('lootMin', 'Piles du butin (minimum)', SETTLEMENT_LOOT_651.count[0], sim('settlement-loot-651.ts', 'SETTLEMENT_LOOT_651')),
+        code('lootMax', 'Piles du butin (maximum)', SETTLEMENT_LOOT_651.count[1], sim('settlement-loot-651.ts', 'SETTLEMENT_LOOT_651')),
+        code('lootValue', 'Valeur marchande du butin', SETTLEMENT_CORE_651.lootMarketValue, sim('base-gen-symbols-651.ts', 'SETTLEMENT_CORE_651')),
+        code('lost', 'Part de la garnison perdue qui déclenche l’attaque', SETTLEMENT_LORD_651.lostFraction * 100, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), '%'),
+        code('harm', 'Chance de passer à l’attaque par blessure reçue', SETTLEMENT_LORD_651.harmChance * 100, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), '%'),
+        code('building', 'Chance de passer à l’attaque quand la base est endommagée', SETTLEMENT_LORD_651.buildingHarmChance * 100, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), '%'),
+        code('hourly', 'Chance de passer à l’attaque à chaque heure', SETTLEMENT_LORD_651.assaultChance * 100, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), '%'),
+        code('delay', 'Délai avant l’attaque', SETTLEMENT_LORD_651.assaultAfterCore / SETTLEMENT_LORD_651.assaultEveryCore, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), 'heures'),
+        code('hunger', 'Faim qui déclenche l’attaque', SETTLEMENT_LORD_651.urgentHunger, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), '%'),
+        code('shellRadius', 'Distance à laquelle un servant va chercher un obus', SETTLEMENT_LORD_651.shellRadius, sim('settlement-lord-651.ts', 'SETTLEMENT_LORD_651'), 'cases'),
+      ],
+      sources: [sim('settlement-base-651.ts', 'generateSettlementBase651'), sim('settlement-lord-651.ts', 'advanceSettlementLord651'), sim('settlement-power-651.ts', 'connectSettlementPower651')],
+      fidelity: 'core', fidelityNote: 'Ordre des salles, tailles, poids et déclencheurs du jeu de base. Les tirages ont un flux propre par colonie : une même planète ne donne pas la base exacte de RimWorld. Pas de sols toxiques ni de meubles d’extensions ; une carte de colonie déjà ouverte dans une ancienne partie garde son ancienne base.',
+      notes: ['docs/development/colonies-etrangeres-651-20261222.md'], related: ['ruines-decor'],
     }),
     rule(M, {
       id: 'ruines-decor', title: 'Ruines anciennes : épaves, clôtures, restes de marcheur, caisse hermétique et nœud de carburant',

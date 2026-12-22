@@ -1,3 +1,4 @@
+import {validTargetBuildingFactionShape263} from './world-target-building-263.ts';
 import type {World} from './types.ts';
 import {footprintCells} from './definitions.ts';
 import {isFurnitureQuality,materialAllowed,furnitureMaxHitPoints} from './furniture-stats.ts';
@@ -6,7 +7,7 @@ const int=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isSafeI
 /** Only this definition's prospective facts; other domains keep their existing guards. */
 export function validBedrollBuilding256(v:unknown,version:number):boolean {
  if(!object(v))return false;if(v.kind!=='bedroll')return true;
- return Reflect.ownKeys(v).every(k=>typeof k==='string'&&['id','kind','x','z','orientation','footprint','material','quality','damage','medical','prisoner'].includes(k))&&version>=256&&v.footprint==='standard'&&int(v.orientation,0,3)&&materialAllowed('bedroll',v.material)&&isFurnitureQuality(v.quality)
+ return Reflect.ownKeys(v).every(k=>typeof k==='string'&&['id','kind','x','z','orientation','footprint','material','quality','damage','medical','prisoner'].includes(k)||k==='factionId'&&validTargetBuildingFactionShape263(v,version))&&version>=256&&v.footprint==='standard'&&int(v.orientation,0,3)&&materialAllowed('bedroll',v.material)&&isFurnitureQuality(v.quality)
   &&(!Object.hasOwn(v,'damage')||int(v.damage,1,Math.round(furnitureMaxHitPoints('bedroll',v.material))-1))
   &&(!Object.hasOwn(v,'medical')||v.medical===true)&&(!Object.hasOwn(v,'prisoner')||v.prisoner===true);
 }

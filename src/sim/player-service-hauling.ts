@@ -12,6 +12,7 @@ import { planTurretReload } from './mini-turret-reload.ts';
 import { findAsideDestination } from './haul-aside.ts';
 import { reservedSource } from './materials.ts';
 import { blockedCells, routeToJob } from './pathfinding.ts';
+import { targetBuildingPlayerUse263 } from './world-target-building-263.ts';
 import { canReach } from './work-planner.ts';
 import type { HaulProposal } from './player-hauling.ts';
 import type { Cell, HaulDestination, Pawn, World } from './types.ts';
@@ -37,6 +38,7 @@ export function planServiceHaul(world:World,pawn:Pawn,target:ServiceHaulTarget,a
   if(job&&obstacle?.pack)return planFurnitureHaulOrder(world,pawn,obstacle.pack.building.id,access,budget,job);
   if(job&&!obstacle?.pile)return no('Aucune pile à dégager.');
   if(target.type==='fuel'&&!fire?.fuel)return no('Bâtiment introuvable.');
+  if(fire&&!targetBuildingPlayerUse263(world,fire))return no('Ce bâtiment appartient à une autre faction.');
   const areaReason=fire?allowedAreaReason(world,pawn,fire):job?allowedAreaReason(world,pawn,job):undefined;if(areaReason)return no(areaReason);
   if(fire&&fuelStationReserved(world,fire.id))return no('Bâtiment déjà réservé.');
   const capacity=fire?fuelCapacity(world,fire.id,undefined,true):Number(world.schemaVersion)>=379?Number.MAX_SAFE_INTEGER:CARRY_CAPACITY;
