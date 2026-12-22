@@ -37,6 +37,8 @@ Puis l’éditeur de scénario, les superpositions de carte, la reconstruction a
 
 - 19 décembre : branches 1 à 3 livrées (lots 644 à 646), avec leurs restes dans les notes. Le changement de conteur en cours de partie reste à faire dans la branche 1.
 
+- 22 décembre : branches 4 à 6 livrées (lots 647 à 649). Restent de la branche 4 le butin des pillards et la stratégie « sapeurs », de la branche 5 le rééquilibrage des enclos.
+
 ## Anomalies relevées par l’audit
 
 Elles sont corrigées au fil des lots, ou par la session principale quand elles sont petites :

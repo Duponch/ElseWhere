@@ -169,6 +169,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Conteurs, difficultés et mode Engagement (schéma 646).** À la création, on choisit Cassandra, Phoebe ou Randy, l’une des six difficultés de RimWorld ou une difficulté personnalisée, et le mode Engagement (une seule sauvegarde, impossible de revenir en arrière). La difficulté peut se changer en cours de partie depuis le menu ; le conteur pas encore. [Règles et limites](../development/creation-partie-646-20261219.md).
 
+**Enlèvements et vols pendant un raid (schéma 647).** Les pillards peuvent emporter un colon à terre ou vos objets de valeur puis s’enfuir par le bord de la carte : abattez le porteur pour les reprendre. Un raid qui a assez détruit la colonie repart satisfait. [Règles et limites](../development/raids-enlevement-647-20261219.md).
+
+**Prédateurs et animaux errants (schéma 648).** Un prédateur affamé peut prendre un colon ou un animal de la colonie pour proie ; une lettre ou un message prévient. À partir du cinquième jour, un animal d’enclos laissé dehors peut partir en errance et quitter la carte si aucun dresseur ne le ramène. [Règles et limites](../development/predateurs-enclos-648-20261219.md).
+
+**Ramper et servir le mortier (schéma 649).** Une personne à terre mais consciente rampe pour s’éloigner du danger ou rejoindre un lit. Pour tirer au mortier, faites un clic droit dessus avec un colon et choisissez « Servir le mortier » : il recharge lui-même et vise les ennemis, ou la cible que vous imposez. [Règles et limites](../development/ramper-mortier-649-20261219.md).
+
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
 
 
