@@ -68,6 +68,18 @@ export function adoptSmallIncidents(world:World):void {
   if(native&&state.cycle>=0){const hit=phoebeCoreSmallHit382(native,state.cycle);if(hit&&hit.tick>world.tick)state.pending=[hit.tick];}
 }
 
+/** Another storyteller chosen in play: the cycle of the new one at the current
+ * date, whose hit counts if it is still ahead. The refire delay of the lone
+ * mad animal belongs to StoryState and is kept, wherever it was recorded. */
+export function restartSmallIncidents646(world:World,randyLast=-1):void {
+  const old=world.smallIncidents;if(!old)return;
+  const last=Math.max(old.lastIncidentTick??-1,randyLast),cycle=smallCycleAt(world.tick,world);
+  const state:CassandraSmallCalendar={profile:'cassandra-small-v1',adoptedAt:world.tick,rng:old.rng,nextCheck:smallNextCheck(world.tick,world),
+    cycle,pending:[],introDone:world.tick>=SMALL_INTRO_TICK,opportunities:0,incidents:0,...last>=0?{lastIncidentTick:last}:{}};
+  if(cycle>=0){prepareCycle(world,state);state.pending=state.pending.filter(time=>time>world.tick);}
+  world.smallIncidents=state;
+}
+
 /** Sleep, ordinary fleeing and food hunting do not make a wild Core animal
  * immune. The separate controller owns waking and interruption on success. */
 export function smallAnimalCandidates(world:World):WildAnimal[] {

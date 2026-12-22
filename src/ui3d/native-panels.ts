@@ -14,7 +14,8 @@ import {LETTER_CLASSES_352,isSchema352OrLater} from '../sim/letters-352';
 import {DEFAULT_PLAN_COLOR_369,PLAN_COLORS_369,PLAN_COLOR_DEFS_369,planColorHex369} from '../sim/plans-369';
 import {storytellerIncidents347,tutorialMode347} from '../sim/game-profile';
 import {DIFFICULTY_LABELS_646,isDifficultySchema646} from '../sim/difficulty-646';
-import {STORYTELLER_LABELS_646,difficultyRows646} from './native-difficulty-646';
+import {STORYTELLER_DESCRIPTIONS_646,STORYTELLER_LABELS_646,difficultyRows646,storytellerSelect646} from './native-difficulty-646';
+import {STORYTELLER_IDS_646} from '../sim/difficulty-646';
 import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {READING_POLICIES_295,effectiveReadingPolicy295} from '../sim/reading-state-295';
 import {BOOK_EFFECTS_560,BOOK_KINDS_560,BOOK_KIND_LABELS_560,effectiveReadingPolicies560,isReadingPolicySchema560,pawnReadingPolicy560,type BookEffect560} from '../sim/reading-policy-560';
@@ -1219,13 +1220,14 @@ function menuPanel(state:NativeUiState,actions:NativeUiActions):NativePage {
  if(state.fault)rows.push({...compact('menu-fault',state.fault),region:'navigation'});
  // Schema 347 tutorial: Core's ChooseStoryteller step (Options, storyteller
  // settings) hands the game to a real storyteller and ends the tutorial.
- if(world&&tutorialMode347(world))rows.push(compact('menu-storyteller','Narrateur : Tuteur (tutoriel)',[
-  menuAction('menu-choose-storyteller','Choisir Cassandra Classique · Récit d’aventure',fresh=>{if(fresh.world&&tutorialMode347(fresh.world))return send({type:'choose-storyteller',storyteller:'cassandra-partial',difficulty:'adventure-story'});},state.busy),
- ],'Pendant le tutoriel, aucun incident ni alerte, difficulté Bâtisseur de communauté. Choisir le narrateur termine le tutoriel : raids, visiteurs, maladies et autres événements commencent à partir de maintenant.'));
+ if(world&&tutorialMode347(world))rows.push(compact('menu-storyteller','Narrateur : Tuteur (tutoriel)',STORYTELLER_IDS_646.map((id,index)=>
+  menuAction(index?`menu-choose-storyteller-${id}`:'menu-choose-storyteller',`Choisir ${STORYTELLER_LABELS_646[id]}`,fresh=>{if(fresh.world&&tutorialMode347(fresh.world))return send({type:'choose-storyteller',storyteller:`${id}-partial`,difficulty:'adventure-story'});},state.busy)),
+ 'Pendant le tutoriel, aucun incident ni alerte, difficulté Bâtisseur de communauté. Choisir un narrateur termine le tutoriel, en Récit d’aventure : raids, visiteurs, maladies et autres événements commencent à partir de maintenant.'));
  else if(world?.gameProfile){
-  // Schema 646: Page_SelectStorytellerInGame, the difficulty can change at any time (Commitment too).
-  const profile=world.gameProfile,narrator=profile.storyteller==='phoebe-partial'?STORYTELLER_LABELS_646.phoebe:profile.storyteller==='randy-partial'?STORYTELLER_LABELS_646.randy:STORYTELLER_LABELS_646.cassandra;
-  rows.push(compact('menu-storyteller',`Narrateur : ${narrator}`,[],`${DIFFICULTY_LABELS_646[profile.difficulty]}${commitment?' · Engagement':''} · Paramètres actifs de la partie.`));
+  // Schema 646: Page_SelectStorytellerInGame, storyteller and difficulty can change at any time (Commitment too).
+  const profile=world.gameProfile,narrator=STORYTELLER_IDS_646.find(id=>profile.storyteller===`${id}-partial`)??'cassandra';
+  rows.push(compact('menu-storyteller',isDifficultySchema646(world.schemaVersion)?'Narrateur':`Narrateur : ${STORYTELLER_LABELS_646[narrator]}`,
+   isDifficultySchema646(world.schemaVersion)?[storytellerSelect646('menu-storyteller-select',narrator,state.busy,storyteller=>send({type:'set-storyteller-646',storyteller}))]:[],`${STORYTELLER_DESCRIPTIONS_646[narrator]} ${DIFFICULTY_LABELS_646[profile.difficulty]}${commitment?' · Engagement':''} · Paramètres actifs de la partie.`));
   if(isDifficultySchema646(world.schemaVersion))for(const entry of difficultyRows646({prefix:'menu',choice:{difficulty:profile.difficulty,...profile.customDifficulty646?{custom:profile.customDifficulty646}:{}},
    disabled:state.busy,expanded:menuView.custom,toggle:()=>{menuView.custom=!menuView.custom;back();},
    apply:next=>send({type:'set-difficulty-646',difficulty:next.difficulty,...next.difficulty==='custom'?{custom:next.custom!}:{}})}))

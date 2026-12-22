@@ -41,12 +41,12 @@ Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, dép
 
 ## Écarts et restes
 
-- **Changer de conteur en partie n’est pas encore possible** ; seule la difficulté se change. Les calendriers d’incidents d’Elsewhere gardent des bornes propres à chaque conteur (agenda de Cassandra et Phoebe, état de Randy, premiers tirages des maladies, des petits incidents et des incidents de la planète), que les validateurs de sauvegarde vérifient. Pour un changement de conteur comme Core (`Notify_DefChanged`, comps réinitialisés), il faudra une adoption explicite de chaque calendrier : c’est un écart trop gros pour ce lot.
+- **Changer de conteur en partie** : absent de ce lot, livré ensuite le 22 décembre ([note](changer-conteur-20261222.md)).
 - **Réglages gardés sans effet**, faute du système concerné ou parce qu’ils relèvent d’un autre domaine :
   - perte sur les prix du commerce (`tradePriceFactorLoss`, domaine du commerce, lot 645 en cours) ;
   - prédateurs chassant les humains ;
   - quêtes violentes ;
-  - butin des raids ;
+  - butin des raids (actif depuis le [lot 650](sapeurs-butin-650-20261222.md)) ;
   - richesse fixe ;
   - mort instantanée ;
   - prisonniers inébranlables ;

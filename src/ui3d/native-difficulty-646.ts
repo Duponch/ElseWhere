@@ -1,5 +1,5 @@
 import {CORE_DIFFICULTIES_646,CUSTOM_DIFFICULTY_SECTIONS_646,DIFFICULTY_DESCRIPTIONS_646,DIFFICULTY_FIELD_LABELS_646,DIFFICULTY_IDS_646,DIFFICULTY_LABELS_646,
-  copyDifficulty646,customSliderValue646,customStartingValues646,reciprocal646,type CoreDifficulty646,type DifficultyField646,type DifficultyId646,type PresetDifficultyId646} from '../sim/difficulty-646';
+  STORYTELLER_IDS_646,STORYTELLER_NAMES_646,copyDifficulty646,customSliderValue646,customStartingValues646,reciprocal646,type CoreDifficulty646,type DifficultyField646,type DifficultyId646,type PresetDifficultyId646,type StorytellerId646} from '../sim/difficulty-646';
 import type {NativeControl,NativeRow} from './native-contract';
 
 /** Schema 646: the difficulty part of Core's StorytellerUI, shared by the
@@ -15,12 +15,18 @@ export interface DifficultyRowsOptions646 {
   toggle:()=>void|Promise<unknown>;
   apply:(next:DifficultyChoice646)=>void|Promise<unknown>;
 }
-export const STORYTELLER_LABELS_646={cassandra:'Cassandra Classique',phoebe:'Phoebe Amicale',randy:'Randy Aléatoire'} as const;
+export const STORYTELLER_LABELS_646=STORYTELLER_NAMES_646;
 export const STORYTELLER_DESCRIPTIONS_646={
   cassandra:'Des menaces de plus en plus fortes, avec des pauses régulières.',
   phoebe:'De longues périodes calmes entre les menaces ; le reste comme Cassandra.',
   randy:'Aucune logique : des incidents au hasard, parfois plusieurs d’affilée, parfois rien pendant longtemps.',
 } as const;
+/** The storyteller list of Page_SelectStorytellerInGame, as a selector. */
+export function storytellerSelect646(id:string,current:StorytellerId646,disabled:boolean,apply:(next:StorytellerId646)=>void|Promise<unknown>):NativeControl {
+  return {id,label:STORYTELLER_LABELS_646[current],disabled,onActivate:()=>undefined,
+    select:{value:current,options:STORYTELLER_IDS_646.map(value=>({value,label:STORYTELLER_LABELS_646[value],hint:STORYTELLER_DESCRIPTIONS_646[value]})),
+      onChange:value=>{const next=STORYTELLER_IDS_646.find(candidate=>candidate===value);if(next&&next!==current&&!disabled)return apply(next);}}};
+}
 /** The Custom values shown: the stored record, else Rough's (StorytellerUI). */
 export const customValues646=(choice:DifficultyChoice646):CoreDifficulty646=>choice.custom?{...choice.custom}:choice.difficulty==='custom'?customStartingValues646():copyDifficulty646(choice.difficulty);
 const percent=(v:number)=>`${Math.round(v*100)} %`;

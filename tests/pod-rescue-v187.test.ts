@@ -20,7 +20,7 @@ function opened():{w:World;p:Pawn} {
  * itself is exercised centrally through the actual rescue/treatment pipeline. */
 function recovered():{w:World;p:Pawn} {
   const result=opened(),{w,p}=result;
-  p.health=createMedicalRecord(w.tick);p.state='idle';p.podRescue!.admittedAt=w.tick;
+  p.health=createMedicalRecord(w.tick);p.state='idle';delete p.crawl649;p.podRescue!.admittedAt=w.tick;
   p.x=1;p.z=1;return result;
 }
 function arriveEdge(w:World,p:Pawn):void {

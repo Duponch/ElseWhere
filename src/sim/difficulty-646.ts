@@ -126,6 +126,10 @@ export function customSliderValue646(field:DifficultyField646,raw:number):number
 }
 
 /** French labels and short descriptions adapted from Core's DifficultyDefs. */
+/** The storytellers of Storytellers.xml a game can have, in their list order. */
+export const STORYTELLER_IDS_646=['cassandra','phoebe','randy'] as const;
+export type StorytellerId646=typeof STORYTELLER_IDS_646[number];
+export const STORYTELLER_NAMES_646:Readonly<Record<StorytellerId646,string>>={cassandra:'Cassandra Classique',phoebe:'Phoebe Amicale',randy:'Randy Aléatoire'};
 export const DIFFICULTY_LABELS_646:Readonly<Record<DifficultyId646,string>>=Object.freeze({
   peaceful:'Paisible','community-builder':'Bâtisseur de communauté','adventure-story':'Récit d’aventure','strive-to-survive':'Lutte pour la survie',
   'blood-and-dust':'De sang et de poussière','losing-is-fun':'Perdre est amusant',custom:'Personnalisé',

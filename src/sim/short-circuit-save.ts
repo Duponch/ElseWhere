@@ -1,4 +1,4 @@
-import {MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629,type CassandraMiscCalendar} from './cassandra-misc.ts';
+import {MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646,type CassandraMiscCalendar} from './cassandra-misc.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 import {miscEclipseCount} from './weather-incident-save.ts';
 
@@ -15,7 +15,7 @@ export function validShortCircuits(value:unknown,version:number,w:Context,calend
     ||value.count+calendar.heatwaves+(calendar.weather?.coldSnaps??0)+miscEclipseCount(calendar.weather)>calendar.opportunities)return false;
   if(value.count===0)return value.last===undefined&&value.lastStart===undefined;
   const last=value.last,start=value.lastStart;
-  const firstCheck=miscFirstCheck629(w),intro=miscIntroTick629(w);
+  const firstCheck=miscEarliestCheck646(w,version),intro=miscEarliestIntro646(w,version);
   const first=value.adoptedAt<intro&&calendar.adoptedAt<intro?intro
     :Math.max(firstCheck,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
   if(!int(start,value.adoptedAt,w.tick)

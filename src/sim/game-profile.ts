@@ -113,8 +113,9 @@ export const isPhoebe382=(world:ProfileWorld):boolean=>world.gameProfile?.storyt
 export const isRandy629=(world:ProfileWorld):boolean=>world.gameProfile?.storyteller==='randy-partial';
 export const homeThreatCycle382=(world:ProfileWorld):Readonly<HomeThreatCycle382>=>isPhoebe382(world)?PHOEBE_THREATS:CLASSIC_THREATS;
 /** The earliest tick a home raid can have started: Cassandra's and Phoebe's
- * first threat cycle, or day 1 (minDaysPassed of RandomMain) for Randy. A save-time lower bound. */
-export const homeRaidFloor629=(world:ProfileWorld):number=>isRandy629(world)?6000:homeThreatCycle382(world).start;
+ * first threat cycle, or day 1 (minDaysPassed of RandomMain) for Randy, whom any
+ * game may have had since schema 646. A save-time lower bound. */
+export const homeRaidFloor629=(world:ProfileWorld&{schemaVersion?:unknown}):number=>isRandy629(world)||Number(world.schemaVersion)>=646?6000:homeThreatCycle382(world).start;
 
 /** Core Difficulty values of the profile (schema 646: the six DifficultyDefs
  * and Custom, difficulty-646.ts). Medium keeps the constants the clone always used. */

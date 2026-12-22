@@ -12,6 +12,8 @@ export function validFluIncidents(world:World,version:number):boolean {
   // Schema 347: the Tutor has no disease comp; the clock is born at its handover.
   if(version<127||!world.gameProfile||world.gameProfile.storyteller==='tutor')return raw===undefined;
   const strict=fluFirstCheck382(world),first=fluLegacyFirstCheck629(world);
+  // Schema 646: the storyteller can change in play; past checks only have to fit Randy's first interval.
+  const earliest=version>=646?FLU_CHECK_INTERVAL:first;
   if(!object(raw)||Object.keys(raw).length!==(7+Number(Object.hasOwn(raw,'immuneDiseases'))+Number(Object.hasOwn(raw,'animalRng420')))||!Object.keys(raw).every(key=>
     ['profile','rng','nextCheck','checks','fluDraws','episodes','cases',...(version>=207?['immuneDiseases']:[]),...(version>=420?['animalRng420']:[])].includes(key)))return false;
   if(Object.hasOwn(raw,'animalRng420')&&!integer(raw.animalRng420,1,0xffffffff))return false;
@@ -20,7 +22,7 @@ export function validFluIncidents(world:World,version:number):boolean {
     if(version<207||!object(extension)||Object.keys(extension).length!==5||!Object.keys(extension).every(key=>
       ['adoptedAt','rng','draws','episodes','cases'].includes(key))||!integer(extension.adoptedAt,1,world.tick)
       ||!integer(extension.rng,1,0xffffffff))return false;
-    const opportunities=Math.max(0,Math.floor((world.tick-Math.max(first,
+    const opportunities=Math.max(0,Math.floor((world.tick-Math.max(earliest,
       Math.ceil(extension.adoptedAt/FLU_CHECK_INTERVAL)*FLU_CHECK_INTERVAL))/FLU_CHECK_INTERVAL)+1);
     if(!integer(extension.draws,0,Math.min(Number(raw.checks),opportunities))
       ||!integer(extension.episodes,0,extension.draws)||!integer(extension.cases,extension.episodes)
@@ -28,7 +30,7 @@ export function validFluIncidents(world:World,version:number):boolean {
   }
   const next=Math.max(first,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL),nextStrict=Math.max(strict,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL);
   return raw.profile==='cassandra-flu-v1'&&integer(raw.rng,1,0xffffffff)
-    &&(raw.nextCheck===next||raw.nextCheck===nextStrict)&&integer(raw.checks,0,Math.max(0,Math.floor((world.tick-first)/FLU_CHECK_INTERVAL)+1))
+    &&(raw.nextCheck===next||raw.nextCheck===nextStrict)&&integer(raw.checks,0,Math.max(0,Math.floor((world.tick-earliest)/FLU_CHECK_INTERVAL)+1))
     &&integer(raw.fluDraws,0,Number(raw.checks))&&integer(raw.episodes,0,Number(raw.fluDraws))
     &&integer(raw.cases,Number(raw.episodes));
 }

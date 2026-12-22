@@ -40,6 +40,7 @@ import {noteBondedAnimalDeaths350} from './mood-pool-memories-350.ts';
 import {isPenoxycyline337} from './penoxycyline-337.ts';
 import {applyTutorialCommand347,isTutorialCommand347} from './tutorial-347.ts';
 import {applySetDifficulty646,isSetDifficultyCommand646} from './storyteller-settings-646.ts';
+import {applySetStoryteller646,isSetStorytellerCommand646} from './storyteller-change-646.ts';
 import {buildAllowedByDifficulty646} from './game-profile.ts';
 import {advanceTutorialDownRaider349,applyTutorialLessonCommand349,isTutorialLessonCommand349} from './tutorial-lessons-349.ts';
 import {withPileIndexScope} from './pile-index.ts';
@@ -1034,6 +1035,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(isTutorialCommand347(command))return applyTutorialCommand347(world,command);
   // Schema 646: Page_SelectStorytellerInGame, the difficulty changed in game.
   if(isSetDifficultyCommand646(command))return applySetDifficulty646(world,command);
+  if(isSetStorytellerCommand646(command))return applySetStoryteller646(world,command);
   // Schema 349: the chain of the tutorial lessons.
   if(isTutorialLessonCommand349(command))return applyTutorialLessonCommand349(world,command);
   if(command.type==='firefoam-auto-rebuild')return applyFirefoamAutoRebuild290(world,command);

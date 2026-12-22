@@ -1,6 +1,6 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {mechRaidGroups261} from './mechanical-raid-groups-261.ts';
-import {tempMapAdoptedAtCore261} from './temp-map-incidents-261.ts';
+import {tempMapAdoptedAtCore261,tempMapModern261} from './temp-map-incidents-261.ts';
 import { enableMechanoidRaids } from './mechanoid-raids.ts';
 import { raidRandom,type RaidCalendar } from './raid-state.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
@@ -45,6 +45,21 @@ export function enableCassandraRaids(world:World,prospective=false,nativePhoebe3
     world.raids.nextCheck=agenda.pending[0]!;
   }
   if(world.schemaVersion>=194)enableMechanoidRaids(world);
+}
+/** Another storyteller chosen in play (Storyteller.Notify_DefChanged): the
+ * threat windows of the new one at the current date. ClassicIntro, shared by
+ * Cassandra and Phoebe, keeps its own date; hits already past stay past. */
+export function restartThreatAgenda646(world:World,previous:Pick<World,'gameProfile'>):void {
+  const state=world.raids,agenda=state?.cassandra;
+  if(!state||state.profile!=='cassandra-raids-v1'||!agenda)return;
+  delete agenda.nativePhoebe382;
+  const rule=homeThreatCycle382(world);
+  if(agenda.cycle<0||rule===homeThreatCycle382(previous))return;
+  const tick=tempMapModern261(world)?tempMapAdoptedAtCore261(world)!/10:world.tick;
+  agenda.cycle=Math.max(0,Math.floor((tick-rule.start)/rule.cycle));prepareCycle(agenda,world);
+  agenda.pending=agenda.pending.filter(time=>time>tick);
+  if(!agenda.pending.length){agenda.cycle++;prepareCycle(agenda,world);}
+  if(state.nextCheck!==null)state.nextCheck=agenda.pending[0]!;
 }
 /** A failed or occupied opportunity is consumed, never postponed into an
  * artificial guaranteed raid. Advancing a group cannot move the next cycle. */

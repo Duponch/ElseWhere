@@ -1,5 +1,5 @@
-import {MISC_CHECK_INTERVAL,miscFirstCheck629,miscIntroTick629,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
-import {WORLD_CHECK_INTERVAL,worldFirstCheck629} from './cassandra-world.ts';
+import {MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
+import {WORLD_CHECK_INTERVAL,worldEarliestCheck646} from './cassandra-world.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -25,13 +25,13 @@ export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,
     if(version<451||!provenance?.enumerable||!Object.hasOwn(provenance,'value')||!int(provenance.value,1,value.eclipses)
       ||!agenda||!int(agenda.adoptedAt)||!int(agenda.opportunities)||!int(agenda.flares)||!int(agenda.auroras??0))return false;
     worldEclipses=provenance.value;
-    const firstWorldCheck=Math.max(worldFirstCheck629(w),(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
+    const firstWorldCheck=Math.max(worldEarliestCheck646(w,version),(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
     if(worldEclipses>agenda.opportunities-agenda.flares-(agenda.auroras??0)
       ||!int(value.lastEclipseStart,firstWorldCheck+(worldEclipses-1)*MISC_ECLIPSE_COOLDOWN,w.tick)
       ||value.lastEclipseStart%WORLD_CHECK_INTERVAL!==0)return false;
   }
   if(value.coldSnaps+value.eclipses-worldEclipses+calendar.heatwaves>calendar.opportunities)return false;
-  const first=miscFirstCheck629(w),intro=miscIntroTick629(w);
+  const first=miscEarliestCheck646(w,version),intro=miscEarliestIntro646(w,version);
   const checks:[string,string,string,number,number,number][]=[
     ['coldSnaps','lastColdSnapStart','coldSnap',MISC_COLD_COOLDOWN,1.5*TICKS_PER_DAY,3.5*TICKS_PER_DAY],
     ['eclipses','lastEclipseStart','eclipse',MISC_ECLIPSE_COOLDOWN,.75*TICKS_PER_DAY,1.25*TICKS_PER_DAY],

@@ -440,7 +440,8 @@ function strip(value:unknown,version:number):void {
   // and the faction of its new furniture (none carried one before).
   if(version<651){
     delete o.base651;
-    if((BASE_TARGET_KINDS_651 as readonly unknown[]).includes(o.kind)&&'factionId' in o&&'footprint' in o)delete o.factionId;
+    // The square table of an ancient ruin already carried its absent owner.
+    if((BASE_TARGET_KINDS_651 as readonly unknown[]).includes(o.kind)&&'factionId' in o&&'footprint' in o&&!(o.kind==='table-square'&&o.factionId===null))delete o.factionId;
   }
   // Schema 644 (siege-644): a raid group's siege Lord; a siege camp's faction
   // mortar or barricade (none existed before) loses its faction field.

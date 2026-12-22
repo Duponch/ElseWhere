@@ -21,7 +21,7 @@ import {isColonist} from '../src/sim/affiliation.ts';
 import {GameSession,SAVE_KEY,PREVIOUS_KEY} from '../src/ui/game-session.ts';
 import {COMMITMENT_SAVE_KEYS,NAMED_SAVE_KEYS,AUTO_SAVE_KEYS,parseSaveSlot} from '../src/ui/save-slots.ts';
 import {storedSaveMetadata} from '../src/ui/save-storage-codec.ts';
-import {TICKS_PER_DAY,type World} from '../src/sim/types.ts';
+import {SCHEMA_VERSION,TICKS_PER_DAY,type World} from '../src/sim/types.ts';
 
 vi.setConfig({testTimeout:300_000});
 const XML='E:/Steam/steamapps/common/RimWorld/Data/Core/Defs/Misc/DifficultyDefs/Difficulties.xml';
@@ -92,7 +92,7 @@ describe('schema 646: the Core difficulties',()=>{
 describe('schema 646: the difficulty changed in game (Page_SelectStorytellerInGame)',()=>{
   it('changes the difficulty through the real command, survives a reload and replays identically',()=>{
     const w=newColony629('cassandra');
-    expect(w.schemaVersion).toBe(646);
+    expect(w.schemaVersion).toBe(SCHEMA_VERSION);
     expect(applyCommand(w,{type:'set-difficulty-646',difficulty:'peaceful'})).toEqual({ok:true});
     expect(w.gameProfile?.difficulty).toBe('peaceful');expect(bigThreatsAllowed646(w)).toBe(false);
     const custom={...customStartingValues646(),cropYieldFactor:2,allowTraps:false};
@@ -121,7 +121,7 @@ describe('schema 646: the difficulty changed in game (Page_SelectStorytellerInGa
     const w=newColony629('cassandra');
     // A save of schema 645 migrates neutrally, then plays with today's rules (the difficulty can change).
     const old=deserializeWorld(asOldSchema(serializeWorld(w),645));
-    expect(old.schemaVersion).toBe(646);expect(old.gameProfile).toEqual(crashlandedProfile());
+    expect(old.schemaVersion).toBe(SCHEMA_VERSION);expect(old.gameProfile).toEqual(crashlandedProfile());
     expect(applyCommand(old,{type:'set-difficulty-646',difficulty:'peaceful'}).ok).toBe(true);
     applyCommand(w,{type:'set-difficulty-646',difficulty:'custom',custom:customStartingValues646()});
     w.gameProfile!.saveMode='commitment';

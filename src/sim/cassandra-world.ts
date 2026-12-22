@@ -9,6 +9,8 @@ export const WORLD_CHECK_INTERVAL=100;
 export const WORLD_FIRST_CHECK=15*TICKS_PER_DAY+WORLD_CHECK_INTERVAL;
 /** Schema 629: Randy's World Misc comp waits one day (minDaysPassed 1), Cassandra and Phoebe fifteen. */
 export const worldFirstCheck629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:WORLD_FIRST_CHECK;
+/** Schema 646: the storyteller can change in play; the past only has to fit Randy's day 1. */
+export const worldEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:worldFirstCheck629(world);
 export const WORLD_CATEGORY_CHANCE=1/900;
 export const SOLAR_FLARE_COOLDOWN=15*TICKS_PER_DAY;
 export interface CassandraWorldCalendar {

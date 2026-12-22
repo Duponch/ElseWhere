@@ -18,7 +18,8 @@
 import {isColonist} from './affiliation.ts';
 import {adoptFluIncidents} from './flu-incidents.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
-import {DIFFICULTY_LABELS_646,isDifficultySchema646} from './difficulty-646.ts';
+import {DIFFICULTY_LABELS_646,STORYTELLER_IDS_646,STORYTELLER_NAMES_646,isDifficultySchema646,type StorytellerId646} from './difficulty-646.ts';
+import {changeStoryteller646} from './storyteller-change-646.ts';
 import {validDifficultyChoice646} from './storyteller-settings-646.ts';
 import {chooseRaidComposition} from './raids.ts';
 import {drawRaidFaction331} from './raid-factions-331.ts';
@@ -51,7 +52,7 @@ export type TutorialContentCommand347=
   | {type:'tutorial-steel-lump'}
   | {type:'tutorial-raid'}
   /** Schema 646: any Core difficulty or Custom (with its values) at the handover. */
-  | {type:'choose-storyteller';storyteller:'cassandra-partial';difficulty:import('./difficulty-646.ts').DifficultyId646;custom?:import('./difficulty-646.ts').CoreDifficulty646};
+  | {type:'choose-storyteller';storyteller:`${import('./difficulty-646.ts').StorytellerId646}-partial`;difficulty:import('./difficulty-646.ts').DifficultyId646;custom?:import('./difficulty-646.ts').CoreDifficulty646};
 /** Every tutorial command; schema 349 adds the lessons' chain. */
 export type TutorialCommand347=TutorialContentCommand347|import('./tutorial-lessons-349.ts').TutorialLessonCommand349;
 const TYPES=new Set(['tutorial-potatoes','tutorial-steel-lump','tutorial-raid','choose-storyteller']);
@@ -189,20 +190,21 @@ function sendRaid(w:World,state:TutorialState347):CommandResult {
 
 /** ChooseStoryteller: the player's storyteller and difficulty replace the
  * Tutor and the tutorial ends (TutorialState.Notify_TutorialEnding sets
- * endTick). Elsewhere offers only Cassandra at Adventure Story; the change
- * is offered only to end the tutorial. Its comps start now: the dormant
+ * endTick). The calendars are born as Cassandra's, then brought to another
+ * chosen storyteller as a change in play would (storyteller-change-646.ts). Its comps start now: the dormant
  * raid agenda goes on, the disease and visitor calendars are born here with
  * past opportunities discarded (an intro visit still ahead stays), and the
  * other Cassandra calendars are adopted, as for an older save, at the next
  * simulated tick. */
-function chooseStoryteller(w:World,state:TutorialState347,difficulty:import('./difficulty-646.ts').DifficultyId646='adventure-story',custom?:import('./difficulty-646.ts').CoreDifficulty646):CommandResult {
+function chooseStoryteller(w:World,state:TutorialState347,storyteller:StorytellerId646,difficulty:import('./difficulty-646.ts').DifficultyId646='adventure-story',custom?:import('./difficulty-646.ts').CoreDifficulty646):CommandResult {
   const root=campaignAuthority(w),core=effectiveCore297(w);
   // Schema 349: TutorialState.Notify_TutorialEnding clears the lessons' state.
   const next:GameProfile={revision:1,storyteller:'cassandra-partial',difficulty,saveMode:'reloadable',tutorial347:{...endTutorialLessons349(state),endedAtCore:core},...difficulty==='custom'?{customDifficulty646:{...custom!}}:{}};
   root.gameProfile=next;if(w!==root&&w.gameProfile!==next)w.gameProfile=next;
   adoptFluIncidents(w);
   if(!w.visitors){enableVisitors(w);const born=w.visitors as World['visitors']|undefined;if(born&&'introAt'in born&&w.tick<INTRO_VISITOR_TICK)born.introAt=INTRO_VISITOR_TICK;}
-  w.events.push({tick:w.tick,type:'command',message:`Fin du tutoriel : Cassandra Classique raconte désormais votre histoire, en ${DIFFICULTY_LABELS_646[difficulty]}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);
+  if(storyteller!=='cassandra')changeStoryteller646(w,storyteller);
+  w.events.push({tick:w.tick,type:'command',message:`Fin du tutoriel : ${STORYTELLER_NAMES_646[storyteller]} raconte désormais votre histoire, en ${DIFFICULTY_LABELS_646[difficulty]}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);
   return {ok:true};
 }
 
@@ -215,7 +217,7 @@ export function applyTutorialCommand347(w:World,c:TutorialContentCommand347):Com
     case 'tutorial-steel-lump':return exact(c,['type'])?scatterSteelLump(w,state):refuse('Commande invalide.');
     case 'tutorial-raid':return exact(c,['type'])?sendRaid(w,state):refuse('Commande invalide.');
     // Schema 646: Page_SelectStoryteller of the ChooseStoryteller step offers every difficulty.
-    case 'choose-storyteller':return c.storyteller==='cassandra-partial'&&(isDifficultySchema646(w.schemaVersion)?validDifficultyChoice646(c as unknown as Record<string,unknown>,['type','storyteller','difficulty']):exact(c,['type','storyteller','difficulty'])&&c.difficulty==='adventure-story')?chooseStoryteller(w,state,c.difficulty,c.custom):refuse('Narrateur ou difficulté non disponible.');
+    case 'choose-storyteller':return STORYTELLER_IDS_646.some(id=>c.storyteller===`${id}-partial`)&&(isDifficultySchema646(w.schemaVersion)?validDifficultyChoice646(c as unknown as Record<string,unknown>,['type','storyteller','difficulty']):exact(c,['type','storyteller','difficulty'])&&c.storyteller==='cassandra-partial'&&c.difficulty==='adventure-story')?chooseStoryteller(w,state,c.storyteller.slice(0,-8) as StorytellerId646,c.difficulty,c.custom):refuse('Narrateur ou difficulté non disponible.');
     default:return refuse('Commande invalide.');
   }
 }

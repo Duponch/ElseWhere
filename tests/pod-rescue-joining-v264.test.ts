@@ -42,7 +42,7 @@ function mobile(outcome:Outcome='joined',origin:Origin|'historical'='independent
   p.podRescue!.admittedAt=w.tick;
   p.health=createMedicalRecord(w.tick);
   p.health.injuries.push({id:1,part:'torso',kind:'bruise',severity:HP_UNIT,bornAt:w.tick,tended:500});
-  p.health.nextInjuryId=2;p.state='idle';p.need=null;p.bedId=null;
+  p.health.nextInjuryId=2;p.state='idle';delete p.crawl649;p.need=null;p.bedId=null;
   expect(medicalStatus(p.health)).toBe('mobile');
   expect(medicalRestNeeded(p)).toBe(true);
   expect(podRescueOutdoorDanger(w,p)).toBe(false);

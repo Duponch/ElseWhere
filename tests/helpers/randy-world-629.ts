@@ -13,7 +13,7 @@ function drain<T>(iterator:Generator<unknown,T,void>):T {
  while(!next.done)next=iterator.next();
  return next.value;
 }
-type Narrator='cassandra'|'randy';
+type Narrator='cassandra'|'phoebe'|'randy';
 const cache=new Map<Narrator,string>();
 /** A real new colony (the actual creation factory, 200 x 200 map) of the chosen
  * storyteller. The world is built once per narrator and cloned through its
@@ -25,7 +25,7 @@ export function newColony629(narrator:Narrator):World {
   const draft=drain(generateGeographicWorldDraft256({seed:'Camp2274 preview 256 🌲',settings,tick:0,nextThingId:1,playerDef:'PlayerColony',playerName:'QA629'}));
   const geography=captureGeneratedGeography256(draft);
   const selection=startingOriginalRequestFromRoster256(343017,createStartingCandidateRoster(343017));
-  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200 as const,scenario:'crashlanded',startingParty:selection,startQuests:true,...narrator==='randy'?{storyteller:'randy' as const}:{}},{shrines750:ACTUAL_SHRINES_750_256}));
+  const w=drain(createGeographicNewGame256({draft,geography,tile:27029,size:200 as const,scenario:'crashlanded',startingParty:selection,startQuests:true,...narrator==='cassandra'?{}:{storyteller:narrator}},{shrines750:ACTUAL_SHRINES_750_256}));
   saved=serializeWorld(w);cache.set(narrator,saved);
  }
  return deserializeWorld(saved);

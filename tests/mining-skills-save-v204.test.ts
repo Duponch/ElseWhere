@@ -137,7 +137,7 @@ function miningArchiveWorld(kind:MiningArchive):World {
   Object.assign(fixtureBuilding(world,'bed',cell.x+7,cell.z),{medical:true});
   stepWorld(world,10);
   const pawn=world.pawns.find(p=>p.podRescue)!;expect(pawn).toBeDefined();
-  pawn.health=createMedicalRecord(world.tick);pawn.state='idle';pawn.podRescue!.admittedAt=world.tick;
+  pawn.health=createMedicalRecord(world.tick);pawn.state='idle';delete pawn.crawl649;pawn.podRescue!.admittedAt=world.tick;
   expect(validateWorld(world)).toEqual([]);
   const owned=world.piles.filter(p=>'pawnId' in p.owner&&p.owner.pawnId===pawn.id).map(p=>p.id),nextId=world.nextId;
   waitForMiningArchive(world,()=>world.podRescues!.departed.length===1,800);

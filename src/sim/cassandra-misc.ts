@@ -43,6 +43,11 @@ export const RANDY_MISC_FIRST_CHECK=TICKS_PER_DAY+MISC_CHECK_INTERVAL;
 export const miscFirstCheck629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?RANDY_MISC_FIRST_CHECK:MISC_FIRST_CHECK;
 /** The introductory opportunity tick; -1 (never) for Randy, who has no ClassicIntro. */
 export const miscIntroTick629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?-1:MISC_INTRO_TICK;
+/** Schema 646: the storyteller can change in play, so what a save says of the
+ * past only has to fit the most permissive one, Randy: any interval after day
+ * 1. The introduction (tick 26,400) falls on that same grid. */
+export const miscEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?RANDY_MISC_FIRST_CHECK:miscFirstCheck629(world);
+export const miscEarliestIntro646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?-1:miscIntroTick629(world);
 export const MISC_CATEGORY_CHANCE=MISC_CHECK_INTERVAL/(4.8*TICKS_PER_DAY);
 export const MISC_RAW_WEIGHT=16.9;
 export const MISC_HEAT_WEIGHT=1;

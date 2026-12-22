@@ -6,8 +6,7 @@ import type {CommandResult,World} from './types.ts';
 /** Schema 646: Page_SelectStorytellerInGame (Options, "Changer de conteur").
  * The difficulty is read live by every system, so the change applies from the
  * next tick, as in Core where Storyteller.difficulty is replaced in place.
- * A change of storyteller in game is not offered yet: Elsewhere's incident
- * calendars keep storyteller-specific bounds (see the lot's note). */
+ * The storyteller itself changes in storyteller-change-646.ts. */
 export interface SetDifficultyCommand646 {type:'set-difficulty-646';difficulty:DifficultyId646;custom?:CoreDifficulty646}
 export const isSetDifficultyCommand646=(c:unknown):c is SetDifficultyCommand646=>!!c&&typeof c==='object'&&(c as {type?:unknown}).type==='set-difficulty-646';
 const refuse=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
