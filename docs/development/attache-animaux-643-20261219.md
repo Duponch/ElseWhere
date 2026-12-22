@@ -2,6 +2,8 @@
 
 Lot livré le 19 décembre par l’agent des travaux. Il reprend les restes de la [note 633](gestes-autrui-633-20261217.md) et la ligne « cordes » du tableau de la [note 623](travaux-audit-623-20261215.md). Le schéma 643 était réservé en tête ; le lot ajoute trois champs de sauvegarde, tous gardés par `schemaVersion >= 643`, refusés en dessous et retirés par `asOldSchema`.
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 ## Ce qui change pour le joueur
 
 - **Poste d’attache de caravane.** Le poste (déjà constructible depuis le schéma 409, `caravan-packing-spot`, où il servait de lieu de rendez-vous des caravanes) sert maintenant aussi de poste d’attache. Un animal d’enclos apprivoisé qui n’est dans aucun enclos fermé et pour qui aucun enclos ne convient est mené par un dresseur au poste le plus proche de lui ; l’enclos passe toujours avant. Le dresseur l’attache (30 tics), emmène au passage d’autres animaux proches qui vont au même poste (jusqu’à dix, à moins de dix cases), marche jusqu’au poste et les y laisse attachés dès qu’il en est à deux cases.

@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, confié à l’agent des raids. Branche n° 4 de la [carte des priorités](priorites-20261219.md).
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 Avant ce lot, un raid sur la carte de la colonie ne faisait qu’attaquer : il ne repartait qu’après de lourdes pertes, à l’expiration de son délai ou quand tous les colons étaient à terre (« les victimes restent sur place »). L’enlèvement de Core existait depuis le schéma 261, mais seulement pour les raids des caravanes et des cartes temporaires. Le raid de la colonie suit maintenant le `LordJob_AssaultColony` de Core : il enlève, il vole, il repart satisfait des dégâts et il s’en va si sa faction cesse d’être hostile.
 
 ## Ce que le joueur voit changer

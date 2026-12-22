@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, agent du commerce. Il reprend les restes des notes 636 et 639 sur les comptoirs des colonies. Il livre la partie la plus visible : un comptoir rachète enfin à une caravane tout ce que sa colonie accepte dans Core, garde ces biens en stock pour qu’on puisse les racheter, et le comptoir civil vend ses objets exotiques. Les meubles, œuvres d’art, télévisions, télescope, esclaves et animaux des comptoirs restent à faire (voir plus bas).
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 ## Ce qui change pour le joueur
 
 - **Rachats des comptoirs.** Une caravane arrivée dans une colonie étrangère amie revendait seulement son tissu et sa laine de muffalo. Elle revend maintenant tout ce que le comptoir accepte dans Core :

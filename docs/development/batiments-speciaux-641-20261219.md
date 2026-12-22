@@ -2,6 +2,8 @@
 
 Lot livré le 19 décembre par l’agent du monde. Il reprend l’écart signalé au [lot 640](drogues-forcees-640-20261219.md) : les trois bâtiments spéciaux de `Buildings_Special.xml`, que Core ne fait jamais construire et qu’il donne en récompense de quête (`thingSetMakerTags RewardStandardCore`).
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 ## Ce qui change pour le joueur
 
 - **Trois nouveaux bâtiments, jamais constructibles.** Ils n’apparaissent pas dans le menu Architecte et la commande de construction est refusée (« Ce bâtiment spécial ne se construit pas : il s’obtient en paquet. »). Ils arrivent en paquet, s’installent par l’ordre « Installer » habituel (un colon porte le paquet et le pose), se désinstallent et se transportent en caravane (15, 15 et 35 kg).

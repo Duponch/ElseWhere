@@ -4,6 +4,8 @@ Lot du 19 décembre, confié à l’agent des raids. Il reprend deux écarts lai
 - une colonie enfermée dans la roche ne recevait aucun raid à pied, parce que l’accès à la colonie n’était pas calculé comme `CanReachColony` de Core ;
 - le tireur mécanoïde ordinaire d’un raid de percée restait en escorte au lieu de tirer sur le mur.
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 En chemin, le lot ajoute la sape de Core (`JobGiver_AISapper`) à travers la roche : sans elle, le raid arrivé devant une colonie scellée restait planté au bord de la carte. Ce qui reste est dans la dernière section.
 
 ## Ce que le joueur voit changer

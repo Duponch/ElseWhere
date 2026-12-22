@@ -2,6 +2,8 @@
 
 Lot livré le 19 décembre par l’agent des pensées. Il reprend les restes des notes [620](pensees-audit-620-20261215.md) et [634](pensees-restantes-634-20261217.md) : faire prendre une drogue à un prisonnier ou à un colon, avec ses souvenirs, et l’émetteur psychique avec son apaisement. Références lues dans le code décompilé de Core 1.6.4871 et dans `Data/Core/Defs`.
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 ## Ce qui change pour le joueur
 
 - **Faire prendre une drogue à quelqu’un.** Un clic droit d’un colon libre sur une personne couchée dans un lit (un colon endormi, alité ou à terre dans son lit, ou un prisonnier détenu dans le sien) propose « Faire prendre une drogue à X… », puis une entrée par drogue présente sur la carte : bière, joint de fumefeuille, thé de psychite, yayo, flake, go-juice, wake-up, luciférium, pénoxycyline, ambroisie. Le colon doit avoir le travail Médecin actif. Il va chercher une dose dans la pile atteignable la plus proche (le reste de la pile reste au sol), l’apporte au chevet et travaille le temps d’ingestion de la drogue, puis la personne l’ingère avec tous ses effets : euphorie, tolérance, risque de dépendance et de surdose, ivresse pour la bière, guérison du luciférium, nourriture. L’administration ne rate jamais, ne donne pas d’expérience et ne coûte aucune relation de faction.

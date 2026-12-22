@@ -2,6 +2,8 @@
 
 Lot livré le 20 décembre par l’agent de la nature. Branche n° 5 de la [carte des priorités](priorites-20261219.md) ; l’audit y relevait que les prédateurs ne visaient jamais un humain et que le statut d’enclos promettait une « errance » qui n’existait pas. Le schéma 648 était réservé en tête ; le lot ajoute trois champs de sauvegarde, tous gardés par `schemaVersion >= 648`, refusés en dessous et retirés par `asOldSchema`.
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 ## Ce qui change pour le joueur
 
 - **Les prédateurs chassent les humains.** Un prédateur affamé (couguar, panthère, lynx, loups, warg, ours) choisit sa proie parmi les animaux et parmi les humains de la carte : colons, prisonniers, visiteurs, pillards. Les règles de Core s’appliquent : taille de proie maximale de l’espèce, puissance de combat de la proie au plus le double de celle du prédateur et puissance × santé × taille inférieure à la sienne tant que la proie est debout, proies à terre seulement pour un prédateur à moins de 25 % de santé. Le score préfère la proie proche, faible et à terre ; un humain y perd 35 points, si bien qu’un prédateur prend plutôt un animal quand il en a un comparable. Un humain a la puissance de combat de son type de pillard, sinon 30. Les difficultés « paisible » et « bâtisseur » (et une difficulté personnalisée qui décoche la case) interdisent la chasse aux humains ; le tutoriel épargne les colons.

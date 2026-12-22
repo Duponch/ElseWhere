@@ -2,6 +2,8 @@
 
 Lot du 19 décembre, confié à l’agent du combat. Branche n° 6 de la [carte des priorités](priorites-20261219.md).
 
+Publié le 22 décembre 2026 avec les lots 638 à 649 : commit `22b1d5959`, déploiement Cloudflare `7b49a06e`, 78 contrôles d’octets bons sur 78, par `node scripts/publish-pages.mjs`.
+
 Avant ce lot, une personne à terre restait figée sur sa case jusqu’à ce qu’on la porte, et le mortier du joueur ne tirait que si un colon mobilisé se tenait à sa case de service et que le joueur chargeait et visait à la main à chaque coup. Les deux mécaniques suivent maintenant Core 1.6.
 
 ## Ce que le joueur voit changer
