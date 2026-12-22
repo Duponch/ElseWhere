@@ -78,7 +78,11 @@ import { animalFeedingInProgress } from './animal-feeding.ts';
 import { veterinaryCareSpeciesAllowed,veterinaryNeedsRest } from './veterinary-rules.ts';
 import { adultAgeTicks, advanceAnimalLife, animalFoodPerDay, animalLifeStage, animalNutritionMax } from './animal-life.ts';
 import { atMapEdge,cancelAnimalExit,exitSuppressed,finishAnimalExits,stopExitTargeting,timedWildAnimalExit,WILDLIFE_EXIT_FOOD_CHECK } from './wildlife-exit.ts';
-import { animalPreyCandidates,animalPredationTarget,reconcileAnimalPredation,cancelAnimalPredation } from './wildlife-predation.ts';
+import { animalPreyCandidates,animalPredationTarget,reconcileAnimalPredation,cancelAnimalPredation,predationCorpse648 } from './wildlife-predation.ts';
+import {warnPlayerOfPredator648} from './predator-notices-648.ts';
+import {reconcileRoaming648,finishRoamingExits648,isRoamSchema648,processRoaming648,tryStartRoaming648,ROAM_WAIT_MAX_648,ROAM_WAIT_MIN_648} from './roaming-648.ts';
+/** Need_Rest VeryTired: below 0.14. */
+const ROAM_VERY_TIRED_648=.14;
 import {foodRouting379 as foodRouting,type AnimalFoodContactScratch379} from './animal-food-routing-379.ts';
 import {closedResourceIdentityLookup} from './resource-mutation-journal.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
@@ -190,7 +194,8 @@ export function reconcileWildlife(world:World,resourcesById?:ReadonlyMap<number,
   let refugeNav:ReturnType<typeof createAnimalNavigationReader>|undefined;
   for(const a of animals){
     if(a.animalThermalRefuge288)reconcileAnimalThermalRefuge288(world,a,readArea(a),(c)=>(refugeNav??=createAnimalNavigationReader(world,undefined,readArea))(a).free(c));
-    if(a.predation)reconcileAnimalPredation(world,a);
+    if(a.predation){reconcileAnimalPredation(world,a);warnPlayerOfPredator648(world,a);}
+    if(a.domestic?.roam648?.startCore!==undefined)reconcileRoaming648(world,a);
     if(a.exiting&&exitSuppressed(a,world.tick))cancelAnimalExit(world,a);
     if(a.meal&&!animalMealTarget(world,a,resourcesById,workCells,readArea)){delete a.meal;a.path=[];a.state=a.motion&&a.motion.end>world.tick?'moving':'idle';a.nextDecision=world.tick;}
     if(a.mating){
@@ -259,6 +264,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     for(const id of pawn.animalHandling.ropees??[pawn.animalHandling.animalId])(ledAnimals??=new Set()).add(id);
   const matingFemales=new Set(s.animals.flatMap(a=>a.mating?[a.mating.femaleId]:[]));
   const departures=new Set<number>(),retiredDucks=new Set<number>();
+  let roamDepartures:Set<number>|undefined;
   let carrierDepartures:Set<number>|undefined;
   // Rotate priority; at most one potentially map-wide search per tick.
   const sourceReservations379=beginSourceReservationCandidates379(world);
@@ -350,7 +356,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(a.predation){
       const target=animalPredationTarget(world,a);
       if(!target){
-        const pile=world.piles.find(p=>p.id===a.predation!.targetId&&p.corpse);
+        const pile=predationCorpse648(world,a.predation!.targetId);
         if(pile){
           const food=animalFoods(world,a,readArea).find(f=>f.id===pile.id);
           if(!food){cancelAnimalPredation(world,a);continue;}
@@ -395,6 +401,20 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     const held=!danger&&services.humanService(a.id)&&((!!a.taming?.designated||!!a.domestic)&&animalHandlingHolding(world,a.id)
       ||!!a.domestic&&(animalCareInProgress(world,a)||animalFeedingInProgress(world,a)));
     if(held&&!(a.state==='eating'&&a.meal)){cancelAnimalExit(world,a);continue;}
+    // Schema 648: MentalState_Roaming and its subtree, above the ordinary needs.
+    if(!danger&&!a.confusion&&a.domestic?.roam648?.startCore!==undefined){
+      const roamNav=getNav(a);
+      const roamed=processRoaming648(world,a,{roped:false,urgentFood:a.food<nutrition*urgent,veryTired:a.rest<ROAM_VERY_TIRED_648,takeSearch:takeHaulSearch,
+        reach:()=>roamNav.wanderSearch(a),random:()=>wildlifeRandom(s),exitRoute:()=>roamNav.foodOrExitRoute(a,[])?.path,
+        move:()=>{moveAnimal(world,a,roamNav.step,body.capacities.moving,roamNav.geometry);},depart:()=>(roamDepartures??=new Set()).add(a.id),
+        wander:root=>{
+          if(!isAnimalIdleWanderSchema304(world.schemaVersion)||!a.wander){a.nextDecision=world.tick+20;return;}
+          processAnimalIdleWander304(world,a,{nav:roamNav,reach:()=>roamNav.idleWanderSearch(a),random:animalClinicalRandom256(()=>wildlifeRandom(s)),
+            move:()=>{moveAnimal(world,a,roamNav.step,body.capacities.moving,roamNav.geometry);},policy:readArea(a),roofedOnly:false,
+            roam648:{root,waitMin:ROAM_WAIT_MIN_648,waitMax:ROAM_WAIT_MAX_648}});
+        }});
+      if(roamed==='handled')continue;
+    }
     if(a.herdMigration463){
       const nav=getNav(a);
       if(processHerdMigration463(world,a,{nav,takeSearch:takeHaulSearch,move:()=>{moveAnimal(world,a,nav.step,body.capacities.moving,nav.geometry);},depart:()=>departures.add(a.id)}))continue;
@@ -538,6 +558,9 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
     if(processHiveWander256(world,a,n,()=>{if(searches>=1)return false;searches++;return true;}))continue;
     // Schema 350: a tame animal may go and nuzzle a colonist (before hauling, as in Core).
     if(!follow580&&!medicalRest&&!a.haul&&!a.confusion&&processNuzzle350(world,a,{policy:readArea(a),takeSearch:takeHaulSearch,route:goals=>n.route(a,goals),random:()=>wildlifeRandom(s)}))continue;
+    // Schema 648: ThinkNode_ChancePerDay_Roam, after nuzzling and before hauling.
+    if(!follow580&&!medicalRest&&!a.haul&&!a.confusion&&a.domestic&&isRoamSchema648(world.schemaVersion)
+      &&tryStartRoaming648(world,a,{roped:!!ledAnimals?.has(a.id),takeSearch:takeHaulSearch,reach:()=>n.wanderSearch(a),random:()=>wildlifeRandom(s)}))continue;
     if(!followMaster580&&world.schemaVersion>=415&&!medicalRest&&!a.confusion&&(a.training?.followDrafted407||a.training?.followFieldwork407)
       &&processMasterDefense415(world,a,{blocked:getPhysical,takeSearch:takeHaulSearch,route:target=>n.route(a,neighbours(target)),
         move:()=>{moveAnimal(world,a,n.step,body.capacities.moving,n.geometry);}}))continue;
@@ -564,6 +587,7 @@ function advanceWildlifePass379(world:World,duckFlyerServices:DuckFlyerServices2
   if(carrierDepartures)finishCarrierDepartures390(world,carrierDepartures);
   if(retiredDucks.size)s.animals=s.animals.filter(a=>!retiredDucks.has(a.id));
   finishAnimalExits(world,departures);
+  if(roamDepartures)finishRoamingExits648(world,roamDepartures);
   if(s.petRescues415)reconcilePetRescues415(world);
   commitDuckFlyExits256(world);advanceDuckFlyers256(world,duckFlyerServices);
 }

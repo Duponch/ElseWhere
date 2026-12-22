@@ -118,6 +118,11 @@ export function readAnimalPenAlerts(world:World,free:readonly Pawn[]):StatusAler
   if(unpenned.length)rows.push({key:'animal-pen-needed',text:'Enclos nécessaire',targets:animalTargets(unpenned),context:{panel:'architect',category:'structure'},explanation:
     `Ces animaux d’élevage vivent en enclos et n’en ont aucun.${handler?'':' Aucun colon n’a le travail Dressage activé pour les y conduire.'} Entourez une zone de clôtures avec un portillon, placez-y un marqueur d’enclos qui accepte l’espèce, puis un dresseur y mènera les animaux.`});
 
+  // Alert_AnimalRoaming (schema 648): a colony animal in the roaming state.
+  const roaming=owned.filter(a=>a.domestic?.roam648?.startCore!==undefined);
+  if(roaming.length)rows.push({key:'animal-roaming',text:plural(roaming.length,'Animal en errance','animaux en errance'),targets:animalTargets(roaming),context:{panel:'animals'},explanation:
+    `Des animaux de la colonie qui vivent en enclos se sont mis à errer. S’ils atteignent le bord de la carte, ils finiront par partir.\n\nAvec un enclos fermé, vos dresseurs peuvent les y ramener ; un animal dans un enclos fermé n’erre pas.\n\nAnimaux en errance :\n${roaming.map(a=>`  - ${actualAnimalName256(a)??animalSpecies(a.species).label}`).join('\n')}`});
+
   // Alert_AnimalPenNotEnclosed (Medium): a pen marker whose region is open.
   const open=pens.filter(p=>p.region&&!p.region.closed&&knownPosition256(world,p.marker));
   if(open.length)rows.push({key:'animal-pen-not-enclosed',text:plural(open.length,'Enclos non fermé','enclos non fermés'),targets:open.map(p=>objectNotificationTarget('structure',p.marker.id,p.marker)),context:{panel:'architect',category:'structure'},explanation:

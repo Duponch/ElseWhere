@@ -1,5 +1,8 @@
 import type { RuleDomain } from '../rules-types.ts';
 import { ROPE_WORK_TICKS377 } from '../../sim/animal-leading-377.ts';
+import { BASE_HUMAN_COMBAT_POWER_648, HUMANLIKE_PREY_MALUS_648 } from '../../sim/wildlife-predation.ts';
+import { PREDATOR_WARNING_INTERVAL_CORE_648, PREDATOR_WARNING_RADIUS_648 } from '../../sim/predator-notices-648.ts';
+import { ROAM_ANYWHERE_RADIUS_648, ROAM_CHECK_CORE_648, ROAM_COOLDOWN_CORE_648, ROAM_EDGE_WAIT_MAX_648, ROAM_EDGE_WAIT_MIN_648, ROAM_GRACE_CORE_648, ROAM_MAX_CORE_648, ROAM_WAIT_MAX_648, ROAM_WAIT_MIN_648, ROAM_WANDER_RADIUS_648 } from '../../sim/roaming-648.ts';
 import { HITCH_ARRIVAL_RADIUS643, ROPED_NEED_RADIUS643, ROPED_WANDER_RADIUS643, ROPED_WANDER_WAIT_MAX643, ROPED_WANDER_WAIT_MIN643 } from '../../sim/hitching-state-643.ts';
 import { code, pinned, rule, sim, sorted, table } from '../rules-helpers.ts';
 import { SCHEMA_VERSION, TICKS_PER_SECOND } from '../../sim/types.ts';
@@ -269,7 +272,7 @@ const A = 'animaux';
 const species = sorted(Object.values(ANIMAL_SPECIES), s => s.label);
 export const ANIMALS_DOMAIN: RuleDomain = {
   id: A, label: 'Animaux', coverage: 'partial',
-  missing: ['Reproduction et gestation par espèce', 'Prédation et chasse sauvage', 'Enclos et menage des animaux', 'Repos des animaux et sauvetage par un animal dressé'],
+  missing: ['Reproduction et gestation par espèce', 'Prédation et chasse sauvage', 'Équilibrage des animaux entre enclos', 'Repos des animaux et sauvetage par un animal dressé'],
   summary: 'Espèces, apprivoisement, dressage et oubli, stérilisation, produits, abattage et animaux enragés.',
   rules: [
     rule(A, {
@@ -370,6 +373,44 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       sources: [sim('hitching-643.ts', 'hitchingPostFor643'), sim('hitching-643.ts', 'processUnrope643'), sim('hitching-643.ts', 'reconcileRopes643')],
       fidelity: 'core', fidelityNote: 'WorkGiver_TakeToPen, JobDriver_RopeRoamerToHitchingPost, JobDriver_Unrope, Pawn_RopeTracker et JobGiver_WanderRoped du jeu de base, schéma 643. Écarts : l’arrivée ne vérifie pas le district ; le poste n’affiche ni l’épingle ni la corde de l’animal attaché.',
       notes: ['docs/development/attache-animaux-643-20261219.md'], related: ['aires'],
+    }),
+    rule(A, {
+      id: 'predateurs-humains', title: 'Prédateurs qui chassent les humains',
+      text: 'Un prédateur affamé choisit sa proie parmi les animaux et, sauf si la difficulté l’interdit (paisible, bâtisseur), parmi les humains de la carte : colons, prisonniers, visiteurs et pillards. Une proie convient si sa taille ne dépasse pas la taille de proie maximale de l’espèce et, tant qu’elle est debout, si sa puissance de combat est au plus le double de celle du prédateur et si puissance × santé × taille reste inférieure à celle du prédateur ; un prédateur à moins de {weak} de santé ne prend que des proies à terre. Un humain a la puissance de son type de pillard, sinon {power}. Le prédateur prend la proie de meilleur score : moins la distance, moins {factor} × santé² × (puissance de la proie / puissance du prédateur) × facteur d’âge, la santé d’une proie à terre comptant au plus {downed}, et {malus} de moins pour un humain. Quand la proie est un colon à moins de {radius} cases, une lettre de menace avertit le joueur (un message pour un animal de la colonie), au plus une fois par chasse et toutes les {interval} tics pour un même prédateur ; le premier coup porté donne le message « attaqué par un prédateur » et ne surprend pas un colon. Le prédateur tue sa proie puis mange son cadavre.',
+      values: [
+        code('power', 'Puissance de combat d’un humain', BASE_HUMAN_COMBAT_POWER_648, sim('wildlife-predation.ts', 'BASE_HUMAN_COMBAT_POWER_648')),
+        code('malus', 'Malus de score d’un humain', HUMANLIKE_PREY_MALUS_648, sim('wildlife-predation.ts', 'HUMANLIKE_PREY_MALUS_648')),
+        code('radius', 'Portée de l’avertissement', PREDATOR_WARNING_RADIUS_648, sim('predator-notices-648.ts', 'PREDATOR_WARNING_RADIUS_648'), 'cases'),
+        code('interval', 'Intervalle des avertissements', PREDATOR_WARNING_INTERVAL_CORE_648, sim('predator-notices-648.ts', 'PREDATOR_WARNING_INTERVAL_CORE_648'), 'tics'),
+        pinned('weak', 'Santé d’un prédateur affaibli', '25 %', sim('wildlife-predation.ts', 'acceptableHumanPrey648'), 'health<.25&&!downed'),
+        pinned('factor', 'Facteur de santé du score', 56, sim('wildlife-predation.ts', 'humanPreyScore648'), '-56*health*health'),
+        pinned('downed', 'Santé plafonnée d’une proie à terre', '0,2', sim('wildlife-predation.ts', 'humanPreyScore648'), "prey.state==='downed'?.2:1"),
+      ],
+      sources: [sim('wildlife-predation.ts', 'acceptableHumanPrey648'), sim('wildlife-predation.ts', 'humanPreyScore648'), sim('predator-notices-648.ts', 'warnPlayerOfPredator648')],
+      fidelity: 'core', fidelityNote: 'FoodUtility.BestPawnToHuntForPredator, IsAcceptablePreyFor, GetPreyScoreFor et JobDriver_PredatorHunt du jeu de base, schéma 648. Écarts : les colons ne tiennent pas encore un prédateur en chasse pour hostile (GenHostility.IsPredatorHostileTo) ; la recherche couvre toute la carte et non les seules régions voisines ; le malus de 17 d’un animal protégé par une clôture manque.',
+      notes: ['docs/development/predateurs-enclos-648-20261219.md'],
+    }),
+    rule(A, {
+      id: 'errance', title: 'Errance des animaux d’enclos',
+      text: 'Un animal d’enclos de la colonie qui peut atteindre le bord de la carte (les clôtures et les portes l’arrêtent, pas les chatières) tente sa chance au plus une fois toutes les {check} tics : il part en errance avec la probabilité d’un événement de durée moyenne « jours d’errance » de son espèce sur une heure (deux jours pour le muffalo, cinq pour le mouton). Jamais avant le tic {grace} de la partie (cinquième jour), jamais hors de la colonie, attaché, mené par un dresseur ou dans une caravane en formation, ni moins de {cooldown} tics après une errance ou son apprivoisement. Un message prévient le joueur et une alerte liste les animaux en errance. L’animal choisit une case de sortie au hasard sur un bord ({tries} essais), se promène une fois sur deux autour de lui (rayon {anywhere}) et sinon autour de cette sortie (rayon {wander}), avec des pauses de {waitMin} à {waitMax} tics ; s’il a faim d’urgence ou est très fatigué, il mange ou dort d’abord. Arrivé à {wander} cases de la sortie, il attend {edgeMin} à {edgeMax} tics, puis quitte la carte, au plus tard {max} tics après le début de l’errance ; il est alors perdu pour la colonie. Un dresseur qui lui passe la corde met fin à l’errance : le travail « ramener les animaux errants à l’enclos » (priorité {giver}) passe avant « mener à l’enclos » ({takeToPen}).',
+      values: [
+        code('check', 'Intervalle des tentatives', ROAM_CHECK_CORE_648, sim('roaming-648.ts', 'ROAM_CHECK_CORE_648'), 'tics'),
+        code('grace', 'Début possible', ROAM_GRACE_CORE_648, sim('roaming-648.ts', 'ROAM_GRACE_CORE_648'), 'tics'),
+        code('cooldown', 'Délai entre deux errances', ROAM_COOLDOWN_CORE_648, sim('roaming-648.ts', 'ROAM_COOLDOWN_CORE_648'), 'tics'),
+        pinned('tries', 'Essais de case de sortie', 40, sim('roaming-648.ts', 'findRoamExit648'), 'EXIT_SPOT_TRIES=40', 'essais'),
+        code('anywhere', 'Rayon de promenade', ROAM_ANYWHERE_RADIUS_648, sim('roaming-648.ts', 'ROAM_ANYWHERE_RADIUS_648'), 'cases'),
+        code('wander', 'Rayon autour de la sortie', ROAM_WANDER_RADIUS_648, sim('roaming-648.ts', 'ROAM_WANDER_RADIUS_648'), 'cases'),
+        code('waitMin', 'Pause minimale', ROAM_WAIT_MIN_648, sim('roaming-648.ts', 'ROAM_WAIT_MIN_648'), 'tics'),
+        code('waitMax', 'Pause maximale', ROAM_WAIT_MAX_648, sim('roaming-648.ts', 'ROAM_WAIT_MAX_648'), 'tics'),
+        code('edgeMin', 'Attente au bord minimale', ROAM_EDGE_WAIT_MIN_648, sim('roaming-648.ts', 'ROAM_EDGE_WAIT_MIN_648'), 'tics'),
+        code('edgeMax', 'Attente au bord maximale', ROAM_EDGE_WAIT_MAX_648, sim('roaming-648.ts', 'ROAM_EDGE_WAIT_MAX_648'), 'tics'),
+        code('max', 'Durée maximale avant le départ', ROAM_MAX_CORE_648, sim('roaming-648.ts', 'ROAM_MAX_CORE_648'), 'tics'),
+        pinned('takeToPen', 'Priorité de « mener à l’enclos »', 130, sim('work-givers-rimworld.ts', 'RIM_WORK_GIVER_TABLE'), "['TakeToPen','Handling',130,false]"),
+        pinned('giver', 'Priorité du travail de retour', 160, sim('work-givers-rimworld.ts', 'RIM_WORK_GIVER_TABLE'), "['TakeRoamingAnimalsToPen','Handling',160,false]"),
+      ],
+      sources: [sim('roaming-648.ts', 'tryStartRoaming648'), sim('roaming-648.ts', 'processRoaming648'), sim('animal-leading.ts', 'leadingProposal')],
+      fidelity: 'core', fidelityNote: 'ThinkNode_ChancePerDay_Roam, MentalStateWorker_Roaming, MentalState_Roaming, JobGiver_WanderNearRoamingExit, RCellFinder.TryFindRandomExitSpot et WorkGiver_TakeRoamingAnimalsToPen du jeu de base, schéma 648. Écarts : la case de sortie est revérifiée toutes les heures et non à chaque tic ; l’animal garde sa zone autorisée et son pas ordinaire ; sans enclos fermé, il n’est pas mené à un enclos ouvert.',
+      notes: ['docs/development/predateurs-enclos-648-20261219.md'], related: ['attache', 'aires'],
     }),
   ],
 };

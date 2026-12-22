@@ -22,6 +22,8 @@ export interface DomesticAnimal {
   /** Schema 643 (Pawn_RopeTracker.RopeToSpot): roped to a spot cell, with the
    * caravan hitching spot standing there when there is one. */
   rope643?:import('./hitching-state-643.ts').RopeSpot643;
+  /** Schema 648: the roaming state of a tame roamer (roaming-648.ts). */
+  roam648?:import('./roaming-648.ts').Roam648;
 }
 export interface TamingDesignation { designated:boolean; lastAttempt?:number }
 export interface AnimalHandlingTask {

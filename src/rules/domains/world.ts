@@ -804,7 +804,7 @@ export const WORLD_DOMAIN: RuleDomain = {
       ],
       tables: [table('difficulte', 'Valeurs des niveaux de difficulté', ['Réglage', ...PRESETS_646.map(id => DIFFICULTY_LABELS_646[id])],
         DIFFICULTY_FIELDS_646.map(field => [DIFFICULTY_FIELD_LABELS_646[field], ...PRESETS_646.map(id => { const v = CORE_DIFFICULTIES_646[id][field]; return typeof v === 'boolean' ? (v ? 'oui' : 'non') : v; })]), sim('difficulty-646.ts', 'CORE_DIFFICULTIES_646'))],
-      fidelity: 'adaptation', fidelityNote: 'Valeurs de DifficultyDefs.xml. Le conteur ne se change pas encore en cours de partie (seule la difficulté), et plusieurs réglages sont gardés sans effet faute du système concerné : perte sur les prix du commerce, prédateurs chassant les humains, quêtes violentes, butin des raids, richesse fixe, mort instantanée, prisonniers inébranlables, vieillissement, mortiers classiques, entretien des tourelles ; sans menaces d’introduction, Core remplace les premières menaces par un autre incident, Elsewhere les supprime seulement.',
+      fidelity: 'adaptation', fidelityNote: 'Valeurs de DifficultyDefs.xml. Le conteur ne se change pas encore en cours de partie (seule la difficulté), et plusieurs réglages sont gardés sans effet faute du système concerné : perte sur les prix du commerce, quêtes violentes, butin des raids, richesse fixe, mort instantanée, prisonniers inébranlables, vieillissement, mortiers classiques, entretien des tourelles ; sans menaces d’introduction, Core remplace les premières menaces par un autre incident, Elsewhere les supprime seulement.',
       notes: ['docs/gameplay/tutorial-profile-v347.md', 'docs/development/creation-partie-646-20261219.md'], related: ['partie'],
     }),
     rule(M, {

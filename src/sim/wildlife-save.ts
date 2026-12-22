@@ -61,6 +61,8 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const int=(v:unknown,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const finite=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const keys=(v:object,allowed:string[])=>Object.keys(v).every(k=>allowed.includes(k));
+/** Schema 648: a hunted human, alive or dead, or his corpse. */
+const humanPredationTarget648=(w:Pick<World,'pawns'|'piles'>,version:number,id:unknown):boolean=>version>=648&&(w.pawns.some(p=>p.id===id)||w.piles.some(p=>p.humanCorpse?.pawnId===id));
 const capturedWeatherMoves256=Object.values(WEATHER).map(row=>row.movement);
 const capturedWeatherMin256=Math.min(1,...capturedWeatherMoves256),capturedWeatherMax256=Math.max(1,...capturedWeatherMoves256);
 /** Captured edge admission, never a recomputation from current health, weather,
@@ -170,7 +172,7 @@ export function validWildlifeExitState(w:Pick<World,'width'|'height'|'tick'|'wil
     &&s.animals.every(a=>object(a)&&validAnimalExit(w,version,a));
 }
 /** Snapshot boundary: identity and sparse intent only, no path flood. */
-export function validWildlifePredationState(w:Pick<World,'tick'|'width'|'height'|'wildlife'|'piles'|'nextId'|'site'>,version:number):boolean {
+export function validWildlifePredationState(w:Pick<World,'tick'|'width'|'height'|'wildlife'|'piles'|'nextId'|'site'|'pawns'>,version:number):boolean {
   const s=w.wildlife;if(!s)return true;
   if(!object(s)||!validGeographicRenewal262(w,version)||!validWildlifeProfileVersion256(w,version,s)||!Array.isArray(s.animals)||validateDuckFlyers256(w,version).length||version<178&&s.profile==='biome-fauna-v2')return false;
   return s.animals.every(a=>{
@@ -180,10 +182,10 @@ export function validWildlifePredationState(w:Pick<World,'tick'|'width'|'height'
     if(isAnimalSpecies256(a.species)&&!animalMechanicalReadiness256(a.species).ok||(isAnimalSpecies256(a.species)||a.growthTracker)&&!int(a.ageTicks)||a.health&&(!validAnimalClinicalOwner256(a.health,a.species,a.ageTicks,w.tick)||!!validateMedicalRecord(a.health,true,true,thermal.heat,thermal.cold,true,true,true,true,true,true,true,version)))return false;
     const hunt:unknown=a.predation;if(hunt===undefined)return true;
     return version>=178&&isAnimalSpecies(a.species)&&animalSpecies(a.species).predator===true&&object(hunt)
-      &&keys(hunt,['targetId','startedAtCore','firstHit'])&&int(hunt.targetId,1,w.nextId-1)&&hunt.targetId!==a.id
-      &&int(hunt.startedAtCore,0,w.tick*10)&&typeof hunt.firstHit==='boolean'
+      &&keys(hunt,['targetId','startedAtCore','firstHit',...(version>=648?['warned648']:[])])&&int(hunt.targetId,1,w.nextId-1)&&hunt.targetId!==a.id
+      &&int(hunt.startedAtCore,0,w.tick*10)&&typeof hunt.firstHit==='boolean'&&(!Object.hasOwn(hunt,'warned648')||hunt.warned648===true)
       &&!a.domestic&&!a.meal&&!a.exiting&&!a.flee&&!a.burning&&['idle','moving'].includes(a.state)
-      &&(s.animals.some(other=>other.id===hunt.targetId)||w.piles.some(p=>p.corpse?.animalId===hunt.targetId));
+      &&(s.animals.some(other=>other.id===hunt.targetId)||w.piles.some(p=>p.corpse?.animalId===hunt.targetId)||humanPredationTarget648(w,version,hunt.targetId));
   });
 }
 export function validateWildlife(w:World,version:number,ids:Set<number>):string[] {
@@ -210,7 +212,7 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
   const cell=(c:unknown):c is {x:number;z:number}=>object(c)&&keys(c,['x','z'])&&int(c.x,0,w.width-1)&&int(c.z,0,w.height-1);
   for(const a of s.animals) {
     if(object(a)&&Object.hasOwn(a,'filthFeet')&&(!isSchema277OrLater(version)||!validFilthFeet(a.filthFeet,version)))errors.push('Invalid actual animal carried filth.');
-    if(!object(a)||!validAnimalThermalRefugeField288(a,version,w.tick,w.width,w.height,true)||!validAnimalAreaField287(a,version,w.nextId,true)||!validStartingPetHeader256(a,version)||!keys(a,['id','species','sex','x','z','food','rest','state','path','motion','nextDecision','meal',...(version>=390?['traderCarrier390']:[]),...(version>=77?['health','flee','stagger','sleepUntilCore']:[]),...(version>=78?['threat','retaliation','strike','stun']:[]),...(version>=79?['corpseRot']:[]),...(version>=87?['burning']:[]),...(version>=106?['domestic','taming']:[]),...(version>=121?['ageTicks','parents','pregnancy','mating']:[]),...(version>=174?['exiting']:[]),...(version>=382?['exitAtCore382']:[]),...(version>=415?['defendMaster415']:[]),...(version>=463?['herdMigration463']:[]),...(version>=466?['surgery466']:[]),...(version>=178?['predation']:[]),...(version>=183?['manhunter']:[]),...(version>=221?['animalRest']:[]),...(version>=256?['eggLayer','eggLay','corpseDamage','mapBed','caravanCarrySick','flight','exitFlight','ageCoreRemainder','growthTracker','arrivalRotation','wander','confusion','hive','hiveThink','hiveJob','startingPet']:[]),...(version>=266?['caravanRest']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(isSchema282OrLater(version)?['training','haul']:[]),...((version===287||version===288||(version===289||(version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))))?['animalMapAreas287','animalAreaReturn287']:[]),...((version===288||(version===289||(version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))))?['animalThermalRefuge288']:[])])||!int(a.id,1,w.nextId-1)||!int(a.x,0,w.width-1)||!int(a.z,0,w.height-1)||!isAnimalSpeciesInVersion(a.species,version)||version<178&&a.species==='red-fox'||(version<91||version<256&&s.profile==='temperate-hares-v1')&&a.species!=='hare'||version<256&&['biome-herbivores-v1','biome-fauna-v2'].includes(s.profile)&&!faunaBiome(s.population!.biome,s.profile==='biome-fauna-v2').entries.some(e=>e.species===a.species)&&!(version>=119&&!!a.domestic)||!['female','male'].includes(a.sex)||!validAnimalAgeCoreRemainder256(a,version,w.tick)||!validAnimalMindFields256(a,version,w.tick,w.width,w.height)||!finite(a.food,0,a.growthTracker?animalNutritionMax(a):animalSpecies(a.species).nutrition)||!finite(a.rest,0,1)||!['idle','moving','eating','sleeping','hungry',...(version>=77?['downed','dead']:[])].includes(a.state)||!int(a.nextDecision,0,w.tick+100)||!Array.isArray(a.path)||a.path.length>w.width*w.height||!a.path.every(cell)){errors.push('Invalid wild animal.');continue;}
+    if(!object(a)||!validAnimalThermalRefugeField288(a,version,w.tick,w.width,w.height,true)||!validAnimalAreaField287(a,version,w.nextId,true)||!validStartingPetHeader256(a,version)||!keys(a,['id','species','sex','x','z','food','rest','state','path','motion','nextDecision','meal',...(version>=390?['traderCarrier390']:[]),...(version>=77?['health','flee','stagger','sleepUntilCore']:[]),...(version>=78?['threat','retaliation','strike','stun']:[]),...(version>=79?['corpseRot']:[]),...(version>=87?['burning']:[]),...(version>=106?['domestic','taming']:[]),...(version>=121?['ageTicks','parents','pregnancy','mating']:[]),...(version>=174?['exiting']:[]),...(version>=382?['exitAtCore382']:[]),...(version>=415?['defendMaster415']:[]),...(version>=463?['herdMigration463']:[]),...(version>=466?['surgery466']:[]),...(version>=178?['predation']:[]),...(version>=648?['predatorNotice648']:[]),...(version>=183?['manhunter']:[]),...(version>=221?['animalRest']:[]),...(version>=256?['eggLayer','eggLay','corpseDamage','mapBed','caravanCarrySick','flight','exitFlight','ageCoreRemainder','growthTracker','arrivalRotation','wander','confusion','hive','hiveThink','hiveJob','startingPet']:[]),...(version>=266?['caravanRest']:[]),...(isSchema277OrLater(version)?['filthFeet']:[]),...(isSchema282OrLater(version)?['training','haul']:[]),...((version===287||version===288||(version===289||(version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))))?['animalMapAreas287','animalAreaReturn287']:[]),...((version===288||(version===289||(version===290||(version===291||(version===292||(version===293||(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))))))))?['animalThermalRefuge288']:[])])||!int(a.id,1,w.nextId-1)||!int(a.x,0,w.width-1)||!int(a.z,0,w.height-1)||!isAnimalSpeciesInVersion(a.species,version)||version<178&&a.species==='red-fox'||(version<91||version<256&&s.profile==='temperate-hares-v1')&&a.species!=='hare'||version<256&&['biome-herbivores-v1','biome-fauna-v2'].includes(s.profile)&&!faunaBiome(s.population!.biome,s.profile==='biome-fauna-v2').entries.some(e=>e.species===a.species)&&!(version>=119&&!!a.domestic)||!['female','male'].includes(a.sex)||!validAnimalAgeCoreRemainder256(a,version,w.tick)||!validAnimalMindFields256(a,version,w.tick,w.width,w.height)||!finite(a.food,0,a.growthTracker?animalNutritionMax(a):animalSpecies(a.species).nutrition)||!finite(a.rest,0,1)||!['idle','moving','eating','sleeping','hungry',...(version>=77?['downed','dead']:[])].includes(a.state)||!int(a.nextDecision,0,w.tick+100)||!Array.isArray(a.path)||a.path.length>w.width*w.height||!a.path.every(cell)){errors.push('Invalid wild animal.');continue;}
     if(!validAnimalSurgeryOwner466(a,version,w.tick))errors.push('Invalid or future veterinary operation owner.');
     if(Object.hasOwn(a,'defendMaster415')&&(!int(a.defendMaster415,1,w.nextId-1)||a.defendMaster415===a.id||!a.domestic||!a.training))
       errors.push('Invalid trained animal defense owner.');
@@ -246,11 +248,13 @@ export function validateWildlife(w:World,version:number,ids:Set<number>):string[
       }
     }
     const hunt:unknown=a.predation;
-    if(hunt!==undefined&&(!object(hunt)||!keys(hunt,['targetId','startedAtCore','firstHit'])
+    if(hunt!==undefined&&(!object(hunt)
       ||version<178||!animalSpecies(a.species).predator||a.domestic||a.meal||a.exiting||a.flee||a.burning
       ||!['idle','moving'].includes(a.state)||!int(hunt.targetId,1,w.nextId-1)||hunt.targetId===a.id
       ||!int(hunt.startedAtCore,0,effectiveCore297(w))||typeof hunt.firstHit!=='boolean'
-      ||!s.animals.some(other=>other.id===hunt.targetId)&&!w.piles.some(p=>p.corpse?.animalId===hunt.targetId)))errors.push('Invalid animal predation.');
+      ||!s.animals.some(other=>other.id===hunt.targetId)&&!w.piles.some(p=>p.corpse?.animalId===hunt.targetId)&&!humanPredationTarget648(w,version,hunt.targetId)
+      ||!keys(hunt,['targetId','startedAtCore','firstHit',...(version>=648?['warned648']:[])])||Object.hasOwn(hunt,'warned648')&&hunt.warned648!==true))errors.push('Invalid animal predation.');
+    if(Object.hasOwn(a,'predatorNotice648')&&(version<648||!int(a.predatorNotice648,0,effectiveCore297(w))||!animalSpecies(a.species).predator))errors.push('Invalid or future predator warning time.');
     if(Object.hasOwn(a,'caravanCarrySick')&&(version<256||typeof a.caravanCarrySick!=='boolean'))errors.push('Invalid animal caravan carry preference.');
     if(a.corpseRot!==undefined&&(version<79||a.state!=='dead'||!a.health?.death||!validCorpseRot(a.corpseRot,w.tick,a.health.death.tick,version,a.health)))errors.push('Invalid retained animal corpse age.');
     if(ids.has(a.id))errors.push('Duplicate wildlife identity.');ids.add(a.id);

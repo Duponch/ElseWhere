@@ -52,8 +52,12 @@ export interface WildAnimal extends Cell { surgery466?:import('./animal-surgery-
   threat?:{targetId:number;harmedAtCore:number};
   retaliation?:{targetId:number;untilCore:number};
   strike?:NonNullable<import('./melee-state.ts').MeleeState['strike']>;
-  /** Physical predator hunt; never a reservation of the living prey. */
-  predation?:{targetId:number;startedAtCore:number;firstHit:boolean};
+  /** Physical predator hunt; never a reservation of the living prey. From
+   * schema 648 the prey may be a human; `warned648` is the driver's
+   * notifiedPlayerAttacking (the letter or message already sent). */
+  predation?:{targetId:number;startedAtCore:number;firstHit:boolean;warned648?:true};
+  /** Schema 648: Pawn_MindState.lastPredatorHuntingPlayerNotificationTick, in Core ticks. */
+  predatorNotice648?:number;
   /** Temporary mental hostility, distinct from retaliation and predation. */
   manhunter?:{psychic417?:true;medical417?:true;permanent261?:true;startedAtCore:number;rng:number;zeroRestTicks:number;exhausted?:true;targetId?:number;door?:{targetId:number;remaining:number;untilCore:number}};
   sleepUntilCore?:number;

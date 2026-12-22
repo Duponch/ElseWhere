@@ -19,6 +19,7 @@ import type { WildAnimal } from './wildlife-state.ts';
 import { animalServiceIds } from './animal-rest-state.ts';
 import { structureById,structuresOfKind } from './structure-navigation.ts';
 import { isLeadSchema377,processLeading377 } from './animal-leading-377.ts';
+import { roaming648 } from './roaming-648.ts';
 import { hitchProposal643,hitchWorkPossible643,processHitching643,processUnrope643,unnecessarilyRoped643,type Hitch643Services,type UnropeTask643 } from './hitching-643.ts';
 
 export type LeadingTask=AnimalHandlingTask & {kind:'lead';markerId:number};
@@ -68,8 +69,10 @@ export function leadingProposal(world:World,pawn:Pawn,reach:Reachability):Leadin
   if(!handler(pawn))return;
   const claimed=claimedIds(world);
   let navigation:ReturnType<typeof animalNavigation>|undefined;
+  // Schema 648: WorkGiver_TakeRoamingAnimalsToPen (priority 160) is tried
+  // before WorkGiver_TakeToPen (130): roaming animals first.
   const animals=(world.wildlife?.animals??[]).filter(a=>allowedAreaAllows(world,pawn,a)&&ropeable(a)&&!claimed.has(a.id))
-    .sort((a,b)=>(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2)||a.id-b.id);
+    .sort((a,b)=>Number(roaming648(b))-Number(roaming648(a))||(a.x-pawn.x)**2+(a.z-pawn.z)**2-((b.x-pawn.x)**2+(b.z-pawn.z)**2)||a.id-b.id);
   for(const a of animals){
     const proposal=penProposal(a);if(proposal)return proposal;
     // Schema 643 (WorkGiver_TakeToPen.JobOnThing): no pen, so a hitching

@@ -25,6 +25,7 @@ import { handlingWanted,handlingProposal,startHandling } from './animal-handling
 import {wildHumanHandlingWanted470,wildHumanTameProposal470,startWildHumanTame470,type WildHumanTameProposal470} from './wild-man-taming-470.ts';
 import { slaughterWanted,slaughterProposal } from './animal-slaughter.ts';
 import { leadingWanted,leadingProposal,startLeading } from './animal-leading.ts';
+import { roamingAnimalIds648,roaming648 } from './roaming-648.ts';
 import { productWanted,productProposal,startProduct } from './animal-products.ts';
 import { animalCareWanted,animalCareProposal,startAnimalCare } from './animal-care.ts';
 import { animalRescueWanted,animalRescueProposal,startAnimalRescue } from './animal-rescue.ts';
@@ -294,7 +295,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     if(c.animalRescue)return 'DoctorRescue';
     if(c.animalCare)return 'DoctorTendToAnimals';
     if(c.animalFeed)return 'DoctorFeedAnimals';
-    if(c.animalLeading)return 'TakeToPen';
+    if(c.animalLeading){const led=world.wildlife?.animals.find(a=>a.id===c.animalLeading!.task.animalId);return led&&roaming648(led)?'TakeRoamingAnimalsToPen':'TakeToPen';}
     if(c.animalProduct)return c.animalProduct.task.kind==='milk'?'Milk':'Shear';
     if(c.animalHandling){const kind=c.animalHandling.task.kind;return kind==='slaughter'?'Slaughter':kind==='release'?'ReleaseToWild':kind==='tame'?'Tame':kind==='lead'||kind==='unrope643'?'TakeToPen':kind==='milk'?'Milk':kind==='shear'?'Shear':'Train';}
     if(c.hunting)return 'HunterHunt';
@@ -880,7 +881,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     return;
    }
    case 21:{
-  if(leading()&&reachableBy('TakeToPen')){const proposal=leadingProposal(world,pawn,candidateReach!);if(proposal){const candidate:Candidate={animalLeading:proposal,priority:workPriority(pawn,'handle'),rank:-3.5,distance:Math.abs(pawn.x-proposal.target.x)+Math.abs(pawn.z-proposal.target.z),id:proposal.task.animalId,target:proposal.target};if(!best||cmp(candidate,best)<0)best=candidate;}}
+  if(leading()&&reachableBy(roamingAnimalIds648(world).length?'TakeRoamingAnimalsToPen':'TakeToPen')){const proposal=leadingProposal(world,pawn,candidateReach!);if(proposal){const candidate:Candidate={animalLeading:proposal,priority:workPriority(pawn,'handle'),rank:-3.5,distance:Math.abs(pawn.x-proposal.target.x)+Math.abs(pawn.z-proposal.target.z),id:proposal.task.animalId,target:proposal.target};if(!best||cmp(candidate,best)<0)best=candidate;}}
 
     return;
    }

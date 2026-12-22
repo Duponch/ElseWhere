@@ -191,11 +191,22 @@ export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  if(version<648)dropHumanPredation648(raw);
   if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
   if(version<SCHEMA_593&&json.includes('"nextDecay"'))restoreTamenessDeadlines593(raw);
   return JSON.stringify(raw);
 }
 
+/** Schema 648: before it, a predator hunted animals only. */
+function dropHumanPredation648(raw:Record<string,unknown>):void {
+  const animals=(raw.wildlife as {animals?:Record<string,unknown>[]}|undefined)?.animals;if(!animals)return;
+  const piles=(raw.piles as {corpse?:{animalId?:number}}[]|undefined)??[];
+  for(const a of animals){
+    const hunt=a.predation as {targetId?:number}|undefined;if(!hunt)continue;
+    if(animals.some(t=>t.id===hunt.targetId)||piles.some(p=>p.corpse?.animalId===hunt.targetId))continue;
+    delete a.predation;a.path=[];
+  }
+}
 /** Schema 631: a post's stock holds only silver, medicine, components, luciferium
  * and the textiles its players sold it (never more than they sold or gave). */
 function dropPostGoods631(post:Record<string,unknown>):void {
@@ -531,6 +542,13 @@ function strip(value:unknown,version:number):void {
     // The walk to a pod with a held person (the person stays in the arms).
     const held=o.rescue as {pod643?:number}|undefined;
     if(held?.pod643!==undefined){delete held.pod643;(o.orders as {active:unknown}).active=null;o.path=[];o.state='idle';}
+  }
+  // Schema 648 (predateurs-enclos-648): a predator's warning of the player
+  // and a tame roamer's roaming state; neither existed before.
+  if(version<648){
+    delete o.predatorNotice648;
+    if(o.predation&&typeof o.predation==='object')delete (o.predation as Record<string,unknown>).warned648;
+    if(o.domestic&&typeof o.domestic==='object')delete (o.domestic as Record<string,unknown>).roam648;
   }
   // Schema 646 (creation-partie-646): a game profile's Custom difficulty, the
   // new difficulties and Commitment mode; a game profile had none before.

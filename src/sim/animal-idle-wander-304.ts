@@ -74,6 +74,11 @@ export function animalWanderWaitEnd304(id:number,startCore:number,expiry:number)
 /* Herd and roamer facts of the legacy species (Core XML: Races_Animal_CowGroup
  * and PigGroup); the other legacy species are neither. */
 const LEGACY_HERD_ROAM:Readonly<Record<string,{herd:boolean;roam:number|null}>>={muffalo:{herd:true,roam:2},dromedary:{herd:true,roam:3},deer:{herd:true,roam:2},gazelle:{herd:true,roam:2}};
+/** RaceProperties.roamMtbDays (null for a non-roamer). */
+export function roamMtbDays304(species:string):number|null {
+ if(isAnimalSpecies256(species)){const roam=(animalCore256(species).race as {roamMtbDays?:number|null}).roamMtbDays;return typeof roam==='number'?roam:null;}
+ return LEGACY_HERD_ROAM[species]?.roam??null;
+}
 function raceFacts(species:string):{herd:boolean;roamer:boolean} {
  if(isAnimalSpecies256(species)){const race=animalCore256(species).race as {herdAnimal?:boolean;roamMtbDays?:number|null};return {herd:race.herdAnimal===true,roamer:race.roamMtbDays!==null&&race.roamMtbDays!==undefined};}
  const legacy=LEGACY_HERD_ROAM[species];return {herd:!!legacy?.herd,roamer:legacy?.roam!==null&&legacy?.roam!==undefined};
@@ -394,6 +399,9 @@ export interface AnimalIdleWanderServices304 {
  readonly policy:AnimalAreaPolicy287|undefined;
  /** Toxic fallout asks penned animals for roofed cells. */
  readonly roofedOnly:boolean;
+ /** Schema 648: a roaming animal's wander node (MentalState_Roaming subtree):
+  * the root and radius of its walk, and its 125~200 waits. */
+ readonly roam648?:{root():{root:Cell;radius:number};waitMin:number;waitMax:number};
 }
 /** One decision of an idle animal with an actual mind (schema 304): keeps its
  * current wander job, else JobGiver_Wander's next job. */
@@ -407,8 +415,8 @@ export function processAnimalIdleWander304(w:World,a:ActualAnimalMind256,service
  const startWait=(ticks:number)=>{
   notifyDuckFlightJob256(w,a,'other',()=>random.value());a.path=[];a.state='idle';
   // Schema 643 (JobGiver_WanderRoped): ticksBetweenWandersRange 125~200.
-  const roped=!!ropedSpot643(w,a);
-  const until=ticks>0?core+ticks:animalWanderWaitEnd304(a.id,core,roped?random.integer(ROPED_WANDER_WAIT_MIN643,ROPED_WANDER_WAIT_MAX643+1):random.integer(WAIT_MIN,WAIT_MAX+1));
+  const roped=!!ropedSpot643(w,a),roam=services.roam648;
+  const until=ticks>0?core+ticks:animalWanderWaitEnd304(a.id,core,roam?random.integer(roam.waitMin,roam.waitMax+1):roped?random.integer(ROPED_WANDER_WAIT_MIN643,ROPED_WANDER_WAIT_MAX643+1):random.integer(WAIT_MIN,WAIT_MAX+1));
   mind.job={kind:'wait',untilCore:until};a.nextDecision=Math.ceil(until/10);
  };
  if(wait){startWait(0);return;}
@@ -422,7 +430,8 @@ function decideWalk(w:World,a:ActualAnimalMind256,services:AnimalIdleWanderServi
  let root:Cell={x:a.x,z:a.z},radius=7;const deadly=!tame;
  // Schema 643 (JobGiver_WanderRoped): around the spot it is roped to, radius 6.
  const rope=ropedSpot643(w,a);
- if(rope){root={x:rope.x,z:rope.z};radius=ROPED_WANDER_RADIUS643;}
+ if(services.roam648){const r=services.roam648.root();root=r.root;radius=r.radius;}
+ else if(rope){root={x:rope.x,z:rope.z};radius=ROPED_WANDER_RADIUS643;}
  else if(tame&&roamer){if(random.value()<.1){radius=10;root=penRoot(w,a,reach);}}
  else if(tame){const danger=dangerReader(w,a,services.nav),here=danger(a);root=colonyRoot(w,a,services.nav,c=>reach.canReach(c)&&danger(c)<=Math.max(0,here),allowed,random);}
  else if(herd){radius=5;root=herdRoot(w,a,services.nav,allowed,random);}

@@ -20,7 +20,9 @@ import type { WildAnimal } from './wildlife-state.ts';
 import type { Cell,World } from './types.ts';
 import {actualAnimalMeleeProfile256,actualAnimalMeleeDamageFactor256} from './actual-animal-profile-256.ts';
 import { combatCell297,combatTarget,isAnimalTarget,isPawnTarget } from './combat-target.ts';
-import { animalPredationTarget,cancelAnimalPredation,reconcileAnimalPredation } from './wildlife-predation.ts';
+import { animalPredationTarget,cancelAnimalPredation,reconcileAnimalPredation,type PreyTarget648 } from './wildlife-predation.ts';
+import {notifyAttackedByPredator648} from './predator-notices-648.ts';
+import {isColonist} from './affiliation.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import { animalManhunterTarget } from './animal-manhunter.ts';
 import { isRoomDoor } from './door-rules.ts';
@@ -122,10 +124,11 @@ export function advanceAnimalMelee(w:World,a:WildAnimal,core:number,blocked:()=>
   if(!meleeContact(w,a,target,blocked()))return false;
   const state={rng:w.rng},tool=chooseMeleeTool(animalMeleeTools(a,w.schemaVersion),()=>healthRandom(state));
   if(!tool){if(hunt)cancelAnimalPredation(w,a);return false;}
-  const surprise=!!hunt?.firstHit;
+  // JobDriver_PredatorHunt: the first blow surprises a prey that is not a colonist.
+  const surprise=!!hunt?.firstHit&&!(isPawnTarget(target)&&isColonist(target));
   const surpriseStun=surprise?actualAnimalMeleeProfile256(a).find(t=>t.id===tool.id)?.surpriseStun:undefined;
   strikeLivingTarget(w,a,target,tool,core,state,disturbance,{surprise,surpriseStun,huntingForFood:!!hunt});
-  if(hunt)hunt.firstHit=false;
+  if(hunt){if(hunt.firstHit)notifyAttackedByPredator648(w,a,target as PreyTarget648);hunt.firstHit=false;}
   if(duty&&['dead','downed'].includes(duty.state))delete a.hiveJob;
   return true;
 }
