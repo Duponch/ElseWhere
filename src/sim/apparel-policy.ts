@@ -78,7 +78,11 @@ export function validApparelPolicy(policy:ApparelPolicy,version=Number.MAX_SAFE_
     &&(!Object.hasOwn(policy,'taintedAllowed374')||version>=374&&policy.taintedAllowed374===false);
 }
 export function apparelPolicyAllows(policy:ApparelPolicy,garment:ApparelPolicyGarment):boolean {
-  if(!validApparelPolicy(policy)||!garment||!Object.hasOwn(APPAREL,garment.item)||!validApparelMaximum525(garment.item,garment.apparel,Number.MAX_SAFE_INTEGER))return false;
+  return validApparelPolicy(policy)&&policyAllows(policy,garment);
+}
+/** The same answer for a policy already checked: one check covers a whole choice. */
+function policyAllows(policy:ApparelPolicy,garment:ApparelPolicyGarment):boolean {
+  if(!garment||!Object.hasOwn(APPAREL,garment.item)||!validApparelMaximum525(garment.item,garment.apparel,Number.MAX_SAFE_INTEGER))return false;
   const definition=APPAREL[garment.item],quality=qualities.indexOf(garment.apparel.quality),percent=garment.apparel.hitPoints/apparelMaximum525(garment.item,garment.apparel);
   const material=definition.stuff??garment.apparel.material??definition.material;
   // Schema 374: SpecialThingFilterWorker_DeadmansApparel matches apparel WornByCorpse.
@@ -115,11 +119,11 @@ export function chooseApparelReplacement(policy:ApparelPolicy,worn:readonly Appa
     if(!Number.isSafeInteger(g.id)||g.id<=0||ids.has(g.id)||!definition||!validApparelMaximum525(g.item,g.apparel,Number.MAX_SAFE_INTEGER)||!Number.isSafeInteger(g.apparel.hitPoints)||g.apparel.hitPoints<=0||g.apparel.hitPoints>apparelMaximum525(g.item,g.apparel)||!qualities.includes(g.apparel.quality)||material!==definition.material)throw new RangeError('Invalid apparel garment');
     ids.add(g.id);
   }
-  const remove=[...worn].filter(g=>!g.apparel.forced&&!apparelPolicyAllows(policy,g)).sort((a,b)=>a.id-b.id)[0];
+  const remove=[...worn].filter(g=>!g.apparel.forced&&!policyAllows(policy,g)).sort((a,b)=>a.id-b.id)[0];
   if(remove)return {action:'remove',wornId:remove.id,reason:'policy'};
   const choices:{candidateId:number;replaceIds:number[];gain:number;score:number}[]=[];
   for(const candidate of candidates){
-    if(!candidate.stored||!candidate.reachable||candidate.reserved||candidate.burning||candidate.apparel.forbidden||!apparelPolicyAllows(policy,candidate))continue;
+    if(!candidate.stored||!candidate.reachable||candidate.reserved||candidate.burning||candidate.apparel.forbidden||!policyAllows(policy,candidate))continue;
     const conflicts=worn.filter(g=>!apparelCompatible(APPAREL[g.item].coverage,APPAREL[candidate.item].coverage));
     if(conflicts.some(g=>g.apparel.forced))continue;
     const score=apparelPolicyScore(candidate,need,tainted351),gain=score-conflicts.reduce((n,g)=>n+apparelPolicyScore(g,need,tainted351),0);

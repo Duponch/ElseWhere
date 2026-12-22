@@ -2,6 +2,7 @@ import { isCrop,plantGrowth } from './plants.ts';
 import { cancelResourceHarvests,damageResource } from './thing-damage.ts';
 import type { Resource,World } from './types.ts';
 import {markResourceChanged} from './resource-mutation-journal.ts';
+import {resourceArrayDelta} from './resource-array-delta.ts';
 
 export interface CropBlightState {
   since:number;
@@ -24,18 +25,31 @@ export function cropBlightable(world:World,plant:Resource):boolean {
     plant.growth!==undefined&&plant.growth>=.0001;
 }
 
-interface BlightIndex {source:Resource[];buckets:Resource[][];cells:Map<number,Resource>}
+interface BlightIndex {source:Resource[];length:number;buckets:Resource[][];cells:Map<number,Resource>;/** One crop per cell at most. */single:boolean}
+const BLIGHT_DELTA_LIMIT=256;
+/** The list of plants is replaced on most ticks (a wild plant appears, another
+ * is eaten). While no crop is blighted, only the plants removed and added are
+ * read; two crops on one cell, or anything else, rebuild the index. */
+function follow(world:World,index:BlightIndex):boolean {
+  if(!index.single||index.source.length!==index.length||index.buckets.some(bucket=>bucket.length))return false;
+  const next=world.resources,delta=resourceArrayDelta(index.source,next,BLIGHT_DELTA_LIMIT);if(!delta)return false;
+  const cell=(plant:Resource):number=>plant.z*world.width+plant.x,crop=(plant:Resource):boolean=>plant.species===undefined&&isCrop(plant);
+  for(let i=delta.appendedFrom;i<next.length;i++)if(next[i]!.blight)return false;
+  for(const plant of delta.removed)if(crop(plant))index.cells.delete(cell(plant));
+  for(let i=delta.appendedFrom;i<next.length;i++){const plant=next[i]!;if(!crop(plant))continue;if(index.cells.has(cell(plant)))return false;index.cells.set(cell(plant),plant);}
+  index.source=next;index.length=next.length;return true;
+}
 const indices=new WeakMap<World,BlightIndex>();
 function capture(world:World):BlightIndex {
   let index=indices.get(world);
-  if(!index||index.source!==world.resources){
-    const buckets=Array.from({length:CROP_BLIGHT_INTERVAL},()=>[] as Resource[]),cells=new Map<number,Resource>();
+  if(!index||index.source!==world.resources&&!follow(world,index)){
+    const buckets=Array.from({length:CROP_BLIGHT_INTERVAL},()=>[] as Resource[]),cells=new Map<number,Resource>();let crops=0;
     // Wild flora (most resources) has a species: tested first, the same result.
     for(const plant of world.resources)if(plant.species===undefined&&isCrop(plant)){
-      cells.set(plant.z*world.width+plant.x,plant);
+      crops++;cells.set(plant.z*world.width+plant.x,plant);
       if(plant.blight)buckets[plant.blight.nextCheck%CROP_BLIGHT_INTERVAL]!.push(plant);
     }
-    index={source:world.resources,buckets,cells};indices.set(world,index);
+    index={source:world.resources,length:world.resources.length,buckets,cells,single:crops===cells.size};indices.set(world,index);
   }
   return index;
 }

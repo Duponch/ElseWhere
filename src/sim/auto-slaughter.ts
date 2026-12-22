@@ -6,7 +6,9 @@ import type { WildAnimal } from './wildlife-state.ts';
 
 export interface AutoSlaughterCounts {total:number;males:number;malesYoung:number;females:number;femalesYoung:number;pregnant:number}
 const EMPTY_TARGETS:ReadonlySet<number>=new Set<number>();
-const cache=new WeakMap<World,{signature:string;targets:ReadonlySet<number>}>();
+type Scalar=string|number|boolean|null|undefined;
+const cache=new WeakMap<World,{signature:readonly Scalar[];targets:ReadonlySet<number>}>();
+const same=(a:readonly Scalar[],b:readonly Scalar[]):boolean=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
 const limited=(c:AutoSlaughterConfig):boolean=>c.maxTotal!==-1||c.maxMales!==-1||c.maxMalesYoung!==-1||c.maxFemales!==-1||c.maxFemalesYoung!==-1;
 const aliveOwned=(a:WildAnimal):boolean=>!!a.domestic&&a.state!=='dead'&&!a.health?.death;
 const older=(a:WildAnimal,b:WildAnimal):number=>b.ageTicks-a.ageTicks||a.id-b.id;
@@ -22,9 +24,10 @@ export function autoSlaughterTargets(w:World,version:number=w.schemaVersion):Rea
   // Immutable scalar captures see mutations within the same tick. Age minus
   // tick remains stable under ordinary biological ageing; stage transitions
   // and relative ages still change the signature. No mutable witness escapes.
-  const signature=JSON.stringify([configs.map(c=>[c.species,c.maxTotal,c.maxMales,c.maxMalesYoung,c.maxFemales,c.maxFemalesYoung,c.allowPregnant]),
-    animals.map(a=>[a.id,a.species,a.sex,animalLifeStage(a),a.ageTicks-w.tick,a.pregnancy?.progress??null])]);
-  const previous=cache.get(w);if(previous?.signature===signature)return previous.targets;
+  const signature:Scalar[]=[configs.length];
+  for(const c of configs)signature.push(c.species,c.maxTotal,c.maxMales,c.maxMalesYoung,c.maxFemales,c.maxFemalesYoung,c.allowPregnant);
+  for(const a of animals)signature.push(a.id,a.species,a.sex,animalLifeStage(a),a.ageTicks-w.tick,a.pregnancy?.progress??null);
+  const previous=cache.get(w);if(previous&&same(previous.signature,signature))return previous.targets;
   const targets=new Set<number>();
   for(const c of configs){
     const all:WildAnimal[]=[],males:WildAnimal[]=[],maleYoung:WildAnimal[]=[],females:WildAnimal[]=[],femaleYoung:WildAnimal[]=[],pregnant:WildAnimal[]=[];

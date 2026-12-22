@@ -25,6 +25,9 @@ export interface RoomQuality {
 const around=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const;
 const cardinal=[[0,-1],[-1,0],[1,0],[0,1]] as const;
 
+/** No footprint reaches farther than this from its own cell (tested for every
+ * kind): a building farther from the room cannot touch it. */
+export const FOOTPRINT_REACH=12;
 /** A synchronous decision capture, never retained across a world mutation.
  * Only the requested enclosure is traversed; no four full-map beauty arrays.
  * Derived scores and geometry are never serialized. */
@@ -43,6 +46,9 @@ export class RoomQualityCapture {
       for(const [dx,dz] of around){const next=this.topology.at(x+dx,z+dz);if(next&&(next.kind==='solid'||next.kind==='doorway'))adjacent.add((z+dz)*w.width+x+dx);}
     }
     const contains=(i:number)=>cells.has(i)||adjacent.has(i);
+    let west=w.width,east=0,north=w.height,south=0;
+    for(const i of cells){const x=i%w.width,z=Math.floor(i/w.width);if(x<west)west=x;if(x>east)east=x;if(z<north)north=z;if(z>south)south=z;}
+    west-=1+FOOTPRINT_REACH;north-=1+FOOTPRINT_REACH;east+=1+FOOTPRINT_REACH;south+=1+FOOTPRINT_REACH;
     // Cleanliness includes only cardinal doorway objects, matching V89.
     const cleanBoundary=new Set<number>();
     for(const i of cells)for(const [dx,dz] of cardinal){const x=i%w.width+dx,z=Math.floor(i/w.width)+dz;if(this.topology.at(x,z)?.kind==='doorway')cleanBoundary.add(z*w.width+x);}
@@ -50,6 +56,7 @@ export class RoomQualityCapture {
     const cannotStand=new Set<number>();let wealth=0,totalBeauty=0,totalClean=0,beds=0;
     for(const i of cells){const tile=w.tiles[i]!;wealth+=floorRoomMarketValue(tile);totalBeauty+=floorBeauty(tile);totalClean+=tile.floor?FLOOR_DEFINITIONS[tile.floor].cleanliness:isGrowingTerrain(tile.terrain)?-1:0;}
     for(const s of w.structures){
+      if(s.x<west||s.x>east||s.z<north||s.z>south)continue;
       const footprint=footprintCells(s),inside=footprint.some(c=>cells.has(index(c)));
       if(!inside&&!footprint.some(c=>adjacent.has(index(c))))continue;
       wealth+=structureRoomMarketValue(s);
