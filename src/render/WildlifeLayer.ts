@@ -548,7 +548,7 @@ class SpeciesRig {
     const markers=this.slaughter.geometry as THREE.InstancedBufferGeometry,flags=markers.getAttribute('aSlaughter') as THREE.InstancedBufferAttribute;let dirty=false;
     const update=(index:number)=>{const a=this.animals[index]!;
       const live=a.state!=='dead'&&!a.corpsePile;
-      const value=live&&(a.domestic?.slaughter===true||this.quotaTargets.has(a.id))?1:live&&!a.domestic&&this.huntTargets.has(a.id)&&knownPosition256(world,a)?2:0;
+      const value=live&&(a.domestic?.slaughter===true||this.quotaTargets.has(a.id))?1:live&&!a.domestic&&this.huntTargets.has(a.id)&&knownPosition256(world,a)?2:live&&!a.domestic&&a.taming?.designated===true&&knownPosition256(world,a)?3:live&&a.domestic?.release364!==undefined?4:0;
       if(flags.getX(index)!==value){flags.setX(index,value);dirty=true;}
     };
     if(indices)for(const index of indices)update(index);else for(let i=0;i<this.animals.length;i++)update(i);

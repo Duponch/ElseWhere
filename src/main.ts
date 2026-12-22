@@ -2,6 +2,7 @@ import {crawlLabel649} from './sim/crawl-649';
 import {mortarManLabel649} from './sim/mortar-man-649';
 import {autoHomeActive578} from './sim/auto-home-578';
 import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
+import {isThingAreaAction} from './sim/animal-area-orders';
 let nativePaintColor438:PaintColor438='Structure_Red';
 import {buildNativeLetterDialog,decisionLetterCommand} from './ui3d/native-letter-dialog';
 import {ransomAcceptBlock604} from './sim/ransom-demand-604';
@@ -2235,7 +2236,7 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=fa
     if((tool==='allowed-expand'||tool==='allowed-shrink')&&allowedAreaEditId!==undefined){paintAllowedArea(allowedAreaEditId,tool==='allowed-expand',{x,z},{x,z});return;}
     if(tool==='plan'||tool==='remove-plan'){designatePlans369(tool,{x,z},{x,z});return;}
     void attempt(() => {
-      if(tool==='allow'||tool==='forbid'||tool==='strip')return client.command({type:'area',action:tool,from:{x,z},to:{x,z}});
+      if(tool==='allow'||tool==='forbid'||tool==='strip'||isThingAreaAction(tool))return client.command({type:'area',action:tool,from:{x,z},to:{x,z}});
       if(isBuildableFloor(tool))return client.command({type:'area',action:'lay-floor',floor:tool,from:{x,z},to:{x,z}});
       if(tool==='build-bridge'||tool==='remove-bridge')return client.command({type:'area',action:tool,from:{x,z},to:{x,z}});
       if(tool==='smooth-floor'||tool==='smooth-wall'||tool==='smooth-surface')return client.command({type:'area',action:tool,from:{x,z},to:{x,z}});
@@ -2284,7 +2285,7 @@ function designateArea(action: AreaAction, from: Cell, to: Cell, cells?:readonly
   if(action==='plan'||action==='remove-plan'){designatePlans369(action,from,to,cells);return;}
   void attempt(async () => {
     let response:string|undefined;
-    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...cells?{cells}:{}, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings('stockpile') : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
+    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'||isThingAreaAction(action)?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...cells?{cells}:{}, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings('stockpile') : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
     catch(error) {
       // Core Designator.Finalize: Designate_Failed when nothing was designated.
       if(error instanceof Error && error.message==='Aucune case compatible dans ce rectangle.'){audio.playInterface('ui.reject');return;}
@@ -2292,8 +2293,8 @@ function designateArea(action: AreaAction, from: Cell, to: Cell, cells?:readonly
     }
     const result = JSON.parse(response!) as { affected: number; skipped: number };
     if(result.affected===0)return;
-    const label = action==='strip'?'cible(s) désignée(s) pour être dépouillée(s)':action==='allow'?'objet(s) autorisé(s)':action==='forbid'?'objet(s) interdit(s)':action==='snow-clear'||action==='remove-snow-clear'?'case(s) de déneigement modifiée(s)':action==='build-bridge'||action==='remove-bridge'?'ordre(s) de pont créé(s)':action==='smooth-floor'||action==='smooth-wall'||action==='smooth-surface'?'ordre(s) de lissage créé(s)':action==='lay-floor'||action==='remove-floor'?'ordre(s) de sol créé(s)':action==='home'||action==='remove-home'?'case(s) de foyer modifiée(s)':isRoofArea(action) ? 'case(s) de zone de toiture modifiée(s)' : action === 'growing' ? 'case(s) de culture créée(s)' : action === 'remove-growing' ? 'case(s) de culture retirée(s)' : action === 'cancel' ? 'ordre(s) annulé(s)' : action === 'remove-stockpile' ? 'case(s) de réserve retirée(s)' : action === 'stockpile' ? 'case(s) de réserve créée(s)' : 'ordre(s) de collecte créé(s)';
-    notify(`${result.affected} ${label}${result.skipped ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('designation',from));
+    const label = action==='hunt'?'animal ou animaux à chasser':action==='tame'?'cible(s) à apprivoiser':action==='slaughter'?'animal ou animaux à abattre':action==='claim'?'bâtiment(s) revendiqué(s)':action==='strip'?'cible(s) désignée(s) pour être dépouillée(s)':action==='allow'?'objet(s) autorisé(s)':action==='forbid'?'objet(s) interdit(s)':action==='snow-clear'||action==='remove-snow-clear'?'case(s) de déneigement modifiée(s)':action==='build-bridge'||action==='remove-bridge'?'ordre(s) de pont créé(s)':action==='smooth-floor'||action==='smooth-wall'||action==='smooth-surface'?'ordre(s) de lissage créé(s)':action==='lay-floor'||action==='remove-floor'?'ordre(s) de sol créé(s)':action==='home'||action==='remove-home'?'case(s) de foyer modifiée(s)':isRoofArea(action) ? 'case(s) de zone de toiture modifiée(s)' : action === 'growing' ? 'case(s) de culture créée(s)' : action === 'remove-growing' ? 'case(s) de culture retirée(s)' : action === 'cancel' ? 'ordre(s) annulé(s)' : action === 'remove-stockpile' ? 'case(s) de réserve retirée(s)' : action === 'stockpile' ? 'case(s) de réserve créée(s)' : 'ordre(s) de collecte créé(s)';
+    notify(`${result.affected} ${label}${result.skipped&&action!=='strip'&&!isThingAreaAction(action) ? ` · ${result.skipped} case(s) ignorée(s)` : ''}.`,false,cellNotificationTarget('designation',from));
   });
 }
 function clearSelection() {

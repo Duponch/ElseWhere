@@ -38,6 +38,7 @@ Puis l’éditeur de scénario, les superpositions de carte, la reconstruction a
 - 19 décembre : branches 1 à 3 livrées (lots 644 à 646), avec leurs restes dans les notes. Le changement de conteur en cours de partie reste à faire dans la branche 1.
 
 - 22 décembre : branches 4 à 6 livrées (lots 647 à 649). Restent de la branche 4 le butin des pillards et la stratégie « sapeurs », de la branche 5 le rééquilibrage des enclos.
+- 22 décembre : branche 8 terminée (température sous la roche épaisse, échec de construction pour tous les cadres). Branche 7 commencée : [ordres au rectangle pour les animaux et la revendication](ordres-rectangle-animaux-20261222.md) ; restent la fiche d’information (lot 652, en cours) et les catégories Sécurité et Divers de l’Architecte.
 
 ## Anomalies relevées par l’audit
 

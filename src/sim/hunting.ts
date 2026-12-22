@@ -7,6 +7,7 @@ import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { allowedAreaAllows,captureAllowedArea } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import { equippedWeapon,isRangedWeaponItem } from './equipment-rules.ts';
+import { isOrdnance402 } from './ordnance-402.ts';
 import { findShotLine } from './combat-space.ts';
 import { captureWorldShotGrid } from './combat-world.ts';
 import { captureStandability } from './furniture-travel.ts';
@@ -30,6 +31,9 @@ import type { NeedContext } from './needs.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 import type { Cell,MaterialPile,Pawn,World,CommandResult } from './types.ts';
 
+/** WorkGiver_HunterHunt.HasHuntingWeapon: a ranged weapon that harms and
+ * whose projectile does not explode. */
+export const isHuntingWeapon=(item:unknown):boolean=>isRangedWeaponItem(item)&&item!=='emp-launcher'&&!isOrdnance402(item);
 export function designateHunt(w:World,c:HuntingCommand):CommandResult {
   const a=w.wildlife?.animals.find(a=>a.id===c.animalId);
   if(!Number.isSafeInteger(c.animalId)||typeof c.enabled!=='boolean'||!a||a.state==='dead')return {ok:false,code:'invalid-command',reason:'Animal vivant introuvable.'};
@@ -43,7 +47,7 @@ export function designateHunt(w:World,c:HuntingCommand):CommandResult {
 }
 export function huntingWanted(w:World,p:Pawn,animalId?:number):boolean {
   return isColonist(p)&&workPriority(p,'hunt')>0&&!p.draft&&!medicallyStopped(p)&&pawnBody(p).capacities.manipulation>0
-    &&equippedWeapon(w,p)?.item!=='emp-launcher'&&isRangedWeaponItem(equippedWeapon(w,p)?.item)&&!!w.hunting?.targets.some(id=>(animalId===undefined||id===animalId)&&w.wildlife?.animals.some(a=>a.id===id&&allowedAreaAllows(w,p,a)&&!a.domestic&&a.state!=='dead')&&!w.pawns.some(o=>o.id!==p.id&&o.hunting?.animalId===id)&&(Number(w.schemaVersion)<378||!animalClaimed(w,id,p.id)))&&!wornShield396(w,p);
+    &&isHuntingWeapon(equippedWeapon(w,p)?.item)&&!!w.hunting?.targets.some(id=>(animalId===undefined||id===animalId)&&w.wildlife?.animals.some(a=>a.id===id&&allowedAreaAllows(w,p,a)&&!a.domestic&&a.state!=='dead')&&!w.pawns.some(o=>o.id!==p.id&&o.hunting?.animalId===id)&&(Number(w.schemaVersion)<378||!animalClaimed(w,id,p.id)))&&!wornShield396(w,p);
 }
 /** Hunting seeks an unobstructed shot within 95% of weapon range, without
  * tactical cover scoring. All candidates share one bounded decision capture. */
@@ -116,7 +120,7 @@ function collect(w:World,p:Pawn,ctx:HuntContext):void {
 export function processHunting(w:World,p:Pawn,ctx:HuntContext):void {
   if(!allowedAreaServicesAllowed(w,p)){stop(p);return;}
   const task=p.hunting!;
-  if(p.draft||workPriority(p,'hunt')===0&&!(task.forced378===true&&!backgroundWorkRefusal(p,'hunt'))||!equippedWeapon(w,p)||equippedWeapon(w,p)?.item==='emp-launcher'||medicallyStopped(p)||pawnBody(p).capacities.manipulation===0){stop(p);return;}
+  if(p.draft||workPriority(p,'hunt')===0&&!(task.forced378===true&&!backgroundWorkRefusal(p,'hunt'))||!isHuntingWeapon(equippedWeapon(w,p)?.item)||medicallyStopped(p)||pawnBody(p).capacities.manipulation===0){stop(p);return;}
   const a=w.wildlife?.animals.find(a=>a.id===task.animalId),corpse=w.piles.some(i=>i.id===task.animalId&&i.kind==='corpse');
   if(a?.domestic||Number(w.schemaVersion)>=378&&animalClaimed(w,task.animalId,p.id)){stop(p);return;}
   if(task.phase!=='collect'&&(a?.state==='dead'||corpse)){

@@ -33,8 +33,8 @@ import {nativeArrivalRows} from './native-arrivals';
 import {NATIVE_HISTORY,NATIVE_MENU,NATIVE_QUESTS} from './native-main-tab-metrics';
 import {NATIVE_MESSAGE} from './native-dialog-metrics';
 import {nativeTextEntitiesFor} from './native-text-entities';
-import {toolDefinitions,workColumns,productionToolOrder} from './native-catalog';
-import type {ArchitectCategory} from '../ui/layout';
+import {ORDERS_PALETTE_ORDER,toolDefinitions,workColumns,productionToolOrder} from './native-catalog';
+import type {ArchitectCategory,Tool} from '../ui/layout';
 import {architectCategoryAvailable,architectToolAvailable} from '../ui/architect-availability';
 import {isColonist} from '../sim/affiliation';
 import {backgroundWorkRefusal} from '../sim/colonist-backgrounds';
@@ -158,6 +158,7 @@ function creationStorageEditor(onBack:()=>void=back):void {
 export function buildNativeToolPalette(state:NativeUiState,actions:NativeUiActions,kind:'orders'|'zones'):NativePage {
  syncNativePanelState(state,actions);
  const tools=toolDefinitions.filter(tool=>tool.category===kind&&tool.id!=='select'&&!!state.world&&architectToolAvailable(state.world,tool.id));
+ if(kind==='orders'){const rank=(id:Tool):number=>{const at=ORDERS_PALETTE_ORDER.indexOf(id);return at<0?ORDERS_PALETTE_ORDER.length:at;};tools.sort((a,b)=>rank(a.id)-rank(b.id));}
  const controls=tools.map(tool=>nativeToolControl(tool,state,actions));
  if(kind==='zones')controls.push(button('zones-areas-open','Zones autorisées',()=>areaEditor(()=>{if(latest&&host)open(buildNativeToolPalette(latest,host,'zones'));}),{icon:'zones',hint:'Gérer les dix zones autorisées · noms, couleurs, agrandissement et réduction.'}));
  if(kind==='zones')controls.push(button('architect-storage-settings-open','Réglages du stockage',()=>creationStorageEditor(()=>{if(latest&&host)open(buildNativeToolPalette(latest,host,'zones'));}),{icon:'settings',hint:'Réglages de la nouvelle réserve\nObjets acceptés, priorité, conservation, qualité et points de vie. Les réglages sont appliqués aux prochaines réserves tracées.'}));

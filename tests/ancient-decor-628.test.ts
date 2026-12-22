@@ -123,6 +123,9 @@ describe('Real transitions',()=>{
     expect(out.w.piles.filter(p=>p.item==='slag-steel-chunk').every(p=>p.forbidden===true)).toBe(true);
     const {w,s}=fixture('ancient-lamp');const player=withPlayerFaction(w);
     expect(applyCommand(w,{type:'claim-road-prop',structureId:s.id}).ok).toBe(true);expect(s.factionId).toBe(player);expect(validateAncientDecor628(w,628)).toEqual([]);
+    // The Claim rectangle of the Orders palette takes every neutral claimable building it touches, once.
+    const swept=fixture('ancient-lamp'),owner=withPlayerFaction(swept.w),claim=()=>applyCommand(swept.w,{type:'area',action:'claim',from:{x:10,z:10},to:{x:20,z:20}});
+    expect(claim()).toMatchObject({ok:true,affected:1});expect(swept.s.factionId).toBe(owner);expect(claim()).toMatchObject({ok:false,code:'missing-target'});
     // A crate the Def does not make claimable, and a wreck, stay neutral.
     const crate=fixture('ancient-small-crate');withPlayerFaction(crate.w);expect(applyCommand(crate.w,{type:'claim-road-prop',structureId:crate.s.id}).ok).toBe(false);expect(crate.s.factionId).toBe(null);
     const tank=fixture('ancient-tank');withPlayerFaction(tank.w);expect(applyCommand(tank.w,{type:'claim-road-prop',structureId:tank.s.id}).ok).toBe(false);expect(tank.s.factionId).toBe(null);

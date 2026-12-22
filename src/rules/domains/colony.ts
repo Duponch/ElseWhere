@@ -1,5 +1,6 @@
 import type { RuleDomain } from '../rules-types.ts';
 import { ROPE_WORK_TICKS377 } from '../../sim/animal-leading-377.ts';
+import { REVENGE_WARNING_CHANCE } from '../../sim/animal-area-orders.ts';
 import { BASE_HUMAN_COMBAT_POWER_648, HUMANLIKE_PREY_MALUS_648 } from '../../sim/wildlife-predation.ts';
 import { PREDATOR_WARNING_INTERVAL_CORE_648, PREDATOR_WARNING_RADIUS_648 } from '../../sim/predator-notices-648.ts';
 import { ROAM_ANYWHERE_RADIUS_648, ROAM_CHECK_CORE_648, ROAM_COOLDOWN_CORE_648, ROAM_EDGE_WAIT_MAX_648, ROAM_EDGE_WAIT_MIN_648, ROAM_GRACE_CORE_648, ROAM_MAX_CORE_648, ROAM_WAIT_MAX_648, ROAM_WAIT_MIN_648, ROAM_WANDER_RADIUS_648 } from '../../sim/roaming-648.ts';
@@ -369,6 +370,16 @@ export const ANIMALS_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/gameplay/animal-areas-v465.md'], related: ['deplacement.zones'],
     }),
     rule(A, {
+      id: 'ordres-rectangle', title: 'Chasser, apprivoiser et abattre au rectangle',
+      text: 'Les outils Chasser, Apprivoiser et Abattre un animal de la palette Ordres désignent tous les animaux connus du rectangle qui acceptent l’ordre : les animaux sauvages pour la chasse, les animaux sauvages apprivoisables et les personnes sauvages pour l’apprivoisement, les animaux de la colonie pour l’abattage. Chasser et apprivoiser se remplacent, abattre et relâcher aussi. Annuler retire ces ordres comme les autres. Une espèce dont la chance d’attaquer atteint {warning} donne un avertissement au moment de l’ordre, une fois par espèce. Seul un colon armé à distance part chasser, avec une arme qui blesse et dont le projectile n’explose pas.',
+      values: [
+        code('warning', 'Seuil d’avertissement', REVENGE_WARNING_CHANCE, sim('animal-area-orders.ts', 'REVENGE_WARNING_CHANCE')),
+      ],
+      sources: [sim('animal-area-orders.ts', 'applyThingArea'), sim('animal-area-orders.ts', 'cancelAnimalOrders'), sim('hunting.ts', 'isHuntingWeapon')],
+      fidelity: 'core', fidelityNote: 'Designator_Hunt, Designator_Tame, Designator_Slaughter, Designator_Cancel et WorkGiver_HunterHunt.HasHuntingWeapon du jeu de base.',
+      notes: ['docs/development/ordres-rectangle-animaux-20261222.md'], related: ['apprivoisement'],
+    }),
+    rule(A, {
       id: 'attache', title: 'Poste d’attache de caravane',
       text: 'Un animal d’enclos apprivoisé qui n’est dans aucun enclos fermé et pour qui aucun enclos ne convient est mené au poste d’attache le plus proche de lui (distance en cases, horizontale plus verticale) que le dresseur peut atteindre et utiliser ; l’enclos passe toujours avant. Le dresseur l’attache en {rope} tics, emmène au passage jusqu’à dix animaux à moins de {gather} cases qui vont au même poste, marche jusqu’au poste et les y attache dès qu’il en est à {arrival} cases. Un animal attaché erre à moins de {wander} cases de son point d’attache, avec des pauses de {waitMin} à {waitMax} tics, ne mange qu’à moins de {need} cases et ne cherche pas de lit. Un animal attaché à un point qui n’est pas un poste d’attache (le lieu de rendez-vous d’une caravane annulée), sans enclos ni poste pour lui, est détaché en {rope} tics. La corde casse si l’animal meurt, tombe à terre, brûle ou devient enragé, si un dresseur le reprend ou si une caravane le rassemble ; le retrait du poste le détache.',
       values: [
@@ -479,7 +490,7 @@ export const FOOD_DOMAIN: RuleDomain = {
         code('mood', 'Souvenir « A mangé un cadavre »', ATE_CORPSE_MOOD_568, sim('desperate-corpse-568.ts', 'ATE_CORPSE_MOOD_568')),
       ],
       sources: [sim('corpse-food-570.ts', 'humanCorpsePartNutrition570')],
-      fidelity: 'core', fidelityNote: 'Cadavres d’animaux depuis le schéma 568, cadavres humains depuis le schéma 570. Les repas de cadavres humains en caravane manquent encore.',
+      fidelity: 'core', fidelityNote: 'Cadavres d’animaux depuis le schéma 568, cadavres humains depuis le schéma 570, en caravane depuis le schéma 605.',
       notes: ['docs/development/siege-yes-568-20261210.md', 'docs/development/cadavres-humains-570-20261210.md'], related: ['besoins.nourriture', 'commerce.caravanes', 'sante.exposition'],
     }),
     rule(F, {

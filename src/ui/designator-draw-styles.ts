@@ -27,6 +27,7 @@ const toolCategories:Readonly<Record<string,DrawStyleCategory>> = {
   deconstruct:'orders', 'smooth-surface':'orders', 'smooth-wall':'orders', 'smooth-floor':'orders',
   'fill-in':'plants','open-container':'plants', mine:'mine', 'mine-vein':'plants', chop:'plants', cut:'plants', harvest:'plants', cancel:'cancel', plan:'plans', 'remove-plan':'removePlans',
   'haul-chunks':'rectangle', allow:'rectangle', forbid:'rectangle', strip:'rectangle', uninstall:'rectangle',
+  hunt:'rectangle', tame:'rectangle', slaughter:'rectangle', claim:'rectangle',
 };
 export const drawStyleCategory = (tool:string):DrawStyleCategory|undefined => Object.hasOwn(toolCategories,tool)?toolCategories[tool]:undefined;
 

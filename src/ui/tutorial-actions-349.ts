@@ -16,7 +16,7 @@ const THING_DEFS:Readonly<Record<string,string>>=Object.freeze({
 /** Core designator tutorTags of the orders and zones tools. */
 const DESIGNATORS:Readonly<Record<string,string>>=Object.freeze({
   stockpile:'ZoneAddStockpile_Resources',growing:'ZoneAdd_Growing','remove-stockpile':'ZoneDelete','remove-growing':'ZoneDelete',
-  allow:'Unforbid',forbid:'Forbid',mine:'Mine',chop:'PlantsHarvestWood',harvest:'PlantsHarvest',cut:'PlantsCut',
+  allow:'Unforbid',forbid:'Forbid',hunt:'Hunt',tame:'Tame',slaughter:'Slaughter',claim:'Claim',mine:'Mine',chop:'PlantsHarvestWood',harvest:'PlantsHarvest',cut:'PlantsCut',
   home:'AreaHomeExpand','remove-home':'AreaHomeClear','build-roof':'AreaBuildRoofExpand','remove-roof':'AreaNoRoofExpand','ignore-roof':'AreaBuildRoofClear',
   cancel:'Cancel',deconstruct:'Deconstruct',uninstall:'Uninstall','haul-chunks':'Haul','snow-clear':'AreaSnowClear','remove-snow-clear':'AreaSnowClearClear',
   'smooth-floor':'SmoothSurface','smooth-wall':'SmoothWalls','smooth-surface':'SmoothSurface','extract-tree':'ExtractTree','allowed-expand':'AreaAllowedExpand','allowed-shrink':'AreaAllowedClear',

@@ -223,9 +223,8 @@ import {advancePenCut407,changePen407} from './pen-settings-407.ts';
 import { reconcileDomesticWork } from './domestic-reconcile.ts';
 import { advanceAnimalProducts } from './animal-products.ts';
 import { PEN_ANIMALS,penAnimalsForVersion, invalidateAnimalPens } from './animal-pens.ts';
-import { applyTaming,processHandling,advanceTameness } from './animal-handling.ts';
+import { processHandling,advanceTameness } from './animal-handling.ts';
 import {setAnimalTrainingWanted282} from './animal-training-282.ts';
-import { designateSlaughter } from './animal-slaughter.ts';
 import { setAutoSlaughterPolicy } from './auto-slaughter.ts';
 import { applyAnimalCarePolicy,applyAnimalScariaCure425,processAnimalCare } from './animal-care.ts';
 import { processAnimalFeeding,reconcileAnimalFeeding } from './animal-feeding.ts';
@@ -277,7 +276,7 @@ import {joyTablePlacementRefusal354} from './joy-table-placement-354.ts';
 import {cocoaUnlocked395,forestNativeSpecies291,isForestrySpecies291,isGrowingPlantInVersion291,treeSowingUnlocked291} from './forestry-content-291.ts';
 import {devilstrandUnlocked358} from './devilstrand-358.ts';
 import { isFoodWorkstation } from './food-workstations.ts';
-import { designateHunt,processHunting } from './hunting.ts';
+import { processHunting } from './hunting.ts';
 import { cancelHunting } from './hunting-state.ts';
 import { advanceCorpses } from './corpses.ts';
 import { advanceWildlife,enableWildlife,reconcileWildlife } from './wildlife.ts';
@@ -953,6 +952,10 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);if(command.action==='forbid'&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='area'&&isPaintTool438(command.action))return applyPaintArea438(world,command);
   if(command.type==='area'&&command.action==='strip')return command.cells===undefined?applyStripArea351(world,command):refusal('invalid-command','Cet ordre exige un rectangle plein.');
+  if(command.type==='area'&&isThingAreaAction(command.action)){
+    if(command.cells!==undefined)return refusal('invalid-command','Cet ordre exige un rectangle plein.');
+    const result=applyThingArea(world,{...command,action:command.action});if(result.ok)wakePlanners(world);return result;
+  }
   if(command.type==='egg-forbid'){const result=applyEggPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileHaulOpportunities379(world);if(command.forbidden&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='map-view'||command.type==='map-settle'||command.type==='map-abandon'||command.type==='group-select'||command.type==='group-enter')return refusal('invalid-command','Une commande de campagne valide est requise.');
   // Filter editing changes campaign metadata only. Ordinary due checks own
@@ -970,7 +973,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   // A storage plan owns settings only; it creates no hauling destination and
   // must not advance unrelated clocks/services when those settings change.
   if(command.type==='blueprint-storage-policy')return applyBlueprintStorage380(world,command);
-  const result=cancelPaint438(world,command,stripCancel351(world,command,applyCommandInternal(world,command)));
+  const result=cancelPaint438(world,command,cancelAnimalOrders(world,command,stripCancel351(world,command,applyCommandInternal(world,command))));
   // Developer mode, god mode: choosing a research project completes it (Core's god mode makes research free).
   if(result.ok&&command.type==='research-project'&&command.project&&devGodMode())finishCurrentResearch(world);
   if(command.type==='firefoam-auto-rebuild')return result;
@@ -1172,10 +1175,10 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='strip-designate')return designateStrip351(world,command);
   if(command.type==='order-equipment'||command.type==='weapon-permission'||command.type==='apparel-permission'||command.type==='forget-weapon')return applyEquipment(world,command);
   if(command.type==='order-feed')return applyFeeding(world,command);
-  if(command.type==='tame')return applyTaming(world,command);
+  if(command.type==='tame')return orderAnimal(world,command);
   if(command.type==='animal-master-follow')return changeAnimalFollow407(world,command);
   if(command.type==='animal-training')return setAnimalTrainingWanted282(world,command.animalId,command.skill,command.wanted);
-  if(command.type==='slaughter')return designateSlaughter(world,command);
+  if(command.type==='slaughter')return orderAnimal(world,command);
   if(command.type==='release-trained-animals')return changeTrainedAnimalsRelease415(world,command);
   if(command.type==='release-wild')return designateReleaseWild364(world,command);
   if(command.type==='auto-slaughter-policy'){
@@ -1250,7 +1253,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   const replacing=command.type==='designate'?wallBlueprintForDoor(world,command):undefined;
   const drops=replacing?planBlueprintDoorReplacement(world,command as DesignateCommand,replacing):planCommandDrops(world,command);
   if(!drops)return refusal('occupied','Pas de place à proximité pour les matériaux libérés.');
-  if(command.type==='hunt')return designateHunt(world,command);
+  if(command.type==='hunt')return orderAnimal(world,command);
   if(command.type==='cooler-adjust')return adjustCoolerTarget(world,command.structureId,command.offset);
   if(command.type==='cooler-target')return setCoolerTarget(world,command.structureId,command.target);
   if(command.type==='research-project')return selectResearch(world,command.project);
@@ -2173,6 +2176,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
   }
 }
 import { updatePawnHealth,reconcilePawnHealth } from './health.ts';
+import {applyThingArea,cancelAnimalOrders,isThingAreaAction,orderAnimal} from './animal-area-orders.ts';
 import { applyStripArea351,designateStrip351,processStrip351,reconcileStrip351,stripCancel351 } from './strip-351.ts';
 import { applyStripOrder351,draftedStripAdmitted351,isDraftedStrip351 } from './strip-order-351.ts';
 import { advanceStartingArrival } from './starting-arrival.ts';

@@ -48,8 +48,8 @@ const HIGHLIGHT_TAGS:Readonly<Record<string,readonly string[]>>=Object.freeze({
   'forbidding-doors':['forbid-door'],
   // FormCaravan: MainTab-World-Closed, FormCaravan, ReformCaravan.
   'form-caravan':['tab:world','world:form-caravan'],
-  // AnimalTaming: Architect, Orders, Designator-Tame (taming is asked in Faune here).
-  'animal-taming':['tab:wildlife','tame'],
+  // AnimalTaming: Architect, Orders, Designator-Tame.
+  'animal-taming':['tools:orders','tool:tame','tame'],
   // AnimalTraining: ITab-Training-Closed (training rows of the animal inspector).
   'animal-training':['animal-training'],
   // InfoCard: InfoCard.

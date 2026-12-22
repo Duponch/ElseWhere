@@ -46,6 +46,7 @@ function available(w:World,p:Pawn):p is WildHuman470 {
   &&!['dead','downed','sleeping'].includes(p.state)&&!p.need&&!p.recreation.task&&!p.mental?.crisis&&!p.burning&&!p.flee&&!p.rescue
   &&(p.stun?.untilCore??0)<=w.tick*10;
 }
+export const wildHumanTameable470=(w:World,p:Pawn):p is WildHuman470=>w.schemaVersion>=470&&available(w,p);
 export const wildHumanTameClaimed470=(w:World,id:number,except?:number)=>w.pawns.some(p=>p.id!==except&&(p as WildHuman470).wildManTame470?.targetId===id);
 export function wildHumanHandlingWanted470(w:World,p:Pawn):boolean {
  return w.schemaVersion>=470&&handler(p)&&w.pawns.some(a=>available(w,a)&&a.wildMan470?.designated

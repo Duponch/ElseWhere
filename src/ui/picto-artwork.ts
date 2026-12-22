@@ -21,7 +21,7 @@ const aliases:Readonly<Record<string,string>>={
  electricity:'power',structure:'wall',floors:'floor',furniture:'chair',temperature:'thermometer',recreation:'horseshoes',production:'workbench',ship:'rocket',
  pointer:'select',clock:'planning',people:'assignations',leaf:'growing',layers:'zones',eye:'eye',chop:'axe',cut:'scissors','haul-chunks':'haul','build-roof':'roof','ignore-roof':'roof-ignore','snow-clear':'snow',
  'remove-growing':'growing-remove','remove-stockpile':'stockpile-remove','remove-home':'home-remove','remove-roof':'roof-remove','remove-snow-clear':'snow-remove','remove-floor':'floor-remove','build-bridge':'bridge','remove-bridge':'bridge-remove',
- 'extract-tree':'extract','replant-tree':'replant',allow:'check',forbid:'forbid',strip:'shirt',close:'cancel',delete:'cancel',remove:'cancel',settings:'settings',options:'settings',resume:'play',start:'play',info:'information',
+ 'extract-tree':'extract','replant-tree':'replant',allow:'check',forbid:'forbid',strip:'shirt',hunt:'target','animal-hunt':'target','animal-tame':'tame','animal-slaughter':'slaughter','animal-release-wild':'release-wild',close:'cancel',delete:'cancel',remove:'cancel',settings:'settings',options:'settings',resume:'play',start:'play',info:'information',
  'dining-chair':'chair','standing-lamp':'lamp','tube-television':'television','chess-table':'chess','power-conduit':'wire','hidden-conduit':'hidden-wire','waterproof-conduit':'waterproof-wire','wind-turbine':'wind','solar-generator':'solar','pen-marker':'pen',
  'ship-cryptosleep-casket':'ship-casket','cryptosleep-casket':'casket','art-bench':'art-workbench','tailor-bench':'tailor','electric-tailor-bench':'electric-tailor','research-bench':'research-desk','hi-tech-research-bench':'hi-tech-desk',
  'fueled-stove':'wood-stove','electric-stove':'electric-stove','butcher-table':'butcher','butcher-spot':'butcher-spot','crafting-spot':'crafting','machining-table':'machining','fabrication-bench':'fabrication',
@@ -235,6 +235,9 @@ export function pictoArtwork(input:string):PictoArtwork|undefined {
  case 'mine':d.shape([[15,55],[10,51],[37,16],[43,20]],P.wood);d.path('M 7 19 Q 31 0 57 26 Q 44 20 35 20 L 30 25 L 24 21 Q 15 17 7 19 Z',P.silver);break;
  case 'axe':d.shape([[14,56],[9,52],[37,9],[43,13]],P.wood);d.path('M 31 12 L 41 13 Q 48 11 55 8 Q 61 23 52 34 Q 44 29 36 28 Z',P.silver);d.path('M 54 11 Q 59 23 51 31',null,2,P.paper);break;
  case 'harvest':wheat(d,22,37);d.shape([[40,57],[35,54],[44,35],[49,38]],P.wood);d.path('M 44 37 C 23 27 31 5 53 8 C 37 10 37 25 50 30 Z',P.silver);break;
+ case 'tame':paw(d,24,41,.82);d.path('M 45 33 Q 33 24 36 14 Q 41 8 46 15 Q 52 8 57 14 Q 59 24 45 33 Z',P.red);break;
+ case 'release-wild':paw(d,22,42,.82);d.line([[36,31],[55,12]],2.8,P.green);d.line([[43,11],[56,11],[56,24]],2.8,P.green);break;
+ case 'claim':d.rect(10,38,28,18,P.stone);d.line([[10,47],[38,47]],1.5);d.line([[24,38],[24,47]],1.5);d.line([[42,57],[42,8]],3,P.wood);d.path('M 43 9 Q 50 5 59 11 L 57 27 Q 50 22 43 26 Z',P.sage);break;
  case 'slaughter':d.shape([[12,55],[7,50],[25,30],[31,35]],P.wood);d.shape([[24,29],[46,7],[58,19],[38,40]],P.silver);d.ellipse(47,16,2,2,P.paper);break;
  case 'scissors':d.shape([[25,37],[12,8],[33,32]],P.silver);d.shape([[32,34],[53,8],[39,39]],P.silver);d.ellipse(18,47,10,9,P.red);d.ellipse(18,47,5,4,P.paper,1.3);d.ellipse(44,47,10,9,P.red);d.ellipse(44,47,5,4,P.paper,1.3);d.ellipse(31,34,3,3,P.ochre);break;
  case 'haul':

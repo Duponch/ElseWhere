@@ -24,6 +24,11 @@ export const workColumns: readonly {id: WorkType; label: string}[] = [
   {id:'craft',label:'Artisanat'}, {id:'haul',label:'Transport'},
   {id:'clean',label:'Nettoyage'}, {id:'research',label:'Recherche'},
 ];
+/** Core's Orders category (DesignationCategories.xml), top to bottom. The
+ * orders Core shows on the selected thing only (uninstall, strip, open, fill
+ * in) follow Claim here. */
+export const ORDERS_PALETTE_ORDER:readonly Tool[]=['cancel','deconstruct','mine','mine-vein','chop','cut','harvest','hunt','slaughter','tame','haul-chunks','allow','forbid','claim',
+  'uninstall','strip','open-container','fill-in','smooth-surface','paint-building','paint-floor','remove-building-paint','remove-floor-paint','plan','remove-plan'];
 export const toolDefinitions: { id: Tool; title: string; hint: string; key: string; category: ArchitectCategory }[] = [
   {id:'ship-computer',title:'Ordinateur de vaisseau',hint:'2 × 2 fixe · 150 acier + 70 or + 4 composants avancés + 1 cœur d’IA · Construction 8 · terrain lourd sans toit · recherche Ordinateur de vaisseau · transmet le courant sans consommation',key:'',category:'ship'},
   {id:'ship-sensors',title:'Ensemble de capteurs',hint:'2 × 2 fixe · 140 acier + 4 or + 6 composants + 6 composants avancés · Construction 8 · terrain lourd sans toit · recherche Ensemble de capteurs · transmet le courant sans consommation',key:'',category:'ship'},
@@ -53,6 +58,10 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id: 'chop', title: 'Abattre', hint: 'Cliquer ou tracer un rectangle sur les arbres à couper. Échap annule le tracé.', key: 'B', category: 'orders' },
   { id: 'harvest', title: 'Récolter', hint: 'Cliquer ou tracer un rectangle sur les plantes récoltables.', key: 'H', category: 'orders' },
   { id: 'cut', title: 'Couper les plantes', hint: 'Libérer la case ; récupérer le produit si la plante est récoltable.', key: '', category: 'orders' },
+  {id:'hunt',title:'Chasser',hint:'Cliquer ou tracer un rectangle sur les animaux sauvages à chasser. Un colon affecté à la Chasse et armé à distance les abat. Remplace l’ordre d’apprivoiser.',key:'O',category:'orders'},
+  {id:'slaughter',title:'Abattre un animal',hint:'Cliquer ou tracer un rectangle sur les animaux de la colonie à abattre. Un colon affecté au Dressage s’en charge.',key:'M',category:'orders'},
+  {id:'tame',title:'Apprivoiser',hint:'Cliquer ou tracer un rectangle sur les animaux et les personnes sauvages à apprivoiser. Un colon affecté au Dressage leur apporte à manger. Remplace l’ordre de chasser.',key:'N',category:'orders'},
+  {id:'claim',title:'Revendiquer',hint:'Cliquer ou tracer un rectangle sur les bâtiments sans propriétaire pour les donner à la colonie.',key:'',category:'orders'},
   { id:'uninstall',title:'Désinstaller',hint:'Emballer un meuble pour le conserver et le déplacer.',key:'',category:'orders' },
   {id:'smooth-surface',title:'Lisser',hint:'Construction · polit un mur de roche naturelle découvert, sinon lisse le sol rocheux de la case · sans matériau ni recherche · remplace l’ordre de minage du mur',key:'J',category:'orders'},
   { id: 'deconstruct', title: 'Déconstruire', hint: 'Retirer un bâtiment par un travail de Construction. Environ la moitié des matériaux récupérée ; aucun remboursement pour le feu de camp.', key: 'X', category: 'orders' },

@@ -26,13 +26,14 @@ import {captureStructureNavigation,structureById} from './structure-navigation.t
 import { canDesignateFloor,isBuildableFloor } from './flooring.ts';
 import { soilFertility } from './soil.ts';
 import { queryStripArea351 } from './strip-351.ts';
+import { isThingAreaAction,queryThingArea } from './animal-area-orders.ts';
 import { queryPlanArea369 } from './plans-369.ts';
 import {strokeBounds,validStrokeCells} from './designation-stroke.ts';
 import {isIedSchema357} from './ied-traps-357.ts';
 import { SCHEMA_VERSION,type AreaAction,type AreaCommand,type Cell,type CommandResult,type StorageSettings,type World } from './types.ts';
 
 const TREE = 1, BERRIES = 2, FIXED = 4, JOB = 8, STORAGE = 16, BLOCKED = 32, RIPE = 64, GROWING = 128, ZONE_BLOCKED = 256, GROW_BLOCKED = 512, DECONSTRUCTIBLE = 1024, ROCK = 2048, CHUNK = 4096, HAUL = 8192, PLANT_JOB = 16384, SERVICE = 32768;
-export const isAreaAction = (value: unknown): value is AreaAction => ['fill-in','open-container','paint-building','paint-floor','remove-building-paint','remove-floor-paint','allow','forbid','strip','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'mine-vein', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
+export const isAreaAction = (value: unknown): value is AreaAction => ['fill-in','open-container','paint-building','paint-floor','remove-building-paint','remove-floor-paint','allow','forbid','strip','hunt','tame','slaughter','claim','smooth-floor','build-bridge','remove-bridge','snow-clear','remove-snow-clear','lay-floor','remove-floor','home','remove-home','build-roof', 'remove-roof', 'ignore-roof', 'mine', 'mine-vein', 'haul-chunks', 'deconstruct', 'chop', 'harvest', 'cut', 'cancel', 'stockpile', 'remove-stockpile', 'growing', 'remove-growing','smooth-wall','smooth-surface', 'plan', 'remove-plan'].includes(value as string);
 export interface AreaBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface AreaIndex { flags: Uint16Array }
 export type AreaQuery = { ok: false; reason: string; code: CommandResult['code'] }
@@ -90,10 +91,11 @@ export function buildAreaIndex(world: World): AreaIndex {
 export function queryArea(world: World, command: AreaCommand, index?: AreaIndex): AreaQuery {
   if(isPaintTool438(command.action))return queryPaintArea438(world,command);
   if (!command || !isAreaAction(command.action)) return { ok: false, code: 'invalid-command', reason: 'Outil de rectangle inconnu.' };
-  if(command.cells!==undefined&&(command.action==='allow'||command.action==='forbid'||command.action==='strip'))
+  if(command.cells!==undefined&&(command.action==='allow'||command.action==='forbid'||command.action==='strip'||isThingAreaAction(command.action)))
     return {ok:false,code:'invalid-command',reason:'Cet ordre exige un rectangle plein.'};
   if(command.action==='allow'||command.action==='forbid')return queryAreaMaterialPermission256(world,command);
   if(command.action==='strip')return queryStripArea351(world,command);
+  if(isThingAreaAction(command.action))return queryThingArea(world,{...command,action:command.action});
   if(command.action==='open-container'||command.action==='fill-in')return queryServiceArea439(world,command);
   if(command.action==='mine-vein')return queryMineVeinArea437(world,command);
   if(command.action==='plan'||command.action==='remove-plan')return queryPlanArea369(world,command);

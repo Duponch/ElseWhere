@@ -78,6 +78,14 @@ Dans l'inspecteur d'un bâtiment, **Copier** choisit la même construction et le
 
 Dans la barre des colons, un portrait teinté d'or, d'orange ou de rouge signale un risque de crise mineure, majeure ou extrême. Les petites icônes en bas à gauche indiquent : prépare une caravane, crise (« ! »), repos médical, dort, fuit, attaque, inoccupé (à partir du deuxième jour), en feu, inspiré (un petit soleil, V360) ; survolez le portrait pour lire leur nom. [Portée et limites](everyday-orders-v346.md).
 
+## Chasser, apprivoiser, abattre et revendiquer au rectangle
+
+Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Apprivoiser** (N) et **Revendiquer** s'emploient au clic ou en traçant un rectangle. Chasser et apprivoiser se remplacent : le dernier ordre donné compte. **Annuler** retire aussi ces ordres. Un message prévient quand une espèce risque d'attaquer, quand personne n'est affecté à la chasse, quand aucun chasseur n'a d'arme de chasse ou quand personne n'est assez compétent pour apprivoiser. Les grenades, molotovs et lanceurs ne servent pas à chasser. [Détail et limites](../development/ordres-rectangle-animaux-20261222.md).
+
+## Toits de roche et chantiers ratés
+
+Une pièce creusée sous la **roche épaisse** ne prend pas la chaleur du dehors par son toit et revient vers 15 °C quand elle est plus chaude : elle reste fraîche en été. Elle ne chauffe pas en hiver. Un chantier peut aussi **échouer** quel que soit le bâtiment : un colon peu doué en Construction perd une partie des matériaux et doit recommencer.
+
 ## Grande table, couchages doubles et applique murale — V363
 
 Dans **Architecte → Meubles** :
@@ -1892,7 +1900,7 @@ La convention 3D est de 1 m par case, 1,75 m pour un humain et 2,80 m pour un mu
 | 1 / 2 / 3 | Vitesses 1× / 3× / 6× |
 | C / X / M / R / B / L | Annuler / déconstruire / miner / récolter / mur / lit ; avec un colon sélectionné, R bascule Mobiliser |
 | S | Désigner une réserve |
-| Lettre d’un outil, palette Ordres ou Zones ouverte | Choisir cet outil, comme dans RimWorld : B abattre, H récolter, Y couper, L miner ; B réserve, H culture, N foyer… (la lettre est affichée sur l’outil) |
+| Lettre d’un outil, palette Ordres ou Zones ouverte | Choisir cet outil, comme dans RimWorld : B abattre les arbres, H récolter, Y couper, L miner, O chasser, M abattre un animal, N apprivoiser ; B réserve, H culture, N foyer… (la lettre est affichée sur l’outil) |
 | Q / E avec un meuble orientable | Tourner le meuble |
 | Tab / F1 / F2 / F3 | Ouvrir ou fermer Architecte / Travail / Planning / Assignations |
 | F4 / F5 / F6 / F7 / F8 / F9 | Animaux / Faune / Recherche / Quêtes / Monde / Historique |

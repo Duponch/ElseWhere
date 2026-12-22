@@ -6,15 +6,16 @@ import {DESIGNATION_MIN_CELL_PIXELS,DESIGNATION_ICON_PIXELS} from './Designation
 import type {SceneTextureLoader} from './scene-render-ports';
 import {pictogramSvg} from '../ui/pictograms';
 
-/** One atlas/read and the existing per-species marker batch for both orders. */
-export const ANIMAL_DESIGNATION_ATLAS_URL='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="192" height="96" viewBox="0 0 128 64">'+
-  ['slaughter','target'].map((id,index)=>pictogramSvg(id).replace('<svg ',`<svg x="${index*64}" y="0" `).replace('width="96" height="96"','width="64" height="64"')).join('')+'</svg>');
+/** One atlas/read and the existing per-species marker batch for the four
+ * orders an animal carries: slaughter, hunt, tame, release to the wild. */
+export const ANIMAL_DESIGNATION_ATLAS_URL='data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="384" height="96" viewBox="0 0 256 64">'+
+  ['slaughter','target','tame','release-wild'].map((id,index)=>pictogramSvg(id).replace('<svg ',`<svg x="${index*64}" y="0" `).replace('width="96" height="96"','width="64" height="64"')).join('')+'</svg>');
 function fallbackAtlas():THREE.DataTexture {
- const width=32,height=16,data=new Uint8Array(width*height*4);
+ const width=64,height=16,data=new Uint8Array(width*height*4);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const u=x%16,v=y,slot=Math.floor(x/16),radius=Math.hypot(u-7.5,v-7.5);
   const ink=slot===0?(u>=3&&u<=7&&v>=5&&v<=13||u>=5&&u<=12&&v>=3&&v<=7):Math.abs(radius-4.5)<1||Math.abs(u-7.5)<.8||Math.abs(v-7.5)<.8;
-  if(ink){const at=(y*width+x)*4;data.set(slot===0?[170,184,192,255]:[200,90,66,255],at);}
+  if(ink){const at=(y*width+x)*4;data.set([[170,184,192,255],[200,90,66,255],[145,162,123,255],[99,127,97,255]][slot]!,at);}
  }
  const map=new THREE.DataTexture(data,width,height,THREE.RGBAFormat);map.magFilter=map.minFilter=THREE.LinearFilter;return map;
 }
@@ -69,7 +70,7 @@ export function animalSlaughterMarkerMaterial(clock:Parameters<typeof pawnPresen
   const inRange=style.limited.lessThan(.5).or(cameraPosition.sub(anchor).length().lessThan(style.range)).and(depth.greaterThan(0));
   material.scaleNode=vec2(style.scale).mul(style.perspective.greaterThan(.5).select(depth,1))
     .mul(inRange.select(1,0)).mul(attribute('aSlaughter','float').greaterThan(0).select(1,0)).mul(style.enabled);
-  material.colorNode=style.icon.sample(vec2(uv().x.add(attribute('aSlaughter','float').sub(1).max(0)).mul(.5),uv().y));
+  material.colorNode=style.icon.sample(vec2(uv().x.add(attribute('aSlaughter','float').sub(1).max(0)).mul(.25),uv().y));
   return material;
 }
 /** Each species shares its body's resident trajectory attributes. Flags change

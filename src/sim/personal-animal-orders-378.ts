@@ -5,9 +5,9 @@ import {animalClaimed} from './animal-rest-state.ts';
 import {slaughterProposal,slaughterRefusal,startSlaughter} from './animal-slaughter.ts';
 import {slaughterIntent} from './auto-slaughter.ts';
 import {backgroundWorkRefusal,violentWorkRefusal} from './colonist-backgrounds.ts';
-import {equippedWeapon,isRangedWeaponItem} from './equipment-rules.ts';
+import {equippedWeapon} from './equipment-rules.ts';
 import {medicalWorkRefusal,pawnBody} from './health-rules.ts';
-import {huntingProposal} from './hunting.ts';
+import {huntingProposal,isHuntingWeapon} from './hunting.ts';
 import {mentalCrisisRefusal} from './mental-presentation.ts';
 import {blockedCells,reachableCells,routeToJob} from './pathfinding.ts';
 import {clearQueuedOrders} from './player-orders.ts';
@@ -72,7 +72,7 @@ function plan(world:World,command:PersonalAnimalOrderCommand378):Plan {
     if(!world.hunting?.targets.includes(animal.id))return {reason:"Cet animal n'est pas désigné pour la chasse."};
     if(pawn.hunting?.animalId===animal.id)return {reason:'Ce colon chasse déjà cet animal.'};
     const weapon=equippedWeapon(world,pawn);
-    if(!weapon||weapon.item==='emp-launcher'||!isRangedWeaponItem(weapon.item))return {reason:'Une arme de chasse à distance est nécessaire.'};
+    if(!isHuntingWeapon(weapon?.item))return {reason:'Une arme de chasse à distance est nécessaire.'};
   } else if(command.action==='tame'){
     const refusal=tameRefusal(world,animal);if(refusal)return {reason:refusal};
     if(!animal.taming?.designated)return {reason:"Cet animal n'est pas désigné pour l'apprivoisement."};
