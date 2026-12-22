@@ -177,6 +177,7 @@ import {createCampPreparationView256} from './ui/camp-preparation-view-256';
 import { createGroupPanel } from './ui/group-panel';
 import { createGroupAdapters, readGroupPanelSnapshot } from './ui/group-adapter';
 import { createQuestUI } from './ui/quests';
+import {storagePreset} from './ui/storage-presets';
 import { mountStorageControls, type MountedStorageControls as StorageControls, type StorageControlSettings } from './ui/storage-item-controls';
 import { stockpileZoneCells, stockpileZoneId, stockpileCellsByZoneId } from './sim/stockpile-zones';
 import { isShelfKind } from './sim/shelf-storage';
@@ -402,10 +403,10 @@ const nativeMapData:MapDataModes657={fertility:false,affordance:false,temperatur
 let nativeMapDataOwner:typeof renderer,nativeMapDataAt=0,nativeMapDataRevision=-1;
 const nativeEnvironmentModes:NativeEnvironmentModes={room:false,beauty:false},nativeEnvironmentReader=new NativeEnvironmentStatsReader();
 let nativeEnvironmentBlocked=true,nativePublicationRevision=0,nativeEnvironmentKey='',nativeEnvironmentAt=0;
-let nativeCreationStorage:StorageControlSettings={priority:2,filters:{wood:true,food:true,unfinished:true,textile:true,apparel:true,weapon:true,medicine:true,neutroamine:true,chemfuel:true,shell:true,component:true,'advanced-component':true,steel:true,gold:true,uranium:true,plasteel:true,blocks:true,furniture:true,silver:true}};
+let nativeCreationStorage:StorageControlSettings=storagePreset('stockpile');
 const diagnosticStart = params.has('scenario');
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = gameLayout();
-const creationStorageControls=mountStorageControls(document.getElementById('stockpile-items')!,{priority:2,filters:{wood:true,food:true,unfinished:true,textile:true,apparel:true,weapon:true,medicine:true,neutroamine:true,chemfuel:true,shell:true,component:true,'advanced-component':true,steel:true,gold:true,uranium:true,plasteel:true,blocks:true,furniture:true,silver:true}},()=>{});
+const creationStorageControls=mountStorageControls(document.getElementById('stockpile-items')!,storagePreset('stockpile'),()=>{});
 let selectedStorageControls:StorageControls|undefined;
 let selectedLinkedStorage:ReturnType<typeof createLinkedStorageControls286>|undefined;
 let selectedStoragePending=0;
@@ -2091,7 +2092,7 @@ function applyTool(tool: Tool) {
     currentTool=tool;syncToolCursor(el('viewport'),tool);
     if(tool!=='install'){installationId=undefined;renderer?.setFurniturePlacement(undefined);}
     if(tool!=='replant-tree'){replantPileId=undefined;renderer?.setTreePlacement(undefined);}
-    renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool,selectedDrawStyle(tool));syncDrawStylePanel();
+    renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':mapTool(tool),selectedDrawStyle(tool));syncDrawStylePanel();
     renderer?.setRoofAreasVisible(isRoofArea(tool));const material=isShipComputerSensorsKind298(tool)?'steel':selectedConstructionMaterial(tool);
     if(material)nativeConstructionMaterial=material;renderer?.setConstructionMaterial(material);
     refreshNativeUi();return;
@@ -2107,7 +2108,7 @@ function applyTool(tool: Tool) {
   if(isShipComputerSensorsKind298(tool)){placementOrientation=0;renderer?.setPlacementRotation(0);}
   currentTool = tool;
   syncToolCursor(el('viewport'), tool);
-  renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':tool,selectedDrawStyle(tool));
+  renderer?.setFloorSelection(isBuildableFloor(tool)?tool:undefined);renderer?.setTool(isBuildableFloor(tool)?'lay-floor':mapTool(tool),selectedDrawStyle(tool));
   renderer?.setRoofAreasVisible(isRoofArea(tool));
   for (const button of document.querySelectorAll<HTMLButtonElement>('[data-tool]')) {
     const active = button.dataset.tool === tool;
@@ -2296,7 +2297,7 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=fa
       if(tool==='replant-tree'){if(replantPileId===undefined)throw new Error('Sélectionnez un arbre à replanter.');return client.command({type:'replant-tree',pileId:replantPileId,x,z}).then(()=>{applyTool('select');setPanel(null);});}
       if(tool==='install'){if(installationId===undefined)throw new Error('Sélectionnez un meuble à installer.');return client.command({type:'install',structureId:installationId,x,z,orientation:['animal-sleeping-box','animal-bed','sun-lamp','flood-light','standing-lamp','table-large','small-sculpture','large-sculpture','grand-sculpture'].includes(furnitureObject(snapshot!,installationId)?.kind??'')?0:placementOrientation}).then(()=>{applyTool('select');setPanel(null);});}
       if (tool==='snow-clear'||tool==='remove-snow-clear'||tool==='home'||tool==='remove-home'||isRoofArea(tool) || tool === 'haul-chunks' || tool === 'growing' || tool === 'remove-growing') return client.command({type:'area',action:tool,from:{x,z},to:{x,z},...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget})});
-      if (tool==='stockpile'||tool==='remove-stockpile')return client.command({type:'area',action:tool,from:{x,z},to:{x,z},...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}),...(tool==='stockpile'?readStorageSettings('stockpile'):{})});
+      if (tool==='stockpile'||tool==='dumping-stockpile'||tool==='remove-stockpile')return client.command({type:'area',action:mapTool(tool) as 'stockpile'|'remove-stockpile',from:{x,z},to:{x,z},...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}),...(tool!=='remove-stockpile'?readStorageSettings():{})});
       const objects = tool==='deconstruct'||tool==='uninstall' ? snapshot?.structures.filter(s=>footprintCells(s).some(c=>c.x===x&&c.z===z))??[] : [];
       const target = objects.find(s=>!isConduitKind(s.kind))??objects[0];
       const material=isShipComputerSensorsKind298(tool)?'steel':nativeUi?selectedConstructionMaterial(tool):constructionUI.material(tool);
@@ -2337,7 +2338,7 @@ function designateArea(action: AreaAction, from: Cell, to: Cell, cells?:readonly
   if(action==='plan'||action==='remove-plan'){designatePlans369(action,from,to,cells);return;}
   void attempt(async () => {
     let response:string|undefined;
-    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'||isThingAreaAction(action)?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...cells?{cells}:{}, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings('stockpile') : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
+    try {response = await client.command(action==='allow'||action==='forbid'||action==='strip'||isThingAreaAction(action)?{type:'area',action,from,to}:{ type: 'area', action, from, to, ...cells?{cells}:{}, ...(action==='lay-floor'&&isBuildableFloor(currentTool)?{floor:currentTool}:{}), ...(action === 'stockpile' ? readStorageSettings() : {}),...(zoneEditTarget===undefined?{}:{targetZoneId:zoneEditTarget}) });}
     catch(error) {
       // Core Designator.Finalize: Designate_Failed when nothing was designated.
       if(error instanceof Error && error.message==='Aucune case compatible dans ce rectangle.'){audio.playInterface('ui.reject');return;}
@@ -2447,7 +2448,9 @@ function objectGroupControls():void {
     });return button;
   }));
 }
-function readStorageSettings(_prefix:string){return nativeUi?nativeCreationStorage:creationStorageControls.read();}
+/** Core Designator_ZoneAddStockpile_Dumping: the same zone, another preset. */
+function mapTool(tool:Tool):Exclude<Tool,'dumping-stockpile'> {return tool==='dumping-stockpile'?'stockpile':tool;}
+function readStorageSettings(){return currentTool==='dumping-stockpile'?{...storagePreset('dumping'),dumping:true as const}:nativeUi?nativeCreationStorage:creationStorageControls.read();}
 function editZone(kind:'stockpile'|'growing',id:number,shrink=false):void {
   setTool(kind==='stockpile'?(shrink?'remove-stockpile':'stockpile'):(shrink?'remove-growing':'growing'));
   zoneEditTarget=id;renderer?.setZoneTarget(id);

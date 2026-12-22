@@ -29,13 +29,14 @@ export interface ShelfStorageState {cells:number[];settings:ShelfStorageSettings
 export interface StorageCell extends StockpileCell {shelfId?:number;bookcase?:true}
 export function newShelfStorage(cells:readonly number[],version:number=SCHEMA_VERSION,kind:ShelfKind='shelf'):ShelfStorageState {
   if(isBookcaseKind383(kind))return {cells:[...cells],settings:{priority:4,capacity:500,filters:{wood:false,food:false,book:true}}};
-  return {cells:[...cells],settings:{priority:3,capacity:500,filters:{...(version>=400?{neurotrainer:true}:{}),...(version>=382?{dye:true}:{}),...(isSchema298OrLater(version)?{'ai-core':true}:{}),...((version===295||(version===296||isCorePhysicalSchema297(version)))?{book:true}:{}),...(isSchema273OrLater(version)?{prosthesis:true}:{}),...(isPenoxycyline337(version)?{drug:true}:{}),...(version>=265?{wort:true,beer:true}:{}),...(isIedSchema357(version)?{shell:true}:{}),wood:true,food:true,chemfuel:true,neutroamine:true,silver:true,unfinished:true,textile:true,steel:true,gold:true,uranium:true,plasteel:true,component:true,'advanced-component':true,medicine:true,weapon:true,apparel:true,blocks:true}}};
+  return {cells:[...cells],settings:{priority:3,capacity:500,filters:{...(version>=405?{artifact:true}:{}),...(version>=256?{jade:true}:{}),...(version>=400?{neurotrainer:true}:{}),...(version>=382?{dye:true}:{}),...(isSchema298OrLater(version)?{'ai-core':true}:{}),...((version===295||(version===296||isCorePhysicalSchema297(version)))?{book:true}:{}),...(isSchema273OrLater(version)?{prosthesis:true}:{}),...(isPenoxycyline337(version)?{drug:true}:{}),...(version>=265?{wort:true,beer:true}:{}),...(isIedSchema357(version)?{shell:true}:{}),wood:true,food:true,chemfuel:true,neutroamine:true,silver:true,unfinished:true,textile:true,steel:true,gold:true,uranium:true,plasteel:true,component:true,'advanced-component':true,medicine:true,weapon:true,apparel:true,blocks:true}}};
 }
 /** Fixed physical exclusions are independent of the player's policy. */
 export function shelfFixedAccepts(subject:ItemId|MaterialPile,kindName?:string):boolean {
   const item=typeof subject==='string'?subject:subject.item,kind=ITEM_DEFINITIONS[item].kind;
   if(isBookcaseKind383(kindName))return kind==='book';
-  if(kind==='chunk'||kind==='mech-corpse')return false;
+  if(kind==='chunk'||kind==='mech-corpse'||kind==='plant')return false; // StorageShelfBase disallows Chunks and Plants
+ 
   if(kind!=='corpse')return true;
   if(typeof subject!=='string')return !!subject.corpse&&!subject.humanCorpse&&bodySizeAtAge(subject.corpse.species,subject.corpse.ageTicks??adultAgeTicks(subject.corpse.species),subject.corpse.growthTracker?.value)<.75;
   // A string is only a conservative placement prefilter. Real bodies use age.

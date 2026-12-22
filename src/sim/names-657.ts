@@ -61,6 +61,18 @@ export function zoneLabel657(w:ZoneWorld,kind:'stockpile'|'growing',id:number):s
  const base=kind==='stockpile'?'Zone de stockage':'Zone de culture',rank=zoneIds(w,kind).indexOf(id);
  return rank<0?base:`${base} ${rank+1}`;
 }
+/** ZoneManager.NewZoneName of a dumping stockpile (StorageSettingsPreset
+ * PresetName): « Dépotoir 1 », the first number no zone of the map carries.
+ * Its base name cannot be read back from the zone, so the label is stored. */
+export function nameDumpingZones657(world:World,root:World,ids:readonly number[]):void {
+ if(Number(root.schemaVersion)<NAMES_SCHEMA_657||!ids.length)return;
+ const view=():ZoneWorld=>({stockpiles:world.stockpiles,growingZones:world.growingZones,names657:root.names657});
+ for(const id of ids){
+  const taken=new Set((['stockpile','growing'] as const).flatMap(kind=>zoneIds(view(),kind).filter(z=>z!==id).map(z=>zoneLabel657(view(),kind,z))));
+  let n=1;while(taken.has(`Dépotoir ${n}`))n++;
+  root.names657={...root.names657,labels:write(pruned(root,world,root.names657?.labels??[]),id,`Dépotoir ${n}`)};
+ }
+}
 /** Bill_Production.RenamableLabel: the player's name, else the recipe's. */
 export const billLabel657=(w:NamesOwner657,billId:number,base:string):string=>read(w.names657?.labels,billId)??base;
 

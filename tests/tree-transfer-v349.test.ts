@@ -72,12 +72,12 @@ test('V349 cancellation while a wrapper is carried keeps a single physical tree 
   until(w,()=>pile.owner.type==='ground');expect(w.piles.filter(p=>p.item==='minified-tree')).toEqual([pile]);expect(pile.plantPack.expiresAt).toBe(deadline);expect(w.resources.some(r=>r.id===pile.innerResource.id)).toBe(false);expect(worker.interruptedCargo).toBeUndefined();replay(w,3);
 });
 
-test('V349 ordinary transport into a real shelf preserves the wrapper and inner identities',()=>{
+test('V349 an uprooted tree is never put on a shelf (StorageShelfBase disallows Plants); a stockpile receives the same wrapper and inner identities',()=>{
   const {w,pile}=preparedTreeWrapper(),worker=w.pawns[0]!;worker.priorities.gather=0;worker.priorities.grow=0;worker.priorities.haul=1;
-  const base=fixtureBuilding(w,'small-shelf',20,14),shelf=w.structures.find(s=>s.id===base.id)!;shelf.material='wood';delete shelf.quality;shelf.shelf=newShelfStorage([w.nextId++]);shelf.shelf.settings.filters={...shelf.shelf.settings.filters,plant:true};shelf.shelf.settings.items={'minified-tree':true};shelf.shelf.settings.priority=3;refreshStock(w);valid(w);
-  const ids=[pile.id,pile.innerResource.id],deadline=pile.plantPack.expiresAt;until(w,()=>pile.owner.type==='pawn');expect([pile.id,pile.innerResource.id]).toEqual(ids);replay(w,3);until(w,()=>pile.owner.type==='ground'&&pile.owner.x===20&&pile.owner.z===14);expect([pile.id,pile.innerResource.id]).toEqual(ids);expect(pile.plantPack.expiresAt).toBe(deadline);expect(w.piles.filter(p=>p.item==='minified-tree')).toEqual([pile]);replay(w,3);
+  const base=fixtureBuilding(w,'small-shelf',20,14),shelf=w.structures.find(s=>s.id===base.id)!;shelf.material='wood';delete shelf.quality;shelf.shelf=newShelfStorage([w.nextId++]);shelf.shelf.settings.filters={...shelf.shelf.settings.filters,plant:true};shelf.shelf.settings.items={'minified-tree':true};shelf.shelf.settings.priority=5;
+  expect(applyCommand(w,{type:'area',action:'stockpile',from:{x:20,z:16},to:{x:20,z:16},priority:3,filters:{wood:false,food:false,plant:true}} as Command)).toMatchObject({ok:true});refreshStock(w);valid(w);
+  const ids=[pile.id,pile.innerResource.id],deadline=pile.plantPack.expiresAt;until(w,()=>pile.owner.type==='pawn');expect([pile.id,pile.innerResource.id]).toEqual(ids);replay(w,3);until(w,()=>pile.owner.type==='ground'&&pile.owner.x===20&&pile.owner.z===16);expect([pile.id,pile.innerResource.id]).toEqual(ids);expect(pile.plantPack.expiresAt).toBe(deadline);expect(w.piles.filter(p=>p.item==='minified-tree')).toEqual([pile]);replay(w,3);
 });
-
 
 test('V349 the Grower clears physical grass at the replant destination before putting back the original tree',()=>{
   const {w,pile}=preparedTreeWrapper(),treeId=pile.innerResource.id,grass={id:w.nextId++,kind:'wild-plant' as const,species:'grass' as const,x:20,z:14,amount:0,growth:.5,growthTick:w.tick};w.resources.push(grass);prepareConstructionFlora(w);valid(w);

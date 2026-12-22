@@ -4,7 +4,7 @@ import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
 import {applyAutoRebuildMode656,registerBlueprintPlacer656} from './auto-rebuild-656.ts';
-import {applyNameCommand657,isNameCommand657} from './names-657.ts';
+import {applyNameCommand657,isNameCommand657,nameDumpingZones657} from './names-657.ts';
 import {validateBillStores656} from './bill-stores-656.ts';
 import {applyWorldFeaturesMode607} from './world-features-607.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
@@ -652,9 +652,10 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
     const settings=target??command;
     markStockpileRowsChanged(world);
     for(const cells of zoneCellComponents(world.width,selection.cells)){
-      const zoneId=target?stockpileZoneId(target):world.nextId;
+      const zoneId=target?stockpileZoneId(target):world.nextId;if(!target&&command.dumping===true)dumped.push(zoneId);
       for(const index of cells)world.stockpiles.push({id:world.nextId++,zoneId,x:index%world.width,z:Math.floor(index/world.width),filters:{...(settings.filters??{wood:true,food:true,...(world.schemaVersion>=382?{dye:true}:{}),...(isPenoxycyline337(world.schemaVersion)?{drug:true}:{}),...(world.schemaVersion>=265?{wort:true,beer:true}:{}),...((Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion))))?{book:true}:{})})},...(settings.items!==undefined?{items:{...settings.items}}:{}),...copyStorageConditions(settings),priority:settings.priority??2,capacity:settings.capacity??ITEM_DEFINITIONS.silver.stackLimit});
     }
+    nameDumpingZones657(world,campaignAuthority(world),dumped);
   } else {
     const cells = new Set(selection.cells);
     if (command.action === 'remove-stockpile') {

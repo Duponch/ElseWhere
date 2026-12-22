@@ -186,6 +186,7 @@ export const toolDefinitions: { id: Tool; title: string; hint: string; key: stri
   { id:'ignore-roof',title:'Ignorer le toit',hint:'Effacer la zone de toiture sans changer la couverture déjà posée.',key:'',category:'zones' },
   { id: 'remove-growing', title: 'Retirer une culture', hint: 'Retirer la zone conserve les plantes déjà semées.', key: '', category: 'zones' },
   { id: 'stockpile', title: 'Zone de stockage', hint: 'Tracer une zone, ou commencer dans une zone existante pour l’agrandir. Les objets mobiles restent au sol.', key: 'B', category: 'zones' },
+  { id: 'dumping-stockpile', title: 'Dépotoir', hint: 'Tracer une réserve qui n’accepte que les cadavres et les morceaux de roche ou de métal. Ses réglages se modifient ensuite comme ceux de toute réserve.', key: '', category: 'zones' },
   { id:'snow-clear',title:'Déneigement',hint:'Tracer une zone entretenue par le travail Nettoyage dès que la neige atteint20%. La neige est retirée par un vrai travail au contact.',key:'',category:'zones' },
   { id:'remove-snow-clear',title:'Retirer le déneigement',hint:'Retirer la zone conserve la neige déjà présente et libère le travail en cours.',key:'',category:'zones' },
   { id:'home',title:'Zone de foyer',hint:'Tracer les cases où les bâtisseurs doivent entretenir les ouvrages endommagés.',key:'',category:'zones' },

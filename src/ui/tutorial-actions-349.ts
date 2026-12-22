@@ -15,7 +15,7 @@ const THING_DEFS:Readonly<Record<string,string>>=Object.freeze({
 });
 /** Core designator tutorTags of the orders and zones tools. */
 const DESIGNATORS:Readonly<Record<string,string>>=Object.freeze({
-  stockpile:'ZoneAddStockpile_Resources',growing:'ZoneAdd_Growing','remove-stockpile':'ZoneDelete','remove-growing':'ZoneDelete',
+  stockpile:'ZoneAddStockpile_Resources','dumping-stockpile':'ZoneAddStockpile_Dumping',growing:'ZoneAdd_Growing','remove-stockpile':'ZoneDelete','remove-growing':'ZoneDelete',
   allow:'Unforbid',forbid:'Forbid',hunt:'Hunt',tame:'Tame',slaughter:'Slaughter',claim:'Claim',mine:'Mine',chop:'PlantsHarvestWood',harvest:'PlantsHarvest',cut:'PlantsCut',
   home:'AreaHomeExpand','remove-home':'AreaHomeClear','build-roof':'AreaBuildRoofExpand','remove-roof':'AreaNoRoofExpand','ignore-roof':'AreaBuildRoofClear',
   cancel:'Cancel',deconstruct:'Deconstruct',uninstall:'Uninstall','haul-chunks':'Haul','snow-clear':'AreaSnowClear','remove-snow-clear':'AreaSnowClearClear',
@@ -84,7 +84,7 @@ export function tutorialCommandActions349(command:Command,world:World|undefined)
   const both=(a:TutorialAction349)=>({gate:a,event:a});
   switch(command.type){
     case 'area':{
-      const name=tutorialDesignatorName349(command.action);
+      const name=tutorialDesignatorName349(command.dumping?'dumping-stockpile':command.action);
       const cells=world&&command.cells?.map(cell=>({x:cell%world.width,z:Math.floor(cell/world.width)}));
       const rect=cells?undefined:rectOf(command.from,command.to);
       if(command.action==='stockpile'||command.action==='growing')return both({tag:`Designate-${name}`,rect,cells});
