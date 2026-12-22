@@ -1,3 +1,4 @@
+import {gatheringLetter659} from './notices-659.ts';
 import {appendMarriageTale412} from './history-407.ts';
 import {footprintCells} from './definitions.ts';
 import {blockedCells,cellIndex} from './pathfinding.ts';
@@ -81,6 +82,7 @@ export function tryStartMarriage412(world:World,state:PartyState292,rooms:()=>Ro
    organizerId:first.id,site,members:[],wedding412:{partnerId:second.id,secondCell,contactCore:0,...priorPartyStartCore!==undefined?{priorPartyStartCore}:{}}};
   world.events.push({tick:world.tick,type:'need',message:`${first.name} et ${second.name} préparent leur mariage.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
+  gatheringLetter659(world,first,second);
   return true;
  }
  return false;

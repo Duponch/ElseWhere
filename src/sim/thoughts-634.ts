@@ -23,6 +23,7 @@ import {captureRoomQuality} from './room-quality.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import {addSocialMemory,socialSeed} from './social-state.ts';
 import {actualAnimalName256} from './starting-pet-state-256.ts';
+import {appendTale659} from './tales-659.ts';
 import {hasOwnTale634,type TrackedTale634} from './tale-opinions-634.ts';
 import type {MaterialPile,Pawn,World} from './types.ts';
 import type {WildAnimal} from './wildlife-state.ts';
@@ -111,6 +112,7 @@ export function mapThoughts634(world:World,pawn:Pawn):readonly MoodThought[] {
 
 function appendTale634(world:World,def:TrackedTale634,actors:TaleActor407[]):void {
  if(Number(world.schemaVersion)<407)return;
+ if(Number(world.schemaVersion)>=659){appendTale659(world,def,actors);return;}
  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;

@@ -1,3 +1,4 @@
+import {recordIncidentTale659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {permanent655,scenarioMap655,type ScenarioStorm655} from './scenario-map-state-655.ts';
 import { captureStandability } from './furniture-travel.ts';
@@ -78,7 +79,7 @@ export function resolveSelectedFlashstorm(world:World,seed:number):boolean {
   state.active={start,end,endCore,center,radius,lastCoreTick:start*10,nextStrikeCore:start*10,strikes:0};
   world.flashstorm=state;
   emit(world,'Orage de foudre : protégez le foyer et préparez les équipes d’extinction.');
-  journalLetter352(world,'threat-small','Orage de foudre',[cell352(center)]);
+  journalLetter352(world,'threat-small','Orage de foudre',[cell352(center)]);recordIncidentTale659(world,'Flashstorm');
   return true;
 }
 

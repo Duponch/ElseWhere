@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {stopWearingShield396} from './shield-belt-396.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -266,7 +267,7 @@ export function processStrip351(w:World,pawn:Pawn,context:NeedContext):boolean {
  if(!result.ok)context.event(`${pawn.name} ne trouve pas de place au sol pour les affaires de ${t.pawn.name}.`);
  else{
   if(w.strip351){w.strip351=w.strip351.filter(d=>d.targetId!==t.pawn.id);if(!w.strip351.length)delete w.strip351;}
-  incrementRecord652(w,pawn,'BodiesStripped');
+  incrementRecord652(w,pawn,'BodiesStripped');recordTale659(w,'Stripped',[pawn,t.pawn]);
   context.event(`${pawn.name} dépouille ${targetLabel(t)} (${result.dropped} objet${result.dropped>1?'s':''} au sol).`);notifyMemberStripped351(w,t);
  }
  releaseStrip351(w,pawn);return true;

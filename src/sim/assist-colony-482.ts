@@ -1,3 +1,4 @@
+import {relativesNotice659} from './notices-659.ts';
 import {combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesNativeApparel490} from './combat-gear-570.ts';
 import type {VillagerApparelEnvironment53} from './assist-villager-apparel-53.ts';
 import {openPreparedAssist490} from './assist-prepared-490.ts';
@@ -122,6 +123,7 @@ export function createAssistGroup482(w:World,factionId:number,points:number,draw
   const title=`Renforts de ${faction.name}`;
   assistMessage(w,`${title} : ${count} combattant(s) ${layout.pods?'arrivent en capsule':'arrivent à pied'} pour secourir la colonie.`);
   journalLetter352(w,'positive',title,layout.pods?layout.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
+  relativesNotice659(w,people,'aid');
   return true;
 }
 

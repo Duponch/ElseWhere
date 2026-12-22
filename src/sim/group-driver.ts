@@ -1,3 +1,6 @@
+import {caravanLeaves659} from './expedition-notices-659.ts';
+import {travellerBreaks659} from './expedition-notices-659.ts';
+import {infectionNotice659} from './health-notices-659.ts';
 import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import type {PreparingGroup} from './group-capture.ts';
 import {approachSurgicalDoseTouch476} from './surgery-touch-476.ts';
@@ -321,6 +324,7 @@ export function tryGroupDeparture(w:World,retreatRuntime261?:GroupCampaignRuntim
     if(world.wildlife&&plan.capture.animals){const ids=new Set(plan.capture.animals.map(a=>a.id));world.wildlife.animals=world.wildlife.animals.filter(a=>!ids.has(a.id));}
     // Schema 595: loaded human corpses take their dead person and its things.
     embedHumanCorpses595(world,plan.next.items);
+    caravanLeaves659(world,plan.capture.members);
     world.pawns=world.pawns.filter(p=>!people.has(p.id));world.piles=filterPileEntries(world.piles,p=>!items.has(p.id));const packs=new Set(plan.capture.packed??[]);world.packed=world.packed.filter(p=>!packs.has(p));
     if(combat?.ok)combat.commit();
     if(world.worldMaps){const record=boundWorldGroup(world);if(!record)throw Error('Missing group authority');record.localMapId=null;world.group=plan.next;if(isRetreat){const joined=retreat.commit();retreatMotion!.commit();if(joined)delete world.group;}}else if(isSecondaryContext(world)){
@@ -371,7 +375,7 @@ export function advanceGroupPersonalFrontier(w:World,prospective?:GroupPersonalF
   const stationary=prospective?.resting??(g.phase!=='travelling'||!!routePreview&&'members' in routePreview&&!!routePreview.stop),people=captureHumanOwners(w).people,expectation=Number(w.schemaVersion)>=313?VERY_LOW_EXPECTATION313:colonyExpectation(w,g.members[0]!);
   const random=()=>healthRandom(w),notice=(_person:Pawn,message:string)=>groupLog(w,message);
   if(prospective&&(!g.travel||w.schemaVersion<256))throw Error('Missing prospective personal owner');
-  const result=advanceGroupPersonal(g,{...prospective?{deferNeedMeters256:true as const,clinicalRestFor256:prospective.clinicalRestFor256}:{},tick:w.tick,schemaVersion:w.schemaVersion,...(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))?{ambientTemperature259:groupAmbientTemperature256(w,g)}:{},seed:w.seed,seedFor:p=>g!.reorganization?.memberOrigins.find(o=>o.pawnId===p.id)?.context.seed??w.seed,legacyFood:w.foodRules==='legacy',legacyRest:w.restRules==='legacy',resting:stationary,
+  const result=advanceGroupPersonal(g,{...prospective?{deferNeedMeters256:true as const,clinicalRestFor256:prospective.clinicalRestFor256}:{},tick:w.tick,schemaVersion:w.schemaVersion,...(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))?{ambientTemperature259:groupAmbientTemperature256(w,g)}:{},seed:w.seed,seedFor:p=>g!.reorganization?.memberOrigins.find(o=>o.pawnId===p.id)?.context.seed??w.seed,infected659:p=>infectionNotice659(w,p),...Number(w.schemaVersion)>=659?{extreme659:(p:Pawn,crisis:string)=>travellerBreaks659(w,g!.id,p,crisis)}:{},legacyFood:w.foodRules==='legacy',legacyRest:w.restRules==='legacy',resting:stationary,
     infectionChanceFactor:profileInfectionFactor347(w),mood:{people,expectation,difficultyMood:colonistMoodOffset(w,g.members[0]!),seed634:w.seed,...Number(w.schemaVersion)>=313?{schemaVersion:Number(w.schemaVersion),despawned313:true}:{}},lostThoughts:p=>lostThoughts(w,p,people),joyToleranceFall:(expectation?.joyToleranceDropPerDay??.18)*100/6000,random,notice});
   if(!result)return;
   if(result.deceased.length){

@@ -1,3 +1,4 @@
+import {recordIncidentTale659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {permanent655} from './scenario-map-state-655.ts';
 import {schemaAtLeast} from './schema-range.ts';
@@ -67,7 +68,7 @@ export function resolveSelectedAurora305(world:World,random:()=>number):boolean 
   const duration=roundEven(AURORA_MIN_DURATION_CORE305+(AURORA_MAX_DURATION_CORE305-AURORA_MIN_DURATION_CORE305)*random());
   state.aurora={start,endCore:start*10+duration};state.lastAuroraStart=start;state.auroras=(state.auroras??0)+1;
   emit(world,'Aurore : de grands voiles colorés ondulent dans le ciel nocturne. Ceux qui sont dehors, à découvert, en profitent.');
-  journalLetter352(world,'positive','Aurore');
+  journalLetter352(world,'positive','Aurore');recordIncidentTale659(world,'Aurora');
   return true;
 }
 /** Called with the World calendar, after the step's power and mood reads. */

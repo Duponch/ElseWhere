@@ -1,3 +1,4 @@
+import {drugMark659,drugNotice659} from './health-notices-659.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner,chemicalPiles383} from './pile-index.ts';
@@ -141,7 +142,9 @@ export function ingestBeer265(world:World,pawn:Pawn):void {
  if(!isSchema265OrLater(world.schemaVersion))throw Error('Future beer ingestion');
  if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
  pawn.health??=createMedicalRecord(world.tick);
+ const marked659=drugMark659(pawn.health);
  ingestAlcoholDose265(pawn.health,alcoholBodySize265(pawn),world.tick,()=>healthRandom(world));
+ drugNotice659(world,pawn,'bière',marked659);
  notifySocialDrugDesire392(pawn,world.schemaVersion);
  gainRecreation(pawn.recreation,'chemical',17);reconcilePawnHealth(world,pawn);
 }

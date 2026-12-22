@@ -1,3 +1,4 @@
+import {caravanEncounter659} from './expedition-notices-659.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {tutorialMode347} from './game-profile.ts';
 import {advanceCaravanDiseases657} from './caravan-diseases-657.ts';
@@ -94,6 +95,7 @@ export function advanceCaravanIncidents261(root:CampaignState):boolean {
    root.nextId=roster.nextId;root.rng=roster.rng;
    if(incident!=='ambush')record.story261=firedCaravanStory261(record.story261,incident,root.tick*10);
    root.worldGroups.selectedGroupId=g.id;
+   if(incident!=='ambush')caravanEncounter659(root,g.members,incident,roster.people);
    const met=roster.meeting?.caravanKind338;
    root.worldGroups.events.push({tick:root.tick,type:'command',message:met?`La caravane rencontre une caravane marchande (${CARAVAN_TRADER_KINDS_332[met].label}) : Commerce, Attaquer ou Continuer.`:incidentMessage261(incident)});
    if(root.worldGroups.events.length>80)root.worldGroups.events.shift();return true;

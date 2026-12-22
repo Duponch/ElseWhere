@@ -1,3 +1,5 @@
+import {isBedKind} from './bed-kinds.ts';
+import {bedLost659} from './material-notices-659.ts';
 import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -143,6 +145,7 @@ export function finishDeconstruction(world: World, pawn: Pawn, job: Job): boolea
   if (lostSteel) ledger.lostSteel = (ledger.lostSteel ?? 0) + lostSteel;
   if(Object.keys(lostBlocks).length)ledger.lostBlocks=lostBlocks;
   if(Object.keys(lostTextiles).length)ledger.lostTextiles=lostTextiles;
+  if(isBedKind(structure.kind))bedLost659(world,structure,false);
   for (const p of world.pawns) {
     if(p.bombRefuge?.sourceId===structure.id){
       p.bombRefuge.endCore=Math.min(p.bombRefuge.endCore,world.tick*10);

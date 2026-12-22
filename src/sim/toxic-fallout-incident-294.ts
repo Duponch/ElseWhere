@@ -1,3 +1,4 @@
+import {recordIncidentTale659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {PERMANENT_END_CORE_655,permanent655} from './scenario-map-state-655.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -44,7 +45,7 @@ export function resolveSelectedToxicFallout294(world:World,seed:number):boolean 
   state.active={startCore,endCore:startCore+duration,rng,cursor:((startCore%area)*visits)%area};
   state.lastStart=world.tick;state.count++;
   emit(world,'Retombées toxiques : mettez les habitants et les animaux à l’abri sous un toit. Les cultures et les objets laissés dehors sont exposés. Surveillez la toxicité dans Santé.');
-  journalLetter352(world,'threat-small','Retombées toxiques');
+  journalLetter352(world,'threat-small','Retombées toxiques');recordIncidentTale659(world,'ToxicFallout');
   return true;
 }
 /** Run after the local step's real clinical/environmental owners. End is

@@ -1,3 +1,4 @@
+import {illnessTales659} from './health-notices-659.ts';
 import {rowDisabled655,scenarioFiring655,scenarioRules655} from './scenario-rules-655.ts';
 import type {ScenarioIncident655} from './scenario-catalog-655.ts';
 import {hasBionicPart383} from './artificial-parts-rules.ts';
@@ -141,7 +142,7 @@ export function resolveFluIncident(world:World,state:FluIncidentCalendar=world.f
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`Grippe : ${names.join(', ')} ${acquired===1?'est malade':'sont malades'}. Consultez Santé, organisez les soins et le repos au lit.`);
-    journalLetter352(world,'negative','Grippe',sick(world,ids352));
+    journalLetter352(world,'negative','Grippe',sick(world,ids352));illnessTales659(world,ids352,'la grippe');
   }
   return acquired;
 }
@@ -167,7 +168,7 @@ export function resolveAnimalImmuneDisease420(world:World,kind:AnimalImmuneDisea
   }
   const candidates=domestic.filter(a=>a.species===race);
   const min=coreRound(candidates.length*.3),max=coreRound(candidates.length*.7);
-  const count=Math.max(1,min+Math.floor(draw()*(max-min+1)));
+  const count=Math.max(1,min+Math.floor(draw()*(max-min+1))),ids659:number[]=[];
   let acquired=0;
   for(let i=0;i<count;i++){
     const j=i+Math.floor(draw()*(candidates.length-i));
@@ -179,13 +180,14 @@ export function resolveAnimalImmuneDisease420(world:World,kind:AnimalImmuneDisea
     const record=animal.health??=createAnimalMedicalRecord256(world,animal);
     if(acquireImmuneDisease(record,kind,1_000_000)){
       if(!travelling)reconcileAnimalHealth(world,animal);
-      acquired++;
+      acquired++;ids659.push(animal.id);
     }
   }
   if(acquired){
     const label=kind==='animal-flu'?'Grippe animale':'Peste animale';
     emit(world,`${label} : ${acquired} ${acquired===1?'animal atteint':'animaux atteints'}.`);
-    journalLetter352(world,'negative',label);
+    // The letter leads to the sick animals, as SendStandardLetter does.
+    journalLetter352(world,'negative',label,sick(world,ids659));illnessTales659(world,ids659,kind==='animal-flu'?'la grippe':'la peste');
   }
   return acquired;
 }
@@ -227,7 +229,7 @@ export function resolveImmuneDiseaseIncident(world:World,kind:HumanImmuneDisease
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil'} : ${names.join(', ')} ${acquired===1?'est malade':'sont malades'}. Consultez Santé, organisez les soins et le repos au lit.`);
-    journalLetter352(world,'negative',kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil',sick(world,ids352));
+    journalLetter352(world,'negative',kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil',sick(world,ids352));illnessTales659(world,ids352,kind==='malaria'?'le paludisme':kind==='plague'?'la peste':'la maladie du sommeil');
   }
   // Core adds the protected victims to the letter (LetterDisease_Blocked).
   if(blocked.length)emit(world,`${kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil'} bloqué par la pénoxycyline : ${blocked.join(', ')}.`);
@@ -261,7 +263,7 @@ export function resolveParasiteIncident306(world:World,kind:ParasiteKind306,
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${PARASITE_LABELS306[kind]} : ${names.join(', ')} ${acquired===1?'est atteint':'sont atteints'}. Consultez Santé : des soins répétés en viennent à bout.`);
-    journalLetter352(world,'negative',PARASITE_LABELS306[kind],sick(world,ids352));
+    journalLetter352(world,'negative',PARASITE_LABELS306[kind],sick(world,ids352));illnessTales659(world,ids352,PARASITE_LABELS306[kind].toLocaleLowerCase('fr-FR'));
   }
   return acquired;
 }
@@ -291,7 +293,7 @@ export function resolveMechaniteIncident307(world:World,kind:MechaniteKind307,
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${MECHANITE_LABELS307[kind]} : ${names.join(', ')} ${acquired===1?'est atteint':'sont atteints'}. Elles disparaissent seules en 15 à 30 jours ; des soins freinent leur progression.`);
-    journalLetter352(world,'negative',MECHANITE_LABELS307[kind],sick(world,ids352));
+    journalLetter352(world,'negative',MECHANITE_LABELS307[kind],sick(world,ids352));illnessTales659(world,ids352,MECHANITE_LABELS307[kind].toLocaleLowerCase('fr-FR'));
   }
   return acquired;
 }

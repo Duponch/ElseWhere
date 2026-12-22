@@ -1,3 +1,4 @@
+import {recordIncidentTale659,recordMajorThreat659} from './tales-659.ts';
 import {prepareManhunterSpawn261} from './animal-scaria-261.ts';
 import {animalSpecies} from './animal-species.ts';
 import {manhunterWeight261} from './caravan-manhunter-261.ts';
@@ -110,7 +111,7 @@ export function captureHomePack452(w:World,points:number,draw:()=>number){
   w.wildlife!.animals.push(...animals);w.nextId+=count;
   w.events.push({tick:w.tick,type:'need',message:`${count} animaux enragés (${animalSpecies(kind.species).label}) ont pénétré dans la région. La scaria les pousse à attaquer les personnes exposées.`});
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
-  journalLetter352(w,'threat-big','Meute enragée',actors352([animals[0]!.id]));
+  journalLetter352(w,'threat-big','Meute enragée',actors352([animals[0]!.id]));recordIncidentTale659(w,'ManhunterPack');recordMajorThreat659(w,'Meute enragée');
   return true;
  }};
 }

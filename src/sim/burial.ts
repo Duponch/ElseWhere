@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {materialAllowedForPlayer256} from './material-permission-256.ts';
@@ -145,7 +146,7 @@ export function processBurial(w:World,actor:Pawn,context:NeedContext):void {
   assignPileOwner(pile,{type:'grave',graveId:grave.id});grave.grave!.corpseId=pile.id;
   noteSarcophagusBurial561(w,actor,body,grave,pile);
   updateHumanCorpseTemperatures(w);releaseBurial(actor);actor.state='idle';actor.path=[];actor.planCooldown=0;
-  incrementRecord652(w,actor,'CorpsesBuried');
+  incrementRecord652(w,actor,'CorpsesBuried');recordTale659(w,'BuriedCorpse',[actor,body]);
   context.event(`${actor.name} a inhumé ${body.name}.`);
 }
 export interface GraveReleasePlan {corpseId:number|null;cell?:Cell}

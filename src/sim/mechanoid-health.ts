@@ -1,3 +1,4 @@
+import {downedTale659,killedTales659} from './combat-tales-659.ts';
 import {noteTransition653} from './battle-log-653.ts';
 import {noteKill652} from './pawn-records-652.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -113,7 +114,8 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
     m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);delete m.trash582;delete m.sap650;stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;
     const group=mechRaidGroup261(w,m.raid?.group);
     if(status==='dead'&&group?.members.includes(m.id)&&!group.lost.includes(m.id)){group.lost.push(m.id);group.lost.sort((a,b)=>a-b);}
-    if(changed&&status==='dead')noteKill652(w,'mechanoid',context.instigatorKey??context.recordKey652);
+    if(changed&&status==='dead'){noteKill652(w,'mechanoid',context.instigatorKey??context.recordKey652);killedTales659(w,m,context.instigatorKey??context.recordKey652);}
+    if(changed&&status!=='dead')downedTale659(w,m,context.instigatorKey??context.recordKey652);
     if(changed)noteTransition653(w,m,status==='dead'?'died':'downed',context.instigatorKey??context.recordKey652);
     if(changed){w.events.push({tick:w.tick,type:'command',message:`${mechanoidDefinition(m.mechKind).label} ${m.id} ${status==='dead'?'est neutralisé':'est immobilisé'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
   }else if(m.state==='downed'){m.state='idle';m.planCooldown=0;}

@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {noteAssistLoss489} from './assist-panic-489.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {notifyColonistKidnapped336} from './colony-economy.ts';
@@ -126,6 +127,7 @@ function prepareMapHumanWorldExit261(w:World,carrier:Pawn,patient:Pawn|undefined
   commitNativeWorldPawnOrder256(state,nativeBefore,staged.nativeOrder);root.rng=random.rng;
   const ids=new Set(originals.map(p=>p.id)),movedItems=new Set(prepared.flatMap(p=>p.items)),movedPacks=new Set(prepared.flatMap(p=>p.packed));
   // Schema 647: KidnappedPawnsTracker.Kidnap's NegativeEvent letter for a colonist taken from the colony map.
+  if(patient)recordTale659(w,'KidnappedColonist',[carrier,patient]);
   if(patient&&home647){const f=factions.factions.find(x=>x.id===captor.factionId);w.events.push({tick:w.tick,type:'command',message:`${patient.name} a été enlevé par ${f?.name??'une faction hostile'}.`.slice(0,240)});if(w.events.length>80)w.events.shift();journalLetter352(w,'negative',`Enlèvement : ${patient.name}`.slice(0,60));}
   if(patient){notifyColonistKidnapped336(w,patient);
    // Schema 625 (Pawn_RelationsTracker.Notify_PawnKidnapped): the living spouses of a kidnapped person lose their GotMarried and HoneymoonPhase memories.

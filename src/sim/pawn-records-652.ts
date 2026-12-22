@@ -7,6 +7,7 @@
  * call sits at the real completion of an action, with Core's condition:
  * Increment adds 1, AddTo rounds an Int record and adds a Float one as is.
  * Nothing is counted for what happened before the lot. */
+import {woundedTale659} from './combat-tales-659.ts';
 import {CORE_RECORD_DEFS_407} from './history-core-defs-407.ts';
 import {emptyHistory407,type History407} from './history-407.ts';
 import {HP_UNIT} from './injury-rules.ts';
@@ -87,6 +88,7 @@ export function noteImpact652(world:World,layers:readonly {part:string;severity:
   for(const layer of layers){severity+=layer.severity;head||=FULL_HEAD.has(layer.part);}
   if(!(severity>0))return;
   noteDamage652(world,victim,severity/HP_UNIT,instigatorKey);
+  if(victim&&'skills'in victim)woundedTale659(world,victim as import('./types.ts').Pawn,instigatorKey);
   if(projectile&&head)incrementRecord652(world,human(instigatorKey),'Headshots');
 }
 /** Bill_Medical.Notify_IterationCompleted: the surgeon and the patient,

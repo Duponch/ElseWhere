@@ -1,3 +1,5 @@
+import {breakupNotice659,proposalNotice659} from './notices-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {psychiteWithdrawal395} from './drug-clinical-395.ts';
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
@@ -131,7 +133,11 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
     const sa=stateFor(world,a),sb=stateFor(world,b);
     sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
     world.events.push({tick:world.tick,type:'need',message:outcome==='engaged'?`${a.name} et ${b.name} se fiancent.`:outcome==='declined'?`${b.name} décline la demande en mariage.`:outcome==='formed'?`${a.name} et ${b.name} deviennent partenaires.`:outcome==='rebuffed'?`${b.name} repousse l’avance de ${a.name}.`:`${a.name} se sépare de ${b.name}.`});
-    if(world.events.length>80)world.events.splice(0,world.events.length-80);return true;
+    if(world.events.length>80)world.events.splice(0,world.events.length-80);
+    if(kind==='breakup')breakupNotice659(world,a,b);
+    else if(kind==='marriage-proposal')proposalNotice659(world,a,b,outcome==='engaged',!world.relationships?.links.some(l=>l.kind==='lover'&&l.aId===Math.min(a.id,b.id)&&l.bId===Math.max(a.id,b.id)));
+    else if(outcome==='formed')recordTale659(world,'BecameLover',[a,b]);
+    return true;
   }
   let fight=false;
   const sa=stateFor(world,a),sb=stateFor(world,b),impactA=socialImpact(a,wornSocialImpactOffset353(world,a.id)),impactB=socialImpact(b,wornSocialImpactOffset353(world,b.id));

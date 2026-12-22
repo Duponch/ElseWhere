@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {isAnimalBondSchema} from './animal-bond-schema.ts';
 import {animalSpecies} from './animal-species.ts';
 import {animalTrainability593} from './legacy-pets-593.ts';
@@ -34,7 +35,7 @@ export const OTHER_BOND_FACTOR_606=.55;
 export const MASTER_BOND_INTERVAL_606=2500,MASTER_BOND_RADIUS_606=12;
 /** Every place an animal original lives, without the bed capture: the local
  * map, world pawns, travelling groups and their losses, held ship caskets. */
-function campaignAnimals606(w:World):WildAnimal[] {
+export function campaignAnimals606(w:World):WildAnimal[] {
  const out:WildAnimal[]=[...w.wildlife?.animals??[]];
  for(const owner of w.worldPawns?.owners??[])if(owner.kind==='animal')out.push(owner.actor);
  for(const held of w.worldPawns?.heldShipCaskets277??[]){const o=held.casket.shipCryptosleep277?.occupant;if(o?.kind==='animal')out.push(o.animal);}
@@ -99,7 +100,7 @@ export function tryDevelopBondRelation606(w:World,human:Pawn,a:WildAnimal,baseCh
  // A starting pet's recorded master is its dead bonded human: Core clears a
  // dead master (Pawn.Kill), and the record keeps master and bond together.
  if(pet.masterId!==human.id)delete pet.masterId;
- pet.bondedPawnId=human.id;
+ pet.bondedPawnId=human.id;recordTale659(w,'BondedWithAnimal',[human,a]);
  if(rename){
   // PawnBioAndNameGenerator.GeneratePawnName(animal): the race's name maker,
   // here Elsewhere's original lexicon, never a name already in use.

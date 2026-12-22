@@ -1,3 +1,4 @@
+import {relativesNotice659} from './notices-659.ts';
 import {rowDisabled655} from './scenario-rules-655.ts';
 import {caravanPackStream654,drawTraderPackKinds654,isTraderPacks654,makeCaravanPacks654} from './trader-packs-654.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -226,6 +227,7 @@ function arrive(w:World,kind:VisitorKind,intro=false,exotic=false):boolean {
   log(w,kind==='traveler'?`${pawns.length} passant(s) traverse(nt) la région.`:exotic?'Un négociant exotique approche de la colonie avec ses marchandises.':`${pawns.length} visiteur(s) approche(nt) de la colonie${merchant>=0?' ; un marchand porte quelques marchandises':''}.`);
   // Core: VisitorGroup and TravelerGroup are NeutralEvent letters.
   journalLetter352(w,exotic?'positive':'neutral',kind==='traveler'?'Voyageurs':exotic?'Négociant exotique':'Visiteurs',actors352(pawns.map(p=>p.id)));
+  relativesNotice659(w,pawns,'visitors',kind!=='traveler');
   return true;
 }
 function clearVisitorDefense(p:Pawn):void {
@@ -508,6 +510,7 @@ export function arriveTraderCaravan332(w:World,factionInteraction=true,requested
   log(w,`Caravane commerciale : ${caravanLabel332(w,caravan)} approche avec ${members} personne(s)${slaves.length?`, dont ${slaves.length} esclave(s) à vendre`:''}. Elle vend ses marchandises et achète aussi.`);
   // Core IncidentWorker_TraderCaravanArrival: a PositiveEvent letter.
   journalLetter352(w,'positive','Caravane marchande',actors352(pawns.map(p=>p.id)));
+  relativesNotice659(w,pawns,'caravan');
   return true;
 }
 /** Trade lists: the merchant's name, plus its caravan kind and faction. */

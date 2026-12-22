@@ -38,7 +38,9 @@ const TITLE_MAX=120,TEXT_MAX=1200,MESSAGE_MAX=240,TARGET_MAX=12;
 export type LetterClass352='threat-big'|'threat-small'|'negative'|'neutral'|'positive'|'death'|'new-quest';
 /** Core AutomaticPauseMode (Never < MajorThreat < AnyThreat < AnyLetter). */
 export type LetterPauseMode352='never'|'major'|'any-threat'|'any-letter';
-export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:number};
+/** Schema 659: Core's GlobalTargetInfo too, a caravan or a tile of the planet. */
+export type LetterTarget352={kind:'cell';x:number;z:number}|{kind:'actor';id:number}|{kind:'caravan';id:number}|{kind:'tile';tile:number};
+export const isWorldTarget659=(target:LetterTarget352|undefined):target is Extract<LetterTarget352,{kind:'caravan'|'tile'}>=>target?.kind==='caravan'||target?.kind==='tile';
 export type LetterDecisionOutcome='accepted'|'rejected'|'expired'|'unavailable';
 export type LetterOffer352=
   | {kind:'arrival'|'asylum'|'ransom';id:number;expiresAt:number;outcome?:LetterDecisionOutcome}
@@ -122,7 +124,8 @@ export const letterPauses352=(cls:LetterClass352,preference:LetterPauseMode352):
 
 export interface LetterInput352 {cls:LetterClass352;title:string;text:string;targets?:readonly LetterTarget352[];offer?:LetterOffer352}
 const clip=(text:string,max:number)=>text.length>max?text.slice(0,max-1)+'…':text;
-const okTarget=(t:LetterTarget352)=>t.kind==='cell'?Number.isSafeInteger(t.x)&&Number.isSafeInteger(t.z)&&t.x>=0&&t.z>=0:Number.isSafeInteger(t.id)&&t.id>=1;
+const okTarget=(t:LetterTarget352)=>t.kind==='cell'?Number.isSafeInteger(t.x)&&Number.isSafeInteger(t.z)&&t.x>=0&&t.z>=0:t.kind==='tile'?Number.isSafeInteger(t.tile)&&t.tile>=0:Number.isSafeInteger(t.id)&&t.id>=1;
+const copyTarget=(t:LetterTarget352):LetterTarget352=>t.kind==='cell'?{kind:'cell',x:t.x,z:t.z}:t.kind==='tile'?{kind:'tile',tile:t.tile}:{kind:t.kind,id:t.id};
 
 /** The letters of a campaign, absent before the first one. */
 export function campaignLetters352(world:World):Letters352|undefined {
@@ -142,9 +145,9 @@ export function sendLetter352(world:World,input:LetterInput352):number|undefined
   if(!isSchema352OrLater(world.schemaVersion))return undefined;
   const state=ensureLetters(world),root=campaignAuthority(world);
   if(!Number.isSafeInteger(state.next+1))return undefined;
-  const targets=(input.targets??[]).filter(okTarget).slice(0,TARGET_MAX).map(t=>t.kind==='cell'?{kind:'cell' as const,x:t.x,z:t.z}:{kind:'actor' as const,id:t.id});
+  const targets=(input.targets??[]).filter(t=>okTarget(t)&&(!isWorldTarget659(t)||Number(world.schemaVersion)>=659)).slice(0,TARGET_MAX).map(copyTarget);
   const offer=isChoiceLetterSchema(world.schemaVersion)?input.offer:undefined;
-  const mapId=targets.length||isDecisionOffer(offer)?registeredMapId(world):undefined;
+  const mapId=targets.some(t=>!isWorldTarget659(t))||isDecisionOffer(offer)?registeredMapId(world):undefined;
   const letter:Letter352={id:state.next++,tick:root.tick,cls:input.cls,title:clip(input.title,TITLE_MAX),text:clip(input.text,TEXT_MAX),targets,...mapId!==undefined?{mapId}:{},...offer?{offer}:{}};
   insertArchive(state,letter);
   state.stack.push(letter.id);
@@ -289,8 +292,9 @@ const dense=(v:unknown):v is unknown[]=>Array.isArray(v)&&Object.getPrototypeOf(
   &&v.every((_,i)=>{const d=Object.getOwnPropertyDescriptor(v,String(i));return !!d&&'value'in d;});
 const keysOk=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
 const CLASSES=new Set(Object.keys(LETTER_CLASSES_352));
-function validTarget(v:unknown):boolean {
+function validTarget(v:unknown,version:number):boolean {
   if(!plain(v))return false;
+  if(v.kind==='caravan'||v.kind==='tile')return version>=659&&(v.kind==='tile'?keysOk(v,['kind','tile'])&&Number.isSafeInteger(v.tile)&&Number(v.tile)>=0:keysOk(v,['kind','id'])&&id(v.id));
   if(v.kind==='cell')return keysOk(v,['kind','x','z'])&&Number.isSafeInteger(v.x)&&Number.isSafeInteger(v.z)&&(v.x as number)>=0&&(v.z as number)>=0;
   return v.kind==='actor'&&keysOk(v,['kind','id'])&&id(v.id);
 }
@@ -321,7 +325,7 @@ function validEntry(v:unknown,tick:number,next:number,version:number):v is Archi
   if(v.mapId!==undefined&&(!Number.isSafeInteger(v.mapId)||(v.mapId as number)<0))return false;
   if(Object.hasOwn(v,'cls'))return keysOk(v,['id','tick','cls','title','text','targets'],['mapId','read',...(isChoiceLetterSchema(version)?['offer']:[]),...(version>=407?['source407']:[])])&&(!Object.hasOwn(v,'offer')||validOffer(v.offer,Number(v.tick),tick,version))&&CLASSES.has(v.cls as string)
     &&typeof v.title==='string'&&v.title.length>=1&&v.title.length<=TITLE_MAX&&typeof v.text==='string'&&v.text.length<=(source?8192:TEXT_MAX)
-    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(validTarget)&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'||v.offer.kind==='ransom'));
+    &&dense(v.targets)&&v.targets.length<=TARGET_MAX&&v.targets.every(target=>validTarget(target,version))&&(v.read===undefined||v.read===true)&&(v.mapId===undefined||v.targets.length>0||plain(v.offer)&&(v.offer.kind==='arrival'||v.offer.kind==='asylum'||v.offer.kind==='ransom'));
   return keysOk(v,['id','tick','journal','message'],['mapId',...(version>=407?['source407']:[])])&&['job','need','command'].includes(v.journal as string)&&typeof v.message==='string'&&v.message.length<=(source?8192:MESSAGE_MAX);
 }
 /** Strict: absent before the first letter, and before schema 352 (a 351 save

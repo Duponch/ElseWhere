@@ -1,3 +1,4 @@
+import {prisonBreakLetter659} from './notices-659.ts';
 import {noteEscapeGuilt613} from './guilt-613.ts';
 import {assignPileOwner} from './pile-index.ts';
 import { isBedKind } from './bed-kinds.ts';
@@ -180,6 +181,7 @@ export function startPrisonBreak(world:World,initiator:Pawn):boolean {
     ||actor.tend&&ids.has(actor.tend.patientId)||actor.feed&&ids.has(actor.feed.patientId)||actor.surgery&&ids.has(actor.surgery.patientId))interruptWork(world,actor);
   world.events.push({tick:world.tick,type:'need',message:`Révolte de prison : ${participants.map(p=>p.name).join(', ')} ${participants.length===1?'tente':'tentent'} de s’échapper.`});
   if(world.events.length>80)world.events.splice(0,world.events.length-80);
+  prisonBreakLetter659(world,participants);
   return true;
 }
 

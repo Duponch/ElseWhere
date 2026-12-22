@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -118,6 +119,7 @@ export function applyTrade(w:World,c:TradeCommand):CommandResult {
     ...q.selected.filter(l=>l.quantity<0).map(l=>({count:-l.quantity,unitPrice:l.good.unitPrice})),
     ...q.selectedArt.filter(l=>l.quantity<0).map(l=>({count:1,unitPrice:l.good.unitPrice})),...q.selectedPawns.map(g=>({count:1,unitPrice:g.unitPrice}))]),w.schemaVersion);
   w.piles=draft.piles;w.packed=draft.packed;w.nextId=draft.nextId;w.trade=ledger;refreshStock(w);
+  recordTale659(w,'TradedWith',[q.p,q.t]);
   for(const {animal} of q.selectedAnimals){
     detachCarrier390(w,animal);adoptAsColonyAnimal(w,animal);animal.path=[];animal.nextDecision=w.tick;
   }

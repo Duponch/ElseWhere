@@ -1,3 +1,5 @@
+import type {ItemId} from './items.ts';
+import {markRotted659,rottedInStorage659} from './material-notices-659.ts';
 import {isPemmicanRecipe} from './pemmican-content.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {interruptWork} from './interrupted-cargo.ts';
@@ -36,12 +38,14 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
   let expired: Set<number> | undefined;
   let expiredCarriers: Set<number> | undefined;
   let losses: ReturnType<typeof emptySpoilage> | undefined;
+  const stored659=new Map<ItemId,{x:number;z:number}>();
   let requiresHardProjection=false;
   for (const pile of piles) if (pile.kind!=='corpse' && !pile.egg && isPerishable(pile.item) && ticksUntilRot(pile, world.tick) <= 0) {
     (expired ??= new Set()).add(pile.id);
     if(pile.owner.type==='pawn')(expiredCarriers??=new Set()).add(pile.owner.pawnId);
     requiresHardProjection||=pile.owner.type!=='ground';
     losses??=emptySpoilage();losses[pile.item]=(losses[pile.item]??0)+pile.quantity;
+    if(!stored659.has(pile.item)){const cell=rottedInStorage659(world,pile);if(cell)stored659.set(pile.item,cell);}
     // Schema 632: CompRottable with rotDestroys, raw meat leaves rot stink.
     if(isAnimalMeat(pile.item))emitRottenMeat632(world,pile);
   }
@@ -120,6 +124,7 @@ function retireFood(world:World,piles:Iterable<MaterialPile>):FoodRetirement469|
   for (const item of retiredItems) if (losses![item]) {
     world.spoiled[item]=(world.spoiled[item]??0)+losses![item]!;
     world.events.push({ tick: world.tick, type: 'need', message: `${losses![item]} ${ITEM_DEFINITIONS[item].label} ont pourri.` });
+    markRotted659(world,stored659.get(item));
   }
   if (world.events.length > 80) world.events.splice(0, world.events.length - 80);
   return {requiresHardProjection};

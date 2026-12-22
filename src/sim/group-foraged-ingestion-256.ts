@@ -1,3 +1,4 @@
+import {caravanOutOfFood659} from './expedition-notices-659.ts';
 import {bionicFoodPoisonFactor383} from './artificial-parts-rules.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
@@ -49,7 +50,7 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
  const none:ConsumedGroupMass={massRemovedGrams:0,removed:[]};
  if(w.schemaVersion<256||w.group!==g||g.lastPersonalTick!==w.tick||!g.members.includes(p)||g.travel?.revision!==1&&g.reorganization?.revision!==1)throw Error('Invalid prospective food owner');
  if(p.state==='dead'||p.health?.death||adultHungerFactor(p.hunger)>=1)return none;
- const pile=eligible(g,w,p);if(!pile)return none;
+ const pile=eligible(g,w,p);if(!pile){if(Number(w.schemaVersion)>=659&&w.tick%25===p.id%25)caravanOutOfFood659(w,g.id);return none;}
  if(pile.kind==='corpse')return biteCaravanCorpse590(w,g,p,pile,c);
  const owner=pile.owner,quantity=mealQuantity(p,pile,pile.quantity),mass=groupCaravanUnitMass256(pile.item,freightGroup(g),isCaravanFood585(w.schemaVersion)?w.schemaVersion:256);
  if(owner.type!=='inventory'||mass===undefined||!Number.isSafeInteger(quantity)||quantity<1||quantity>pile.quantity)throw Error('Invalid prospective food possession');
@@ -67,7 +68,7 @@ export function ingestGroupFood256(w:World,g:GroupFoodOwner256,p:Pawn,c:{coreAt2
  if(pile.item==='human-meat')noteRawHumanMeat634(w,p,g.members);
  if(ordinary){}else if(fruit)counter![pile.item as GroupForagedItem256]=prior+quantity;else if(pile.item==='pemmican'){if(g.provisions)g.provisions.pemmicanConsumedUnits=prior+quantity;else g.reorganization!.pemmicanSinceOpening!.consumed=prior+quantity;}else g.ledger.foodConsumed=prior+quantity;
  if(cause){p.health??=createMedicalRecord(w.tick);p.health.foodPoisoning=exposeFoodPoisoningAtRecord(p.health,cause,pile.item,w.tick);const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;c.notice(p,`${p.name} souffre d’une intoxication alimentaire.`);}
- if(!eligible(g,w,p))c.notice(p,'La caravane ne possède plus de nourriture admissible pour ce membre.');
+ if(!eligible(g,w,p))if(Number(w.schemaVersion)>=659)caravanOutOfFood659(w,g.id);else c.notice(p,'La caravane ne possède plus de nourriture admissible pour ce membre.');
  return {massRemovedGrams:mass*quantity,removed:[{pawnId:owner.pawnId,grams:mass*quantity}]};
 }
 

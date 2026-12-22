@@ -1,3 +1,5 @@
+import {downedTale659,killedTales659,woundedTale659} from './combat-tales-659.ts';
+import {animalInfectionNotice659,animalRecoveryNotice659,bondOf659} from './health-notices-659.ts';
 import {noteParts653,noteTransition653} from './battle-log-653.ts';
 import {noteDowned652,noteImpact652,noteKill652} from './pawn-records-652.ts';
 import {noteAnimalHarmGuilt613} from './guilt-613.ts';
@@ -75,7 +77,7 @@ export function reconcileAnimalHealth(w:World,a:WildAnimal,instigator653?:string
     a.state=status;a.path=[];delete a.exitFlight;delete a.meal;delete a.flee;delete a.threat;delete a.retaliation;delete a.strike;delete a.stun;delete a.exiting;delete a.eggLay;delete a.predation;if(!a.manhunter?.permanent261||status==='dead')delete a.manhunter;
     // Keep a captured edge. Presentation finishes its continuous falling path.
     if(changed){w.events.push({tick:w.tick,type:'need',message:`${animalSpecies(a.species).label} ${a.id} ${status==='dead'?'est mort':'est à terre'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
-    if(changed&&status==='dead')animalDeathLetter352(w,a,animalSpecies(a.species).label);
+    if(changed&&status==='dead')animalDeathLetter352(w,a,animalSpecies(a.species).label,Number(w.schemaVersion)>=659?bondOf659(w,a):undefined);
   } else {
     if(a.state==='downed'){a.state='idle';a.nextDecision=w.tick;}
     // The mobile branch has left the medical record untouched. The immediate
@@ -97,10 +99,16 @@ export function advanceAnimalHealth(w:World,a:WildAnimal,thermal?:AnimalThermalO
   const lying=(!a.motion||a.motion.end<=w.tick)&&['sleeping','downed'].includes(a.state)&&!(w.schemaVersion>=221&&readCarrier(a.id));
   const bed=lying&&w.schemaVersion>=440?animalRestingSpot(w,a):undefined,bedFurniture=bed&&isAnimalFurnitureKind440(bed.kind)?bed:undefined;
   const conditionFrontier=a.health?localAnimalConditionFrontier256(w,a,a.health,()=>healthRandom(w)):undefined;
+  const told659=a.domestic&&a.health&&Number(w.schemaVersion)>=659?{wounds:a.health.injuries.length,infection:a.health.infections?.nextId??1}:undefined;
   if(a.health)advanceMedical(a.health,medicalElapsedTicks271(a.health,w.tick),{phase:a.id%60,toxicOwner:{id:a.id,spawned:!readCarrier(a.id),awake:a.state!=='sleeping'&&!a.stun},cryptosleepSicknessSpawned:!readCarrier(a.id),posture:bedFurniture?'bed':lying?'ground':'standing',...(bedFurniture?{bedHealPerDay:4 as const,bedImmunityFactor:bedFurniture.kind==='animal-bed'?1.07 as const:1.05 as const}:{}),starving:a.food<=0,malnutritionRate:w.schemaVersion>=84?malnutritionRate(a.id):undefined,
     hunger:a.food/animalNutritionMax(a)*100,rest:a.rest*100,restingBonus:lying&&a.state==='sleeping',schemaVersion:w.schemaVersion,infectionSeed:(w.seed^Math.imul(a.id,0x9e3779b1))>>>0},()=>healthRandom(w),conditionFrontier);
   if(thermal){const record=applyAnimalThermal466(w,a,a.health,thermal,()=>healthRandom(w));if(record)a.health=record;}
-  conditionFrontier?.commit();return reconcileAnimalHealth(w,a);
+  conditionFrontier?.commit();const body=reconcileAnimalHealth(w,a);
+  if(told659&&a.health&&!a.health.death){
+    if((a.health.infections?.nextId??1)>told659.infection)animalInfectionNotice659(w,a);
+    if(a.health.injuries.length<told659.wounds)animalRecoveryNotice659(w,a);
+  }
+  return body;
 }
 export function scareAnimal(w:World,a:WildAnimal,danger:Cell,core:number):void {
   if(a.state==='dead'||a.state==='downed'||a.manhunter||a.exitFlight||activeHiveInsect256(a))return;
@@ -144,7 +152,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
 /** Shared violent-injury transaction; delayed blood loss never enters it. */
 export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-types.ts').MedicalRecord,random:{rng:number},core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,instigator?:import('./mini-turret-state.ts').BombInstigatorKey,collapse=false):void {
   const lordId=a.hive?.lordId,wasAlive=a.state!=='dead'&&!a.health?.death,wasDowned652=a.state==='downed';
-  if(wasAlive)noteAnimalHarmGuilt613(w,a,instigator);
+  if(wasAlive){noteAnimalHarmGuilt613(w,a,instigator);if(instigator)woundedTale659(w,a,instigator);}
   // Core DeathOnDownedChance_NonColonyAnimal: never for a colony animal (318).
   if(a.state!=='downed'&&medicalStatus(record)==='downed'&&!(w.schemaVersion>=318&&a.domestic)&&healthRandom(random)<.5)record.death={tick:w.tick,cause:'downed'};
   const death=planAnimalDeathExplosion256(w,a,record,core);death.commit();
@@ -154,8 +162,8 @@ export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-
   commitScariaDeath261(record,scariaRotChance347(w),()=>healthRandom(random));
   w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a,instigator);
   // Schema 592: the blow's instigator killed it (KilledMyBondedAnimal).
-  if(wasAlive&&a.state==='dead'){notifyAnimalKilledBy592(w,a,instigator);noteKill652(w,'animal',instigator);}
-  if(wasAlive&&!wasDowned652&&(a.state as string)==='downed')noteDowned652(w,'animal',instigator);
+  if(wasAlive&&a.state==='dead'){notifyAnimalKilledBy592(w,a,instigator);noteKill652(w,'animal',instigator);killedTales659(w,a,instigator);}
+  if(wasAlive&&!wasDowned652&&(a.state as string)==='downed'){noteDowned652(w,'animal',instigator);downedTale659(w,a,instigator);}
   // Schema 634: KilledColonyAnimal (a slaughter goes through its own transaction).
   if(wasAlive&&a.state==='dead')noteColonyAnimalKilledTale634(w,a,instigator);
   if(lordId!==null&&lordId!==undefined){if(a.state==='dead'){if(!collapse)receiveHiveMemo256(w,'pawn-lost',core,lordId);}else{const f=hiveInstigatorFaction256(w,instigator);notifyHivePawnHarmed256(w,lordId,f.hasFaction,f.parentFaction,core,()=>healthRandom(random));}w.rng=random.rng;}

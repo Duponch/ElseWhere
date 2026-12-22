@@ -1,3 +1,5 @@
+import {recordIncidentTale659,recordMajorThreat659} from './tales-659.ts';
+import {relativesNotice659} from './notices-659.ts';
 import {bornAssaultLord647,raidAssault647} from './raid-assault-647.ts';
 import {giveLoot650,raidLootShares650} from './raid-loot-650.ts';
 import {bornBuildingDestroyer650,SAP_GIVE_UP_MIN_650,SAP_GIVE_UP_SPAN_650,SAPPER_BIRTH_TRIES_650,chooseSapperComposition650,newSapperLord650,sapperAdjustedPoints650,sapperBirthAllowed650,sapperBirthSeed650,sapperNotice650,sapperSelectionWeight650} from './raid-sappers-650.ts';
@@ -285,6 +287,8 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   w.events.push({tick:w.tick,type:'command',message:introTactics?.strategy==='smart'?`${notice} L’assaillant cherchera à éviter les tourelles et peut repérer certains pièges.`:group.breach614?breachNotice614(notice,group.breach614.smart):group.siege644?siegeNotice644(notice):group.sapper650?sapperNotice650(notice):notice});if(w.events.length>80)w.events.splice(0,w.events.length-80);
   // Core IncidentWorker_RaidEnemy: a ThreatBig letter (schema 352), Siege's own label.
   journalLetter352(w,'threat-big',`${group.siege644?'Siège':'Raid'}${label}`,arrival?.pods?arrival.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
+  relativesNotice659(w,made.generated,'raid');
+  recordIncidentTale659(w,'Raid');recordMajorThreat659(w,'Raid');
   return group;
 }
 /** Raiders are born into a world faction from schema 259. */

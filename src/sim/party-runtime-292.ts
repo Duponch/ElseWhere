@@ -1,3 +1,4 @@
+import {gatheringLetter659} from './notices-659.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {allowedAreaAllows,captureAllowedArea} from './allowed-area-state.ts';
 import {calendarTick} from './calendar.ts';
@@ -141,6 +142,7 @@ function tryStart(world:World,topology?:RoomTopology):void {
  state.active={startedAtCore:now,durationCore:5000+Math.floor(roll.value*10001),advancedAtCore:now,organizerId:organizer.id,site,members:[]};
  world.events.push({tick:world.tick,type:'need',message:`${organizer.name} organise une fête.`});
  if(world.events.length>80)world.events.splice(0,world.events.length-80);
+ gatheringLetter659(world,organizer);
 }
 
 /** Fin de passe : occasion prospective, timeout AVANT crédit, un watermark. */

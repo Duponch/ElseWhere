@@ -50,7 +50,8 @@ import {journalPictogram} from './ui/journal-events';
 import {drawJournalPictogram} from './ui/journal-pictograms';
 import {NativeHudCards} from './ui3d/native-hud';
 import {NativeLetterStack} from './ui3d/native-letter-stack';
-import {dueChoiceLetter390,isDecisionOffer,LETTER_CLASSES_352,type Letter352} from './sim/letters-352';
+import {dueChoiceLetter390,isDecisionOffer,isWorldTarget659,LETTER_CLASSES_352,type Letter352,type LetterTarget352} from './sim/letters-352';
+import {messageCueClasses659,MESSAGE_LIFE_MS_659,NativeMessageFeed659,type ShownMessage659} from './ui3d/native-messages-659';
 import type {NativeHudViewAction} from './ui3d/native-hud';
 import {NativeEnvironmentStatsReader,type NativeEnvironmentModes} from './ui3d/native-environment-stats';
 import {NATIVE_DOCK_PREFERENCE_KEY,parseNativeDockPreferences,NATIVE_UI_SCALE_PREFERENCE_KEY,parseNativeUiScale,normalizeNativeUiScale,type NativeDockPreferences} from './ui3d/native-preferences';
@@ -369,6 +370,7 @@ let nativeUi:NativeStage|undefined;
 let nativeShipTerminal298:ReturnType<typeof createNativeShipTerminal298>|undefined;
 let nativeHud:NativeHudCards|undefined;
 let nativeLetters:NativeLetterStack|undefined;
+const messageFeed659=new NativeMessageFeed659();
 const nativeWindows=new NativeWindowStack();
 let nativeBaseInspector:NativePage|null=null,nativeBaseTab:NativePage|null=null;
 let nativeGameOptions=false;
@@ -3088,7 +3090,12 @@ function syncNativeLetters():void {
   nativeHud?.setLetterReserve(nativeLetters.reservedPx);
   playLetterArrival(arrived);
   if(nativeLetters.revision!==before)nativeUi?.invalidate();
+  const messages=messageFeed659.update(world,`${session.generation}:${world?.seed??''}`,world?letterActiveMap()??0:undefined);
+  for(const message of messages.slice(-12))nativeUi?.showNotice(message.text,false,message.target?()=>{void attempt(()=>jumpToMessage659(message));}:undefined,MESSAGE_LIFE_MS_659);
+  if(soundEnabled&&messages.length&&!arrived.length){const cue=letterCue(messageCueClasses659(messages));if(cue)audio.playInterface(cue);}
 }
+/** Verse.Messages: a click on the line goes to what it is about. */
+const jumpToMessage659=(message:ShownMessage659):Promise<void>=>jumpToLetter({id:0,tick:0,cls:'neutral',title:'',text:message.text,targets:[message.target!],...message.mapId!==undefined&&letterActiveMap()!==undefined?{mapId:message.mapId}:{}});
 function letterActorCell(id:number):{x:number;z:number}|undefined {
   const world=snapshot;if(!world)return;
   return world.pawns.find(p=>p.id===id)??world.wildlife?.animals.find(a=>a.id===id)??world.mechanoids?.find(m=>m.id===id);
@@ -3099,14 +3106,23 @@ const letterOnOtherMap=(letter:Letter352):boolean=>letter.mapId!==undefined&&(!s
  * targets (here the map outline around the first one, on the shown map). */
 let letterOutlineShown=false;
 function highlightLetterTargets(letter:Letter352|null):void {
-  const target=letter?.targets[0],cell=!letter||!target||letterOnOtherMap(letter)?undefined:target.kind==='cell'?target:letterActorCell(target.id);
+  const target=letter?.targets[0],cell=!letter||!target||isWorldTarget659(target)||letterOnOtherMap(letter)?undefined:target.kind==='cell'?target:letterActorCell(target.id);
   if(!cell||!snapshot){if(letterOutlineShown){letterOutlineShown=false;tutorialOutlineKey='';syncTutorialLesson();}return;}
   const x=Math.max(0,cell.x-1),z=Math.max(0,cell.z-1);
   renderer?.setMapOutline({x,z,width:Math.min(3,snapshot.width-x),height:Math.min(3,snapshot.height-z)});letterOutlineShown=true;
 }
+/** CameraJumper.TryJump of a caravan or a tile: the planet, the caravan selected. */
+async function jumpToWorldTarget659(target:Extract<LetterTarget352,{kind:'caravan'|'tile'}>):Promise<void> {
+  if(target.kind==='caravan'){
+    if(!campaignState()?.worldGroups?.groups.some(record=>record.state.id===target.id))throw Error('Cette caravane n’est plus en route.');
+    await sendCampaignCommand({type:'group-select',groupId:target.id});worldTab='group';if(nativeUi)setNativeWorldTab('groups');
+  }else worldTab='maps';
+  setPanel('world');
+}
 /** Core ChoiceLetter.Option_JumpToLocation target: the first look target. */
 async function jumpToLetter(letter:Letter352):Promise<void> {
   const target=letter.targets[0];if(!target)return;
+  if(isWorldTarget659(target)){await jumpToWorldTarget659(target);return;}
   if(letterOnOtherMap(letter)){
     const reason=await viewUrgentThreat({mapId:letter.mapId!,...target.kind==='actor'?{actorId:target.id}:{}});
     if(reason)throw Error(reason);

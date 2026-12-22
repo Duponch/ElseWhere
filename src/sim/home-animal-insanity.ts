@@ -1,3 +1,4 @@
+import {recordMajorThreat659} from './tales-659.ts';
 import {animalCore256,CORE_ANIMAL_IDS_256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {NATIVE_SEVEN_PROFILE_DATA_256} from './native-seven-profile-data-256.ts';
 import {ANIMAL_SPECIES,type AnimalSpeciesId} from './animal-species.ts';
@@ -79,5 +80,6 @@ export function resolveHomeAnimalInsanityMass(w:World,points:number,draw:()=>num
   `${affected.length} animaux sauvages (${label}) sont en rage et attaquent les personnes exposées.`});
  if(w.events.length>80)w.events.splice(0,w.events.length-80);
  journalLetter352(w,single?'threat-small':'threat-big',single?'Animal enragé':'Animaux enragés',actors352(affected.map(a=>a.id)));
+ if(!single)recordMajorThreat659(w,'Animaux enragés');
  return true;
 }

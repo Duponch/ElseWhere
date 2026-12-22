@@ -1,8 +1,10 @@
+import {validNotices659} from './notices-state-659.ts';
 import {isSpecialBuilding641,validChemreactorField641} from './special-buildings-641.ts';
 import {validAutoHomeOff578} from './auto-home-578.ts';
 import {validAutoRebuild656} from './auto-rebuild-656.ts';
 import {validBattleLog653} from './battle-log-653.ts';
 import {validNames657} from './names-657.ts';
+import {validMessageMark659} from './messages-659.ts';
 import {validWorldFeaturesHidden607} from './world-features-607.ts';
 import {postHoldsId654} from './post-extras-state-654.ts';
 import {inventoryFoodHolder567} from './inventory-food-567.ts';
@@ -595,6 +597,7 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(record(input)&&!validAutoHomeOff578(input,Number(version)))return ['Invalid or future automatic home area setting.'];
     if(record(input)&&!validAutoRebuild656(input,Number(version)))return ['Invalid or future automatic rebuild setting.'];
     if(record(input)&&!validNames657(input,Number(version)))return ['Invalid or future player-given names.'];
+    if(record(input)&&!validNotices659(input,Number(version)))return ['Invalid or future notice memory.'];
     if(record(input)&&!validWorldFeaturesHidden607(input,Number(version)))return ['Invalid or future world feature display setting.'];
     if(record(input)&&!validHistory407(input,Number(version)))return ['Invalid or future historical narratives.'];
     if(record(input)&&!validBattleLog653(input,Number(version)))return ['Invalid or future combat log.'];
@@ -890,6 +893,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length&&!validStockpileZones(input as unknown as World,version))errors.push('Invalid or future stockpile zone identity/policy.');
   const events = input.events as unknown[];
   if (events.length > 80 || events.some(item => !record(item) || !integer(item.tick, 0, input.tick as number) || !oneOf(item.type, ['job', 'need', 'command']) || typeof item.message !== 'string' || item.message.length > 240
+   ||!validMessageMark659(item,version)
    ||Object.hasOwn(item,'shieldImpact397')&&!validShieldImpact397(item.shieldImpact397,version,Number(item.tick),Number(input.width),Number(input.height),Number(input.nextId))
    ||'waterArrival511' in item&&!validWaterArrivalField511(item,version,Number(item.tick),Number(input.width),Number(input.height),Number(input.nextId)))) errors.push('Invalid event log.');
   if (version >= 8 && !errors.length) errors.push(...validateFarming(input, size, ids));

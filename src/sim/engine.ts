@@ -1,3 +1,7 @@
+import {advanceMasteries659,advanceNakedWalkers659} from './tale-moments-659.ts';
+import {advanceSeasons659} from './material-notices-659.ts';
+import {buildingName659,craftNotice659,LONG_CONSTRUCTION_659} from './notices-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652,noteCompletedJob652} from './pawn-records-652.ts';
 import {advanceChemreactors641} from './special-buildings-641.ts';
 import {corpseForbidActive579} from './corpse-forbid-579.ts';
@@ -1545,6 +1549,8 @@ function completeJob(world: World, pawn: Pawn, job: Job): void {
     if(job.kind==='geothermal-generator'){const built=world.structures.at(-1)!;built.geothermal=createGeothermalState264(world,built);}
     clearSnowForStructure(world,world.structures.at(-1)!);
     grantFurnitureArt558(world,pawn,world.structures.at(-1)!);
+    craftNotice659(world,pawn,quality,buildingName659(job.kind as import('./types.ts').StructureKind));
+    if(jobDuration(world,job)*10>=LONG_CONSTRUCTION_659)recordTale659(world,'CompletedLongConstructionProject',[pawn],{detail:buildingName659(job.kind as import('./types.ts').StructureKind)});
     expandHomeAroundBuilding578(world,world.structures.at(-1)!);
     if(job.kind==='hydroponics-basin')initializeHydroponicBasin(world,world.structures.at(-1)!);
     if(isShipComputerSensorsKind298(job.kind)||isShipPartKind276(job.kind)||job.kind==='geothermal-generator'||job.kind==='watermill-generator'||job.kind==='vent'||job.kind==='fence'||job.kind==='fence-gate'||job.kind==='pen-marker'||job.kind==='wall'||isRoomDoor(job.kind)||job.kind==='cooler')invalidateAnimalPens(world);
@@ -1669,6 +1675,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
+    advanceSeasons659(world);
     advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.miscIncidents?.scenario655)advanceScenarioIncidents655(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advanceDiplomacy645(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
@@ -2227,6 +2234,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     if(world.strangerInBlack)noticeStrangerInBlack(world);
     // Schema 627: GameEnder, every ten ticks (game-ender-627.ts).
     noticeGameEnder627(world);
+    advanceMasteries659(world);advanceNakedWalkers659(world);
   }
 }
 import { updatePawnHealth,reconcilePawnHealth } from './health.ts';

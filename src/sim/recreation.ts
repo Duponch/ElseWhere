@@ -1,3 +1,5 @@
+import {PLAYED_GAMES_659} from './tale-moments-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {isSchema299OrLater} from './schema-compatibility-257.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -167,6 +169,7 @@ export function processRecreation(world: World, pawn: Pawn, context: NeedContext
     const full=task.activity==='visit-sick'&&world.schemaVersion>=319?joy.level>99.99&&(visitPatient(world,task.patientId!,false)?.recreation.level??100)>99.99:joy.level>99.99;
     if(full||(task.activity==='billiards'?billiardsGameOver354(world,task):task.elapsed>=(task.activity==='visit-sick'?VISIT_SICK_DURATION:RECREATION_DURATION))) {
       context.event(`${pawn.name} termine son loisir : ${labels[task.activity]}.`);
+      if(PLAYED_GAMES_659.has(task.activity))recordTale659(world,'PlayedGame',[pawn]);
       if(task.activity==='visit-grave')appendGraveVisitTale618(world,pawn,structureById(world,task.buildingId));
       if(!watchingInBed||!resumeCareAfterTelevision447(world,pawn,context))context.release();
     }

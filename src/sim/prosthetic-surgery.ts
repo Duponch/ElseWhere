@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {noteOperation652} from './pawn-records-652.ts';
 import {markPileMembershipChanged,appendPileEntries} from './pile-identity-directory.ts';
 import {notifyBotchedSurgery} from './grudges.ts';
@@ -118,7 +119,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   const outcome=resolveSurgeryOutcome(p.health!,task.part,chance,()=>healthRandom(w),{allowMissingPart:true,nativeScratch382:w.schemaVersion>=382,...task.implant==='heart'||task.implant==='simple-prosthetic-heart'?{deathChance:.25}:{}});
   p.health=outcome.record;
   const success=outcome.kind==='success'&&installArtificialPart(p.health,task.part,task.implant,w.schemaVersion);
-  if(success)commitArtificialRestitution273(w,restitution);
+  if(success){commitArtificialRestitution273(w,restitution);recordTale659(w,'DidSurgery',[d,p]);}
   delete p.surgeryRequest;reconcilePawnHealth(w,p);
   if(outcome.kind==='minor'||outcome.kind==='catastrophic'||outcome.kind==='ridiculous')notifyBotchedSurgery(w,p,d);
   context.event(success?`${d.name} a posé la prothèse « ${ARTIFICIAL_PARTS[task.implant].label} » à ${p.name}.`:`La pose de la prothèse de ${p.name} a échoué (${outcome.kind}) ; les matériaux ont été utilisés et des soins peuvent être nécessaires.`);

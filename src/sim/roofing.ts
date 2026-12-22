@@ -1,10 +1,12 @@
+import {notices659,roofCollapseNotice659} from './notices-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {roofCollapseProjection256} from './roof-collapse-projection-256.ts';
 import {interruptWork} from './interrupted-cargo.ts';
 import {carrierOf} from './rescue-state.ts';
 import {animalCarrier} from './animal-rest-state.ts';
-import {damageNaturalRoofCell256,roofPhysicalCell256} from './roof-natural-damage-256.ts';
+import {damageNaturalRoofCell256,roofPhysicalCell256,roofTargetNames659} from './roof-natural-damage-256.ts';
 import {placeCollapsedRock256} from './collapsed-rocks-256.ts';
 import {addFilth,removeFilth} from './filth.ts';
 import { workPriority } from './work-types.ts';
@@ -107,9 +109,11 @@ export function reconcileRoofSupport(world: World, removal = false, lostSupport?
     removed+=state.constructed.length-retained.length;setConstructedRoofs(world,retained);
   }
   if(removed&&!removal) {
+    for(const at of collapsed)noteCollapse659(world,at);
     damageFromRoofCollapse(world,collapsed);
     world.events.push({tick:world.tick,type:'job',message:`Effondrement : ${removed} case(s) de toit sans support.`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);
+    tellCollapse659(world,world);
   }
   reconcileRoofJobs(world);return removed;
 }
@@ -121,7 +125,7 @@ export function finishRoofJob(world: World, job: Job): void {
     if(state.natural){
       const projection=roofCollapseProjection256(world),draft=projection.view,r=draft.roofing!;
       setNaturalRoofCoverage256(draft,r.constructed.filter(i=>i!==at),r.natural!.thin.filter(i=>i!==at),r.natural!.thick);
-      executeNaturalRoofSupport256(draft,true,job);if(!projection.finish().adopt())throw Error('Stale natural roof removal transaction');
+      executeNaturalRoofSupport256(draft,true,job);if(!projection.finish().adopt())throw Error('Stale natural roof removal transaction');tellCollapse659(draft,world);
     }
     else {setConstructedRoofs(world,state.constructed.filter(i=>i!==at));reconcileRoofSupport(world,true);}
   } else {
@@ -147,6 +151,24 @@ function setNaturalRoofCoverage256(world:World,constructed:number[],thin:number[
  state.constructed=constructed;state.natural={thin,thick};
 }
 interface CollapseTransaction {pending:Cell[]}
+/** Schema 659: what one collapse crushes and who stood by, read before the
+ * damage on the draft and told on the real world once it is adopted. */
+interface CollapseReport659 {names:Set<string>;first?:Cell;count:number;near:Set<number>}
+const collapseReports659=new WeakMap<World,CollapseReport659>();
+function noteCollapse659(world:World,at:number):void {
+ if(!notices659(world))return;
+ let report=collapseReports659.get(world);if(!report){report={names:new Set(),count:0,near:new Set()};collapseReports659.set(world,report);}
+ const x=at%world.width,z=Math.floor(at/world.width);
+ report.first??={x,z};report.count++;
+ for(const name of roofTargetNames659(world,at))report.names.add(name);
+ for(const p of world.pawns)if(p.state!=='dead'&&Math.abs(p.x-x)<=2&&Math.abs(p.z-z)<=2)report.near.add(p.id);
+}
+function tellCollapse659(draft:World,world:World):void {
+ const report=collapseReports659.get(draft);if(!report)return;collapseReports659.delete(draft);
+ roofCollapseNotice659(world,[...report.names],report.first!,report.count);
+ // RoofCollapserImmediate: CollapseDodged for whoever stands within two cells and lives.
+ for(const id of report.near){const p=world.pawns.find(one=>one.id===id);if(p&&p.state!=='dead'&&p.state!=='downed'&&!p.health?.death)recordTale659(world,'CollapseDodged',[p]);}
+}
 const naturalCollapseTransactions=new WeakMap<World,CollapseTransaction>();
 /** Rare synchronous frontier, never an RAF/index. Destruction of a support
  * during phase one queues its real cell instead of recursively entering a
@@ -159,7 +181,7 @@ function reconcileNaturalRoofSupport256(world:World,removal:boolean,lostSupport?
  // Every helper, clinical event, ID, random draw, drop and phase-two deposit
  // succeeds against owned drafts before any actual phase-one effect commits.
  const projection=roofCollapseProjection256(world),count=executeNaturalRoofSupport256(projection.view,removal,lostSupport),prepared=projection.finish();
- if(!prepared.adopt())throw Error('Stale natural roof collapse transaction');return count;
+ if(!prepared.adopt())throw Error('Stale natural roof collapse transaction');tellCollapse659(projection.view,world);return count;
 }
 function executeNaturalRoofSupport256(world:World,removal:boolean,lostSupport?:Cell):number {
  const active=naturalCollapseTransactions.get(world);if(active){if(lostSupport)active.pending.push({x:lostSupport.x,z:lostSupport.z});return 0;}
@@ -179,7 +201,7 @@ function executeNaturalRoofSupport256(world:World,removal:boolean,lostSupport?:C
    for(const cell of cells){
     const thick=cell.kind==='natural-thick';
     if(!changed.removal||thick){
-     damageNaturalRoofCell256(world,cell.at,thick);
+     noteCollapse659(world,cell.at);damageNaturalRoofCell256(world,cell.at,thick);
      if(thick){
       for(const f of [...(world.filth?.items??[])])if(roofIndex(world,f)===cell.at)removeFilth(world,f);
       placeCollapsedRock256(world,cell.at);
@@ -251,7 +273,7 @@ export function hitSkyfallerRoof256(world:World,cell:Cell,atCore:number,footprin
   // natural roof history or change the later historical support producer.
   if(!hadNatural&&!draft.roofing!.natural!.thin.length&&!draft.roofing!.natural!.thick.length)delete draft.roofing!.natural;
   if(count){draft.events.push({tick:draft.tick,type:'job',message:`Toit traversé : ${count} case(s) endommagée(s).`});if(draft.events.length>80)draft.events.splice(0,draft.events.length-80);}
-  reconcileRoofJobs(draft);return projection.finish().adopt();
+  reconcileRoofJobs(draft);const adopted=projection.finish().adopt();if(adopted)tellCollapse659(draft,world);return adopted;
  }catch{return false;}
 }
 

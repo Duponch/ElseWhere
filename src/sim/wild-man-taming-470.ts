@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {isWildHuman470,WILD_MAN_COOLDOWN_CORE_470,WILD_MAN_MIN_HANDLING_470,type WildHuman470,type WildManTame470} from './wild-man-state-470.ts';
@@ -141,7 +142,7 @@ export function processWildHumanTame470(w:World,p:WildHuman470,ctx:NeedContext):
  if(useInspiration360(w,p,'taming')||healthRandom(w)<chance){
   // Change allegiance of the same human; retain all identity, relations,
   // health and item owners. No animal adoption or new persona is involved.
-  commitJoinedPlayer259(w,a);a.faction='colony';delete a.wildMan470;incrementRecord652(w,p,'PrisonersRecruited');
+  commitJoinedPlayer259(w,a);a.faction='colony';delete a.wildMan470;incrementRecord652(w,p,'PrisonersRecruited');recordTale659(w,'Recruited',[p,a]);
   const social=a.social??={rng:socialSeed(w.seed,a.id),memories:[]};expireSocialMemories(a,w.tick);addSocialMemory(social,p.id,'recruited-me',w.tick,1,{pawn:a,world:w});
   enableAndInitializeWork(a);notePopulationGain320(w);appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptAccepted']);ctx.event(`${a.name} rejoint la colonie après son apprivoisement.`);
  }else{

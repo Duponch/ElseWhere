@@ -54,8 +54,15 @@ export function silenceSlaughterDeath584(world:World,animal:object,kill:()=>void
   if(Number(world.schemaVersion)<584){kill();return;}
   slaughtered584.add(animal);try{kill();}finally{slaughtered584.delete(animal);}
 }
-export function animalDeathLetter352(world:World,animal:{id:number;x:number;z:number;domestic?:unknown},kind:string):void {
+export function animalDeathLetter352(world:World,animal:{id:number;x:number;z:number;domestic?:unknown},kind:string,known?:{name?:string;master?:string}):void {
   if(!isSchema352OrLater(world.schemaVersion)||!animal.domestic||slaughtered584.has(animal))return;
+  // Schema 659: Pawn_HealthTracker.NotifyPlayerOfKilled names the animal and
+  // Pawn_RelationsTracker.CheckAppendBondedAnimalDiedInfo says who loved it.
+  if(known){
+    const named=known.name??`${kind} ${animal.id}`,bond=known.master?`\n\n${known.master} avait un lien profond avec cet animal et le pleurera.`:'';
+    sendLetter352(world,{cls:'death',title:`Décès : ${named}${known.name?` (${kind.toLocaleLowerCase('fr-FR')})`:''}${known.master?' (lien)':''}`,
+      text:`${named}, un animal de la colonie, est mort.${bond}`,targets:[cell352(animal)]});return;
+  }
   const name=`${kind} ${animal.id}`;
   sendLetter352(world,{cls:'death',title:`Décès : ${name}`,text:`${name}, un animal de la colonie, est mort. Sa dépouille peut être dépecée, enterrée ou laissée à la nature.`,targets:[cell352(animal)]});
 }

@@ -1,3 +1,4 @@
+import {recordMajorThreat659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {crashedShipCells462} from './crashed-ship-state-462.ts';
 import {healthRandom} from './health.ts';
@@ -127,6 +128,7 @@ export function captureCrashedShip462(world:World,kind:CrashedShipKind462,points
   // (CRASHED_SHIP_CORE_DEFS_462) record their ShipPartCrash tale on a free
   // colonist present on the map, drawn from the incident's own stream.
   if(Number(world.schemaVersion)>=580)appendIncidentTale580(world,'ShipPartCrash',randomFreeColonistSpawned580(world,draw));
+  recordMajorThreat659(world,crashedShipLabel462(kind));
   return true;
  }};
 }

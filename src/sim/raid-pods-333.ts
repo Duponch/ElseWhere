@@ -1,3 +1,4 @@
+import {relativesNotice659} from './notices-659.ts';
 import {preparedAssistPod490} from './assist-prepared-490.ts';
 import {RAIDER_CORE_GEAR_SCHEMA_570,combatApparelEnvironment490,combatGearPlan490,equipCombatPawn490,usesPirateGear571} from './combat-gear-570.ts';
 import {VerseRand} from './verse-rand.ts';
@@ -95,6 +96,7 @@ function openRaidPod333(w:World,arrival:RaidArrival333,pod:RaidPod333,index:numb
   // Schema 650: the raider's share of the loot lay in the pod with it.
   if(pod.loot650){made.nextId=giveLoot650(made.piles,made.pawn.id,pod.loot650,w.tick,made.nextId);delete pod.loot650;}
   w.pawns.push(made.pawn);appendPileEntries(w.piles,...made.piles);w.nextId=made.nextId;pod.openedAtCore=core;
+  relativesNotice659(w,[made.pawn],'pod',false);
   busy.add(cell.z*w.width+cell.x);leavePodSlag333(w,pod,busy);
   return true;
 }

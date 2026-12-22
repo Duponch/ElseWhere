@@ -1,5 +1,6 @@
 /** Real confirmed-map notifications. Geometry is captured only for a genuine
  * reveal, after the physical transaction; historical maps remain literal. */
+import {areaRevealed659} from './notices-659.ts';
 import {wakeUnfoggedTempleMechs256} from './temple-mech-duty-256.ts';
 import {footprintCells} from './definitions.ts';
 import {START_STRUCTURE_PHYSICS_256} from './player-start-physics-256.ts';
@@ -32,8 +33,9 @@ export function finishExplorationReveal256(world:World,result:FogReveal256,compl
 }
 export function commitRemovedFogBlocker256(world:World,removed:RemovedFogBlocker256|undefined,completedMineId?:number):void {
  if(!removed)return;
- const physical=captureActualFogPhysical256(world);
- finishExplorationReveal256(world,notifyFogBlockerRemoved256(world,removed,physical),completedMineId);
+ const physical=captureActualFogPhysical256(world),result=notifyFogBlockerRemoved256(world,removed,physical);
+ finishExplorationReveal256(world,result,completedMineId);
+ areaRevealed659(world,result.changedCells,{x:removed.origin%world.width,z:Math.floor(removed.origin/world.width)});
 }
 /** Spawn after a real owner transfer/pod opening, never decoding/restoration.
  * Current player faction is read from the original now owned by the campaign. */

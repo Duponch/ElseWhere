@@ -1,3 +1,4 @@
+import {areaRevealed659} from './notices-659.ts';
 import {filteredStructures} from './structure-navigation.ts';
 import {pileIndex,pileIndexMismatch,verifyPileIndex} from './pile-index.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -106,8 +107,9 @@ export function updateDoors(world:World):void {
       }
     }
     if(!d.open)continue;
-    finishExplorationReveal256(world,consumeExplorationApproacher256(world,i,d,doorOpenness(s,world.tick),
-      id=>resolveActualExplorationApproacher256(world,id),()=>captureActualFogPhysical256(world)));
+    const reveal=consumeExplorationApproacher256(world,i,d,doorOpenness(s,world.tick),
+      id=>resolveActualExplorationApproacher256(world,id),()=>captureActualFogPhysical256(world));
+    finishExplorationReveal256(world,reveal);areaRevealed659(world,reveal.changedCells,s);
     if(bodies.has(i)){if(!d.forbidden&&friendly.has(i))d.lastTouch=world.tick;d.closeAt=world.tick+DOOR_CLOSE_DELAY;}
     if(d.closeAt!==null&&world.tick>=d.closeAt) {
       if(d.holdOpen)d.closeAt=null;
@@ -153,7 +155,7 @@ export function advancePhysicalDoors297(w:World):{changed:boolean;topologyChange
  for(const s of state.open){const d=s.door!,i=s.z*w.width+s.x;if(!d.open){state.open.delete(s);continue;}
   if(d.explorationApproacherId!==undefined&&doorOpenness(s,now)>=1-1e-9){
    const reveal=consumeExplorationApproacher256(w,i,d,doorOpenness(s,now),id=>resolveActualExplorationApproacher256(w,id),()=>captureActualFogPhysical256(w));
-   finishExplorationReveal256(w,reveal);changed=true;topologyChanged=true;
+   finishExplorationReveal256(w,reveal);areaRevealed659(w,reveal.changedCells,s);changed=true;topologyChanged=true;
    // Presentation: only fog that actually lifted is a hard barrier.
    if(reveal.changedCells.length||reveal.interiorCells.length)exploration297=true;
   }

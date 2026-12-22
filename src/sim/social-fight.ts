@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {freeColonistPair443,prisonerPair443} from './prisoner-social-443.ts';
 import {tutorialMode347} from './game-profile.ts';
@@ -45,6 +46,7 @@ export function startSocialFight(world:World,a:Pawn,b:Pawn):boolean {
   if(tutorialMode347(world))return false;
   const plans=planSocialFight(world,a,b);if(!plans)return false;
   for(const {pawn} of plans)interruptDraftWork(world,pawn);
+  recordTale659(world,'SocialFight',[a,b]);
   for(const {pawn,target,path} of plans){
     // Schema 580: a social fight is a mental state; it undrafts (followers notified).
     if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}

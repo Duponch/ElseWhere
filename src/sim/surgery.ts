@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {noteOperation652} from './pawn-records-652.ts';
 import {resolveExciseCarcinoma460,exciseCarcinomaDoctorSkill460} from './excise-carcinoma-460.ts';
 import {notifyBotchedSurgery} from './grudges.ts';
@@ -232,6 +233,7 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   delete patient.surgeryRequest;
   reconcilePawnHealth(world,patient);
   if(outcome.kind==='minor'||outcome.kind==='catastrophic'||outcome.kind==='ridiculous')notifyBotchedSurgery(world,patient,doctor);
+  if(outcome.kind==='success')recordTale659(world,'DidSurgery',[doctor,patient]);
   context.event(outcome.kind==='fatal460'?`L’exérèse de ${patient.name} a provoqué un décès opératoire.`:outcome.kind==='success'?(task.exciseCarcinoma460?`${doctor.name} a retiré le carcinome de ${patient.name}.`:task.removePart459?`${doctor.name} a terminé le retrait chirurgical demandé pour ${patient.name}.`:task.cureScaria425?`${doctor.name} a gu\u00e9ri la scaria de ${patient.name}.`:task.harvest405?`${doctor.name} a prélevé un organe sur ${patient.name}.`:task.removeArtificial273?`${doctor.name} a retiré et récupéré la prothèse de ${patient.name}.`:`${doctor.name} a amputé le membre infecté de ${patient.name}. Des soins postopératoires restent nécessaires.`):`L’opération de ${patient.name} a échoué (${outcome.kind}) ; les lésions nécessitent des soins.`);
   release(world,doctor);
 }

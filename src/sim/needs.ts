@@ -1,3 +1,4 @@
+import {exhaustionNotice659,notices659} from './notices-659.ts';
 import {desperateCorpses568,corpseSearchPlan568,selectDesperateCorpse568} from './desperate-corpse-568.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import {captiveIgnoresForbidden591} from './captive-food-591.ts';
@@ -301,7 +302,7 @@ export function collapseFromExhaustion(world:World,pawn:Pawn,context:Pick<NeedCo
     });
     pawn.need = { kind: 'sleep', phase: 'sleep', bedId: bed?.id??null, target: { x: pawn.x, z: pawn.z } };
     pawn.state = 'sleeping'; pawn.collapsePending = false; pawn.restZeroTicks = 0;
-    context.event(`${pawn.name} s’effondre de fatigue au sol.`);
+    if(notices659(world))exhaustionNotice659(world,pawn);else context.event(`${pawn.name} s’effondre de fatigue au sol.`);
   }
 
 }

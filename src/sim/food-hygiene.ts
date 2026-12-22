@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {bionicFoodPoisonFactor383} from './artificial-parts-rules.ts';
 import {processToxicVomit256,toxicVomitEngagement256} from './toxic-vomit-256.ts';
 import {foodPoisonFactor347} from './game-profile.ts';
@@ -82,6 +83,8 @@ export function processPawnVomiting(w:World,p:Pawn):boolean {
   if(toxic?.vomitRequestedAt!==undefined)return false;
   if(alcohol?.vomitRequestedAt!==undefined)return false;
   p.hunger=chosen.foodLevel;
+  // JobDriver_Vomit: the tale at the end of the episode.
+  if(chosen.active&&![state,flu,malaria,crypto,toxic,alcohol,serum].some(owner=>owner?.vomit))recordTale659(w,'Vomited',[p]);
   if(chosen.active){p.path=[];if(!['dead','downed','sleeping'].includes(p.state))p.state='idle';p.planCooldown=0;}
   return chosen.active;
 }

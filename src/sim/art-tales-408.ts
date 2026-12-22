@@ -6,17 +6,11 @@ import {effectiveCore297} from './core-phase-297.ts';
 import {GrammarDatabase,grammarResolve,grammarStringRule} from './verse-grammar.ts';
 import {VerseRand} from './verse-rand.ts';
 import {outsiderArtInscription570} from './weapon-art-kind-561.ts';
+import {taleDetail659,taleScenes659,taleText659} from './tale-texts-659.ts';
 import type {Pawn,World} from './types.ts';
 
-const subjects:Partial<Record<Tale407['def'],string>>={
-  PlayedGame:'une partie',ReadBook:'une lecture',GaveBirth:'une naissance',TrainedAnimal:'un dressage',
-  CompletedLongCraftingProject:'la fin d’un long ouvrage',FinishedResearchProject:'une découverte',
-  Wounded:'une blessure',Downed:'une chute',AttendedParty:'une fête',
-  LandedInPod:'un atterrissage en capsule',TileSettled:'la fondation de la colonie',
-  CaravanRemoteMining:'une expédition minière',CaravanFormed:'le départ d’une caravane',
-};
 const literal=(s:string)=>s.replace(/[\[\]{}]/g,'').trim();
-const subject=(t:Tale407)=>literal(t.label??subjects[t.def]??t.def.replace(/([a-z])([A-Z])/g,'$1 $2'));
+const subject=(t:Tale407)=>literal(t.label??taleText659(t.def).title);
 const grammar=new GrammarDatabase([{defName:'GlobalUtility',include:[],rulePack:null}],
   {worker:'LanguageWorker_French',isDefault:true});
 
@@ -34,8 +28,13 @@ export function artDescription408(history:History407|undefined,ink:ArtInscriptio
   const tale=history&&resolveArtTale408(history,reference);
   if(!tale&&(reference.tale!==undefined||reference.nativeTale408!==undefined))return;
   const names=tale?.actors.map(a=>a.name??a.kind).filter((v):v is string=>!!v).map(literal)??[];
+  const detail=tale&&taleDetail659(tale);
+  const scenes=tale&&!tale.label?taleScenes659(tale.def,{...names[0]?{a:names[0]}:{},...names[1]?{b:names[1]}:{},...detail?{d:literal(detail)}:{}}):[];
   const rules=tale?[
-    grammarStringRule('description','[ouverture] [sujet][acteurs]. [composition]'),
+    // Schema 659: what the scene shows, when its names are known (Core's
+    // image rules of a TaleDef); otherwise the subject and its people.
+    ...scenes.length?[grammarStringRule('description','[scene] [composition]')]:[grammarStringRule('description','[ouverture] [sujet][acteurs]. [composition]')],
+    ...scenes.map(scene=>grammarStringRule('scene',scene)),
     grammarStringRule('ouverture','Cette œuvre évoque'),
     grammarStringRule('ouverture','La composition prend pour sujet'),
     grammarStringRule('sujet',subject(tale)),

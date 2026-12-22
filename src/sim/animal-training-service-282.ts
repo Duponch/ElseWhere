@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {appendInteraction407} from './history-407.ts';
 import {BOND_CHANCES_606,tryDevelopBondRelation606} from './animal-bonds.ts';
 import {ANIMAL_TRAINING_LABELS_282,isAnimalTrainingSkill282,isNewAnimalTrainable414} from './animal-training-state-282.ts';
@@ -162,6 +163,7 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
   if(!completeAnimalTraining282(w,a,task.trainable,success,p.id)){stop();return;}
   task.finalStartedCore=w.tick*10;appendInteraction407(w,'TrainAttempt',p,a);
   ctx.event(`${p.name} ${success?'a réussi':'n’a pas réussi'} la leçon « ${ANIMAL_TRAINING_LABELS_282[task.trainable]} » de ${a.id}.`);
+  if(success)recordTale659(w,'TrainedAnimal',[p,a],{detail:ANIMAL_TRAINING_LABELS_282[task.trainable]});
   // Toils_Interpersonal.TryTrain: a successful lesson may bond (0.007).
   if(success)tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.training,message=>ctx.event(message));
  }

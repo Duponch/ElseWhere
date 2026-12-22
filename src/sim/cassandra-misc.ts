@@ -1,3 +1,4 @@
+import {recordIncidentTale659} from './tales-659.ts';
 import {captureHerdMigration463} from './herd-migration-463.ts';
 import {captureMeteorite465} from './meteorite-465.ts';
 import {canOfferWandererJoin464,offerWandererJoin464} from './wanderer-join-464.ts';
@@ -175,7 +176,7 @@ export function resolveSelectedEclipse(world:World,state:CassandraMiscCalendar=w
   if(!Number.isSafeInteger(end))return false;
   checkpointEclipseGrowth(world);
   weather.eclipse={start,end};weather.lastEclipseStart=start;weather.eclipses++;
-  emit(world,'Éclipse : la lumière naturelle et la production solaire diminuent. Préservez vos réserves et l’éclairage des cultures.');journalLetter352(world,'negative','Éclipse');return true;
+  emit(world,'Éclipse : la lumière naturelle et la production solaire diminuent. Préservez vos réserves et l’éclairage des cultures.');journalLetter352(world,'negative','Éclipse');recordIncidentTale659(world,'Eclipse');return true;
 }
 
 /** Schema 329: the Core Misc lottery, see misc-lottery-329.ts. The eclipse

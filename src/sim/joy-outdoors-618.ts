@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import { deconstructionReserved } from './deconstruction-rules.ts';
 import { campaignAuthority } from './secondary-site-context.ts';
 import { effectiveCore297 } from './core-phase-297.ts';
@@ -259,6 +260,7 @@ export function appendGraveVisitTale618(world:World,visitor:Pawn,grave:Structure
   if(!isJoyOutdoors618(world.schemaVersion)||!grave?.grave)return;
   const pile=world.piles.find(p=>p.id===grave.grave!.corpseId),dead=pile&&humanCorpse(pile)?corpsePawn(world,pile):undefined;
   if(!dead)return;
+  if(Number(world.schemaVersion)>=659){recordTale659(world,'VisitedGrave',[visitor,dead]);return;}
   const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
   const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
   if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;

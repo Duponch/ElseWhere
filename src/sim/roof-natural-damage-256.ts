@@ -1,3 +1,5 @@
+import {buildingName659,itemName659,mechName659} from './notices-659.ts';
+import {animalMessageLabel606} from './animal-bonds.ts';
 import {loggedDamage653,noteParts653} from './battle-log-653.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
@@ -49,6 +51,13 @@ function targets(world:World,index:number):Target[]{
  for(const a of world.wildlife?.animals??[])if(!animalCarrier(world,a.id)&&at(roofPhysicalCell256(world,a)))out.push({kind:'animal',value:a});
  for(const m of world.mechanoids??[])if(at(roofPhysicalCell256(world,m)))out.push({kind:'mecha',value:m});
  return out.reverse();
+}
+/** Schema 659, RoofCollapserImmediate.crushedThings: the buildings, people and
+ * goods under a falling cell, named before they are hit. */
+export function roofTargetNames659(world:World,index:number):string[] {
+ return targets(world,index).flatMap(t=>t.kind==='structure'?[buildingName659(t.value.kind)]
+  :t.kind==='human'?[t.value.name]:t.kind==='animal'?[animalMessageLabel606(t.value)]:t.kind==='mecha'?[mechName659(t.value.mechKind)]
+  :t.kind==='pile'&&t.value.quantity>0?[itemName659(t.value.item)]:[]);
 }
 /** No direct death flag: localized real anatomy owns death, armor and scars. */
 function hitRecord(record:MedicalRecord,amount:number,random:()=>number,thick:boolean,protect?:(part:BodyPartId,amount:number)=>{amount:number},tough=1):boolean {

@@ -43,6 +43,10 @@ export interface GroupPersonalContext {
   random():number;
   lostThoughts?(person:Pawn):readonly import('./mood.ts').MoodThought[];
   notice(person:Pawn,message:string):void;
+  /** Schema 659: the letter of a wound that has just become infected. */
+  infected659?(person:Pawn):void;
+  /** Schema 659: the message of a traveller's extreme break. */
+  extreme659?(person:Pawn,crisis:string):void;
 }
 export interface GroupPersonalResult {deceased:Pawn[];incapableIds:number[]}
 /** Called once AFTER the local people pass. Root initializes lastPersonalTick
@@ -80,6 +84,7 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
         restingBonus:c.resting&&p.state!=='downed',schemaVersion:c.schemaVersion,infectionSeed:((c.seedFor?.(p)??c.seed)^Math.imul(p.id,0x9e3779b1))>>>0,
         ageImmunityFactor:humanAgeImmunityFactor(p.age),...superImmune361(p),...c.deferNeedMeters256?c.clinicalRestFor256?.(p):{},catatonicRecovered600:()=>{catatonicCatharsis(p,c.tick);}},c.random,conditionFrontier);conditionFrontier?.commit();
       for(const infection of p.health.infections?.cases??[])if(infection.id>=firstInfection)c.notice(p,`${p.name} souffre d’une infection.`);
+      if((p.health.infections?.nextId??1)>firstInfection)c.infected659?.(p);
     }
     if(c.schemaVersion===259||c.schemaVersion===260||(c.schemaVersion===261||(Number(c.schemaVersion)===262||isSchema263OrLater(Number(c.schemaVersion)))))advanceOffmapThermal259(p,group.items,c.tick*10,c.ambientTemperature259!,()=>createMedicalRecord(c.tick),c.schemaVersion);
     if(p.health?.death){commitToxicDeath256(p.health,c.random);
@@ -99,7 +104,8 @@ export function advanceGroupPersonal(group:ActiveGroup,c:GroupPersonalContext):G
     if(status==='dead'){p.state='dead';deceased.push(p);continue;}
     if(pendingWithdrawal&&status==='mobile'&&!moodFrozen(p,body)){
       mentalState(p).crisis={notMood362:true,age:0,target:null,waitUntil:c.tick,...pendingWithdrawal==='berserk'?{kind:'berserk',targetId:null,jobUntilCore:null}:{kind:'psychotic-wander'}};
-      c.notice(p,`${p.name} subit ${pendingWithdrawal==='berserk'?'une rage':'une errance psychotique'} pendant le sevrage.`);
+      if(pendingWithdrawal==='berserk'&&c.extreme659)c.extreme659(p,'une rage due au manque');
+      else c.notice(p,`${p.name} subit ${pendingWithdrawal==='berserk'?'une rage':'une errance psychotique'} pendant le sevrage.`);
     }
     const withdrawal=withdrawalDisruption402(p,c.schemaVersion);
     if(withdrawal){

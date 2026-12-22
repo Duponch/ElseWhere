@@ -1,3 +1,5 @@
+import {isBedKind} from './bed-kinds.ts';
+import {bedLost659,cropDied659,deterioratedAway659} from './material-notices-659.ts';
 import {noteDamage652} from './pawn-records-652.ts';
 import {isCrater439} from './crater-data-439.ts';
 import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
@@ -117,7 +119,9 @@ export function damageResource(world:World,r:Resource,amount:number,reason:'fire
     delete job.clearance;delete job.installationWork;job.reservedBy=null;job.status='pending';
   }
   for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='plant'&&a.meal.id===r.id){delete a.meal;a.path=[];a.nextDecision=world.tick;}
-  if(ledger){ledger.resources[r.kind]=(ledger.resources[r.kind]??0)+1;ledger.woodPotentialLost+=woodPotential;}if(neutral)world.destroyed=neutral;return true;
+  if(ledger){ledger.resources[r.kind]=(ledger.resources[r.kind]??0)+1;ledger.woodPotentialLost+=woodPotential;}if(neutral)world.destroyed=neutral;
+  if(reason==='frost'||reason==='age'||reason==='darkness'||reason==='rotting'||reason==='blight'||reason==='fallout')cropDied659(world,r,reason);
+  return true;
 }
 function referencesPile(p:Pawn,id:number):boolean {
   const c=p.cooking,h=p.haul,n=p.need;
@@ -167,7 +171,9 @@ export function damagePile(world:World,pile:MaterialPile,amount:number,cause:'fi
     if(p.interruptedCargo&&!world.piles.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id)&&!world.packed.some(i=>i.owner.type==='pawn'&&i.owner.pawnId===p.id))delete p.interruptedCargo;
   }
   for(const a of world.wildlife?.animals??[])if(a.meal?.kind==='pile'&&a.meal.id===pile.id){delete a.meal;a.path=[];a.nextDecision=world.tick;}
-  if(state)state.ledger.items[pile.item]=loss+pile.quantity;if(neutral)world.destroyed=neutral;refreshStock(world);return true;
+  if(state)state.ledger.items[pile.item]=loss+pile.quantity;if(neutral)world.destroyed=neutral;refreshStock(world);
+  if(cause==='deterioration')deterioratedAway659(world,pile);
+  return true;
 }
 /** Damage installed or packed furniture. Salvage is preflighted before a fatal hit.
  * Quarter raw-material restitution follows the existing cooler adaptation. */
@@ -298,6 +304,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   for(const a of world.wildlife?.animals??[])if(a.manhunter?.door?.targetId===s.id)delete a.manhunter.door;
   removeJobs(world,ids,cause==='roof'||cause==='roof-thick');
   world.jobs.push(...wallDoorBlueprints);
+  if(isBedKind(s.kind))bedLost659(world,s,true);
   for(const p of world.pawns){
     if(p.bedId===s.id){p.bedId=null;delete p.bedSlot;}
     if(p.need?.kind==='eat'&&p.need.dining?.tableId===s.id)p.need.dining.tableId=null;

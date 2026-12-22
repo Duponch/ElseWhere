@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {isSchema271OrLater} from './schema-compatibility-257.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import {CRYPTOSLEEP_ENTER_CORE_271,CRYPTOSLEEP_OPEN_CORE_271,isPlayerCasket271,cryptosleepInteraction271,type CryptosleepTask271,type CryptosleepCommand271,type PlayerCasket271} from './cryptosleep-state-271.ts';
@@ -93,5 +94,6 @@ export function processCryptosleepTask271(w:World,p:Pawn,context:NeedContext):bo
  // Entry owns clinical/activity cleanup on the transferred original. A
  // separate carrier/opener remains local and releases only its own mandate.
  if(w.pawns.includes(p))releaseCryptosleepTask271(w,p);
+ if(task.action==='enter')recordTale659(w,'EnteredCryptosleep',[patient]);else if(task.action==='carry')recordTale659(w,'PutIntoCryptosleep',[p,patient]);
  context.event(task.action==='open'?`${p.name} ouvre le caisson de cryptosommeil.`:`${patient.name} entre en cryptosommeil.`);return true;
 }

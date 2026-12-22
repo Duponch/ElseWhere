@@ -1,3 +1,4 @@
+import {drugMark659,drugNotice659} from './health-notices-659.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {groupIngestionCore299,commitHumanIngestion299} from './human-ingestion-clock299.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
@@ -46,8 +47,8 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
  for(const p of c.onlyPerson256?[c.onlyPerson256]:group.members){
   // Core satisfies chemical needs and schedules of every living member,
   // downed or resting included (Caravan_NeedsTracker checks only Dead).
-  if(isCaravanDrugs584(c.schemaVersion)&&p.state!=='dead'&&!p.health?.death&&p.health?.body===undefined)
-   takeCaravanDrugs584({group,person:p,policy:drugPolicyFor265(c,p),tick:c.tick,schemaVersion:c.schemaVersion,core,scheduledPulse,localHour:drugHour584,carriers,removed,random:c.random,notice:c.notice});
+  if(isCaravanDrugs584(c.schemaVersion)&&p.state!=='dead'&&!p.health?.death&&p.health?.body===undefined){const marked659=drugMark659(p.health);
+   takeCaravanDrugs584({group,person:p,policy:drugPolicyFor265(c,p),tick:c.tick,schemaVersion:c.schemaVersion,core,scheduledPulse,localHour:drugHour584,carriers,removed,random:c.random,notice:c.notice});if(clock)drugNotice659(clock,p,'une drogue des provisions',marked659);}
   if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.health?.death||p.health?.body!==undefined)continue;
   const regimen=drugPolicyFor265(c,p),policy=regimen.beer,chemical=p.health?.alcohol?.addiction;
   const addictionDue=!!chemical&&chemical.need<=Math.fround(.1)&&beerAllowedForAddiction392(p,policy,c.schemaVersion)&&groupPawnInterval256(p.id,core.tick,150,core.delta);
@@ -59,7 +60,7 @@ export function advanceGroupAlcohol265(group:Group,c:GroupAlcoholContext265):Con
   const ingestedAt299=groupIngestionCore299(group,p,c.schemaVersion,c.tick,core.tick);
   const bodySize=alcoholBodySize265(p);recordCaravanAnimalConsumption256(group,'beer',1);
   if(pile.quantity===1)group.items.splice(group.items.indexOf(pile),1);else markPileContentWrite379(pile).quantity--;
-  p.health??=createMedicalRecord(c.tick);ingestAlcoholDose265(p.health,bodySize,c.tick,c.random);notifySocialDrugDesire392(p,c.schemaVersion);p.hunger=Math.min(100,p.hunger+8);gainRecreation(p.recreation,'chemical',17);commitHumanIngestion299(p,ingestedAt299);
+  p.health??=createMedicalRecord(c.tick);const marked659=drugMark659(p.health);ingestAlcoholDose265(p.health,bodySize,c.tick,c.random);if(clock)drugNotice659(clock,p,'bière',marked659);notifySocialDrugDesire392(p,c.schemaVersion);p.hunger=Math.min(100,p.hunger+8);gainRecreation(p.recreation,'chemical',17);commitHumanIngestion299(p,ingestedAt299);
   const status=medicalStatus(p.health);if(status!=='mobile')p.state=status;
   removed.push({pawnId:originalCarrier,grams:300});c.notice(p,`${p.name} a bu une bière des provisions de la caravane.`);
   }}

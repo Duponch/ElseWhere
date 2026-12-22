@@ -261,7 +261,7 @@ export interface Pawn extends Cell {
   motion?: import('./movement.ts').TravelSegment | null;
   planCooldown: number;
 }
-export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397; waterArrival511?:import('./water-arrival-presentation-511.ts').WaterArrivalEvent511 }
+export interface WorldEvent { tick: number; type: 'job' | 'need' | 'command'; message: string; core659?:import('./messages-659.ts').MessageMark659; shieldImpact397?:import('./shield-impact-397.ts').ShieldImpact397; waterArrival511?:import('./water-arrival-presentation-511.ts').WaterArrivalEvent511 }
 export interface World {
   /** Latest external injury to a player human on this map, in committed Core ticks. */
   lastColonistHarmCore486?:number;
@@ -404,6 +404,8 @@ export interface World {
   autoRebuild656?: true;
   /** Schema 657: names given by the player to the faction, settlements, zones and bills. */
   names657?: import('./names-657.ts').Names657;
+  /** Schema 659: what the notices already said (notices-state-659). */
+  notices659?: import('./notices-state-659.ts').Notices659;
   /** Schema 607: Core PlaySettings.showWorldFeatures switched off (absent =
    * the region names are shown). See world-features-607.ts. */
   worldFeaturesHidden607?: true;

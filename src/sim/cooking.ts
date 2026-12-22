@@ -1,3 +1,5 @@
+import {craftNotice659,itemName659,LONG_CRAFT_659} from './notices-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652,noteProducts652} from './pawn-records-652.ts';
 import {grantWeaponArt561} from './weapon-art-561.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
@@ -260,6 +262,9 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);
   const id=world.nextId++;if(weapon)grantWeaponArt561(world,pawn,id,item,weapon);appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
   world.rng=random.rng;noteProducts652(world,pawn,item,kibble?kibbleOutputUnits(station):recipe.outputUnits,!!apparel||!!weapon);
+  if(total>=LONG_CRAFT_659*100)recordTale659(world,'CompletedLongCraftingProject',[pawn],{detail:itemName659(item)});
+  if(weapon?.art561&&(weapon.quality==='excellent'||weapon.quality==='masterwork'||weapon.quality==='legendary'))recordTale659(world,'CraftedArt',[pawn],{detail:itemName659(item)});
+  craftNotice659(world,pawn,apparel?.quality??weapon?.quality,itemName659(item));
   if(medicineSkill)pawn.skills.intellectual=medicineSkill;
   if(isTailoring(task.recipe)){(world.tailoring??={completed:0,cancelled:0,lostCloth:0}).completed++;}
   task.ingredients=[];task.productId=id;task.phase='output';task.progress=0;if(culinary)pawn.skills.cooking=completedCookingSkill(pawn,task.workTicks??0);delete task.workTicks;pawn.planCooldown=0;

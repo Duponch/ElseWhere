@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {isReadingPolicySchema560,pawnReadingPolicy560,readingPolicyAllows560,bookProvidesOutcome560} from './reading-policy-560.ts';
 import {recreationRandom} from './recreation-rules.ts';
@@ -146,7 +147,7 @@ export function processReading295(world:World,pawn:Pawn,context:NeedContext):boo
   pawn.skills.intellectual??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(pawn.skills.intellectual,XP_SCALE,pawn);
   task.elapsed++;
   if(task.elapsed<readingDuration295(task)&&(manual||pawn.recreation.level<99.99))return true;
-  rememberRoomUse(world,pawn,'recreation');context.event(`${pawn.name} termine sa lecture.`);awaiting(pawn,task,'return');
+  rememberRoomUse(world,pawn,'recreation');recordTale659(world,'ReadBook',[pawn],{detail:volume.title});context.event(`${pawn.name} termine sa lecture.`);awaiting(pawn,task,'return');
  }
  if(task.stage==='return'){
   if(task.phase==='active'){

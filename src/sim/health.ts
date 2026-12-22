@@ -1,3 +1,7 @@
+import {downedTale659,killedTales659} from './combat-tales-659.ts';
+import {infectionNotice659,recoveryNotice659,toxicRevealed659} from './health-notices-659.ts';
+import {markMessage659} from './messages-659.ts';
+import {noticed659} from './notices-659.ts';
 import {noteTransition653} from './battle-log-653.ts';
 import {noteDowned652,noteKill652} from './pawn-records-652.ts';
 import {noteDownedGuilt613} from './guilt-613.ts';
@@ -99,7 +103,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       // Core MakeDowned keeps the inventory only in a bed; Kill always drops it.
       dropInventory577=status==='dead'||!bed;
       if(status==='downed'&&wasSleeping)pawn.medicalSleep=true;else delete pawn.medicalSleep;
-      if(status==='downed'&&pawn.state!=='dead'){noteDownedGuilt613(world,pawn);noteDowned652(world,'human',killerKey);if(!carrierOf(world,pawn.id))noteTransition653(world,pawn,'downed',killerKey);}
+      if(status==='downed'&&pawn.state!=='dead'){noteDownedGuilt613(world,pawn);noteDowned652(world,'human',killerKey);if(!carrierOf(world,pawn.id))downedTale659(world,pawn,killerKey);if(!carrierOf(world,pawn.id))noteTransition653(world,pawn,'downed',killerKey);}
       pawn.collapsePending=false;pawn.restZeroTicks=0;pawn.state=status;
         if(pawn.assist482!==undefined)noteAssistLoss489(world,pawn,status==='dead'?'killed':'incapped');
         if(status==='dead'){
@@ -111,7 +115,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
         }
         markCorpseWornApparel284(world.piles,pawn,world.schemaVersion);
         if(pawn.visitor&&visitorDeathSource)notifyVisitorDeath389(world,pawn,visitorDeathSource);
-        noteKill652(world,'human',killerKey);if(!carrierOf(world,pawn.id))noteTransition653(world,pawn,'died',killerKey);
+        noteKill652(world,'human',killerKey);killedTales659(world,pawn,killerKey);if(!carrierOf(world,pawn.id))noteTransition653(world,pawn,'died',killerKey);
         delete pawn.surgeryRequest;notifyPawnDeath(world,pawn,killerKey);notifyBillWorkerUnavailable283(world,pawn.id);
       }
       announce(world,status==='dead'?`${pawn.name} est décédé.`:`${pawn.name} est à terre.`);
@@ -129,6 +133,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
     if(keepLyingWhenUndowned596(world,pawn)){pawn.planCooldown=0;pawn.needCooldown=0;}
     else {pawn.need=null;delete pawn.medicalSleep;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;}
     announce(world,`${pawn.name} peut de nouveau se relever.`);
+    if(noticed659(pawn))markMessage659(world,'PositiveEvent',{kind:'actor',id:pawn.id});
   }
   if((world.schemaVersion>=265&&pawn.need?.kind==='eat'&&pawn.need.alcoholReason!==undefined||isPenoxycyline337(world.schemaVersion)&&pawn.need?.kind==='eat'&&pawn.need.drugReason337!==undefined||world.schemaVersion>=383&&pawn.need?.kind==='eat'&&pawn.need.ambrosiaReason383!==undefined||world.schemaVersion>=395&&pawn.need?.kind==='eat'&&pawn.need.coreDrug395!==undefined)&&(body.capacities.eating<=0||body.capacities.manipulation<=0))interruptWork(world,pawn,retainTravellingCargo);
   if(body.capacities.manipulation===0&&(pawn.hunting||pawn.research||pawn.equipmentTask||pawn.jobId!==null||pawn.ward||pawn.feed||pawn.tend||pawn.surgery||pawn.rescue||pawn.animalRescue||pawn.haul||pawn.cooking||pawn.recreation.task?.activity==='chess'||pawn.orders.active!==null||pawn.orders.queue.length||pawn.priorityWork))interruptWork(world,pawn,retainTravellingCargo);
@@ -149,7 +154,7 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
     // healing and both immunity factors do not depend on gaining sleep rest.
     const coupleBed=isSchema285OrLater(world.schemaVersion)&&pawn.coupleTask285&&!carrierOf(world,pawn.id)?coupleBed285(world,pawn):undefined;
     const bed=coupleBed??(resting?currentMedicalBed(world,pawn,carried):undefined);
-    const nextInfection=record.infections?.nextId??1;
+    const nextInfection=record.infections?.nextId??1,woundsBefore=record.injuries.length,toxicBefore=record.toxicBuildup?.severity??0;
     const sky=pawn.moveCooldown===0&&pawn.state==='recreating'&&pawn.recreation.task?.activity==='skygaze'&&pawn.recreation.task.phase==='active';
     const actualPawn=fallout||record.toxicBuildup||(record.alcohol?.tolerance??0)>.45?pawn:undefined,actualRecord=pawn.health,actualRng=world.rng,actualTick=world.tick,actualActors=world.pawns;
     const actorBefore=actualPawn?JSON.stringify(actualPawn):undefined,privateRandom=actualPawn?{rng:world.rng}:undefined;
@@ -184,6 +189,10 @@ export function updatePawnHealth(world:World,pawn:Pawn,retainTravellingCargo=fal
     }
     if(withdrawal&&!record.death&&equippedMedicalStatus402(world,pawn)==='mobile')commitWithdrawalMental398(world,pawn,withdrawal.crisis,withdrawal.chemical);
     for(const infection of record.infections?.cases??[])if(infection.id>=nextInfection)announce(world,`${pawn.name} souffre d’une infection : consultez Santé et organisez des soins réguliers.`);
+    // Schema 659: Hediff.BecameVisible and HealthTick, on the change only.
+    if((record.infections?.nextId??1)>nextInfection)infectionNotice659(world,pawn);
+    if(record.injuries.length<woundsBefore)recoveryNotice659(world,pawn);
+    if(record.toxicBuildup)toxicRevealed659(world,pawn,toxicBefore,record.toxicBuildup.severity);
   }
   const body=pawnBody(pawn);reconcilePawnHealth(world,pawn,body,false,retainTravellingCargo);
   if(medicallyStopped(pawn)&&!carrierOf(world,pawn.id)&&pawn.moveCooldown===0)retryInterruptedCargo(world,pawn);

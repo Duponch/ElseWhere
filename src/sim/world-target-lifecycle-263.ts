@@ -1,3 +1,4 @@
+import {settlementDefeated659} from './expedition-notices-659.ts';
 import {finishEscapeShipSite419} from './escape-ship-site-419.ts';
 import {retireBanditPacks411} from './bandit-camp-411.ts';
 import {banditCampFailedLetter} from './bandit-camp-quest.ts';
@@ -49,10 +50,12 @@ export function advanceForeignSettlementDefeat263(root:CampaignState):void {
   noteTradeRequestDestinationLost284(root,settlement.id,id);
   factions.settlements=factions.settlements.filter(s=>s!==settlement);
   const faction=factions.factions.find(f=>f.id===t.factionId)!;if(!factions.settlements.some(s=>s.factionId===t.factionId))faction.lifecycle259={revision:1,defeated:true,temporary:faction.lifecycle259?.temporary??false};
+  const gains659:{name:string;goodwill:number}[]=[];
   for(const other of factions.factions){if(other.hidden||other.id===factions.playerFactionId||other.id===faction.id)continue;
    const hostile=factions.relations.find(r=>r.aId===Math.min(other.id,faction.id)&&r.bId===Math.max(other.id,faction.id));if(hostile?.kind!=='hostile')continue;
-   const player=factions.relations.find(r=>r.aId===Math.min(other.id,factions.playerFactionId)&&r.bId===Math.max(other.id,factions.playerFactionId));if(!player||WORLD_FACTION_DEFINITIONS_256[other.def].permanentEnemy)continue;player.goodwill=Math.min(100,player.goodwill+20);player.kind=isSchema274OrLater(Number(root.schemaVersion))?worldRelationAfterChange274(player.kind,player.goodwill):worldRelationKind256(player.goodwill);
+   const player=factions.relations.find(r=>r.aId===Math.min(other.id,factions.playerFactionId)&&r.bId===Math.max(other.id,factions.playerFactionId));if(!player||WORLD_FACTION_DEFINITIONS_256[other.def].permanentEnemy)continue;player.goodwill=Math.min(100,player.goodwill+20);gains659.push({name:other.name,goodwill:player.goodwill});player.kind=isSchema274OrLater(Number(root.schemaVersion))?worldRelationAfterChange274(player.kind,player.goodwill):worldRelationKind256(player.goodwill);
   }
-  root.worldGroups!.events.push({tick:root.tick,type:'command',message:'Les défenseurs de l’établissement étranger sont vaincus ; sa carte devient un établissement détruit.'});if(root.worldGroups!.events.length>80)root.worldGroups!.events.splice(0,root.worldGroups!.events.length-80);
+  settlementDefeated659(root,map,record.tile!,settlement.name,{name:faction.name,eliminated:!!faction.lifecycle259?.defeated},gains659);
+  root.worldGroups!.events.push({tick:root.tick,type:'command',message:'Les défenseurs de l’établissement étranger sont vaincus ; sa carte devient un établissement détruit.'+(record.campPressure?` D’autres troupes de sa faction arriveront dans ${((record.campPressure.raidAtCore-core)/60000).toLocaleString('fr-FR',{maximumFractionDigits:1})} jour(s).`:'')});if(root.worldGroups!.events.length>80)root.worldGroups!.events.splice(0,root.worldGroups!.events.length-80);
  }
 }

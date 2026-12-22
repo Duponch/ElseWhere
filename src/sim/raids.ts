@@ -1,3 +1,4 @@
+import {recordMajorThreat659} from './tales-659.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import {pirateComposition571} from './pirate-raids-571.ts';
 import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
@@ -114,7 +115,7 @@ function resolveHomeThreat(w:World,threat:Exclude<BigThreat328,'raid'>,points:nu
     // text; then IncidentWorker.TryExecute's Infestation tale.
     log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
     journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
-    appendIncidentTale580(w,'Infestation',randomFreeColonistSpawned580(w,draw));
+    appendIncidentTale580(w,'Infestation',randomFreeColonistSpawned580(w,draw));recordMajorThreat659(w,'Infestation');
    }else{
     journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
     log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');

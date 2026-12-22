@@ -1,3 +1,4 @@
+import {drugMark659,drugNotice659} from './health-notices-659.ts';
 import {CORE_DRUGS_395,isCoreDrug395,type CoreDrug395,type DrugIntake395} from './core-drugs-395.ts';
 import {coreDrugPolicyOf395,drugPolicyFor265} from './alcohol-policy-265.ts';
 import {scheduledAmbrosiaDue383} from './ambrosia-ingestion-383.ts';
@@ -51,10 +52,12 @@ export function finishCoreDrug395(world:World,pawn:Pawn,item:CoreDrug395):void {
   if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
   const record=pawn.health??=createMedicalRecord(world.tick);
   if(record.death)return;
+  const marked659=drugMark659(record);
   const rest=ingestCoreDrug395(record,item,effectiveCore297(world),alcoholBodySize265(pawn),()=>healthRandom(world));
   notifyDrugDesire392(pawn,world.schemaVersion,CORE_DRUGS_395[item].category);
   pawn.rest=Math.max(0,Math.min(100,pawn.rest+rest*100));
   gainRecreation(pawn.recreation,'chemical',CORE_DRUGS_395[item].joy);
   reconcileMedicalDeath(record);
+  drugNotice659(world,pawn,CORE_DRUGS_395[item].label,marked659);
   reconcilePawnHealth(world,pawn);
 }

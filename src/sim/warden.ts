@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -154,7 +155,8 @@ function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):b
     if(initializesWorkLikeCore302(world.schemaVersion))enableAndInitializeWork(p);
     // Core DoRecruit: the new colonist remembers who recruited them (319).
     if(world.schemaVersion>=319){const state=p.social??={rng:socialSeed(world.seed,p.id),memories:[]};expireSocialMemories(p,world.tick);addSocialMemory(state,actor.id,'recruited-me',world.tick,1,{pawn:p,world});}
-    incrementRecord652(world,actor,'PrisonersRecruited');
+    incrementRecord652(world,actor,'PrisonersRecruited');recordTale659(world,'Recruited',[actor,p]);
+    if(Number(world.schemaVersion)>=659)sendLetter352(world,{cls:'positive',title:`Recrutement : ${p.name}`,text:`${actor.name} a convaincu ${p.name}, qui rejoint la colonie.`,targets:[{kind:'actor',id:p.id}]});
     appendInteraction407(world,'RecruitAttempt',actor,p,['Sentence_RecruitAttemptAccepted']);
     clearQueuedOrders(world,p);context.event(`${p.name} rejoint la colonie après les conversations avec ${actor.name}.`);
     if(inspired360)useInspiration360(world,actor,'recruitment');

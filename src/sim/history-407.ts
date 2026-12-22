@@ -1,6 +1,7 @@
 import {QUEST_RECEIPT_LIMIT_408,validQuestReceipt408,type QuestReceipt408} from './quest-receipts-408.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
+import {appendTale659} from './tales-659.ts';
 import {CORE_RECORD_DEFS_407,isCoreInteraction407,isCoreTale407,isHistorySeriesKind407,type CoreInteraction407,type CoreTale407,type HistorySeriesKind407} from './history-core-defs-407.ts';
 import {appearanceOf} from './pawn-appearance.ts';
 import {actualAnimalName256} from './starting-pet-state-256.ts';
@@ -62,50 +63,28 @@ export interface History407 {
 }
 export const emptyHistory407=(startAbsCore:number):History407=>({startAbsCore,tales:[],playLog:[],series:[]});
 
-/** Use the campaign even when the event takes place on a different map. */
+/** One new tale of the campaign, even when the event takes place on another
+ * map. From schema 659 Core's housekeeping of the list follows (TaleManager). */
+function append(world:World,def:CoreTale407,actors:TaleActor407[],subject?:NonNullable<Tale407['subject']>):void {
+  if(Number(world.schemaVersion)>=659){appendTale659(world,def,actors,subject?{subject}:{});return;}
+  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
+  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
+  const tale:Tale407={id,date,def,actors,...subject?{subject}:{}};
+  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+}
+const person=(p:Pawn):TaleActor407=>({name:p.name,reference:`Pawn_${p.id}`,kind:'Human'});
 export function appendResearchTale407(world:World,pawn:Pawn,project:string):void {
-  if(world.schemaVersion<407)return;
-  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
-  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
-  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const tale:Tale407={id,date,def:'FinishedResearchProject',actors:[{name:pawn.name,reference:`Pawn_${pawn.id}`,kind:'Human'}],
-    subject:{def:project,type:'ResearchProjectDef'}};
-  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+  if(world.schemaVersion>=407)append(world,'FinishedResearchProject',[person(pawn)],{def:project,type:'ResearchProjectDef'});
 }
-
-export function appendMarriageTale412(world:World,a:Pawn,b:Pawn):void {
-  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
-  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
-  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const tale:Tale407={id,date,def:'Marriage',actors:[a,b].map(p=>({name:p.name,reference:`Pawn_${p.id}`,kind:'Human'}))};
-  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
-}
-
-export function appendLaunchedShipTale565(world:World,actor:TaleActor407):void {
-  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
-  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
-  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const tale:Tale407={id,date,def:'LaunchedShip',actors:[actor]};
-  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
-}
-
-export function appendTornadoTale421(world:World):void {
-  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
-  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
-  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const tale:Tale407={id,date,def:'TornadoFromItem',actors:[]};
-  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
-}
+export const appendMarriageTale412=(world:World,a:Pawn,b:Pawn):void=>append(world,'Marriage',[person(a),person(b)]);
+export const appendLaunchedShipTale565=(world:World,actor:TaleActor407):void=>append(world,'LaunchedShip',[actor]);
+export const appendTornadoTale421=(world:World):void=>append(world,'TornadoFromItem',[]);
 
 /** Schema 580: IncidentWorker.TryExecute records the incident def's tale on
  * a free colonist present on the map (Tale_SinglePawn); none without one. */
 export function appendIncidentTale580(world:World,def:CoreTale407,actor:Pawn|undefined):void {
-  if(Number(world.schemaVersion)<580||!actor)return;
-  const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.tales.at(-1);
-  const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
-  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const tale:Tale407={id,date,def,actors:[{name:actor.name,reference:`Pawn_${actor.id}`,kind:'Human'}]};
-  root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
+  if(Number(world.schemaVersion)>=580&&actor)append(world,def,[person(actor)]);
 }
 
 /** `extras`: the extra sentences of the outcome (Core extraSentencePacks). */

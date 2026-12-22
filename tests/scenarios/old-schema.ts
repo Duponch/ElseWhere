@@ -194,6 +194,7 @@ export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  if(version<407)dropRecordedTales659(raw);
   if(version<652)dropRecordCounts652(raw);
   if(version<648)dropHumanPredation648(raw);
   if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
@@ -201,6 +202,16 @@ export function asOldSchema(json:string,version:number):string {
   return JSON.stringify(raw);
 }
 
+/** Lot 659 records most of Core's tales of a native game. A save older than
+ * the History tab (407) holds none; a later one may keep them, the field is
+ * that of 407. */
+const TALES_BEFORE_659:ReadonlySet<unknown>=new Set(['ExecutedPrisoner','KilledColonist','KilledColonyAnimal','SoldPrisoner','ButcheredHumanlikeCorpse','AteRawHumanlikeMeat','VisitedGrave','BuiltSnowman','Marriage','LaunchedShip','FinishedResearchProject','Infestation','ShipPartCrash']);
+function dropRecordedTales659(raw:Record<string,unknown>):void {
+  const history=raw.history407 as {startAbsCore?:number;tales?:{def?:unknown}[]}|undefined;
+  if(!history?.tales||history.startAbsCore!==0)return;
+  history.tales=history.tales.filter(tale=>TALES_BEFORE_659.has(tale?.def));
+  if(Object.keys(history).every(key=>key==='startAbsCore'||(history[key as 'tales'])?.length===0))delete raw.history407;
+}
 /** Lot 652 counts actions (kills, meals, tends...) in the existing records of
  * a person. A native game had only durations there before it. */
 function dropRecordCounts652(raw:Record<string,unknown>):void {
@@ -432,6 +443,12 @@ function strip(value:unknown,version:number):void {
     const arrival=o.arrival333 as {centers?:{x:number;z:number}[];stages657?:unknown}|undefined,stage=o.stage330 as {point?:unknown}|undefined;
     if(arrival&&typeof arrival==='object'&&arrival.stages657){delete arrival.stages657;if(stage&&arrival.centers?.[0])stage.point={...arrival.centers[0]};}
     delete o.arrival657;
+  }
+  // Schema 659 (avis-recits-sante-659): the Core type of a journal line, and
+  // the letter targets that are a caravan or a tile of the planet.
+  if(version<659){
+    delete o.core659;
+    if(Array.isArray(o.targets)&&'cls' in o)o.targets=(o.targets as {kind?:unknown}[]).filter(t=>t?.kind!=='caravan'&&t?.kind!=='tile');
   }
   // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
   if(version<656){delete o.store656;delete o.count656;}
@@ -1449,6 +1466,7 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<656&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoRebuild656;
   // Schema 657: the names given by the player (absent: none).
   if(version<657&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).names657;
+  if(version<659&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).notices659;
   // Schema 607: the campaign's region names display setting (absent: shown).
   if(version<607&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).worldFeaturesHidden607;
   // Schema 352: the campaign's letters, their stack and archive.

@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
 import {processCarriedToPod643} from './carried-pod-643.ts';
@@ -172,7 +173,7 @@ export function processRescue(world:World,actor:Pawn,context:NeedContext):void {
   }
   if(actor.x!==target.x||actor.z!==target.z){context.move(target,true);syncPatient(world,actor);return;}
   if(isDoubleBedKind(bed.kind))syncPatient(world,actor);
-  if(task.capture){if(!completeCapture(world,patient))return;incrementRecord652(world,actor,'PeopleCaptured');}
+  if(task.capture){if(!completeCapture(world,patient))return;incrementRecord652(world,actor,'PeopleCaptured');recordTale659(world,'Captured',[actor,patient]);}
   // Historical capsule admission remains at deposit; visitor admission above
   // follows its separate pickup timing and never fabricates a capsule record.
   if(!task.capture&&patient.faction==='outlanders'&&patient.podRescue){patient.podRescue.admittedAt??=world.tick;commitMedicalGuest259(world,patient);}

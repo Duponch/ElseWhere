@@ -1,3 +1,4 @@
+import {hiveReproduced659} from './material-notices-659.ts';
 import {structureDamageChanged379} from './structure-family-379.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -62,7 +63,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
  if(originals.some(s=>hive(s)?(s.caveHive.lastCore??s.caveHive.madeAtCore)!==start&&!(s.caveHive.infestation461&&s.caveHive.lastCore===undefined&&s.caveHive.madeAtCore>start&&s.caveHive.madeAtCore<=end):pod(s)&&(s.glowPod.lastCore??s.glowPod.madeAtCore)!==start))return {status:'blocked',reason:'Hive/GlowPod continuation is not at its actual current Core boundary'};
  const enabled=originals.some(s=>hive(s)&&(s.caveHive.temple||s.caveHive.infestation461));
  if(enabled&&(!frontier.lordIds||!Number.isInteger(frontier.lordIds.nextId)||frontier.lordIds.nextId<0||frontier.lordIds.nextId>=2147483646))return {status:'blocked',reason:'Missing actual enabled Hive Lord counter'};
- const baseLord=frontier.lordIds?.nextId,lordIds={nextId:baseLord??0},baseWildlife=w.wildlife,createdProps:Structure[]=[];
+ const baseLord=frontier.lordIds?.nextId,lordIds={nextId:baseLord??0},baseWildlife=w.wildlife,createdProps:Structure[]=[],children659:Structure[]=[];
  const baseStructures=w.structures,basePiles=w.piles,baseFilth=w.filth,baseNext=w.nextId,baseUse=frontier.adjacentUses,basePermutation=[...frontier.adjacentPermutation],baseRandom=w.rng,baseJobs=w.jobs,basePacked=w.packed,baseDestroyed=w.destroyed;
  // Existing gameplay stream, copied scalar only. Generation Rand stays in its
  // original owner; the hourly maintenance check uses its separate private seed.
@@ -114,7 +115,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
     if(childCell!==null&&frontier.enemyReproductionRateFactor>0&&stage.structures.filter(h=>h.kind==='insect-hive').length<30){
      ownPiles();ownFilth();ownWildlife();if(!copiedPacked){stage.packed=w.packed.map(p=>({...p,owner:{...p.owner}}));copiedPacked=true;}const before=new Set(stage.structures),context={...runtime,runtimeWildlifeRng:stage.wildlife!.rng,enemyReproductionRateFactor:frontier.enemyReproductionRateFactor,lordIds,atCore:core};
      const child=spawnActualHive256(stage,childCell,fork,context,{spawnInsectsImmediately:false,canSpawnHives:true,canSpawnInsects:true,dormant:false,aggressive:true,spawnJellyImmediately:false,runtime:true,extras:false,...c.infestation461?{infestation461:true as const}:{}});
-     runtime.adjacentPermutation.splice(0,8,...context.adjacentPermutation);runtime.adjacentUses=context.adjacentUses;if(child.status==='ready')for(const p of stage.structures)if(!before.has(p))createdProps.push(p);
+     runtime.adjacentPermutation.splice(0,8,...context.adjacentPermutation);runtime.adjacentUses=context.adjacentUses;if(child.status==='ready')for(const p of stage.structures)if(!before.has(p)){createdProps.push(p);if(hive(p))children659.push(p);}
     }
    }else consumeDisabledHiveSearch256(stage,s,fork);const topology=new RoomTopologyCache().read(stage),room=topology.at(s.x,s.z),count=stage.structures.filter(b=>hive(b)&&(b.x-s.x)**2+(b.z-s.z)**2<=81&&topology.at(b.x,b.z)===room).length;c.nextHiveSpawnCore=hiveNextReproductionCore256(core,count,frontier.enemyReproductionRateFactor,fork);}
    if(--c.jellyLeftCore<=0){
@@ -144,7 +145,7 @@ export function planActualHiveRuntime256(w:World,frontier:HiveRuntimeFrontier256
  let done=false;
  return {status:'ready',commit(){
   if(done||frontier.lordIds?.nextId!==baseLord||copiedWildlife&&(w.wildlife!==baseWildlife||JSON.stringify(w.wildlife)!==wildlifeStamp)||w.tick*10!==end||w.structures!==baseStructures||w.piles!==basePiles||w.filth!==baseFilth||w.nextId!==baseNext||frontier.adjacentUses!==baseUse||frontier.adjacentPermutation.some((v,i)=>v!==basePermutation[i])||w.rng!==baseRandom||w.jobs!==baseJobs||w.packed!==basePacked||w.destroyed!==baseDestroyed||originals.some((s,i)=>JSON.stringify(s)!==stamps[i]))return false;
-  done=true;
+  done=true;for(const child of children659)hiveReproduced659(w,child);
   for(const p of w.pawns)if(p.jobId!==null&&removedJobs.has(p.jobId)){if(hasTravellingCargo(w,p))interruptWork(w,p,true);else if(!releaseWork(w,p,releases))throw Error('Preflighted Hive retirement work changed');}
   if(removedJobs.size){w.jobs=w.jobs.filter(j=>!removedJobs.has(j.id));for(const p of w.pawns)p.orders.queue=p.orders.queue.filter(o=>typeof o!=='number'||!removedJobs.has(o));}
   w.rng=randomState.rng;if(copiedWildlife)w.wildlife=stage.wildlife;if(frontier.lordIds)frontier.lordIds.nextId=lordIds.nextId;

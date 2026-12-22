@@ -1,3 +1,5 @@
+import type {World} from './types.ts';
+import {recordIncidentTale659} from './tales-659.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {healthRandom} from './health.ts';
 import {captureMeteoriteCells465,findMeteoriteCell465} from './meteorite-cells-465.ts';
@@ -25,7 +27,7 @@ export function captureMeteorite465(w:MeteoriteWorld465,draw:()=>number):{fire()
   if(!Number.isSafeInteger(w.nextId+contents.count+2)||!Number.isSafeInteger(bornAtCore+200))return false;
   const rocks=Array.from({length:contents.count},(_,i)=>({id:w.nextId+i,def:contents.def})),id=w.nextId+contents.count;
   const incoming:MeteoriteIncoming465={id,bornAtCore,impactCore:bornAtCore+120+Math.floor(draw()*81),roofHit:false,cell,rocks,impactLetter:true};
-  w.nextId=id+1;(w.meteorites465??={revision:1,incoming:[]}).incoming.push(incoming);return true;
+  w.nextId=id+1;(w.meteorites465??={revision:1,incoming:[]}).incoming.push(incoming);recordIncidentTale659(w as World,'MeteoriteImpact');return true;
  }};
 }
 const LABELS:Readonly<Record<MineableDef256,string>>={Sandstone:'grès',Granite:'granite',Limestone:'calcaire',Slate:'ardoise',Marble:'marbre',MineableSteel:'acier compacté',MineableSilver:'argent',MineableGold:'or',MineableUranium:'uranium',MineablePlasteel:'plastacier compacté',MineableJade:'jade',MineableComponentsIndustrial:'machines compactées'};

@@ -1,3 +1,4 @@
+import {recordIncidentTale659} from './tales-659.ts';
 import {scenarioFiring655} from './scenario-rules-655.ts';
 import {permanent655} from './scenario-map-state-655.ts';
 import {homeIncidentsBlocked261} from './temp-map-incidents-261.ts';
@@ -29,7 +30,7 @@ export function resolveSelectedVolcanicWinter310(world:World,random:()=>number):
   const startCore=world.tick*10;
   state.volcanicWinter310={startCore,endCore:startCore+duration};state.lastVolcanicWinterStart310=world.tick;state.volcanicWinters310=(state.volcanicWinters310??0)+1;
   emit(world,`Hiver volcanique : une éruption lointaine voile le ciel de cendres pendant ${(duration/60000).toFixed(1)} jours. Il fera plus froid et plus sombre, les cultures pousseront moins vite et la faune se raréfiera.`);
-  journalLetter352(world,'threat-small','Hiver volcanique');
+  journalLetter352(world,'threat-small','Hiver volcanique');recordIncidentTale659(world,'VolcanicWinter');
   return true;
 }
 /** Ends the condition when due; called with the Misc calendar each tick. */

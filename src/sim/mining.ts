@@ -1,3 +1,5 @@
+import {struckOre659,minedValuable659} from './notices-659.ts';
+import {playerHomeMap648} from './roaming-648.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {expandMinedVein437} from './mine-vein-437.ts';
 import {markTerrainCellChanged} from './terrain-mutation-journal.ts';
@@ -44,8 +46,12 @@ export function advanceMining(world:World,pawn:Pawn,job:Job,lightFactor:()=>numb
   // The successful final hit removes this job: do not rebuild illumination just
   // to capture a stroke that will never happen, after another miner opened rock.
   const nextStroke=()=>{job.pickTicks=strokeDuration();return false;};
+  const minedOre=tile.ore;
   if(!strikeMineable(world,pawn,job,body,job.id))return nextStroke();
-  incrementRecord652(world,pawn,'CellsMined');return true;
+  incrementRecord652(world,pawn,'CellsMined');
+  // Mineable.DestroyMined: MineStrikeManager.CheckStruckOre, then the yield's tales.
+  struckOre659(world,pawn,job,minedOre);if(minedOre)minedValuable659(world,pawn,minedOre,playerHomeMap648(world));
+  return true;
 }
 
 /** A physical mining stroke shared by designated work and an escaping visitor. */

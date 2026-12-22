@@ -1,3 +1,4 @@
+import {recordIncidentTale659,recordMajorThreat659} from './tales-659.ts';
 import {updateMechBreachLord614} from './raid-breach-behavior-614.ts';
 import {bornMechLoot650} from './raid-loot-650.ts';
 import {dropMechLoot650} from './raid-loot-drop-650.ts';
@@ -89,6 +90,7 @@ function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:
     `${count} mécanoïdes (${composition.roster.map(k=>mechanoidDefinition(k).label).join(', ')}) arrivent et se préparent à attaquer. Leur défense est déjà active.`});
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
   journalLetter352(w,'threat-big','Raid de mécanoïdes',arrival657?.pods?arrival657.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
+  recordIncidentTale659(w,'Raid');recordMajorThreat659(w,'Raid de mécanoïdes');
   return group;
 }
 /** Schema 657: the notice of a machine raid by pods or in several groups. */
@@ -146,6 +148,7 @@ export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,
   w.events.push({tick:w.tick,type:'command',message:'Des mécanoïdes émergent de l’eau et passent à l’assaut.'});
   if(w.events.length>80)w.events.shift();
   journalLetter352(w,'threat-big','Assaut mécanique depuis l’eau',actors352(group.members));
+  recordIncidentTale659(w,'Raid');recordMajorThreat659(w,'Assaut mécanique depuis l’eau');
   return group;
 }
 export function createShipReactorMechanoidRaid275(w:World,points:number,random:{rng:number},source:ShipReactorRaidSource275):MechanoidRaidGroup|null {

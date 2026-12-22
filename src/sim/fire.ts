@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import type {WildAnimal} from './wildlife-state.ts';
 import {combatTargetKey} from './combat-target.ts';
 import {loggedDamage653,type BattleEntryDraft653} from './battle-log-653.ts';
@@ -64,14 +65,14 @@ export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boo
   // drafted colonist stays drafted, without destination or queued moves.
   if(Number(w.schemaVersion)>=580&&p.draft){p.draft.target=null;p.draft.queue=[];p.path=[];}else delete p.draft;
   delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;if(p.raid){delete p.raid.trash581;delete p.raid.sap638;}
-  incrementRecord652(w,p,'TimesOnFire');
+  incrementRecord652(w,p,'TimesOnFire');recordTale659(w,'WasOnFire',[p]);
   p.burning={phase:'panic',remainingCore:0};announce(w,`${p.name} est en feu !`);return true;
 }
 export function attachAnimalFire(w:World,animalId:number,size=.1,core=w.tick*10):boolean {
   const a=w.wildlife?.animals.find(a=>a.id===animalId);if(!a||a.state==='dead'||firefoamIgnitionFactor290(a.health)===0||w.fires?.items.some(f=>f.attachedAnimalId===animalId))return false;
   if(!createFire(w,a,size,core,{animalId}))return false;
   delete a.animalThermalRefuge288;delete a.meal;delete a.flee;delete a.threat;delete a.retaliation;if(w.schemaVersion<183)delete a.strike;a.path=[];
-  a.burning={phase:'panic',remainingCore:0};return true;
+  a.burning={phase:'panic',remainingCore:0};recordTale659(w,'WasOnFire',[a]);return true;
 }
 export function extinguishFire(w:World,id:number,amount=32):boolean {
   const state=w.fires,fire=state?.items.find(f=>f.id===id);if(!state||!fire||!Number.isFinite(amount)||amount<=0)return false;

@@ -1,3 +1,4 @@
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {STERILIZE_SCHEMA_556,STERILIZE_WORK_556,STERILIZE_MEDICINE_SKILL_556} from './animal-sterilize-556.ts';
 import {medicalModel,modelHasPart} from './body-model.ts';
@@ -150,7 +151,7 @@ export function processAnimalSurgery466(w:World,doctor:Pawn,a:WildAnimal,task:An
   // surgeryIgnoreEnvironment: neither bed, light, cleanliness nor the outdoors; no consumed medicine reads potency 1.
   const chance=surgerySuccessChance({doctor,medicine:'medicine',medicinePotency:1,recipeFactor:1,ignoreEnvironment:true,patientGlow:1,roomCleanliness:0,outdoors:false,inspired:useInspiration360(w,doctor,'surgery')});
   const result=resolveSurgeryOutcome(a.health!,operation.part,chance,()=>healthRandom(w),{animal425:true,nativeScratch382:true,wholeBody:true});
-  if(result.kind==='success')result.record.sterilized556=true;
+  if(result.kind==='success'){result.record.sterilized556=true;recordTale659(w,'DidSurgery',[doctor,a]);}
   const death=planAnimalDeathExplosion256(w,a,result.record);death.commit();a.health=result.record;
   delete a.surgery466;reconcileAnimalHealth(w,a);context.event(result.kind==='success'?`${doctor.name} a stérilisé l’animal ${a.id}.`:`La stérilisation de l’animal ${a.id} a échoué (${result.kind}).`);release();return;
  }

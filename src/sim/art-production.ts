@@ -1,3 +1,5 @@
+import {craftNotice659,LONG_CRAFT_659} from './notices-659.ts';
+import {recordTale659} from './tales-659.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {createArtInscription408} from './art-tales-408.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
@@ -44,5 +46,9 @@ export function completeArtProduction(world: World,pawn: Pawn,task: CookingTask,
   pawn.planCooldown = 0;
   if (bill.mode === 'times') bill.target = Math.max(0,bill.target-1);
   context.event(`${pawn.name} a achevé une ${work.recipe === 'small-sculpture' ? 'petite' : work.recipe==='grand-sculpture'?'monumentale':'grande'} sculpture.`);
+  const name=`${work.recipe==='small-sculpture'?'petite':work.recipe==='grand-sculpture'?'monumentale':'grande'} sculpture`;
+  if(quality==='excellent'||quality==='masterwork'||quality==='legendary')recordTale659(world,'CraftedArt',[pawn],{detail:inscription?.title??name});
+  if(artWorkTotal(work.recipe,work.material)>=LONG_CRAFT_659*100)recordTale659(world,'CompletedLongCraftingProject',[pawn],{detail:name});
+  craftNotice659(world,pawn,quality,name,inscription?`« ${inscription.title} »`:undefined);
   return true;
 }

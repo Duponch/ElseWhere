@@ -1,3 +1,6 @@
+import {recordTale659} from './tales-659.ts';
+import {markMessage659} from './messages-659.ts';
+import {tamedTale659} from './tale-moments-659.ts';
 import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -266,11 +269,13 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
       // InteractionWorker_RecruitAttempt.DoRecruit: SetFaction names an unnamed
       // animal (MessageTameAndNameSuccess, else MessageTameSuccess), then the
       // tamer may bond with it (0.01).
-      const named=Object.hasOwn(a,'startingPet'),before=animalMessageLabel606(a);
+      const named=Object.hasOwn(a,'startingPet'),before=animalMessageLabel606(a),before659=!a.domestic;
       adoptAsColonyAnimal(w,a);incrementRecord652(w,p,'AnimalsTamed');
       const name=named?undefined:actualAnimalName256(a);
       appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptAccepted']);
       ctx.event(name?`${p.name} a apprivoisé ${before}. Nom donné : ${name}.`:`${p.name} a apprivoisé ${before}.`);
+      markMessage659(w,'PositiveEvent',{kind:'actor',id:a.id});
+      if(before659&&Number(w.schemaVersion)>=659)tamedTale659(w,p,a);
       tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.tame,message=>ctx.event(message));
     } else {
       appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptRejected']);
@@ -282,6 +287,7 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
     appendInteraction407(w,'TrainAttempt',p,a);
     if(success)a.domestic.tameness=Math.min(MAX_TAMENESS,a.domestic.tameness+1);
     ctx.event(`${p.name} ${success?'a entretenu':'n’a pas amélioré'} la familiarité de ${animalMessageLabel606(a)}.`);
+    if(success)recordTale659(w,'TrainedAnimal',[p,a],{detail:'Docilité'});
     // Toils_Interpersonal.TryTrain: a successful lesson, Tameness included (0.007).
     if(success)tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.training,message=>ctx.event(message));
   }

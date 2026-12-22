@@ -767,7 +767,7 @@ export class NativeStage {
     if(piece.userData.basePos.x!==x||piece.userData.basePos.y!==y||piece.userData.basePos.z!==z){piece.setBaseTransform(x,y,z);changed=true;}
     if(!piece.visible){piece.visible=true;changed=true;}if(changed){this.sceneRevision++;this.invalidate();}
   }
-  showNotice(message:string,error=false,target?:()=>void):void{
+  showNotice(message:string,error=false,target?:()=>void,milliseconds=error?8000:4000):void{
     const width=Math.min(this.width-32,460,Math.max(120,this.measure(message,NATIVE_TEXT.small)+24)),lines=wrapNativeText(message,width-24,this.measure,NATIVE_TEXT.small),height=lines.length*17+20;
     const w=width*.01,h=height*.01;
     const piece=this.art.createPiece({w,h,seed:1881,uvPadding:1,textureWidth:Math.ceil(width*2),textureHeight:Math.ceil(height*2),bgColor:error&&!nativeDarkInk()?'#e2b59a':PALETTE.creamPaper,depth:.046,bevel:.038,surface:'panel',interactive:true,
@@ -777,7 +777,7 @@ export class NativeStage {
     piece.userData.tooltip=message;
     this.register(piece,{id,label:message,onActivate:()=>target?.(),onSecondary:()=>this.dismissNotice(piece)});
     this.hudRoot.add(piece);
-    this.notices.unshift({piece,timer:setTimeout(()=>this.dismissNotice(piece),error?8000:4000)});
+    this.notices.unshift({piece,timer:setTimeout(()=>this.dismissNotice(piece),milliseconds)});
     if(this.notices.length>12)this.dismissNotice(this.notices.at(-1)!.piece);
     this.layoutNotices();
   }

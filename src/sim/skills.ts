@@ -43,9 +43,12 @@ export function learnSkill(skill:SkillRecord,baseUnits:number,pawn?:Pick<Pawn,'t
 export function learnDirectSkill(skill:SkillRecord,experience:number):void {
   advanceSkillLevel(skill,Math.round(experience*XP_SCALE*[.35,1,1.5][skill.passion]!));
 }
+/** Schema 659: the skills that have just reached level 14 (SkillRecord.Learn),
+ * emptied by the simulation in the same tick (tale-moments-659.ts). */
+export const mastered659=new Set<SkillRecord>();
 function advanceSkillLevel(skill:SkillRecord,units:number):void {
   skill.xp+=units;
-  while(skill.level<20&&skill.xp>=xpRequired(skill.level)) {skill.xp-=xpRequired(skill.level);skill.level++;}
+  while(skill.level<20&&skill.xp>=xpRequired(skill.level)) {skill.xp-=xpRequired(skill.level);skill.level++;if(skill.level===14)mastered659.add(skill);}
   if(skill.level===20)skill.xp=Math.min(skill.xp,xpRequired(20)-XP_SCALE);
   // Core permits a debt below zero before losing a level, down to -1000 XP.
   while(skill.xp<=-1000*XP_SCALE&&skill.level>0) {
