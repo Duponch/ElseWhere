@@ -1,3 +1,4 @@
+import {rowDisabled655} from './scenario-rules-655.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import {journalLetter352} from './letter-producers-352.ts';
@@ -98,7 +99,7 @@ export function advanceOrbital(w:World):void {
   while(w.tick>=state.cycleStart+ORBITAL_CYCLE){state.cycleStart+=ORBITAL_CYCLE;state.scheduledAt=state.cycleStart+Math.floor(orbitalRandom(state)*ORBITAL_ACTIVE_CHECKS)*ORBITAL_CHECK;}
   // Schema 347: no orbital trader is sent while the Tutor tells the story.
   // Schema 629: Randy has no orbital trader cycle; his RandomMain draws OrbitalVisitor (fireRandyOrbital629).
-  if(w.tick!==state.scheduledAt||!storytellerIncidents347(w)||isRandy629(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return;
+  if(w.tick!==state.scheduledAt||!storytellerIncidents347(w)||isRandy629(w)||rowDisabled655(w,'orbital-trader')||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return;
   // Schema 341: an orbital trader that arrives joins the home record (Core OrbitalVisitor).
   // Schema 626: Core picks among the four orbital trader kinds by commonality (one draw, as before).
   const kind:OrbitalKind=w.schemaVersion>=626?drawOrbitalKind626(populationIntent320(w),()=>orbitalRandom(state)):orbitalRandom(state)<.5?'bulk':'exotic';
@@ -109,7 +110,7 @@ export function advanceOrbital(w:World):void {
  * cycle of Cassandra, without its schedule. */
 export function fireRandyOrbital629(w:World):boolean {
   adoptOrbital(w);const state=w.orbital;
-  if(!state||!storytellerIncidents347(w)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return false;
+  if(!state||!storytellerIncidents347(w)||rowDisabled655(w,'orbital-trader')||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead')||state.ships.length>=ORBITAL_SHIP_LIMIT)return false;
   const kind:OrbitalKind=drawOrbitalKind626(populationIntent320(w),()=>orbitalRandom(state));
   if(!createOrbitalShip(w,kind))return false;
   recordHomeIncident341(w,'orbital-trader');

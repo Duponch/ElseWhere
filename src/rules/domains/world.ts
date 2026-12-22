@@ -54,6 +54,11 @@ import { GEOGRAPHIC_CREATION_SIZES_262 } from '../../sim/geographic-creation-opt
 import { DEFAULT_MAP_SIZE } from '../../sim/map-config.ts';
 import { POPULATION_MULTIPLIERS } from '../../sim/world-climate-settings.ts';
 import { listedScenarioEntries } from '../../sim/scenario-definitions.ts';
+import { CLASSIC_SCENARIOS_655 } from '../../sim/scenario-classics-655.ts';
+import { SCENARIO_CHOICES_MAX_655, SCENARIO_PART_DEFS_655, SCENARIO_PART_FACTS_655, SCENARIO_PARTS_MAX_655 } from '../../sim/scenario-model-655.ts';
+import { SCENARIO_CONDITION_LABELS_655, SCENARIO_CONDITIONS_655, SCENARIO_INCIDENTS_655, SCENARIO_STAT_LABELS_655, SCENARIO_STATS_655 } from '../../sim/scenario-catalog-655.ts';
+import { startPlan655, type ClassicScenarioId655 } from '../../sim/scenario-start-655.ts';
+import { SCENARIO_PART_LABELS_655 } from '../../ui/scenario-text-655.ts';
 import { CORE_DIFFICULTIES_646, DIFFICULTY_FIELDS_646, DIFFICULTY_FIELD_LABELS_646, DIFFICULTY_LABELS_646, type PresetDifficultyId646 } from '../../sim/difficulty-646.ts';
 import { COMMITMENT_SAVE_KEYS } from '../../ui/save-slots.ts';
 import { MAX_SAVE_UTF8_BYTES } from '../../sim/save-text-limit.ts';
@@ -825,7 +830,21 @@ export const WORLD_DOMAIN: RuleDomain = {
         table('scenarios', 'Scénarios', ['Scénario', 'Description'], listedScenarioEntries().map(([, s]) => [s.label, s.description]), sim('scenario-definitions.ts', 'SCENARIOS')),
         table('population', 'Population de la planète', ['Réglage', 'Multiplicateur'], POPULATION_MULTIPLIERS.map((m, i) => [i, m]), sim('world-climate-settings.ts', 'POPULATION_MULTIPLIERS')),
       ],
-      fidelity: 'adaptation', fidelityNote: 'Les scénarios reprennent en partie ceux du jeu de base.', notes: ['docs/gameplay/new-game-preparation-v333.md', 'docs/gameplay/geographic-continuation-v417.md'], related: ['difficulte'],
+      fidelity: 'adaptation', fidelityNote: 'Les scénarios reprennent en partie ceux du jeu de base.', notes: ['docs/gameplay/new-game-preparation-v333.md', 'docs/gameplay/geographic-continuation-v417.md'], related: ['difficulte', 'editeur-scenario'],
+    }),
+    // Schema 655: the scenario editor and the parts it knows.
+    rule(M, {
+      id: 'editeur-scenario', title: 'Éditeur de scénario',
+      text: 'La page « Choisir un scénario » mène à l’éditeur : on y modifie une copie d’un scénario intégré ou un scénario à soi, élément par élément ({partsMax} au plus, et jusqu’à {choicesMax} candidats au départ), ou on en tire un au hasard à partir d’une graine. Les scénarios enregistrés restent dans le navigateur et s’échangent par fichier. La partie garde le sien : ses interdictions, incidents retirés, conditions permanentes et multiplicateurs valent jusqu’à la fin. Un élément sur les personnes vise tout le monde, les colons du départ ou les autres, avec une probabilité. {incidents} incidents peuvent être retirés, ou créés : un incident créé revient après un nombre de jours tiré entre ses deux dates. Le texte de début s’ouvre une fois, à l’arrivée.',
+      values: [code('partsMax', 'Éléments par scénario (maximum)', SCENARIO_PARTS_MAX_655, sim('scenario-model-655.ts', 'SCENARIO_PARTS_MAX_655')), code('choicesMax', 'Candidats au départ (maximum)', SCENARIO_CHOICES_MAX_655, sim('scenario-model-655.ts', 'SCENARIO_CHOICES_MAX_655')),
+        code('incidents', 'Incidents que l’on peut créer ou retirer', SCENARIO_INCIDENTS_655.length, sim('scenario-catalog-655.ts', 'SCENARIO_INCIDENTS_655'))],
+      tables: [
+        table('scenarios-integres-655', 'Scénarios intégrés, faits des mêmes éléments', ['Scénario', 'Personnes', 'Candidats', 'Éléments'], (Object.keys(CLASSIC_SCENARIOS_655) as ClassicScenarioId655[]).map(id => [CLASSIC_SCENARIOS_655[id].name, startPlan655(id).count, startPlan655(id).choices, CLASSIC_SCENARIOS_655[id].parts.length]), sim('scenario-classics-655.ts', 'CLASSIC_SCENARIOS_655')),
+        table('elements-655', 'Éléments d’un scénario', ['Élément', 'Nombre maximal'], SCENARIO_PART_DEFS_655.map(def => [SCENARIO_PART_LABELS_655[def], SCENARIO_PART_FACTS_655[def].maxUses >= 9999 ? 'sans limite' : SCENARIO_PART_FACTS_655[def].maxUses]), sim('scenario-model-655.ts', 'SCENARIO_PART_FACTS_655')),
+        table('conditions-655', 'Conditions permanentes', ['Condition', 'Effet'], SCENARIO_CONDITIONS_655.map(id => [SCENARIO_CONDITION_LABELS_655[id][0], SCENARIO_CONDITION_LABELS_655[id][1]]), sim('scenario-catalog-655.ts', 'SCENARIO_CONDITION_LABELS_655')),
+        table('statistiques-655', 'Statistiques que l’on peut multiplier', ['Statistique'], SCENARIO_STATS_655.map(id => [SCENARIO_STAT_LABELS_655[id]]), sim('scenario-catalog-655.ts', 'SCENARIO_STATS_655')),
+      ],
+      fidelity: 'adaptation', fidelityNote: 'Mêmes éléments, probabilités et tirage au hasard que le jeu de base, sur le catalogue d’Elsewhere : meubles emballés, livres et qualité imposée ne sont pas proposés, et neuf statistiques seulement peuvent être multipliées.', notes: ['docs/development/editeur-scenario-655-20261222.md'], related: ['partie', 'difficulte'],
     }),
     rule(M, {
       id: 'colonies-etrangeres', title: 'Colonies étrangères : la carte d’une base attaquée',

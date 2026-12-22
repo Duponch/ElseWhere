@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {threatModifiers382} from './game-profile.ts';
@@ -18,6 +19,7 @@ import {MAX_WILDLIFE,type WildAnimal} from './wildlife-state.ts';
  * visitors, one common 1.5-2.5 day departure deadline, 13 day refire limit. */
 export function eligibleThrumboPasses382(w:World):boolean {
  if(w.schemaVersion<382||!w.wildlife||!w.miscIncidents||w.wildlife.animals.length>MAX_WILDLIFE-2||toxicFalloutActive294(w)||!w.pawns.some(freeColonist))return false;
+ if(scenarioFiring655())return true;
  if(w.miscIncidents.lastThrumboPassAt382!==undefined&&w.tick-w.miscIncidents.lastThrumboPassAt382<13*TICKS_PER_DAY)return false;
  const climate=siteClimateDefinition(w),season=seasonTemperature(climate.latitude,climate.meanTemperature,climateTick(w)),temperature=outdoorTemperature(w);
  return season>=-65&&season<=50&&temperature>=-65&&temperature<=50;

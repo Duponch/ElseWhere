@@ -67,7 +67,7 @@ test('the production constructor calls the addiction stage after complete skills
  const random=new WorldGenerationRandom(81337),original=addictions.generateStartingAddictions447,seen:string[]=[];
  vi.spyOn(addictions,'generateStartingAddictions447').mockImplementation((pawn,scenario,stream)=>{
   expect(Object.keys(pawn.skills)).toHaveLength(13);expect(pawn.skills.medicine.xp).toBe(0);expect(pawn.hunger).toBe(80);
-  expect(pawn.health?.malnutrition).toBeUndefined();seen.push(scenario);original(pawn,scenario,stream);
+  expect(pawn.health?.malnutrition).toBeUndefined();seen.push(String(scenario));original(pawn,scenario,stream);
  });
  const pawn=drawStartingCandidate447(random,1,'lost-tribe',STARTING_CANDIDATE_NAMES);
  expect(seen).toEqual(['lost-tribe']);expect(pawn.hunger).toBeLessThanOrEqual(10);

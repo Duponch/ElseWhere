@@ -50,8 +50,11 @@ const NEOLITHIC_RANGED=[19,20,21,22] as const;
 export function generateTribalVisitorStock631(seed:number,pawnId:number,nextId:number,tick:number,version:number):VisitorStockPlan {
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||!Number.isSafeInteger(pawnId)||pawnId<=0||!Number.isSafeInteger(nextId)||nextId<=0||!Number.isSafeInteger(tick)||tick<0)throw new RangeError('Invalid tribal visitor stock planning input.');
   const state={rng:seed||1},piles:MaterialPile[]=[];
-  const add=(item:ItemId,quantity:number,quality?:ReturnType<typeof traderQuality>)=>{
+  const add=(item:ItemId,quantity:number,quality?:ReturnType<typeof traderQuality>):void=>{
     if(quantity<=0)return;
+    // 40~80 pemmican or 200~400 silver of beer may pass one stack's limit.
+    const limit=ITEM_DEFINITIONS[item].stackLimit;
+    if(quantity>limit){add(item,limit,quality);add(item,quantity-limit,quality);return;}
     if(!Number.isSafeInteger(nextId+1))throw new RangeError('Tribal visitor stock identity overflow.');
     const kind=ITEM_DEFINITIONS[item].kind,pile:MaterialPile={id:nextId++,kind,item,quantity,owner:{type:'inventory',pawnId},...freshRot(item,tick)};
     if(quality){

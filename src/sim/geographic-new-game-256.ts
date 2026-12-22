@@ -21,6 +21,8 @@ import {geographicPlanetClimateDefinition256} from './site-climate.ts';
 import {validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {captureStartingWorldNames491,equalStartingWorldNames491} from './starting-world-names-491.ts';
 import {isClassicScenario436,type ClassicScenarioSelection436} from './classic-start-436.ts';
+import {startPlan655} from './scenario-start-655.ts';
+import {sameScenario655,validScenario655} from './scenario-model-655.ts';
 import {enableQuests} from './quests.ts';
 import {prepareStartingOriginalDraft256} from './starting-original-draft-256.ts';
 import {wakeUnfoggedTempleMechs256} from './temple-mech-duty-256.ts';
@@ -90,9 +92,9 @@ export interface GeographicNewGameBindings256 {shrines750:ActualShrines750256;pr
 /** No owner, constructor, random stream or terrain is changed by this guard. */
 export function requireGeographicNewGameInputs256(input:GeographicNewGameInput256,bindings:GeographicNewGameBindings256|undefined):{bindings:GeographicNewGameBindings256;request:StartingOriginalRequest256} {
  if(!bindings||typeof bindings.shrines750?.generate!=='function')throw Error('Unresolved actual ScatterShrines750/interior_ancientTemple producer; Base_Player cannot be published');
- if(!input||!validGeographicCreationSize262(input.size)||input.season!==undefined&&!validGeographicCreationSeason262(input.season)||input.scenario!=='crashlanded'&&!isClassicScenario436(input.scenario)||!validStartingOriginalRequest256(input.startingParty))throw Error('The actual eight-entry original roster is required, never a three-entry preview');
+ if(!input||!validGeographicCreationSize262(input.size)||input.season!==undefined&&!validGeographicCreationSeason262(input.season)||input.scenario!=='crashlanded'&&!isClassicScenario436(input.scenario)&&!validScenario655(input.scenario)||!validStartingOriginalRequest256(input.startingParty))throw Error('The actual original roster is required, never a preview of the chosen people');
  const selection='scenario436'in input.startingParty?input.startingParty.scenario436:'crashlanded';
- if(selection!==input.scenario)throw Error('The starting roster belongs to another scenario');
+ if(!sameScenario655(selection,input.scenario))throw Error('The starting roster belongs to another scenario');
  if(input.startQuests!==undefined&&(input.startQuests!==true||input.tutorial))throw Error('Invalid original colony quest calendar request');
  if(input.storyteller!==undefined&&(input.storyteller!=='randy'&&input.storyteller!=='phoebe'||input.tutorial))throw Error('Invalid storyteller request');
  if(input.choices646!==undefined&&(input.tutorial||!validCreationChoices646(input.choices646)))throw Error('Invalid difficulty request');
@@ -133,6 +135,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  // it here before750 difficulty consumers; never infer it in a reader/load.
  // Schema 349: the tutorial's lessons record (Tutor and TutorialState) is born with it.
  w.gameProfile=input.tutorial?tutorialProfile347(isSchema349OrLater(Number(w.schemaVersion))?createTutorialLessons349():undefined):creationProfile646(input.storyteller,input.choices646);
+ if(typeof input.scenario==='object')w.gameProfile.scenario655=structuredClone(input.scenario);
  // Core PlaySettings is born with the game too: the simple Work tab (344).
  if(isSchema344OrLater(w.schemaVersion))w.simpleWorkTab344=true;
  attachStartingOriginalRoster256(w,roster);
@@ -201,7 +204,7 @@ export function* createGeographicNewGame256(input:GeographicNewGameInput256,bind
  if(!w.worldMaps)throw Error('Actual new campaign registry missing');
  w.worldMaps.generationRuntime=finishMapGenerationRuntime256(runtimeBirth,working);w.worldMaps.nextLordId=lordIds.nextId;w.worldMaps.nextAncientCasketGroupId=casketGroupIds.nextId;
  // Schema 343: CrashedTogether and NewColonyOptimism to the three originals in their pods.
- giveCrashlandedStartThoughts343(w,roster.selected.map(e=>e.pawn),roster.classic!=='lost-tribe');
+ giveCrashlandedStartThoughts343(w,roster.selected.map(e=>e.pawn),!startPlan655(roster.classic??'crashlanded').standing);
  if(w.schemaVersion>=444&&input.startQuests)enableQuests(w);
  requireOriginalStartingWorld256(w,request);
  if(w.planet!==planet||w.worldFactions!==draft.factions||w.tick!==0||w.nextId<roster.nextId||w.worldPawns!==roster.worldPawns||w.planet.geography!==geography.definition)throw Error('Actual new-game owner/clock frontier changed');

@@ -1,3 +1,4 @@
+import {opportunityLimit655,refireFloor655} from './scenario-rules-655.ts';
 import {MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646,MISC_COLD_COOLDOWN,MISC_ECLIPSE_COOLDOWN,type CassandraMiscCalendar,type WeatherIncidentState} from './cassandra-misc.ts';
 import {WORLD_CHECK_INTERVAL,worldEarliestCheck646} from './cassandra-world.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
@@ -26,8 +27,8 @@ export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,
       ||!agenda||!int(agenda.adoptedAt)||!int(agenda.opportunities)||!int(agenda.flares)||!int(agenda.auroras??0))return false;
     worldEclipses=provenance.value;
     const firstWorldCheck=Math.max(worldEarliestCheck646(w,version),(Math.floor(agenda.adoptedAt/WORLD_CHECK_INTERVAL)+1)*WORLD_CHECK_INTERVAL);
-    if(worldEclipses>agenda.opportunities-agenda.flares-(agenda.auroras??0)
-      ||!int(value.lastEclipseStart,firstWorldCheck+(worldEclipses-1)*MISC_ECLIPSE_COOLDOWN,w.tick)
+    if(worldEclipses>opportunityLimit655(w,agenda.opportunities)-agenda.flares-(agenda.auroras??0)
+      ||!int(value.lastEclipseStart,firstWorldCheck+(worldEclipses-1)*refireFloor655(w,MISC_ECLIPSE_COOLDOWN),w.tick)
       ||value.lastEclipseStart%WORLD_CHECK_INTERVAL!==0)return false;
   }
   if(value.coldSnaps+value.eclipses-worldEclipses+calendar.heatwaves>calendar.opportunities)return false;
@@ -41,7 +42,7 @@ export function validWeatherIncidents(value:unknown,version:number,w:Pick<World,
     if(count===0){if(last!==undefined||active!==undefined)return false;continue;}
     if(!int(last,value.adoptedAt,w.tick)
       ||!(last===intro&&calendar.adoptedAt<intro||last>=first&&last%MISC_CHECK_INTERVAL===0)
-      ||last-value.adoptedAt<(count-1)*cooldown)return false;
+      ||last-value.adoptedAt<(count-1)*refireFloor655(w,cooldown))return false;
     if(active!==undefined){
       if(!object(active)||!keys(active,['start','end'])||active.start!==last||!int(active.end,w.tick+1)
         ||active.end-last<minDuration||active.end-last>=maxDuration)return false;

@@ -1,3 +1,4 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import {APPAREL,newApparelState,type ApparelItem,type ApparelState} from './apparel-rules.ts';
 import {drawManufacturedApparelColor383} from './apparel-active-color-383.ts';
 import {apparelCompatible} from './armor.ts';
@@ -82,7 +83,7 @@ function accepted(selected:readonly StartingApparelPair53[],money:number,female:
  * ScenPart_NoPossessions separately suppresses the extra starting inventory.
  */
 export function drawStartingApparel53(scenario:ClassicScenarioSelection436,pawn:Pick<Pawn,'appearance'|'health'>,random:ApparelBirthRandom53,version:number):StartingApparelBirth53[] {
- const tribe=scenario==='lost-tribe',money=tribe?200:random.float(350,600);
+ const tribe=tribalStart655(scenario),money=tribe?200:random.float(350,600);
  random.value(); // apparelAllowHeadgearChance, including its 0/1 endpoints.
  random.integerValue(); // Fixed seed for the per-definition availability gate.
  const candidates=(tribe?tribal:colonist).filter(candidate=>candidate.price<=money);

@@ -45,6 +45,12 @@ import {applyTutorialCommand347,isTutorialCommand347} from './tutorial-347.ts';
 import {applySetDifficulty646,isSetDifficultyCommand646} from './storyteller-settings-646.ts';
 import {applySetStoryteller646,isSetStorytellerCommand646} from './storyteller-change-646.ts';
 import {buildAllowedByDifficulty646} from './game-profile.ts';
+import {buildingAllowed655,scenarioCommandRefusal655} from './scenario-rules-655.ts';
+import {advanceScenarioIncidents655} from './scenario-incidents-655.ts';
+import {bindScenarioStats655} from './scenario-stats-655.ts';
+import {advanceScenarioDeaths655} from './scenario-death-655.ts';
+import {applyArrivalModifiers655} from './scenario-arrivals-655.ts';
+import {planetDestroyed655} from './scenario-rules-655.ts';
 import {advanceTutorialDownRaider349,applyTutorialLessonCommand349,isTutorialLessonCommand349} from './tutorial-lessons-349.ts';
 import {withPileIndexScope} from './pile-index.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
@@ -736,6 +742,8 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   }
   // Schema 646: Designator_Build reads Difficulty.AllowedToBuild (traps, turrets, mortars).
   if(!installing&&command&&!buildAllowedByDifficulty646(world,command.kind))return refusal('invalid-command','La difficulté de la partie interdit de construire cela.');
+  // Schema 655: GameRules.DesignatorAllowed, a building the scenario took away.
+  if(!installing&&command&&!buildingAllowed655(world,command.kind))return refusal('invalid-command','Le scénario de cette partie interdit de construire cela.');
   if(command&&isShipComputerSensorsKind298(command.kind)){
     if(installing||!isSchema298OrLater(Number(world.schemaVersion))||!victoryResearchUnlocked298(world,command.kind))return refusal('invalid-command','Recherchez cette pièce fixe du vaisseau avant de la construire.');
     if((command.orientation??0)!==0||command.material!==undefined&&command.material!=='steel')return refusal('invalid-command','Cette pièce fixe utilise son orientation et ses matériaux propres.');
@@ -895,6 +903,7 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
 /** Every command runs with its campaign's Work tab mode (schema 344): while
  * the tab is simple, workPriority reads 3 for each enabled work. */
 export function applyCommand(world: World, command: Command,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256): CommandResult {
+ bindScenarioStats655(campaignAuthority(world));
  return withWorkTabMode344(simpleWorkTab344(campaignAuthority(world)),()=>applyCommandInMode(world,command,caravans));
 }
 function applyCommandInMode(world: World, command: Command,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256): CommandResult {
@@ -1066,6 +1075,8 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='firefoam-trigger')return applyFirefoamTrigger290(world,command);
   if(command.type==='trade-request-answer'||command.type==='trade-request-dismiss'||command.type==='trade-request-fulfill')return applyTradeRequestCommand284(world,command);
   if (!command || typeof command !== 'object') return refusal('invalid-command', 'Commande invalide.');
+  // Schema 655: GameRules.DesignatorAllowed of a scenario that bans a designator.
+  const banned655=scenarioCommandRefusal655(world,command);if(banned655)return refusal('invalid-command',banned655);
   if(command.type==='animal-area-assign')return applyAnimalAreaAssignmentCommand287(world,command);
   if(command.type==='group-reform'||command.type==='group-split'||command.type==='group-merge'||command.type==='group-carry-sick')return refusal('invalid-command','Cette commande exige le registre et le contexte réel de caravane.');
   if(command.type==='cancel-job'||command.type==='cancel-resource'||command.type==='cancel-pile')return applyDesignationCancel(world,command)??refusal('invalid-command','Annulation inconnue.');
@@ -1561,10 +1572,12 @@ const samePlantLightSourcesKey=(a:readonly unknown[]|undefined,b:readonly unknow
   return true;
 };
 /** Pile indexes (pile-index.ts) are available inside a simulation step only. */
-export function stepWorld(world:CampaignState,ticks=1,diagnostics?:import('./work-planner.ts').SearchStats,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256):void {withWorkTabMode344(simpleWorkTab344(campaignAuthority(world as World)),()=>withPileIndexScope(()=>withTerrainBlockedReadScope(()=>withHumanCarrierReadScope(()=>stepWorldInScope(world,ticks,diagnostics,caravans)))));}
+export function stepWorld(world:CampaignState,ticks=1,diagnostics?:import('./work-planner.ts').SearchStats,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256):void {bindScenarioStats655(campaignAuthority(world as World));withWorkTabMode344(simpleWorkTab344(campaignAuthority(world as World)),()=>withPileIndexScope(()=>withTerrainBlockedReadScope(()=>withHumanCarrierReadScope(()=>stepWorldInScope(world,ticks,diagnostics,caravans)))));}
 function stepWorldInScope(world:CampaignState,ticks=1,diagnostics?:import('./work-planner.ts').SearchStats,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256):void {
   if(!Number.isInteger(ticks)||ticks<0||ticks>100000)throw new Error('Tick count must be an integer between 0 and 100000.');
   const root=campaignAuthority(world as World);
+  // Schema 655: after a planetkiller's impact no game goes on (allowKeepPlaying false).
+  if(planetDestroyed655(root))return;
   if(isCorePhysicalSchema297(Number(root.schemaVersion))&&!macro297.has(root)){
     // A public batch must be admissible before playing its first physical tick.
     if(ticks>0&&!caravans&&root.worldGroups?.groups.length&&!pendingCaravan261(root)&&!pendingWorldEntry263(root))requireCaravanRuntimeBeforeTime(root);
@@ -1630,6 +1643,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
   for (let step = 0; step < ticks; step++) {
     const firefoamLocalMechs290=isSchema290OrLater(Number(world.schemaVersion))?new Set((world.mechanoids??[]).filter(m=>m.state!=='dead'&&m.health?.coveredInFirefoam290).map(m=>m.id)):undefined;
     flushColonyLosses(world);
+    // Schema 655: bodies of the tick that ended (a campaign of several maps has already moved the clock).
+    if(world.gameProfile?.scenario655){applyArrivalModifiers655(world);advanceScenarioDeaths655(world,advanceClock?world.tick:world.tick-1);}
     if(advanceClock){world.tick++;if(isCorePhysicalSchema297(Number(world.schemaVersion))){world.phaseCore297=0;beginCoreMacro297(campaignAuthority(world));syncWorldPawnsPhysicalCore297(campaignAuthority(world));}}advanceActualHiveComponents256(world);advanceAnimalAges256(world);finishSnowSteps(world);
     let light:LightEnvironment|undefined,lightKey:unknown[]|undefined;
     const getLight=()=>{if(!light){light=readPlantLight(world);lightKey=plantLightSourcesKey(world);}return light;};
@@ -1643,7 +1658,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     advanceHumanAges(world);
     sampleColonyEconomy(world);
     if(world.schemaVersion>=408)advanceHistoryGraphs408(world);
-    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advanceDiplomacy645(world);advancePodRescues(world);advanceFluIncidents(world);
+    advanceArrivals(world);if(world.wandererJoins464?.pending)advanceWandererJoin464(world);if(world.ransomDemands604?.pending.length)advanceRansomDemands604(world);advanceHeatwaves(world);advanceMiscIncidents(world);if(world.miscIncidents?.scenario655)advanceScenarioIncidents655(world);if(world.randyMain629)advanceRandyMain629(world);if(world.shipChunkDrop)advanceShipChunkDrop(world);if(world.strangerInBlack?.queuedFireTick!==undefined)advanceStrangerInBlack(world);advanceSmallIncidents(world);advanceVisitors(world);advanceDiplomacy645(world);advancePodRescues(world);advanceFluIncidents(world);
     if(world.assistColony482)advanceAssistColony482(world);
     if(world.schemaVersion>=482&&world.tick%100===0)advanceAssistIncidents482(world);
     if(Number(world.schemaVersion)>=580&&world.tick%100===0)advanceDeepDrillInfestation580(world);
@@ -2314,7 +2329,8 @@ export function advanceWorldCore297(world:CampaignState,diagnostics?:import('./w
 function advanceWorldCore297InScope(world:CampaignState,diagnostics?:import('./work-planner.ts').SearchStats,caravans?:import('./group-campaign-runtime-256.ts').GroupCampaignRuntime256):{core:number;localTickCompleted:boolean;maps:readonly AdvancedCoreMap297[]} {
  const root=campaignAuthority(world as World);if(!isCorePhysicalSchema297(Number(root.schemaVersion)))throw Error('Physical stepping requires297');
  const previous=effectiveCore297(root),maps=actualCoreMaps297(root);
- if(pendingCaravan261(root)||pendingWorldEntry263(root))return {core:previous,localTickCompleted:false,maps:[]};
+ if(pendingCaravan261(root)||pendingWorldEntry263(root)||planetDestroyed655(root))return {core:previous,localTickCompleted:false,maps:[]};
+ bindScenarioStats655(root);
  for(const map of maps)coreState297(map); // capture the LAST completed Core before moving the real clock
  const boundary=root.phaseCore297===9;
  if(boundary){macro297.add(root);try{stepWorld(root,1,diagnostics,caravans);}finally{macro297.delete(root);}}

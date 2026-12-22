@@ -1,3 +1,4 @@
+import {scenarioStat655} from './scenario-stats-655.ts';
 import {coreDrugModifiers395} from './drug-clinical-395.ts';
 import {hungerRateFactor361,restRateFactor361} from './traits.ts';
 import {pawnBody} from './health-rules.ts';
@@ -35,7 +36,7 @@ export function clinicalRestFall(health:Pawn['health'],schemaVersion:number):num
   return Math.max(.0001,coreDrugModifiers395(health.drugs395,base).rest);
 }
 export function humanRestGain398(p:Pawn):number {
-  const innate=restRateFactor361(p);
+  const innate=restRateFactor361(p)*scenarioStat655('RestRateMultiplier');
   if(!p.health?.drugs395?.highs?.luciferium)return innate;
   // Core RestRateMultiplier weighs each capacity by .30. Other patients
   // retain their established rates until their capacity factors are composed.
@@ -51,7 +52,7 @@ export function clinicalRestRate527(capacities:BodyAssessment['capacities'],base
 
 export function humanRestGain(p:Pawn,schemaVersion:number,body?:BodyAssessment):number {
   if(schemaVersion<CLINICAL_REST_RATE_SCHEMA_527)return humanRestGain398(p);
-  return clinicalRestRate527((body??pawnBody(p)).capacities,restRateFactor361(p));
+  return clinicalRestRate527((body??pawnBody(p)).capacities,restRateFactor361(p)*scenarioStat655('RestRateMultiplier'));
 }
 
 export function groupRestAfterInterval(p:Pawn,resting:boolean,legacy:boolean,schemaVersion:number):number {

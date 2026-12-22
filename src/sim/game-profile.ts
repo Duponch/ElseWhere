@@ -1,3 +1,5 @@
+import {scenarioDates655} from './scenario-rules-655.ts';
+import type {Scenario655} from './scenario-model-655.ts';
 import { isColonist } from './affiliation.ts';
 import type { Pawn,World } from './types.ts';
 import {CORE_DIFFICULTIES_646,isDifficultyId646,validCustomDifficulty646,type CoreDifficulty646,type DifficultyId646} from './difficulty-646.ts';
@@ -56,6 +58,8 @@ export interface GameProfile {
   tutorial347?:TutorialState347;
   /** Schema 646: the values of a Custom difficulty (Core Storyteller.difficulty), present only with it. */
   customDifficulty646?:CoreDifficulty646;
+  /** Schema 655: the scenario the player wrote (Core Game.Scenario); its rules hold for the whole game. The classic starts keep only their id. */
+  scenario655?:Scenario655;
 }
 export function crashlandedProfile():GameProfile {
   return {revision:1,storyteller:'cassandra-partial',difficulty:'adventure-story',saveMode:'reloadable'};
@@ -115,7 +119,7 @@ export const homeThreatCycle382=(world:ProfileWorld):Readonly<HomeThreatCycle382
 /** The earliest tick a home raid can have started: Cassandra's and Phoebe's
  * first threat cycle, or day 1 (minDaysPassed of RandomMain) for Randy, whom any
  * game may have had since schema 646. A save-time lower bound. */
-export const homeRaidFloor629=(world:ProfileWorld&{schemaVersion?:unknown}):number=>isRandy629(world)||Number(world.schemaVersion)>=646?6000:homeThreatCycle382(world).start;
+export const homeRaidFloor629=(world:ProfileWorld&{schemaVersion?:unknown}):number=>scenarioDates655(world)?100:isRandy629(world)||Number(world.schemaVersion)>=646?6000:homeThreatCycle382(world).start;
 
 /** Core Difficulty values of the profile (schema 646: the six DifficultyDefs
  * and Custom, difficulty-646.ts). Medium keeps the constants the clone always used. */

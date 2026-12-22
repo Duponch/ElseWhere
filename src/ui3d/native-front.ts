@@ -19,8 +19,10 @@ import {STONE_LABELS} from '../sim/geology';
 import { previewStartingCandidate, previewStartingParty, validStartingCandidateName, startingPartyMissingWork, type StartingCandidateDescriptor } from '../sim/starting-candidates';
 import { startingOriginalRequestFromRoster256 } from '../sim/starting-original-request-256';
 import {startingNameEdit515} from '../sim/starting-name-edit-515.ts';
-import {CLASSIC_STARTS_436,classicStartCount436,type ClassicScenario436,type ClassicScenarioSelection436} from '../sim/classic-start-436';
-import {SCENARIOS} from '../sim/scenario-definitions';
+import {classicStartCount436,type ClassicScenarioSelection436} from '../sim/classic-start-436';
+import {startPlan655} from '../sim/scenario-start-655';
+import {createScenarioPages655} from './native-scenario-editor-655';
+import {SCENARIO_FILE_LIMIT_655} from '../ui/scenario-library-655';
 import { BACKGROUND_SKILL_IDS, BACKGROUND_WORK_LABELS, backgroundSkillRefusal, backgroundWorkRefusal, violentWorkRefusal } from '../sim/colonist-backgrounds';
 import { storyTitle, storyDescription, traitLabel, traitTooltip, itemTitle, biomeTitle, factionTypeLabel } from '../lore/lore-text';
 import { startingPossessions370 } from '../sim/starting-possessions-370';
@@ -64,7 +66,7 @@ import {developerPageUrl} from '../ui/developer-pages';
 import type {RwsImportProgress,RwsImportOutcome,RwsFamilyCount,RwsFamilyDetail,RwsImportFacts,RwsPlanetMode} from '../import/rimworld/import-job';
 import {GAP_ORIGIN_LABEL} from '../import/rimworld/gap-origin';
 
-type Page = 'home' | 'scenario' | 'story' | 'world' | 'site' | 'pawns' | 'load' | 'tests' | 'options' | 'rimworld';
+type Page = 'home' | 'scenario' | 'scenario-editor' | 'story' | 'world' | 'site' | 'pawns' | 'load' | 'tests' | 'options' | 'rimworld';
 const names: Record<string, string> = {
   OutlanderCivil: 'Union civile', OutlanderRough: 'Union hostile', TribeCivil: 'Tribu paisible', TribeRough: 'Tribu hostile', TribeSavage: 'Tribu farouche', Pirate: 'Pirates', Mechanoid: 'Mécanoïdes', Insect: 'Insectes',
   shooting: 'Tir', melee: 'Mêlée', construction: 'Construction', mining: 'Minage', cooking: 'Cuisine', plants: 'Plantes', animals: 'Animaux', crafting: 'Artisanat', artistic: 'Artistique', medicine: 'Médecine', social: 'Social', intellectual: 'Intellectuel',
@@ -106,7 +108,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let optionSection:typeof optionSections[number]['id']='game';
   let graphicsPreferenceGeneration=0;
   let loadSearch='',selectedLoadKey:string|undefined;
-  let confirmation: { message: string; accept: () => void | Promise<unknown>; title?: string; acceptLabel?: string } | undefined;
+  let confirmation: { message: string; accept: () => unknown; title?: string; acceptLabel?: string; other?: { label: string; run: () => unknown } } | undefined;
   let notice: { title: string; text: string } | undefined;
   let tipTicker: ReturnType<typeof setInterval> | undefined, shownTip: string | undefined;
   /** RimWorld save import (page 'rimworld'). The converted save is kept here
@@ -141,6 +143,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       const accept=control('confirm-accept', confirmation.acceptLabel ?? 'Confirmer', () => { const accept = confirmation!.accept; confirmation = undefined; return accept(); });
       show({ id: 'front-confirm', title: confirmation.title ?? 'Confirmer le départ', modal: true, forcePause:true,onAccept:()=>accept.onActivate(),closeOwnsNavigation:true, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows: [{ id: 'confirmation',label: confirmation.message }], actions: [
         control('confirm-cancel', 'Annuler', () => { confirmation = undefined; }),
+        ...confirmation.other ? [control('confirm-other', confirmation.other.label, () => { const other = confirmation!.other!; confirmation = undefined; return other.run(); })] : [],
         accept,
       ], onClose: () => { confirmation = undefined; paint(); } },origin);
       return;
@@ -232,9 +235,23 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   function back(): void {
     if(origin==='game'&&(page==='options'||page==='load')){hide();options.onReturnToGameMenu?.();return;}
     if (page === 'home') { if (hasGame) void run(options.onResume, 'Reprise de la colonie…'); return; }
+    if (page === 'scenario-editor') { scenarioPages.close(); paint(); return; }
     if (page === 'site') { flow?.cancel(); selectedTile = null; navigate('world'); }
-    else navigate(({ pawns: 'site', world: tutorial ? 'home' : 'story', story: 'scenario', tests: 'load', rimworld: 'load' } as Partial<Record<Page, Page>>)[page] ?? 'home');
+    else navigate(({ pawns: 'site', world: tutorial ? 'home' : 'story', story: 'scenario', 'scenario-editor': 'scenario', tests: 'load', rimworld: 'load' } as Partial<Record<Page, Page>>)[page] ?? 'home');
   }
+  /** Schema 655: Page_SelectScenario and Page_ScenarioEditor. */
+  const scenarioPages=createScenarioPages655({control,input,
+    storage:()=>{try{return globalThis.localStorage;}catch{return undefined;}},seed:randomSiteSeed,
+    selected:()=>classicScenario,choose:next=>{classicScenario=next;roster=[];inspected=1;invalidateDraft();},open:next=>navigate(next),back:()=>control('front-back','Retour',back),
+    ask:question=>{confirmation=question;},
+    download:(name,text)=>{const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},
+    pickFile:use=>{
+      const picker=document.createElement('input');picker.type='file';picker.accept='.json,application/json';picker.hidden=true;
+      const cleanup=()=>{picker.removeEventListener('change',selected);picker.removeEventListener('cancel',cleanup);picker.remove();};
+      const selected=()=>{const file=picker.files?.[0],from=page;cleanup();if(!file)return;
+        void (async()=>{error='';try{if(file.size>SCENARIO_FILE_LIMIT_655)throw Error('Ce fichier est trop gros pour un scénario.');const text=await file.text();if(!open||page!==from)return;use(text);}catch(cause){error=errorMessage(cause);}paint();})();};
+      picker.addEventListener('change',selected,{once:true});picker.addEventListener('cancel',cleanup,{once:true});document.body.append(picker);picker.click();
+    }});
   const navigation = (next?: NativeControl): NativeControl[] => [control('front-back', 'Retour', back), ...(next ? [next] : [])];
   /** Core Dialog_KeyBindings, opened from Options. */
   const keyPages=createKeyBindingPages({control,paint,current:keyPreferences,save:value=>preference(options.onKeyPreferencesChange!(value))});
@@ -250,7 +267,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     if (!flow || !options.getWorldCreationPlayer) throw Error('La préparation du monde n’est pas disponible.');
     if (!validWorldGenerationSettings(parameters.settings)) throw Error('Les paramètres du monde sont invalides. Vérifiez les factions.');
     const player = {...options.getWorldCreationPlayer(),scenario:tutorial?'tutorial':classicScenario,
-      playerDef:classicScenario==='lost-tribe'?'PlayerTribe' as const:'PlayerColony' as const};
+      playerDef:startPlan655(classicScenario).faction};
     invalidateDraft(); const mine = generation;
     busy = true; status = 'Préparation de la planète…';statusMeter=0; paint();
     try {
@@ -658,10 +675,10 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
         ...control(`inspect-${descriptor.serial}`,pawn.name,()=>{if(live(descriptor.serial,descriptor.generation))inspected=descriptor.serial;},false,inspected===descriptor.serial),
         caption:story,portraitUrl:portraitOf(pawn),
         hint:[pawn.name,index<count?'Au départ':'Laissé sur place',story,pawn.age?`${biologicalYears(pawn.age)} ans biologiques · ${chronologicalYears(pawn.age)} ans chronologiques`:'Âge non renseigné','Glisser pour changer sa place'].join('\n'),
-        reorder:{group:'starting-pawns',index,split:3,onReorder:(from,to)=>dragReorder(descriptor.serial,from,to)},
+        reorder:{group:'starting-pawns',index,split:count,onReorder:(from,to)=>dragReorder(descriptor.serial,from,to)},
       }]});
     }
-    rows.push({id:'party-help',region:'catalogue',presentation:'plain',compact:true,emphasis:'muted',label:'Glissez un nom pour changer sa place.',hint:'Les trois premiers partent. Glissez un candidat dans la liste, ou choisissez sa place avec les boutons du dossier : les huit profils et leur ordre relatif sont conservés.'});
+    rows.push({id:'party-help',region:'catalogue',presentation:'plain',compact:true,emphasis:'muted',label:'Glissez un nom pour changer sa place.',hint:`${count===1?'Le premier part':`Les ${count} premiers partent`}. Glissez un candidat dans la liste, ou choisissez sa place avec les boutons du dossier : tous les profils et leur ordre relatif sont conservés.`});
     let portrait:NativePage['portrait'];
     const descriptor=roster.find(candidate=>candidate.serial===inspected)??roster[0];
     if(descriptor){
@@ -677,7 +694,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       identity.controls=[{...control(`reroll-${descriptor.serial}`,'↻',async()=>{
         if(!live(descriptor.serial,descriptor.generation)||!flow)return;
         await run(async()=>{const next=await flow.rerollPawn(roster,descriptor.serial);if(!current())return;roster=next;if(tutorial)options.tutorialLessons?.notify('RandomizePawn');},'Préparation du personnage…');
-      }),hint:'Renouveler ce candidat : les sept autres profils et leur ordre sont conservés.'}];
+      }),hint:'Renouveler ce candidat : les autres profils et leur ordre sont conservés.'}];
       // The name field and Core's Randomize button sit in the card's name zone (below).
       rows.push({id:'candidate-actions',region:'details',label:'',compact:true,controls:[
         {...control(`promote-${descriptor.serial}`,selected?'Laisser sur place':'Choisir pour le départ',()=>{if(live(descriptor.serial,descriptor.generation))reorder(descriptor.serial,roster.findIndex(candidate=>candidate.serial===descriptor.serial)<count?count:count-1);}),hint:selected?'Le candidat suivant rejoint le départ.':'La dernière personne choisie passe dans les réserves.'},
@@ -724,7 +741,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       const possessions=descriptor.possessions501?.map(row=>({
         item:STARTING_POSSESSION_ITEMS_501[row.def]??startingBookItem513(row.def),quantity:row.count,
         label:startingPackedPossessionLabel514(row.def)??startingExtraPossessionLabel507(row.def)??startingLooseApparelLabel512(row.def),
-      }))??(classicScenario==='naked-brutality'?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION));
+      }))??(startPlan655(classicScenario).noPossessions?[]:startingPossessions370(teamSeed,descriptor,pawn,SCHEMA_VERSION));
       if(possessions.length){rows.push(heading('candidate-possessions','Possessions'));for(const [index,own] of possessions.entries()){
         const item=own.item as ItemId|undefined;
         const label=item?itemTitle(item,ITEM_DEFINITIONS[item].label):'label'in own?own.label:undefined;
@@ -967,30 +984,8 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
       ...(options.onHelp ? [{ id: 'home-help', label: 'Aide', controls: [control('help', 'Aide', () => {externalPage=true;options.onHelp!();})] }] : []),
       { id: 'later', label: 'En développement', controls: ['Mods', 'Crédits'].map(label => control(`later-${label}`, label, () => {}, true)) },
     ] };
-    if (page === 'scenario') {
-      const selected=SCENARIOS[classicScenario];
-      const count=classicStartCount436(classicScenario);
-      const choices:NativeRow[]=(['crashlanded',...Object.keys(CLASSIC_STARTS_436) as ClassicScenario436[]] as const).map(id=>{
-        const people=classicStartCount436(id);
-        return {id:`scenario-${id}`,label:'',region:'catalogue',controlStyle:'button',
-          controls:[{...control(id,SCENARIOS[id].label,()=>{
-            if(classicScenario===id)return;
-            classicScenario=id;roster=[];inspected=1;invalidateDraft();
-          },false,classicScenario===id),caption:people===1?'1 personne':`${people} personnes`}]};
-      });
-      const details:NativeRow[]=[{id:'scenario-description',label:selected.label,detail:selected.description}];
-      if(classicScenario==='crashlanded'){
-        details.push({id:'supplies',label:'Vos provisions',value:'Bois 300 · Acier 450 · Composants 30 · Rations 50 · Médicaments 30 · Argent 800'},
-          {id:'equipment',label:'Équipement',value:'Fusil à verrou · Revolver · Couteau en plastacier · Gilet, pantalon et casque pare-balles · Chemises en tissu'});
-      }else{
-        const start=CLASSIC_STARTS_436[classicScenario];
-        const supplies=[...start.supplies,...start.scatter].map(([item,quantity])=>`${itemTitle(item,ITEM_DEFINITIONS[item].label)} × ${quantity}`);
-        details.push({id:'supplies',label:'Vos provisions',value:supplies.join(' · ')||'Aucune'});
-      }
-      const knowledge=classicScenario==='crashlanded'?'Taille de pierre, Mobilier complexe, Vêtements complexes, Climatisation et Pâte nutritive déjà connus.':undefined;
-      details.push({id:'knowledge',label:count===1?'Une personne parmi huit candidats':`${count} personnes parmi huit candidats`,detail:knowledge});
-      return {id:'',title:'Scénario',rows:[...choices,...details],actions:navigation(control('scenario-next','Suivant',()=>navigate('story')))};
-    }
+    if (page === 'scenario') return scenarioPages.renderSelect();
+    if (page === 'scenario-editor') return scenarioPages.renderEditor();
     if (page === 'story') {
       const narrators=(['cassandra','phoebe','randy'] as const).map(id=>control(id==='cassandra'?'narrator-current':`narrator-${id}`,STORYTELLER_LABELS_646[id],()=>{narratorChoice=id;},false,narratorChoice===id));
       const custom=difficultyChosen&&difficultyChoice.difficulty==='custom'?difficultyRows646({prefix:'story',choice:difficultyChoice,disabled:busy||pending,expanded:customOpen,
@@ -1026,7 +1021,7 @@ ${pawn.name} appartient à ${colonyName}, votre colonie.`}:undefined;
     if (busy || pending) return;
     origin='home';
     if(learn)options.tutorialLessons?.begin();else if(tutorial)options.tutorialLessons?.end();
-    tutorial = learn; classicScenario='crashlanded';narratorChoice='cassandra';difficultyChoice={difficulty:'adventure-story'};commitmentChoice=false;customOpen=false;difficultyChosen = reloadChosen = learn; invalidateDraft();
+    tutorial = learn; classicScenario='crashlanded';scenarioPages.reset();narratorChoice='cassandra';difficultyChoice={difficulty:'adventure-story'};commitmentChoice=false;customOpen=false;difficultyChosen = reloadChosen = learn; invalidateDraft();
     let seed = ''; try { seed = randomSiteSeed(); } catch { /* Manual entry remains available. */ }
     parameters = { seed, settings: defaultWorldGenerationSettings(), size: 250, season: 'auto' };
     startingNames=options.rimWorldTexts?.startingNames?.();preferredNames=options.rimWorldTexts?.preferredStartingNames?.();

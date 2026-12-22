@@ -53,7 +53,7 @@ function people(v:unknown,nextId:number,tick:number):boolean {if(!dense(v,nextId
 /** Knowledge FK only. Actual actor/holder/origin and Thing ownership still
  * undergo the complete projected WorldPawns admission before Decoder commit.
  * No new campaignPeople, command authority or physical owner is created. */
-function knownMemoryReceivers259(w:Pick<World,'schemaVersion'|'tick'|'nextId'|'worldPawns'>&Partial<Pick<World,'width'|'height'>>,memories:readonly import('./world-map-lost.ts').LostCampaignMemory[],known:Set<number>):boolean {
+function knownMemoryReceivers259(w:Pick<World,'schemaVersion'|'tick'|'nextId'|'worldPawns'>&Partial<Pick<World,'width'|'height'|'scenario'|'gameProfile'>>,memories:readonly import('./world-map-lost.ts').LostCampaignMemory[],known:Set<number>):boolean {
  if(memories.every(m=>known.has(m.receiverId)))return true;
  // Direct predicate callers also need descriptor-safe admission; the Decoder
  // already enforces this same envelope before reading campaign metadata.
@@ -69,7 +69,7 @@ function knownMemoryReceivers259(w:Pick<World,'schemaVersion'|'tick'|'nextId'|'w
  const {width,height}=w;
  if(!arrival?.enumerable||!Object.hasOwn(arrival,'value')||width===undefined||height===undefined)return false;
  const held:unknown=arrival.value;
- if(!validStartingArrivalShape(held,w.schemaVersion,{tick:w.tick,width,height})||!held||held.phase==='opened')return false;
+ if(!validStartingArrivalShape(held,w.schemaVersion,{tick:w.tick,width,height,scenario:w.scenario,gameProfile:w.gameProfile})||!held||held.phase==='opened')return false;
  for(const pod of held.pods)if(int(pod.pawn.id,1,w.nextId-1))known.add(pod.pawn.id);
  return memories.every(m=>known.has(m.receiverId));
 }

@@ -255,8 +255,8 @@ export class StructureVfxLayer {
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
       if(wave.emp||wave.ordnance402?.weapon==='emp-grenades'||wave.mortarShell404==='shell-emp'){tokens.push(`emp-flash:${wave.id}`);continue;}
-      const radius=wave.animalDeath||wave.casketExplosion||wave.fuelNode630||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius;
-      const flame=!!wave.animalDeath||!!wave.casketExplosion||!!wave.fuelNode630||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
+      const radius=wave.scenarioDeath655||wave.animalDeath||wave.casketExplosion||wave.fuelNode630||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius;
+      const flame=wave.scenarioDeath655?.damage==='flame'||!!wave.animalDeath||!!wave.casketExplosion||!!wave.fuelNode630||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
       tokens.push(radius===undefined?`bomb-flash:${wave.id}`:`bomb-flash:${wave.id}:${radius}:${flame}`);
     }
     for(const fire of world.fires?.items??[])if(fire.attachedPawnId===undefined&&fire.attachedAnimalId===undefined)tokens.push(`${fire.id}:ground-fire:${fire.x}:${fire.z}:${fire.size}`);
@@ -475,8 +475,8 @@ export class StructureVfxLayer {
     for(const wave of world.bombWaves??[])if(Math.ceil(bombDetonationCore(wave)/10)===world.tick){
       if(wave.mortarShell404==='shell-smoke')continue;
       if(wave.emp||wave.ordnance402?.weapon==='emp-grenades'||wave.mortarShell404==='shell-emp'){tokens.push(`emp-flash:${wave.id}`);glow.push({x:wave.center.x,y:.68,z:wave.center.z,sx:1.5,sy:.45,sz:1.5,ry:0,color:0x8cefff});continue;}
-      const radius=wave.animalDeath||wave.casketExplosion||wave.fuelNode630||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius,scale=radius===undefined?1:Math.max(.5,Math.min(3,radius/3.9));
-      const flame=!!wave.animalDeath||!!wave.casketExplosion||!!wave.fuelNode630||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
+      const radius=wave.scenarioDeath655||wave.animalDeath||wave.casketExplosion||wave.fuelNode630||wave.ied357||wave.ordnance402||wave.mortarShell404||wave.autocannon406||wave.orbitalRadius421?bombWaveRadius(wave):wave.shortCircuit?.radius,scale=radius===undefined?1:Math.max(.5,Math.min(3,radius/3.9));
+      const flame=wave.scenarioDeath655?.damage==='flame'||!!wave.animalDeath||!!wave.casketExplosion||!!wave.fuelNode630||wave.shortCircuit?.damage==='flame'||wave.ied357?.damage==='flame'||!!wave.ordnance402?.fireBurst||ordnance402(wave.ordnance402?.weapon)?.damage==='flame';
       tokens.push(radius===undefined?`bomb-flash:${wave.id}`:`bomb-flash:${wave.id}:${radius}:${flame}`);glow.push({x:wave.center.x,y:.68,z:wave.center.z,sx:.95*scale,sy:1.1*scale,sz:.95*scale,ry:0,color:wave.mortarShell404==='shell-firefoam'?0xc3e9dc:flame?0xffb35b:0xffe7b4});
     }
     for(const fire of world.fires?.items??[])if(fire.attachedPawnId===undefined&&fire.attachedAnimalId===undefined){

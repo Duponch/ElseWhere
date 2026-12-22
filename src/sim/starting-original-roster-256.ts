@@ -22,7 +22,7 @@ import type {WorldFactionRegistry256} from './world-faction-state.ts';
 import type {WorldGroupRecord} from './world-map-state.ts';
 import type {PackedFurniture} from './furniture-rules.ts';
 import type {Pawn,MaterialPile,World} from './types.ts';
-import {CLASSIC_STARTS_436,type ClassicScenario436} from './classic-start-436.ts';
+import {startPlan655,type StartSelection655} from './scenario-start-655.ts';
 import {STARTING_BOOK_REDRESS_SCHEMA_521,type FreeBookHuman521} from './starting-book-redress-521.ts';
 import {STARTING_BOOK_RELATIONS_SCHEMA_522,type BookOriginEffects522} from './starting-book-relations-522.ts';
 import {validNativeBirthSurname506} from './native-human-identity-256.ts';
@@ -35,7 +35,8 @@ export interface StartingOriginalRoster256 {
  readonly relatives:readonly WorldPawnOwner256[];
  readonly bookNameState518?:import('./starting-solid-name-490.ts').StartingNameState490;
  readonly landingPeople519?:readonly import('./starting-origin-relations-496.ts').OriginPerson496[];
- readonly classic?:ClassicScenario436;
+ /** Absent for the default Crashlanded start (schema 655: or a player's own scenario). */
+ readonly classic?:StartSelection655;
 }
 interface RosterOwner256 {stage:'prepared'|'consumed';source:readonly string[];relativeSource:readonly string[];context:WorldGroupRecord['context'];absoluteCore:number;request:string;bookDepartures?:Set<FreeBookHuman521>;bookParents?:FreeBookHuman521[]}
 const attachedWorlds=new WeakMap<World,StartingOriginalRoster256>();
@@ -46,7 +47,7 @@ export interface StartingRosterBirthContext256 {version?:SchemaAtLeast<256>;next
 /** Prepare the originals before terrain, taking the real people from the
  * chooser. Programmatic and provisional imports still construct on demand. */
 export function constructDeliveredStartingOriginalRoster256(request:StartingOriginalRequest256,input:StartingRosterBirthContext256):StartingOriginalRoster256 {
- if(!validStartingOriginalRequest256(request)||!Number.isSafeInteger(input.nextId)||input.nextId<1||!Number.isSafeInteger(input.nextId+(input.born496?0:8))||!Number.isSafeInteger(input.absoluteCore)||input.absoluteCore<0||!plainWorldPawnData256(input.context))throw Error('Invalid actual initial roster frontier');
+ if(!validStartingOriginalRequest256(request)||!Number.isSafeInteger(input.nextId)||input.nextId<1||!Number.isSafeInteger(input.nextId+(input.born496?0:request.roster.length))||!Number.isSafeInteger(input.absoluteCore)||input.absoluteCore<0||!plainWorldPawnData256(input.context))throw Error('Invalid actual initial roster frontier');
  const version=input.version??256;
  if(!input.born496&&request.roster.some(row=>row.birthId496!==undefined))throw Error('Prepared birth identities require their actual world owner');
  const classic='scenario436'in request?request.scenario436:undefined;
@@ -59,7 +60,7 @@ export function constructDeliveredStartingOriginalRoster256(request:StartingOrig
   if(intervals.some((interval,index)=>interval.end<=interval.start||index>0&&interval.start<intervals[index-1]!.end))throw Error('Starting candidate random boundaries overlap');
  }
  const player=input.factions.factions.find(f=>f.id===input.factions.playerFactionId);
- if(!player||player.def!==(classic?CLASSIC_STARTS_436[classic].faction:'PlayerColony'))throw Error('Actual starting faction does not match the scenario');
+ if(!player||player.def!==startPlan655(classic??'crashlanded').faction)throw Error('Actual starting faction does not match the scenario');
  const bySerial=new Map<number,StartingOriginal256>(),ids=new Set(input.knownThingIds);let nextId=input.nextId;
  // UI reordering changes which originals enter the map, never their identities.
  for(const d of request.roster.slice().sort((a,b)=>a.serial-b.serial)){
@@ -189,7 +190,7 @@ export function requireOriginalStartingRoster256(world:World,roster:StartingOrig
 /** Called only after true Pawn/item transfer into actual starting capsules. */
 function actualStartingPawns256(world:World,roster:StartingOriginalRoster256):boolean {
  const arrival=world.startingArrival;
- if(roster.classic==='lost-tribe')return !arrival&&roster.selected.every(e=>world.pawns.includes(e.pawn));
+ if(startPlan655(roster.classic??'crashlanded').standing)return !arrival&&roster.selected.every(e=>world.pawns.includes(e.pawn));
  return !!arrival&&arrival.phase!=='opened'&&arrival.pods.length===roster.selected.length&&roster.selected.every((e,i)=>arrival.pods[i]?.pawn===e.pawn);
 }
 export function consumeOriginalStartingRoster256(world:World,roster:StartingOriginalRoster256):void {
@@ -220,6 +221,6 @@ export function attachStartingOriginalRoster256(world:World,roster:StartingOrigi
  * campaign, an unconsumed roster, or a different selection cannot pass. */
 export function requireOriginalStartingWorld256(world:World,request:StartingOriginalRequest256):void {
  const roster=attachedWorlds.get(world),owner=roster&&owners.get(roster);
- if(!validStartingOriginalRequest256(request)||!roster||!owner||owner.request!==JSON.stringify(request))throw Error('Factory did not use the actual eight-entry starting request');
+ if(!validStartingOriginalRequest256(request)||!roster||!owner||owner.request!==JSON.stringify(request))throw Error('Factory did not use the actual starting request');
  requireConsumedStartingOriginalRoster256(world,roster);
 }

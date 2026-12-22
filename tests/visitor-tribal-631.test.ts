@@ -11,7 +11,8 @@ import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settin
 import {WorldGenerationRandom} from '../src/sim/world-generation-random';
 import {deconstructionCamp} from './scenarios/deconstruction';
 import type {SettlementTile} from '../src/sim/world-settlement-placement';
-import type {World} from '../src/sim/types';
+import {SCHEMA_VERSION,type World} from '../src/sim/types';
+import {ITEM_DEFINITIONS} from '../src/sim/items';
 
 const REFUSED='Ce visiteur ne commerce pas cette catégorie d’objets.';
 /** Declared fixture: the real default world faction registry (a neutral outlander faction and a neutral tribe) on a synthetic ring. */
@@ -56,7 +57,8 @@ test('Visitor_Neolithic_Standard: silver 50~250, pemmican 40~80, herbal medicine
       expect(['silver','pemmican','herbal-medicine',...drugs,...bows]).toContain(p.item);
     }
     const drugPiles=plan.piles.filter(p=>drugs.has(p.item));
-    expect(drugPiles.length).toBeLessThanOrEqual(1);
+    // One definition at most; more than a stack of it is carried in several.
+    expect(new Set(drugPiles.map(p=>p.item)).size).toBeLessThanOrEqual(1);
     if(drugPiles.length){withDrug++;expect(drugPiles[0]!.quantity).toBeGreaterThan(0);}
     const bowPiles=plan.piles.filter(p=>bows.has(p.item));
     expect(bowPiles.length).toBeLessThanOrEqual(1);
@@ -145,4 +147,15 @@ test('before 631 a tribe never sends visitors: the same seed that is tribal at 6
   expect(now.pawns.filter(p=>p.visitor).every(p=>p.worldAffiliation259?.factionId===tribeId)).toBe(true);
   // A 630 world played on at 631 draws no tribe for visits already in progress: the group carries its faction, not a new field.
   expect(isTribalVisitor631(old,old.pawns.find(p=>p.visitor)!)).toBe(false);
+});
+
+test('a large draw of pemmican or beer is carried in several stacks: a stack above its limit made the game impossible to save',()=>{
+  let split=0;
+  for(let seed=1;seed<=400;seed++){
+    const {piles}=generateTribalVisitorStock631(seed,9,100,500,SCHEMA_VERSION),total=piles.filter(p=>p.item==='pemmican').reduce((sum,p)=>sum+p.quantity,0);
+    expect(total>=40&&total<=80).toBe(true);if(total>75)split++;
+    for(const pile of piles)expect(pile.quantity,pile.item).toBeLessThanOrEqual(ITEM_DEFINITIONS[pile.item].stackLimit);
+    expect(new Set(piles.map(p=>p.id)).size).toBe(piles.length);
+  }
+  expect(split).toBeGreaterThan(0);
 });

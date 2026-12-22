@@ -1419,6 +1419,14 @@ export function stripFutureContent(value:unknown,version:number):void {
     const log=(value as {history407?:{playLog?:Record<string,unknown>[]}}).history407?.playLog;
     if(Array.isArray(log))for(const entry of log){delete entry.initiator653;delete entry.recipient653;}
   }
+  // Schema 655: the player's own scenario, the state it left on the colony's map, its stamp.
+  if(version<655&&value&&typeof value==='object'&&!Array.isArray(value)){
+    const w=value as {gameProfile?:Record<string,unknown>;miscIncidents?:Record<string,unknown>;scenario?:{id?:unknown};bombWaves?:{scenarioDeath655?:unknown}[]};
+    if(w.gameProfile&&typeof w.gameProfile==='object')delete w.gameProfile.scenario655;
+    if(Array.isArray(w.bombWaves)){w.bombWaves=w.bombWaves.filter(wave=>!wave?.scenarioDeath655);if(!w.bombWaves.length)delete w.bombWaves;}
+    if(w.miscIncidents&&typeof w.miscIncidents==='object')delete w.miscIncidents.scenario655;
+    if(w.scenario?.id==='custom')w.scenario.id='crashlanded';
+  }
   // Schema 656: the campaign's automatic rebuild setting (absent: off).
   if(version<656&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoRebuild656;
   // Schema 657: the names given by the player (absent: none).

@@ -23,7 +23,7 @@ function fixture(){
  const control=(id:string):NativeControl=>{const found=[...(page?.rows.flatMap(row=>row.controls??[])??[]),...(page?.actions??[])].find(value=>value.id===id);if(!found)throw Error('Missing '+id);return found;};
  const click=async(id:string)=>{const selected=control(id);expect(selected.disabled).not.toBe(true);await selected.onActivate();};
  const row=(id:string)=>{const found=page?.rows.find(value=>value.id===id);if(!found)throw Error('Missing row '+id);return found;};
- async function openWorld(){menu.showCreation();await click('scenario-next');await click('difficulty-Récit d’aventure');await click('reloadable');await click('story-next');}
+ async function openWorld(){menu.showCreation();await click('scenario-next');await click('difficulty-adventure-story');await click('reloadable');await click('story-next');}
  async function matchPreparedGeography(){await control('coverage').select!.onChange('1');await row('world-seed').input!.onCommit(models.geography.surface.seedText);for(const index of[7,6,5,4,3,1])await click('remove-faction-'+index);}
  return{menu,backend,options,control,click,row,openWorld,matchPreparedGeography,get page(){return page!;}};
 }

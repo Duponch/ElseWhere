@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
 import {journalLetter352,cell352} from './letter-producers-352.ts';
 import { freeColonist } from './colony-economy.ts';
@@ -38,7 +39,7 @@ function calendarEligible(world:World):boolean {
   const state=world.miscIncidents?.cropBlights;
   return world.schemaVersion>=205&&!!world.gameProfile&&!!state&&state.count<Number.MAX_SAFE_INTEGER&&
     world.tick>=state.adoptedAt&&Number.isSafeInteger(world.tick+TICKS_PER_DAY)&&
-    (state.lastStart===undefined||world.tick-state.lastStart>=CROP_BLIGHT_COOLDOWN);
+    (scenarioFiring655()||state.lastStart===undefined||world.tick-state.lastStart>=CROP_BLIGHT_COOLDOWN);
 }
 export function eligibleCropBlight(world:World):boolean {
   return calendarEligible(world)&&world.resources.some(p=>p.species===undefined&&cropBlightable(world,p));

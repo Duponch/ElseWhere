@@ -1,5 +1,6 @@
+import {permanent655} from './scenario-map-state-655.ts';
 import { TICKS_PER_DAY } from './types.ts';
-import { volcanicGlow310,volcanicWinterStrength310 } from './volcanic-winter-state-310.ts';
+import { VOLCANIC_WINTER_GLOW310,VOLCANIC_WINTER_SKY_LERP310,volcanicGlow310,volcanicWinterStrength310 } from './volcanic-winter-state-310.ts';
 import { climateTick,siteClimateDefinition,TICKS_PER_YEAR,type ClimateWorld } from './site-climate.ts';
 import { eclipseLightFactor,ECLIPSE_MAX_DURATION,type EclipseWorld } from './eclipse.ts';
 
@@ -67,9 +68,11 @@ export function annualNaturalLight(world:ClimateWorld,tick=world.tick):number {
 // No plant/map scan on lookup and no accumulated authoritative growth cache.
 const yearlyPrefixes=new Map<number,Float64Array>();
 const tinctoriaYearlyPrefixes=new Map<number,Float64Array>();
+const darkYearlyPrefixes655=new Map<number,Map<number,Float64Array>>();
 let annualHourCosines:Float64Array|undefined;
 function annualPrefix(latitude:number,minGlow=.51):Float64Array {
-  const prefixes=minGlow===.51?yearlyPrefixes:tinctoriaYearlyPrefixes;
+  let prefixes=minGlow===.51?yearlyPrefixes:minGlow===.3?tinctoriaYearlyPrefixes:darkYearlyPrefixes655.get(minGlow);
+  if(!prefixes)darkYearlyPrefixes655.set(minGlow,prefixes=new Map());
   const cached=prefixes.get(latitude);if(cached)return cached;
   const values=new Float64Array(TICKS_PER_YEAR+1);
   if(!annualHourCosines){
@@ -95,7 +98,20 @@ function annualPrefix(latitude:number,minGlow=.51):Float64Array {
   prefixes.set(latitude,values);return values;
 }
 
+/** The integral under a permanent sky condition of the scenario (schema 655).
+ * An eclipse leaves no natural growth. A volcanic winter at full strength
+ * turns a glow g into .7g + .165, so the growth above a minimum m is the
+ * plain integral above (m - .165)/.7, scaled by (.865 - m)/(1 - m). */
+function permanentGrowingLight655(world:ClimateWorld,tick:number,minGlow:number):number|undefined {
+  if(permanent655(world,'Eclipse'))return 0;
+  if(!world.climate||!permanent655(world,'VolcanicWinter'))return undefined;
+  const civil=climateTick(world,tick),level=(minGlow-VOLCANIC_WINTER_GLOW310*VOLCANIC_WINTER_SKY_LERP310)/(1-VOLCANIC_WINTER_SKY_LERP310);
+  const values=annualPrefix(siteClimateDefinition(world).latitude,level),years=Math.floor(civil/TICKS_PER_YEAR);
+  return (years*values[TICKS_PER_YEAR]!+values[civil-years*TICKS_PER_YEAR]!)*(1-VOLCANIC_WINTER_SKY_LERP310)*(1-level)/(1-minGlow)
+    -eclipseGrowingLightLoss(world,tick,minGlow);
+}
 export function annualGrowingLightIntegral(world:ClimateWorld,tick=world.tick):number {
+  const held=permanentGrowingLight655(world,tick,.51);if(held!==undefined)return held;
   const civil=climateTick(world,tick);
   let base:number;
   if(!world.climate)base=growingLightIntegral(civil);
@@ -110,6 +126,7 @@ let tinctoriaDayPrefix:Float64Array|undefined;
 /** Core Tinctoria's 30% minimum glow. Only its growth reads create the
  * derived prefixes; ordinary crops retain the original fixed profile. */
 export function tinctoriaGrowingLightIntegral382(world:ClimateWorld,tick=world.tick):number {
+  const held=permanentGrowingLight655(world,tick,.3);if(held!==undefined)return held;
   const civil=climateTick(world,tick);let base:number;
   if(world.climate){
     const values=annualPrefix(siteClimateDefinition(world).latitude,.3),years=Math.floor(civil/TICKS_PER_YEAR),remainder=civil-years*TICKS_PER_YEAR;
@@ -177,8 +194,10 @@ function eclipseGrowingLightLoss(world:ClimateWorld&EclipseWorld,tick:number,min
       const civil=civilStart+offset,phase=((civil%TICKS_PER_DAY)+TICKS_PER_DAY)%TICKS_PER_DAY/TICKS_PER_DAY;
       let loss=0;
       if(phase>=.25&&phase<=.8) {
-        const base=latitude===undefined?naturalLight(civil):seasonalNaturalLight(latitude,civil);
-        loss=Math.max(0,(base-minGlow)/(1-minGlow))-Math.max(0,(base*eclipseLightFactor(world,start+offset)-minGlow)/(1-minGlow));
+        const sky=latitude===undefined?naturalLight(civil):seasonalNaturalLight(latitude,civil);
+        // Under a permanent volcanic winter the eclipse darkens an already duller sky.
+        const winter=permanent655(world,'VolcanicWinter')?1:0,base=volcanicGlow310(sky,winter);
+        loss=Math.max(0,(base-minGlow)/(1-minGlow))-Math.max(0,(volcanicGlow310(sky*eclipseLightFactor(world,start+offset),winter)-minGlow)/(1-minGlow));
       }
       values[offset]=values[offset-1]!+loss;
     }

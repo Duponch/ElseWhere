@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {animalCore256,isAnimalSpecies256} from './animal-core-v256.ts';
 import {animalSpecies} from './animal-species.ts';
 import {captureStandability} from './furniture-travel.ts';
@@ -111,7 +112,7 @@ function captureMigrationSpace(w:World){
 /** No full-map work is paid while this incident is absent. This capture is
  * requested by the storyteller's genuine Misc opportunity only. */
 export function captureHerdMigration463(w:World,draw:()=>number){
- if(w.schemaVersion<HERD_MIGRATION_SCHEMA_463||!w.wildlife||!allowedBiomes.has(w.site?.biome??w.wildlife.population?.biome??'')
+ if(w.schemaVersion<HERD_MIGRATION_SCHEMA_463||!w.wildlife||!scenarioFiring655()&&!allowedBiomes.has(w.site?.biome??w.wildlife.population?.biome??'')
    ||w.wildlife.animals.length>=MAX_WILDLIFE)return;
  const random=randomFor(draw),space=captureMigrationSpace(w);
  const route=()=>{

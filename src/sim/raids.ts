@@ -4,7 +4,8 @@ import {RAID_DRIFTER_GEAR_SCHEMA_529} from './raid-drifter-529.ts';
 import {RAID_INTRODUCTION_SCHEMA_542} from './raid-introduction-542.ts';
 import {drawIntroArrival546,drawIntroFaction546,drawIntroStrategy546,RAID_INTRO_TACTICS_SCHEMA_546} from './raid-intro-tactics-546.ts';
 import {homeAnimalThreatPoints329} from './animal-threat-points-329.ts';
-import {drawBigThreat328,type BigThreat328} from './big-threats-328.ts';
+import {BIG_THREATS_328,drawBigThreat328,FORCE_RAID_DAYS_328,type BigThreat328} from './big-threats-328.ts';
+import {rowDisabled655,scenarioRules655} from './scenario-rules-655.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {resolveHomeAnimalInsanityMass} from './home-animal-insanity.ts';
 import {captureHomePack452} from './home-manhunter-pack.ts';
@@ -61,7 +62,7 @@ import {threatsBlocked627} from './game-ender-state-627.ts';
 const log=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'command',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 /** Incident admission and resolution occur only at the consumed big-threat
  * slot. The mass rage checks its actual group when executing, as in Core. */
-function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number,wholeDaysForced?:number):BigThreat328 {
+function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number,wholeDaysForced?:number):BigThreat328|undefined {
  // Schema 629: Randy has no forceRaidEnemyBeforeDaysPassed (an OnOffCycle property of Cassandra and Phoebe).
  const recent=homeRecentFactor341(w),wholeDays=wholeDaysForced??Math.floor(w.tick/TICKS_PER_DAY);
  if(w.schemaVersion<HOME_PACK_SCHEMA){
@@ -69,20 +70,38 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number,who
   if(threat!=='raid'&&recent)recordHomeIncident341(w,threat);
   return threat;
  }
+ // Schema 655: IncidentWorker.CanFireNow refuses what the scenario removed. Before day 20 the slot belongs to the raid alone.
+ const removed=scenarioRules655(w)?.incidents.size?(id:BigThreat328)=>rowDisabled655(w,id):undefined;
+ if(removed&&(wholeDays<FORCE_RAID_DAYS_328?removed('raid'):BIG_THREATS_328.every(row=>removed(row.id)||points!==undefined&&points<row.minPoints)))return undefined;
  let pack:ReturnType<typeof captureHomePack452>;
  let infestation:ReturnType<typeof captureHomeInfestation461>;
  const lastRage=w.miscIncidents?.lastMassAnimalInsanityCore452;
- const threat=drawBigThreat328(wholeDays,points,draw,recent,id=>{
+ let any=false;
+ const eligible=(id:BigThreat328):boolean=>{
+  if(removed?.(id))return false;
   if(w.schemaVersion>=462&&(id==='defoliator-ship-part'||id==='psychic-ship-part'))
    return points!==undefined&&eligibleCrashedShip462(w,id==='psychic-ship-part'?'psychic-droner-ship-part':id,points);
   if(id==='infestation'&&w.schemaVersion>=INFESTATION_SCHEMA_461){infestation=points===undefined?undefined:captureHomeInfestation461(w,points,draw);return !!infestation;}
   if(id==='manhunter-pack'){pack=points===undefined?undefined:captureHomePack452(w,points,draw);return !!pack;}
   return id!=='mass-animal-insanity'||points!==undefined&&(lastRage===undefined||effectiveCore297(w)-lastRage>=60000);
- });
+ };
+ // Without the raid every other threat may be unable to come: nothing fires.
+ const known=new Map<BigThreat328,boolean>();
+ if(removed?.('raid')&&wholeDays>=FORCE_RAID_DAYS_328){
+  for(const row of BIG_THREATS_328)if(points===undefined||points>=row.minPoints){const may=eligible(row.id);known.set(row.id,may);any||=may;}
+  if(!any)return undefined;
+ }
+ const threat=drawBigThreat328(wholeDays,points,draw,recent,id=>known.get(id)??eligible(id));
  if(threat==='raid')return threat;
+ resolveHomeThreat(w,threat,points,draw,pack,infestation);
+ return threat;
+}
+/** Execution of every big threat but the raid; false when it could not come. */
+function resolveHomeThreat(w:World,threat:Exclude<BigThreat328,'raid'>,points:number|undefined,draw:()=>number,pack:ReturnType<typeof captureHomePack452>,infestation:ReturnType<typeof captureHomeInfestation461>):boolean {
+ const recent=homeRecentFactor341(w);
  if(w.schemaVersion>=462&&(threat==='defoliator-ship-part'||threat==='psychic-ship-part')){
   const plan=points===undefined?undefined:captureCrashedShip462(w,threat==='psychic-ship-part'?'psychic-droner-ship-part':threat,points,draw);
-  if(plan?.fire())recordHomeIncident341(w,threat);
+  if(plan?.fire()){recordHomeIncident341(w,threat);return true;}
   // Before schema 612 a centipede blaster, gunner or breach termite could not
   // be represented; such a world keeps the explicit suspension.
   else if(plan?.unrepresented)log(w,`La chute du fragment est suspendue. Le défenseur Core ${plan.unrepresented} ne peut pas être représenté.`);
@@ -100,16 +119,31 @@ function chooseHomeBigThreat(w:World,points:number|undefined,draw:()=>number,who
     journalLetter352(w,'threat-big','Infestation',tunnel?[cell352(tunnel)]:[]);
     log(w,'Des tunnels s’ouvrent sous la roche. Des insectes approchent.');
    }
+   return true;
   }
  }else if(threat==='manhunter-pack'){
-  if(pack?.fire())recordHomeIncident341(w,threat);
+  if(pack?.fire()){recordHomeIncident341(w,threat);return true;}
  }else if(threat==='mass-animal-insanity'){
   if(points!==undefined&&resolveHomeAnimalInsanityMass(w,points,draw)){
    if(w.miscIncidents)w.miscIncidents.lastMassAnimalInsanityCore452=effectiveCore297(w);
    recordHomeIncident341(w,threat);
+   return true;
   }
  }else if(recent)recordHomeIncident341(w,threat);
- return threat;
+ return false;
+}
+/** Schema 655: ScenPart_CreateIncident calls TryExecute with the points of the
+ * moment (StorytellerUtility.DefaultParmsNow), without the storyteller's
+ * filters. */
+export function fireScenarioThreat655(w:World,threat:BigThreat328,draw:()=>number):boolean {
+ const points=homeThreatPoints629(w),s=w.raids;
+ if(points===undefined)return false;
+ if(threat==='raid'){
+  if(!s||s.profile!=='cassandra-raids-v1')return false;
+  const serial=s.serial;launchHomeRaid(w,s,points,true);
+  return s.serial!==serial;
+ }
+ return resolveHomeThreat(w,threat,points,draw,threat==='manhunter-pack'?captureHomePack452(w,points,draw):undefined,threat==='infestation'?captureHomeInfestation461(w,points,draw):undefined);
 }
 /** Local projection of a Core pirate group, using only physical weapon types
  * Lisière implements. Weighted choices spend until no available role fits. */
@@ -235,6 +269,8 @@ export function advanceRaids(w:World):void {
     if(w.tick===homeThreatCycle382(w).start)return;
     if(chooseHomeBigThreat(w,points,()=>raidRandom(s))!=='raid')return;
   }
+  // Schema 655: the introductory raid is an ordinary RaidEnemy too.
+  if(rowDisabled655(w,'raid'))return;
   launchHomeRaid(w,s,points,cassandra);
 }
 /** The raid itself, once its opportunity is consumed and its points known:
@@ -282,7 +318,8 @@ export function homeThreatPoints629(w:World):number|undefined {
 export function fireRandyThreatBig629(w:World,points:number|undefined,draw:()=>number):boolean {
   const s=w.raids;
   if(!s||s.profile!=='cassandra-raids-v1'||tempMapModern261(w)||shipReactorBeacon275(w)||threatsBlocked627(w,true)||!w.pawns.some(p=>isColonist(p)&&p.state!=='dead'))return false;
-  if(chooseHomeBigThreat(w,points,draw,Number.MAX_SAFE_INTEGER)==='raid')launchHomeRaid(w,s,points,true);
+  const threat=chooseHomeBigThreat(w,points,draw,Number.MAX_SAFE_INTEGER);if(!threat)return false;
+  if(threat==='raid')launchHomeRaid(w,s,points,true);
   return true;
 }
 /** One Cassandra home raid by a faction drawn with the Core weights. The

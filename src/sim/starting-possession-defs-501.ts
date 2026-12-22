@@ -1,3 +1,4 @@
+import {startPlan655} from './scenario-start-655.ts';
 import {drawStartingPossessions501,type StartingPossessionDef501,type StartingPossessionRange501,type StartingPossessionInput501,type StartingPossession501,type StartingPossessionResult501} from './starting-possessions-501.ts';
 import {CORE_BACKSTORIES_370,CORE_BACKSTORY_LIST_370} from './core-backstories-370.ts';
 import {CORE_SOLID_BACKSTORY_FACT_LIST_487,CORE_SOLID_BACKSTORY_FACTS_487,isCoreSolidBackstoryId487} from './core-solid-backstory-facts-487.ts';
@@ -126,7 +127,7 @@ function addictionRecord(pawn:Pick<Pawn,'health'>,chemical:StartingPossessionChe
  * Naked Brutality scenario part, and does not erase the separate inventory. */
 export function drawPawnStartingPossessions501(pawn:Pick<Pawn,'health'|'background'|'traits'>,scenario:ClassicScenarioSelection436,addictions:readonly StartingPossessionChemical501[],random:StartingBirthRandom447,version=501):StartingPossessionResult501 {
  const catalogue=version>=STARTING_PACKED_SCHEMA_514?CORE_STARTING_POSSESSION_DEFS_514:version>=STARTING_BOOK_SCHEMA_513?CORE_STARTING_POSSESSION_DEFS_513:version>=STARTING_LOOSE_APPAREL_SCHEMA_512?CORE_STARTING_POSSESSION_DEFS_512:CORE_STARTING_POSSESSION_DEFS_501;
- if(scenario==='naked-brutality')return drawStartingPossessions501({noPossessions:true,addictions:[],adulthood:[],traits:[]},catalogue,random);
+ if(startPlan655(scenario).noPossessions)return drawStartingPossessions501({noPossessions:true,addictions:[],adulthood:[],traits:[]},catalogue,random);
  const present=(Object.keys(STARTING_POSSESSION_NEEDS_501) as StartingPossessionChemical501[]).filter(chemical=>!!addictionRecord(pawn,chemical));
  if(new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Starting possessions lost their accepted addiction order');
  const input:StartingPossessionInput501={

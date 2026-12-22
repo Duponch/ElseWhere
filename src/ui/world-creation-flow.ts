@@ -8,11 +8,11 @@ import type {WorldCreationCallbacks256,WorldCreationRequest256,WorldCreationPrev
 import {createStartingCandidateRoster,rerollStartingCandidateForRoster,type StartingCandidateDescriptor} from '../sim/starting-candidates.ts';
 import {startingOriginalRequestFromRoster256} from '../sim/starting-original-request-256.ts';
 import type {StartingPawnsPreparation496} from '../sim/starting-draft-pawns-496.ts';
-import {isClassicScenario436} from '../sim/classic-start-436.ts';
+import {creationStart655,sameCreationScenario655} from '../sim/scenario-selection-655.ts';
 import {validStartingPawnsPreview,type StartingSocialRelation} from '../sim/starting-social-preview.ts';
 const copySettings=(s:WorldGenerationSettings)=>({...s,factions:[...s.factions]});
 export const copyWorldCreationRequest256=(r:WorldCreationRequest256):WorldCreationRequest256=>({seed:r.seed,settings:copySettings(r.settings),player:{...r.player}});
-const samePlayer=(a:WorldCreationRequest256['player'],b:WorldCreationRequest256['player'])=>a.scenario===b.scenario&&a.playerDef===b.playerDef&&a.playerName===b.playerName;
+const samePlayer=(a:WorldCreationRequest256['player'],b:WorldCreationRequest256['player'])=>sameCreationScenario655(a.scenario,b.scenario)&&a.playerDef===b.playerDef&&a.playerName===b.playerName;
 const aborted=()=>new DOMException('La préparation du monde a été annulée.','AbortError');
 /** Small owner of this one menu operation. No world, generation, simulation,
  * clock, random stream or global cache; late callbacks cannot publish a draft. */
@@ -26,22 +26,22 @@ export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
   get startingRelations(){return startingRelations;},
   async preparePawns(input:StartingPawnsPreparation496):Promise<StartingCandidateDescriptor[]>{
    const before=preview,mine=serial;if(!before)throw Error('Préparez le monde avant ses personnages.');
-   const scenario=isClassicScenario436(before.request.player.scenario)?before.request.player.scenario:'crashlanded';
+   const scenario=creationStart655(before.request.player.scenario)??'crashlanded';
    const reply=callbacks.pawns?await callbacks.pawns({kind:'prepare',input}):undefined;
    if(mine!==serial||preview!==before)throw aborted();
    if(callbacks.pawns&&!validStartingPawnsPreview(reply))throw Error('Les personnages reçus ne correspondent pas au départ choisi.');
    const request=reply?.party??startingOriginalRequestFromRoster256(input.seed,createStartingCandidateRoster(input.seed,{...input,scenario,worldNames491:before.nameOwners491}),scenario);
-   if(!validStartingOriginalRequest256(request)||request.seed!==input.seed||('scenario436'in request?request.scenario436:'crashlanded')!==scenario)throw Error('Les personnages reçus ne correspondent pas au départ choisi.');
+   if(!validStartingOriginalRequest256(request)||request.seed!==input.seed||!sameCreationScenario655('scenario436'in request?request.scenario436:'crashlanded',scenario))throw Error('Les personnages reçus ne correspondent pas au départ choisi.');
    startingRelations=reply?.relations??[];partySeed=input.seed;return request.roster;
   },
   async rerollPawn(roster:readonly StartingCandidateDescriptor[],person:number):Promise<StartingCandidateDescriptor[]>{
    const before=preview,mine=serial,seed=partySeed;if(!before||seed===undefined)throw Error('La préparation des personnes est perdue.');
-   const scenario=isClassicScenario436(before.request.player.scenario)?before.request.player.scenario:'crashlanded';
+   const scenario=creationStart655(before.request.player.scenario)??'crashlanded';
    const reply=callbacks.pawns?await callbacks.pawns({kind:'reroll',roster:structuredClone([...roster]),serial:person}):undefined;
    if(mine!==serial||preview!==before)throw aborted();
    if(callbacks.pawns&&!validStartingPawnsPreview(reply))throw Error('Le candidat reçu appartient à un autre départ.');
    const request=reply?.party??startingOriginalRequestFromRoster256(seed,rerollStartingCandidateForRoster(seed,roster,person,{scenario,capableOfViolence:before.request.player.scenario==='tutorial'}),scenario);
-   if(!validStartingOriginalRequest256(request)||request.seed!==seed||('scenario436'in request?request.scenario436:'crashlanded')!==scenario)throw Error('Le candidat reçu appartient à un autre départ.');
+   if(!validStartingOriginalRequest256(request)||request.seed!==seed||!sameCreationScenario655('scenario436'in request?request.scenario436:'crashlanded',scenario))throw Error('Le candidat reçu appartient à un autre départ.');
    startingRelations=reply?.relations??[];return request.roster;
   },
   async generate(input:WorldCreationRequest256,onProgress:(p:WorldCreationProgress256)=>void):Promise<WorldCreationPreview256>{
@@ -69,7 +69,7 @@ export function createWorldCreationFlow256(callbacks:WorldCreationCallbacks256){
    const confirmed=ticket,before=preview,mine=serial;if(!confirmed||!before)throw Error('Confirmez le lieu de départ avant de démarrer.');
    // The worker consumes this exact ticket, and rejects a lost cache. There is
    // no seed fallback or second hidden geography generation in this layer.
-   if(!validStartingOriginalRequest256(startingParty))throw Error('Les huit personnages confirmés sont requis.');
+   if(!validStartingOriginalRequest256(startingParty))throw Error('Les personnages confirmés sont requis.');
    const abort=controller;if(!abort||abort.signal.aborted)throw aborted();
    const party=structuredClone(startingParty);
    await callbacks.start({...confirmed,player:{...confirmed.player}},party,{signal:abort.signal,onProgress:p=>{if(mine===serial&&!abort.signal.aborted)onProgress({...p});},...story.storyteller?{storyteller:story.storyteller}:{},...story.choices646?{choices646:structuredClone(story.choices646)}:{}});

@@ -1,3 +1,4 @@
+import {rowDisabled655} from './scenario-rules-655.ts';
 import {recordHomeIncident341} from './recent-incidents-341.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {isRandy629,storytellerIncidents347,homeThreatCycle382,threatModifiers382} from './game-profile.ts';
@@ -103,6 +104,7 @@ export function resolveSelectedSmallAnimal(world:World,state:CassandraSmallCalen
  * threat cycle and (schema 629) the ThreatSmall category of Randy's RandomMain,
  * which keeps the refire delay in his own state. */
 export function startSmallAnimal629(world:World,draw:()=>number):boolean {
+  if(rowDisabled655(world,'animal-insanity-single'))return false;
   const candidates=smallAnimalCandidates(world);
   if(!candidates.length)return false;
   const animal=candidates[Math.floor(draw()*candidates.length)]!;
@@ -156,13 +158,15 @@ function prepareCycle(world:World,state:CassandraSmallCalendar):void {
 /** O(1) between checks; points are read only at a future cycle opening and the
  * animal list only at an actual opportunity. A jumped span is never replayed. */
 export function advanceSmallIncidents(world:World):void {
-  // Schema 627: IncidentWorker.CanFireNow of a small threat while the game ends.
-  if(homeIncidentsBlocked261(world)||threatsBlocked627(world,false))return;
+  if(homeIncidentsBlocked261(world))return;
   const state=world.smallIncidents;
   if(!state||!world.gameProfile||world.schemaVersion<183)return;
+  // Schema 627: IncidentWorker.CanFireNow of a small threat while the game ends.
+  // The calendar itself goes on: a frozen one made that game impossible to save.
+  const consume=()=>{if(!threatsBlocked627(world,false))consumeOpportunity(world,state);};
   if(!state.introDone&&world.tick>=SMALL_INTRO_TICK){
     state.introDone=true;
-    if(world.tick===SMALL_INTRO_TICK)consumeOpportunity(world,state);
+    if(world.tick===SMALL_INTRO_TICK)consume();
   }
   if(world.tick<state.nextCheck)return;
   state.nextCheck=smallNextCheck(world.tick,world);
@@ -177,12 +181,12 @@ export function advanceSmallIncidents(world:World):void {
     state.pending=[];
     if(due){
       const native=world.raids?.cassandra?.nativePhoebe382;
-      if(!native){consumeOpportunity(world,state);return;}
+      if(!native){consume();return;}
       // Core re-evaluates acceptPercentFactorPerThreatPointsCurve at hit
       // time, but the same seeded draw is replayed. No ordinary RNG draw
       // is consumed for a rejected candidate.
       const hit=phoebeCoreSmallHit382(native,state.cycle);
-      if(hit){const acceptance=acceptanceNow(world);if(acceptance>=1||hit.acceptanceDraw<acceptance)consumeOpportunity(world,state);}
+      if(hit){const acceptance=acceptanceNow(world);if(acceptance>=1||hit.acceptanceDraw<acceptance)consume();}
     }
   }
 }

@@ -1,4 +1,5 @@
-import {FACTIONLESS_BIRTH_CHEMICALS_518,STARTING_ADDICTION_CHEMICALS_447,type StartingChemical447} from './starting-addictions-447.ts';
+import {tribalStart655} from './scenario-start-655.ts';
+import {FACTIONLESS_BIRTH_CHEMICALS_518,type StartingChemical447} from './starting-addictions-447.ts';
 import type {StartingBirthRandom447} from './starting-bio-traits-447.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {Pawn} from './types.ts';
@@ -37,10 +38,11 @@ function actualAddictions(pawn:Pick<Pawn,'health'>,chemicals:readonly StartingCh
  * Order comes from the actual accepted initial hediff attempt, never a sorted
  * projection of the compact clinical state. Naked removes only apparel.
  * NoPossessions controls the later loose StartingPossessions pass separately. */
-export function drawStartingInventory496(pawn:Pick<Pawn,'health'>,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,addictions:readonly StartingChemical447[],factionTechLevel:number|null=scenario==='lost-tribe'?2:4):StartingInventoryStack496[] {
+export function drawStartingInventory496(pawn:Pick<Pawn,'health'>,scenario:ClassicScenarioSelection436,random:StartingBirthRandom447,addictions:readonly StartingChemical447[],factionTechLevel:number|null=tribalStart655(scenario)?2:4):StartingInventoryStack496[] {
  if(factionTechLevel!==null&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial inventory faction technology is outside the represented Core factions');
- const present=actualAddictions(pawn,factionTechLevel===null?FACTIONLESS_BIRTH_CHEMICALS_518:STARTING_ADDICTION_CHEMICALS_447);
- if(addictions.length>3||new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Initial inventory lost its accepted addiction order');
+ // A scenario may add any addiction to those the person was born with (655).
+ const present=actualAddictions(pawn,FACTIONLESS_BIRTH_CHEMICALS_518);
+ if(new Set(addictions).size!==addictions.length||present.length!==addictions.length||addictions.some(chemical=>!present.includes(chemical)))throw Error('Initial inventory lost its accepted addiction order');
  const stacks:StartingInventoryStack496[]=[];
  for(const chemical of addictions){
   const pool=drugs.filter(drug=>drug.chemical===chemical&&(factionTechLevel===null||drug.tech<=factionTechLevel));

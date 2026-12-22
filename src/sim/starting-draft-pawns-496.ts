@@ -1,8 +1,10 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import {createStartingCandidateRoster,rerollStartingCandidateForRoster,type StartingCandidateDescriptor,type StartingCandidateRules} from './starting-candidates.ts';
 import {sameStartingCandidate496,startingOriginalRequestFromRoster256,validStartingOriginalRequest256,type StartingOriginalRequest256} from './starting-original-request-256.ts';
 import {equalStartingNameBank,freezeStartingNameBank,validStartingNameBank,type StartingNameBank} from './starting-name-bank.ts';
 import {captureStartingWorldNames491} from './starting-world-names-491.ts';
-import {CLASSIC_STARTS_436,type ClassicScenarioSelection436} from './classic-start-436.ts';
+import {startPlan655} from './scenario-start-655.ts';
+import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {GeographicWorldDraft256} from './world-geographic-draft.ts';
 import {bindBornHumanFaction259} from './world-affiliation-259.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
@@ -124,7 +126,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
  const random=draft.startingPawnsRandom496;
  if(drafts.has(draft)||!validStartingPawnsPreparation496(input)||!Number.isSafeInteger(draft.nextThingId)||draft.nextThingId<1
   ||!random||random.seed!==input.seed
-  ||draft.factions.factions.find(f=>f.id===draft.factions.playerFactionId)?.def!==(scenario==='crashlanded'?'PlayerColony':CLASSIC_STARTS_436[scenario].faction))throw Error('Les paramètres des personnes ne correspondent pas au monde préparé.');
+  ||draft.factions.factions.find(f=>f.id===draft.factions.playerFactionId)?.def!==startPlan655(scenario).faction)throw Error('Les paramètres des personnes ne correspondent pas au monde préparé.');
  const leaderState=draft.leaderNameState523,preferred=input.preferredNames??[];
  const nameState=SCHEMA_VERSION>=WORLD_COUNCILMAN_BIRTH_SCHEMA_523&&leaderState&&input.startingNames&&draft.leaderNames523&&
    leaderState.preferredNames.length===preferred.length&&leaderState.preferredNames.every((name,index)=>name===preferred[index])&&
@@ -148,7 +150,7 @@ export function prepareStartingDraftPawns496(draft:GeographicWorldDraft256,scena
    const create={
     generateParent(parent:Parameters<Parameters<typeof generateOriginRelations496>[4]['generateParent']>[0]){
      const factionId=startingRelativeFaction496(draft.factions,parent.existingChild,birthRandom),id=allocateOrigin(state);
-     const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:birthScenario==='lost-tribe'?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context),allocate:()=>allocateOrigin(state)});
+     const born=drawStartingRelative496(birthRandom,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:tribalStart655(birthScenario)?'Tribesperson':'Colonist',factionId},{factions:draft.factions,version:SCHEMA_VERSION,names:STARTING_CANDIDATE_NAMES,nameContext:namesForOrigins(state,context),allocate:()=>allocateOrigin(state)});
      if(born.nameState)state.stream.nameState=born.nameState;
      state.relatives.set(id,born.person);created.push(id);
      if(state.origins.finder519)passStartingWorldPawn519(state.origins.finder519,born.person);

@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import { climateTick,seasonTemperature,siteClimateDefinition } from './site-climate.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 
@@ -27,7 +28,8 @@ export function eligibleColdSnap(world:World):boolean {
   const calendar=world.miscIncidents,weather=calendar?.weather;
   if(world.schemaVersion<200||!world.gameProfile||!world.climate||!calendar||!weather
     ||calendar.active||world.heatwaves?.active||weather.coldSnap
-    ||weather.lastColdSnapStart!==undefined&&world.tick-weather.lastColdSnapStart<COLD_SNAP_COOLDOWN)return false;
+    ||!scenarioFiring655()&&weather.lastColdSnapStart!==undefined&&world.tick-weather.lastColdSnapStart<COLD_SNAP_COOLDOWN)return false;
+  if(scenarioFiring655())return true;
   const site=siteClimateDefinition(world);
   const seasonal=seasonTemperature(site.latitude,site.meanTemperature,climateTick(world));
   return seasonal>0&&seasonal<15;

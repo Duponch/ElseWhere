@@ -6,6 +6,8 @@ import {eligibleWildMan470,resolveWildMan470} from './wild-man-470.ts';
 import {VerseRand} from './verse-rand.ts';
 import {drawIntroMiscIncident329,drawMiscIncident329,type MiscRow329} from './misc-lottery-329.ts';
 import {journalLetter352} from './letter-producers-352.ts';
+import {rowDisabled655,scenarioDates655,scenarioFiring655,scenarioRules655} from './scenario-rules-655.ts';
+import {permanent655} from './scenario-map-state-655.ts';
 import {isRandy629,storytellerIncidents347} from './game-profile.ts';
 import {resolveSelectedResourcePod305,advanceResourcePod305} from './resource-pods-305.ts';
 import {advanceVolcanicWinter310,eligibleVolcanicWinter310,resolveSelectedVolcanicWinter310} from './volcanic-winter-310.ts';
@@ -46,7 +48,7 @@ export const miscIntroTick629=(world:Pick<World,'gameProfile'>):number=>isRandy6
 /** Schema 646: the storyteller can change in play, so what a save says of the
  * past only has to fit the most permissive one, Randy: any interval after day
  * 1. The introduction (tick 26,400) falls on that same grid. */
-export const miscEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?RANDY_MISC_FIRST_CHECK:miscFirstCheck629(world);
+export const miscEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>scenarioDates655(world)?MISC_CHECK_INTERVAL:version>=646?RANDY_MISC_FIRST_CHECK:miscFirstCheck629(world);
 export const miscEarliestIntro646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?-1:miscIntroTick629(world);
 export const MISC_CATEGORY_CHANCE=MISC_CHECK_INTERVAL/(4.8*TICKS_PER_DAY);
 export const MISC_RAW_WEIGHT=16.9;
@@ -101,6 +103,8 @@ export interface CassandraMiscCalendar {
   /** Schema 350: psychic drone and soothe counts, last starts (local ticks) and the active condition. */
   psychicDrones350?:number;psychicSoothes350?:number;lastPsychicDrone350?:number;lastPsychicSoothe350?:number;
   psychic350?:import('./psychic-state-350.ts').PsychicEmanation350;
+  /** Schema 655: permanent conditions and created incidents of the player's own scenario. */
+  scenario655?:import('./scenario-map-state-655.ts').ScenarioMapState655;
 }
 
 function random(state:CassandraMiscCalendar):number {
@@ -132,8 +136,9 @@ export function adoptWeatherIncidents(world:World):void {
 
 /** The daily temperature swing is not a seasonal eligibility signal. */
 export function eligibleMiscHeatwave(world:World,state:CassandraMiscCalendar=world.miscIncidents!):boolean {
-  if(!world.gameProfile||!world.climate||!state||state.active||state.weather?.coldSnap||world.heatwaves?.active||world.schemaVersion>=328&&!!state.volcanicWinter310||
-    state.lastHeatwaveStart!==undefined&&world.tick-state.lastHeatwaveStart<MISC_HEAT_COOLDOWN)return false;
+  if(!world.gameProfile||!world.climate||!state||state.active||state.weather?.coldSnap||world.heatwaves?.active||world.schemaVersion>=328&&!!state.volcanicWinter310||permanent655(world,'VolcanicWinter')||
+    !scenarioFiring655()&&state.lastHeatwaveStart!==undefined&&world.tick-state.lastHeatwaveStart<MISC_HEAT_COOLDOWN)return false;
+  if(scenarioFiring655())return true;
   const site=siteClimateDefinition(world);
   return seasonTemperature(site.latitude,site.meanTemperature,climateTick(world))>=20;
 }
@@ -161,7 +166,7 @@ export function resolveSelectedColdSnap(world:World,state:CassandraMiscCalendar=
 export function eligibleEclipse(world:World,state:CassandraMiscCalendar=world.miscIncidents!):boolean {
   const weather=state?.weather;
   return world.schemaVersion>=200&&!!world.gameProfile&&!!weather&&!weather.eclipse&&
-    (weather.lastEclipseStart===undefined||world.tick-weather.lastEclipseStart>=MISC_ECLIPSE_COOLDOWN);
+    (scenarioFiring655()||weather.lastEclipseStart===undefined||world.tick-weather.lastEclipseStart>=MISC_ECLIPSE_COOLDOWN);
 }
 
 export function resolveSelectedEclipse(world:World,state:CassandraMiscCalendar=world.miscIncidents!,draw:()=>number=()=>random(state)):boolean {
@@ -209,7 +214,9 @@ export function miscLotteryRows329(world:World,state:CassandraMiscCalendar):Misc
  * recent-incident weights and a fired incident joins the home record; an
  * absent ticket counts as fired when it could fire (recent-incidents-341.ts). */
 export function consumeMiscOpportunity329(world:World,state:CassandraMiscCalendar,intro:boolean,minFactor?:number):boolean {
-  const draw=()=>random(state),rows=miscLotteryRows329(world,state),recent=homeRecentFactor341(world);
+  const draw=()=>random(state),disabled=scenarioRules655(world)?.incidents.size,recent=homeRecentFactor341(world);
+  // Schema 655: IncidentWorker.CanFireNow refuses the incidents the scenario removed.
+  const all=miscLotteryRows329(world,state),rows=disabled?all.map(row=>rowDisabled655(world,row.id)?{id:row.id,weight:row.weight,population:row.population,eligible:()=>false,resolve:()=>false}:row):all;
   // Core ClassicIntro (day 4.4): one weighted draw over every home Misc
   // incident, without the CanFireNow filter or the population group draw.
   const row=intro?drawIntroMiscIncident329(world,rows,draw,recent):drawMiscIncident329(world,rows,draw,recent,minFactor);

@@ -326,6 +326,9 @@ import { DEFAULT_MAP_SIZE, MAP_SIZE_PRESETS } from './sim/map-config';
 import { footprintCells, queryJobStatus, queryPawnStatus } from './sim/index';
 import {STRUCTURE_DEFINITIONS} from './sim/definitions';
 import { gameLayout, storageSettings, toolDefinitions, workColumns } from './ui/layout';
+import {bindScenarioStats655} from './sim/scenario-stats-655';
+import {planetDestroyed655} from './sim/scenario-rules-655';
+import {SCENARIO_IMPACT_PAGE_655,SCENARIO_START_PAGE_655,scenarioImpactDialog655,scenarioStartDialog655} from './ui3d/native-scenario-start-655';
 import {architectAvailabilityKey,architectToolAvailable,architectCategoryAvailable} from './ui/architect-availability';
 import type { ArchitectCategory, Panel, Tool } from './ui/layout';
 import { ROTATABLE_TOOLS } from './ui/placement-rotation';
@@ -1753,6 +1756,22 @@ async function switchPanelInner(panel: Panel, preserveTool: boolean): Promise<vo
   }
   setPanel(panel, preserveTool);
 }
+/** Schema 655: the start text of the scenario, then normal speed (Core's
+ * GameStartDialog closes on TimeSpeed.Normal). */
+function openScenarioStart655(generation:number):void {
+  if(!nativeUi||!snapshot||session.generation!==generation||replacingWorld||frontMenu.isOpen())return;
+  const page=scenarioStartDialog655(snapshot,async()=>{
+    nativeWindows.remove(SCENARIO_START_PAGE_655);refreshNativeUi();await nativeDialogPause.whenSettled();
+    if(session.generation===generation&&currentSpeed===0)await changeSpeed(1);
+  });
+  if(page){nativeWindows.show(page);presentNativeWindows();}
+}
+/** The planetkiller's impact ends the game: the simulation stands still and
+ * only the main menu is offered. */
+function showPlanetImpact655():void {
+  if(!nativeUi||frontMenu.isOpen()||nativeWindows.pages.some(page=>page.id===SCENARIO_IMPACT_PAGE_655))return;
+  nativeWindows.show(scenarioImpactDialog655(()=>{nativeWindows.clear();refreshNativeUi();frontMenu.showHome(session.hasWorld);}));presentNativeWindows();
+}
 async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCreationTicket256,isNewColony=!!confirmedDraft): Promise<void> {
   renderer?.stopIntroCinematic();
   if(introCinematicActive){introCinematicActive=false;applyIntroHudOpacity(1);}
@@ -1807,6 +1826,7 @@ async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCr
           applyIntroHudOpacity(1);
           if(snapshot)startingArrivalUI.update(snapshot,currentSpeed);
           refreshNativeUi();
+          if(confirmedDraft)openScenarioStart655(expectedGeneration);
         },
       });
       if(!introStarted){introCinematicActive=false;applyIntroHudOpacity(1);}
@@ -1814,6 +1834,8 @@ async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCr
     if(!introStarted){
       if (snapshot?.pawns[0]) renderer?.focusPawn(snapshot.pawns[0].id);
       else if(snapshot?.startingArrival&&snapshot.startingArrival.phase!=='opened')renderer?.focusCell(snapshot.startingArrival.pods[0]!.cell);
+      // After the creation pages have closed.
+      if(confirmedDraft){const generation=session.generation;setTimeout(()=>openScenarioStart655(generation),0);}
     }
   } catch (error) {
     // A validated checkpoint already acknowledged by GameSession is not a
@@ -3617,7 +3639,8 @@ function receiveMainSnapshot(world: World, cost: number, speed: number, replaced
   }
   if(currentTool==='replant-tree'&&replantPileId!==undefined&&!world.piles.some(p=>p.id===replantPileId&&p.owner.type==='ground'&&isMinifiedTree(p)&&!p.plantPack.pendingExpiry))applyTool('select');
   const previousSpeed=currentSpeed;
-  latestFoodReadability=undefined;snapshot=world;stepMs=cost;currentSpeed=speed;latestMotion=motion;session.hasWorld=true;frontMenu.setHasGame(true);
+  latestFoodReadability=undefined;snapshot=world;bindScenarioStats655(world);stepMs=cost;currentSpeed=speed;latestMotion=motion;session.hasWorld=true;frontMenu.setHasGame(true);
+  if(planetDestroyed655(world)&&!replacingWorld)showPlanetImpact655();
   syncArchitectAvailability(replaced);
   let objectGroupChanged=false;
   if(!replaced&&selectedObjects.length>1){

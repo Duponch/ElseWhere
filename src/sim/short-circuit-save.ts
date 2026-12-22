@@ -1,3 +1,4 @@
+import {refireFloor655} from './scenario-rules-655.ts';
 import {MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646,type CassandraMiscCalendar} from './cassandra-misc.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
 import {miscEclipseCount} from './weather-incident-save.ts';
@@ -20,7 +21,7 @@ export function validShortCircuits(value:unknown,version:number,w:Context,calend
     :Math.max(firstCheck,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
   if(!int(start,value.adoptedAt,w.tick)
     ||!(start===intro&&calendar.adoptedAt<intro||start>=firstCheck&&start%MISC_CHECK_INTERVAL===0)
-    ||start<first+(value.count-1)*8*TICKS_PER_DAY
+    ||start<first+(value.count-1)*refireFloor655(w,8*TICKS_PER_DAY)
     ||!object(last)||!keys(last,['at','conduitId','center','energyWd','flameRadius','outcome'],['bombRadius','ignited'])
     ||last.at!==start||!int(w.nextId,2)||!int(last.conduitId,1,w.nextId-1)
     ||!int(w.width,1)||!int(w.height,1)||!object(last.center)||!keys(last.center,['x','z'])

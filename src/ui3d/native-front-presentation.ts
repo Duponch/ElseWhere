@@ -2,13 +2,13 @@ import type {NativeControl,NativePage,NativeRow} from './native-contract';
 import {NATIVE_CREATION,NATIVE_HOME} from './native-front-metrics';
 import {NATIVE_WINDOW} from './native-ui-scale';
 
-export type NativeFrontScreen='home'|'scenario'|'story'|'world'|'site'|'pawns'|'load'|'tests'|'options'|'rimworld';
+export type NativeFrontScreen='home'|'scenario'|'scenario-editor'|'story'|'world'|'site'|'pawns'|'load'|'tests'|'options'|'rimworld';
 interface FrontPresentation {
   button:(id:string,label:string,action:()=>unknown,disabled?:boolean,active?:boolean)=>NativeControl;
   field:(id:string,label:string,value:string,commit:(value:string)=>unknown,kind?:'text'|'number',maxLength?:number)=>NativeRow;
   tests:{selected?:string;search:string};
 }
-const dimensions:Record<NativeFrontScreen,number>={home:NATIVE_HOME.width,scenario:NATIVE_CREATION.width,story:NATIVE_CREATION.width,world:NATIVE_CREATION.width,site:1260,pawns:NATIVE_CREATION.width,load:900,tests:1100,options:900,rimworld:1000};
+const dimensions:Record<NativeFrontScreen,number>={home:NATIVE_HOME.width,scenario:NATIVE_CREATION.width,'scenario-editor':NATIVE_CREATION.width,story:NATIVE_CREATION.width,world:NATIVE_CREATION.width,site:1260,pawns:NATIVE_CREATION.width,load:900,tests:1100,options:900,rimworld:1000};
 const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
 /** Presentation only. The original guarded controls keep their callbacks;
  * selection, search and grouping never stand in for a generation/load ACK. */
@@ -17,6 +17,7 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
   page.rows=page.rows.map(row=>row.id==='front-error'||row.id==='front-status'?{...row,region:'navigation' as const}:row);
   page.contentKey??='front-'+screen;
   const notices=page.rows.filter(row=>row.region==='navigation'),content=page.rows.filter(row=>row.region!=='navigation');
+  if(screen==='scenario-editor'){page.setupProfile='scenario';page.width=NATIVE_CREATION.width;page.height=NATIVE_CREATION.height;}
   if(screen==='scenario'||screen==='story'||screen==='world'||screen==='site'||screen==='pawns'){
     page.setupProfile=screen;
     if(screen!=='site'){page.width=NATIVE_CREATION.width;page.height=NATIVE_CREATION.height;}
@@ -24,7 +25,7 @@ export function presentNativeFront(page:NativePage,screen:NativeFrontScreen,cont
   if(screen==='home'){
     page.layout='home';page.setupAnchor='right';page.width=NATIVE_HOME.width;page.height=NATIVE_HOME.height;
     page.rows=[...notices,...content.map(row=>({...row,label:row.controls?.length?'':row.label,region:row.id==='home-help'?'details' as const:'catalogue' as const,controlStyle:'button' as const}))];
-  }else if(screen==='scenario'){
+  }else if(screen==='scenario'||screen==='scenario-editor'){
     page.setupCatalogueWidth=Math.round((NATIVE_CREATION.width-NATIVE_WINDOW.margin*2)*NATIVE_CREATION.scenarioFraction);
     page.rows=[...notices,...content.map(row=>({...row,region:row.region??'details'}))];
   }else if(screen==='story'){

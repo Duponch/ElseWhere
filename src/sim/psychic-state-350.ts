@@ -1,3 +1,4 @@
+import {PERMANENT_END_CORE_655,permanent655} from './scenario-map-state-655.ts';
 import {isMoodPool350} from './mood-pool-memories-350.ts';
 import type {World} from './types.ts';
 
@@ -10,7 +11,15 @@ export const PSYCHIC_DURATION_DAYS_350:Readonly<Record<PsychicKind350,readonly [
 export const PSYCHIC_LEVEL_LABEL_350:Readonly<Record<PsychicLevel350,string>>={soothe:'',low:'faible',moderate:'modéré',high:'fort',extreme:'extrême'};
 export const PSYCHIC_GENDER_LABEL_350:Readonly<Record<PsychicEmanation350['gender'],string>>={male:'hommes',female:'femmes',none:'personnes sans genre'};
 
+/** MakeConditionPermanent never calls RandomizeSettings, so Core's permanent
+ * emanation keeps Gender.None and the level of its Def (BadMedium, GoodMedium):
+ * it is shown, and reaches only people without a gender. */
+const PERMANENT_DRONE_655:PsychicEmanation350=Object.freeze({kind:'drone',level:'moderate',gender:'none',startCore:0,endCore:PERMANENT_END_CORE_655});
+const PERMANENT_SOOTHE_655:PsychicEmanation350=Object.freeze({kind:'soothe',level:'soothe',gender:'none',startCore:0,endCore:PERMANENT_END_CORE_655});
+export const permanentPsychic655=(w:Pick<World,'miscIncidents'>):PsychicEmanation350|undefined=>
+ permanent655(w,'PsychicDrone')?PERMANENT_DRONE_655:permanent655(w,'PsychicSoothe')?PERMANENT_SOOTHE_655:undefined;
 export const psychicActive350=(w:Pick<World,'tick'|'miscIncidents'>):PsychicEmanation350|undefined=>{
+ const held=permanentPsychic655(w);if(held)return held;
  const c=w.miscIncidents?.psychic350,now=w.tick*10;return c&&now>=c.startCore&&now<c.endCore?c:undefined;
 };
 export const psychicConditionText350=(c:PsychicEmanation350):{title:string;body:string}=>c.kind==='drone'

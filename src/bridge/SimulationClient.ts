@@ -1,4 +1,4 @@
-import {isClassicScenario436,CLASSIC_STARTS_436} from '../sim/classic-start-436.ts';
+import {creationFaction655,sameCreationScenario655} from '../sim/scenario-selection-655.ts';
 import {actualViewKey301} from './actual-view-wire-301.ts';
 import {freezeStartingWorldNames491,validStartingWorldNames491} from '../sim/starting-world-names-491.ts';
 import {SaveTextChecker,SAVE_CHECK_UNAVAILABLE} from './save-check.ts';
@@ -446,7 +446,7 @@ export class SimulationClient {
   async generateWorldDraft256(input:WorldCreationRequest256,context:{signal:AbortSignal;onProgress:(progress:WorldCreationProgress256)=>void;leaderNames523?:import('../sim/starting-name-bank.ts').StartingNameBank;leaderPreferredNames523?:readonly string[]}):Promise<WorldCreationPreview256> {
     if(context.signal.aborted)throw new DOMException('Préparation annulée.','AbortError');
     if(this.hasCampPreparation)throw new SimulationRequestError('La préparation de la carte locale attend encore sa décision.','refused');
-    if(!input||!validWorldGenerationSettings(input.settings)||typeof input.seed!=='string'||!sameDraftPlayer256(input.player,input.player)||input.player.scenario!=='crashlanded'&&input.player.scenario!=='tutorial'&&!isClassicScenario436(input.player.scenario)||input.player.playerDef!==(input.player.scenario==='lost-tribe'?CLASSIC_STARTS_436['lost-tribe'].faction:'PlayerColony'))throw Error('Paramètres de création invalides.');
+    if(!input||!validWorldGenerationSettings(input.settings)||typeof input.seed!=='string'||!sameDraftPlayer256(input.player,input.player)||input.player.playerDef!==creationFaction655(input.player.scenario))throw Error('Paramètres de création invalides.');
     if([...this.pending.values()].some(p=>p.type==='init'||p.type==='load'||p.type==='world-draft-start'))throw Error('Un remplacement attend encore sa décision.');
     // A previous fatal worker may be retired before a NEW generation only.
     // Its already-delivered fault is not emitted again into this menu flow.
@@ -587,5 +587,5 @@ function validBillWorkerOptions283(v:unknown,structureId:number,billId:number):v
 }
 
 function copyDraftRequest256(r:WorldCreationRequest256):WorldCreationRequest256 {return {seed:r.seed,settings:{...r.settings,factions:[...r.settings.factions]},player:{...r.player}};}
-function sameDraftPlayer256(a:WorldCreationRequest256['player']|undefined,b:WorldCreationRequest256['player']|undefined):boolean {return !!a&&!!b&&typeof a.scenario==='string'&&(a.playerDef==='PlayerColony'||a.playerDef==='PlayerTribe')&&typeof a.playerName==='string'&&a.playerName.trim().length>0&&a.playerName.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(a.playerName)&&a.scenario===b.scenario&&a.playerDef===b.playerDef&&a.playerName===b.playerName;}
+function sameDraftPlayer256(a:WorldCreationRequest256['player']|undefined,b:WorldCreationRequest256['player']|undefined):boolean {return !!a&&!!b&&creationFaction655(a.scenario)!==undefined&&(a.playerDef==='PlayerColony'||a.playerDef==='PlayerTribe')&&typeof a.playerName==='string'&&a.playerName.trim().length>0&&a.playerName.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(a.playerName)&&sameCreationScenario655(a.scenario,b.scenario)&&a.playerDef===b.playerDef&&a.playerName===b.playerName;}
 function validDraftTicket256(v:unknown):v is WorldCreationTicket256 {if(!v||typeof v!=='object'||Array.isArray(v))return false;const t=v as WorldCreationTicket256;return Object.keys(t).length===7&&['generation','key','tile','size','season','ticket','player'].every(k=>Object.hasOwn(t,k))&&Number.isSafeInteger(t.generation)&&t.generation>0&&typeof t.key==='string'&&Number.isSafeInteger(t.tile)&&t.tile>=0&&validGeographicCreationSize262(t.size)&&validGeographicCreationSeason262(t.season)&&typeof t.ticket==='string'&&t.ticket.length>0&&sameDraftPlayer256(t.player,t.player);}

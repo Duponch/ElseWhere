@@ -412,7 +412,7 @@ export const MOOD_DOMAIN: RuleDomain = {
       text: 'Le seuil de rupture mineure vaut {minor} plus les décalages des traits ; le seuil majeur en vaut les quatre septièmes et l’extrême un septième. Il faut rester plus de {exposure} tics du jeu de base sous un seuil ; un tirage a alors lieu avec un délai moyen de {m0} jours (mineure), {m1} (majeure) ou {m2} (extrême). La crise est tirée au poids parmi celles de l’intensité la plus haute possible. Après la crise vient une catharsis de {catharsis} jours.',
       formula: 'mineur = {minor} + traits ; majeur = mineur × quatre septièmes ; extrême = mineur ÷ sept',
       values: [
-        pinned('minor', 'Seuil mineur de base', 35, sim('traits.ts', 'minorBreakThreshold'), 'Math.min(50,35+'),
+        pinned('minor', 'Seuil mineur de base', 35, sim('traits.ts', 'minorBreakThreshold'), 'Math.min(50,(35+'),
         pinned('exposure', 'Exposition requise', 2000, sim('mental-break.ts', 'updateMentalBreak'), 'm.below[2]>2000?2'),
         code('m0', 'Délai moyen, rupture mineure', BREAK_MTB_DAYS[0], sim('mental-state.ts', 'BREAK_MTB_DAYS'), 'jours'),
         code('m1', 'Délai moyen, rupture majeure', BREAK_MTB_DAYS[1], sim('mental-state.ts', 'BREAK_MTB_DAYS'), 'jours'),

@@ -1,8 +1,9 @@
+import {startPlan655} from './scenario-start-655.ts';
+import {scenarioAccepts655,scenarioAddictions655} from './scenario-birth-655.ts';
 import {isSchema256Or257} from './schema-compatibility-257.ts';
 import {WorldGenerationRandom,combineWorldSeed} from './world-generation-random.ts';
 import {assessMedical,createMedicalRecord,medicalStatus} from './injury-state.ts';
 import {MALNUTRITION_UNIT} from './malnutrition.ts';
-import {addCryptosleepSickness256} from './cryptosleep-sickness-256.ts';
 import {classicStartCount436,type ClassicScenarioSelection436} from './classic-start-436.ts';
 import {constructHumanConditionMind256} from './human-condition-mind-256.ts';
 import { assignBackground,assignBornBackground,generateBackground } from './background-generation.ts';
@@ -33,6 +34,8 @@ import {STARTING_LOOSE_POSSESSIONS_SCHEMA_501,type StartingPossession501} from '
 import {drawPawnStartingPossessions501,validStartingPossessionsReceipt501} from './starting-possession-defs-501.ts';
 
 export const STARTING_CANDIDATE_COUNT=8;
+/** Schema 655: a scenario offers up to ten people (ConfigPage_ConfigureStartingPawns). */
+export const STARTING_CANDIDATE_MAX_655=10;
 export const STARTING_PARTY_COUNT=3;
 export const STARTING_CANDIDATE_NAME_MAX=80;
 /** Installed Core WorkTypes.xml requireCapableColonist flags, translated to
@@ -80,11 +83,12 @@ function exactKeys(value:Record<string,unknown>,required:readonly string[],optio
     return field.enumerable===true&&Object.hasOwn(field,'value');
   });
 }
-function validDescriptors(value:unknown,count:number):value is StartingCandidateDescriptor[] {
+/** `offered`: how many people the scenario offers; no serial goes past it. */
+function validDescriptors(value:unknown,count:number,offered=STARTING_CANDIDATE_COUNT):value is StartingCandidateDescriptor[] {
   if(!Array.isArray(value)||value.length!==count||Reflect.ownKeys(value).length!==count+1)return false;
   for(let index=0;index<count;index++){
     const field=Object.getOwnPropertyDescriptor(value,String(index));
-    if(!field||field.enumerable!==true||!Object.hasOwn(field,'value')||!validStartingCandidateDescriptor(field.value))return false;
+    if(!field||field.enumerable!==true||!Object.hasOwn(field,'value')||!validStartingCandidateDescriptor(field.value)||field.value.serial>offered)return false;
   }
   if(new Set(value.map(d=>d.serial)).size!==count)return false;
   const contexts=value.filter(d=>d.nameContext!==undefined);
@@ -93,7 +97,7 @@ function validDescriptors(value:unknown,count:number):value is StartingCandidate
 export const validStartingCandidateName=(value:unknown):value is string=>typeof value==='string'&&value.length>0&&value.length<=STARTING_CANDIDATE_NAME_MAX&&value.trim()===value&&!/[\u0000-\u001f\u007f-\u009f]/u.test(value);
 export function validStartingCandidateDescriptor(value:unknown):value is StartingCandidateDescriptor {
   if(!object(value)||!exactKeys(value,['serial','generation'],['nameOverride','nameParts515','birthCounter447','birthId496','relationsCounter496','afterGearCounter496','birthGear496','possessions501','afterPossessionsCounter501','nameContext'])
-    ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_COUNT||!uint32(value.generation))return false;
+    ||!Number.isInteger(value.serial)||Number(value.serial)<1||Number(value.serial)>STARTING_CANDIDATE_MAX_655||!uint32(value.generation))return false;
   if(Object.hasOwn(value,'birthCounter447')&&!uint32(value.birthCounter447))return false;
   if(Object.hasOwn(value,'birthId496')&&(!Number.isSafeInteger(value.birthId496)||Number(value.birthId496)<1||!Object.hasOwn(value,'birthCounter447')))return false;
   if(Object.hasOwn(value,'relationsCounter496')&&(!Object.hasOwn(value,'birthId496')||!uint32(value.relationsCounter496)||value.relationsCounter496<=Number(value.birthCounter447)))return false;
@@ -156,16 +160,8 @@ export function createStartingCandidateRoster(seed:number,rules:StartingCandidat
   for(let attempt=0;attempt<20&&startingPartyMissingWork(seed,roster,scenario,version).length;attempt++){
     for(let index=0;index<count;index++)roster[index]=admitted(seed,rerollStartingCandidate(roster[index]!),rules,version);
   }
-  for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules,version));
+  for(let index=count;index<startPlan655(scenario).choices;index++)roster.push(admitted(seed,{serial:index+1,generation:0},rules,version));
   return roster;
-}
-/** ScenPart_ForcedHediff.AllowPlayerStartingPawn: Crashlanded turns down a
- * person whom the cryptosleep sickness of its landing would put on the ground.
- * WouldDie then WouldBeDowned make a hediff each, hence two pairs of draws.
- * Rosters asked for an earlier schema keep their own stream. */
-function standsCryptosleepSickness585(pawn:Pawn,random:WorldGenerationRandom):boolean {
- const sick=()=>{const record=structuredClone(pawn.health??createMedicalRecord(0));addCryptosleepSickness256(record,random,256);return record;};
- return !assessMedical(sick()).vitalFailure&&medicalStatus(sick())==='mobile';
 }
 /** One actual stream generates the chosen team, whole-team renewals, then
  * reserves. Each descriptor captures the boundary of its own admitted birth. */
@@ -183,16 +179,19 @@ function nextStreamCandidate447(random:WorldGenerationRandom,serial:number,gener
     relationsCounter496=stream.state.counter;
    }:undefined,onAddictions:chemicals=>{addictions=chemicals;},
   });
+  addictions=scenarioAddictions655(pawn,addictions,scenario);
   if(nextState)onNameState490?.(nextState);
   if(random.state.counter<=birthCounter447)throw Error('La limite du flux des candidats est atteinte.');
-  const bornHealthy=!pawn.nativeHuman||!!pawn.health&&medicalStatus(pawn.health)==='mobile';
+  // A scenario may impose a health state that puts everyone on the ground:
+  // the hundredth try then keeps a living person instead of refusing the start.
+  const bornHealthy=!pawn.nativeHuman||!!pawn.health&&(medicalStatus(pawn.health)==='mobile'||attempt>=100&&typeof scenario!=='string'&&!assessMedical(pawn.health).vitalFailure);
   // GenerateNewPawnInternal ignores the scenario from its seventieth try.
   if(bornHealthy&&(!rules.capableOfViolence||violentWorkRefusal(pawn)===undefined)
-   &&(!owner||version<585||scenario!=='crashlanded'||attempt>=70||standsCryptosleepSickness585(pawn,random))){
+   &&(!owner||version<585||attempt>=70||scenarioAccepts655(pawn,scenario,random))){
    const gear=owner&&version>=NATIVE_STARTING_HUMAN_SCHEMA_496?makeStartingApparel496(pawn,scenario,random,version,()=>owner.allocate()):undefined;
    if(gear)gear.push(...makeStartingInventory496(pawn,scenario,random,addictions,()=>owner!.allocate()));
    const afterGearCounter496=gear?random.state.counter:undefined;
-   if(gear)finishStartingBirthScenario496(pawn,scenario,random);
+   if(gear)finishStartingBirthScenario496(pawn,scenario,random,gear,version);
    let possessions501:StartingPossession501[]|undefined;
    if(gear&&version>=STARTING_LOOSE_POSSESSIONS_SCHEMA_501){
     // AddNewPawn regenerates the receipt after inserting the original. A
@@ -228,7 +227,7 @@ function createStreamRoster447(seed:number,rules:StartingCandidateRules,version:
    for(let index=0;index<count;index++)roster.push(nextStreamCandidate447(random,index+1,generations[index]!+1,rules,version,context(),captureState,true));
   }else for(let index=0;index<count;index++)roster[index]=nextStreamCandidate447(random,index+1,roster[index]!.generation+1,rules,version,context(index+1),captureState);
  }
- for(let index=count;index<STARTING_CANDIDATE_COUNT;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState,true));
+ for(let index=count;index<startPlan655(scenario).choices;index++)roster.push(nextStreamCandidate447(random,index+1,0,rules,version,context(),captureState,true));
  return roster;
 }
 /** Snapshot exactly the current chooser's other names. Every birth stores
@@ -273,7 +272,8 @@ export function rerollStartingCandidate(descriptor:StartingCandidateDescriptor):
  * The rest of the roster and every caller-owned descriptor stay untouched. */
 export function rerollStartingCandidateForRoster(seed:number,roster:readonly StartingCandidateDescriptor[],serial:number,rules:StartingCandidateRules={}):StartingCandidateDescriptor[] {
   requireSeed(seed);
-  if(!validDescriptors(roster,STARTING_CANDIDATE_COUNT))throw new Error('La liste doit contenir huit candidats distincts.');
+  const offered=startPlan655(rules.scenario??'crashlanded').choices;
+  if(!validDescriptors(roster,offered,offered))throw new Error('La liste des candidats est incomplète.');
   const result=roster.map(d=>({...d})),index=result.findIndex(d=>d.serial===serial);
   if(index<0)throw new Error('Le candidat à renouveler est absent de la liste.');
   if(roster.some(descriptor=>descriptor.birthCounter447!==undefined)&&!roster.every(descriptor=>descriptor.birthCounter447!==undefined))throw Error('Le flux doit appartenir aux huit candidats.');
@@ -373,7 +373,7 @@ function generateStartingCandidate(seed:number,descriptor:StartingCandidateDescr
   // Schema 370: Core's draw for a Colonist of the player colony (Offworld);
   // the tutorial's violence rule is the whole-candidate retry of admitted().
   // From 372 the background adds no gain (Core's skills read it).
-  const background=isBackstories370(version)?drawCoreBackground370(backstoryStream370(birthSeed,identity),pawn.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!)
+  const background=isBackstories370(version)?drawCoreBackground370(backstoryStream370(birthSeed,identity),pawn.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[startPlan655(scenario).faction]!)
     :generateBackground(birthSeed,identity,pawn.age);
   if(core372)assignBornBackground(version,pawn,background);else assignBackground(pawn,background);
   // Schema 361: Core order, traits before skills and passions (their skill

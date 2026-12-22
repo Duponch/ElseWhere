@@ -13,34 +13,35 @@ import {createShipChunk256} from './ship-chunk-256.ts';
 import {removeFilth} from './filth.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
+import {inventoryMeal567} from './inventory-food-567.ts';
 import {refreshStock} from './materials.ts';
-import {CLASSIC_STARTS_436,type ClassicScenario436} from './classic-start-436.ts';
+import {startPlan655,type StartScatter655,type StartSelection655} from './scenario-start-655.ts';
+import {bornExtras655} from './scenario-things-655.ts';
+import {isApparelItem,newApparelState} from './apparel-rules.ts';
+import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
+import {drawStartingApparelColor256} from './starting-apparel-color-256.ts';
 import type {CoreStartingArrivalPending256} from './starting-pod-state-256.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {World,Cell,MaterialPile} from './types.ts';
 
 export interface StartingScatterRectangle256 {readonly minX:number;readonly maxX:number;readonly minZ:number;readonly maxZ:number}
-const SCATTER=Object.freeze([
- {item:'steel',count:450,near:true,roof:true},{item:'wood',count:300,near:true,roof:true},
- {item:'ship-chunk',count:3,near:false,roof:false},{item:'steel',count:720,near:false,roof:true},
- {item:'survival-meal',count:7,near:false,roof:true},
-] as const);
 /** Schema 347, scenario Tutorial (child of Crashlanded): its one extra part,
  * ScenPart_ScatterThingsNearPlayerStart Cloth x300, after the inherited ones. */
-const TUTORIAL_SCATTER_347=Object.freeze({item:'cloth',count:300,near:true,roof:true} as const);
+const TUTORIAL_SCATTER_347:StartScatter655=Object.freeze({item:'cloth',count:300,near:true,roof:true});
 const inside=(r:StartingScatterRectangle256,c:Readonly<Cell>)=>c.x>=r.minX&&c.x<=r.maxX&&c.z>=r.minZ&&c.z<=r.maxZ;
 /** Actual five ScenParts in XML order, on the same875 stream AFTER pods.
  * No state reset per embedded scatterer: their SeedPart is not pushed by the
  * ScenPart caller. Failure discards this unpublished creation candidate. */
-export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArrivalPending256|undefined,start850:number,layoutRects:readonly StartingScatterRectangle256[],random:WorldGenerationRandom,classic?:ClassicScenario436){
- if(world.startingArrival!==arrival||(!arrival)!==(classic==='lost-tribe')||!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||!classic&&world.pawns.length||world.jobs.length||!Number.isInteger(start850)||start850<0||start850>=world.tiles.length||!Array.isArray(layoutRects)||layoutRects.some(r=>![r.minX,r.maxX,r.minZ,r.maxZ].every(Number.isInteger)||r.minX>r.maxX||r.minZ>r.maxZ))throw Error('Missing actual875 scatter frontier');
+export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArrivalPending256|undefined,start850:number,layoutRects:readonly StartingScatterRectangle256[],random:WorldGenerationRandom,classic?:StartSelection655){
+ const plan=startPlan655(classic??'crashlanded');
+ if(world.startingArrival!==arrival||(!arrival)!==plan.standing||!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||!classic&&world.pawns.length||world.jobs.length||!Number.isInteger(start850)||start850<0||start850>=world.tiles.length||!Array.isArray(layoutRects)||layoutRects.some(r=>![r.minX,r.maxX,r.minZ,r.maxZ].every(Number.isInteger)||r.minX>r.maxX||r.minZ>r.maxZ))throw Error('Missing actual875 scatter frontier');
  if(arrival)claimCoreStartingScatterFrontier256(arrival,random);
  const width=world.width,height=world.height,start={x:start850%width,z:Math.floor(start850/width)},roofs=roofCells(world),report:{item:string;requested:number;placed:number}[]=[];
- const specs=classic?CLASSIC_STARTS_436[classic].scatter.map(([item,count])=>({item,count,near:true,roof:true} as const)):world.gameProfile?.tutorial347?[...SCATTER,TUTORIAL_SCATTER_347]:SCATTER;
+ const specs=!classic&&world.gameProfile?.tutorial347?[...plan.scatter,TUTORIAL_SCATTER_347]:plan.scatter;
  let currentClose:ReturnType<typeof captureRandomClosewalk256>|undefined;
  let placement:ReturnType<typeof prepareStartingDropPhysics256>|undefined;
  for(const spec of specs){
-  const building=spec.item==='ship-chunk',definition=building?undefined:ITEM_DEFINITIONS[spec.item],counts=divideStartingScatterCount256(spec.count,building?1:definition!.stackLimit,spec.item==='survival-meal',random),used:Cell[]=[];
+  const item=spec.item==='ship-chunk'?undefined:spec.item,building=item===undefined,definition=building?undefined:ITEM_DEFINITIONS[item],counts=divideStartingScatterCount256(spec.count,building?1:definition!.stackLimit,item!==undefined&&inventoryMeal567(item),random),used:Cell[]=[];
   let cluster=-1,left=0,placed=0;
   // Steel/Wood/Meal stacks do not alter regions. A ShipChunk does, so its
   // capture is refreshed only after a successful physical building spawn.
@@ -93,7 +94,9 @@ export function applyCoreStartingScatter256(world:World,arrival:CoreStartingArri
     world.structures.push(original);close=currentClose=captureRandomClosewalk256(world);
     placement=undefined;
    }else {
-    const source:MaterialPile={id:world.nextId++,item:spec.item,kind:definition!.kind,quantity,owner:{type:'ground',...loc}};setMaterialForbidden256(source,true);
+    const apparel=isApparelItem(item)?newApparelState(item,undefined,world.schemaVersion):undefined,color=drawStartingApparelColor256(item,random);
+    if(apparel&&color)apparel.birthColor=color;
+    const source:MaterialPile={id:world.nextId++,item,kind:definition!.kind,quantity,owner:{type:'ground',...loc},...bornExtras655(item),...apparel?{apparel}:isWeaponItem(item)?{weapon:newWeaponState(item)}:{}};setMaterialForbidden256(source,true);
     placement??=prepareStartingDropPhysics256(world,loc);
     captureStartingGeneratedPlacement256(world,arrival,loc,placement)(source);
     // Schema 349, GenStep_ScatterThings: a near-start item of a tutorial is a starting item.

@@ -1,3 +1,5 @@
+import {opportunityLimit655,refireFloor655} from './scenario-rules-655.ts';
+import {validScenarioMap655} from './scenario-map-save-655.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {HOME_PACK_SCHEMA} from './home-pack-facts.ts';
 import {HOME_RECENT_INCIDENTS_341,isRecentIncidents341,validRecentIncidents341} from './recent-incidents-341.ts';
@@ -51,14 +53,14 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
   const rage=object(value)?Object.getOwnPropertyDescriptor(value,'lastMassAnimalInsanityCore452'):undefined;
   if(object(value)&&'lastMassAnimalInsanityCore452'in value&&(version<HOME_PACK_SCHEMA||!rage?.enumerable||!Object.hasOwn(rage,'value')||!integer(rage.value,0,world.tick*10+(world.phaseCore297??0))))return false;
   if(version<169||!world.gameProfile||!object(value)||
-    !keys(value,['profile','adoptedAt','rng','nextCheck','introDone','checks','opportunities','heatwaves','lastHeatwaveStart','active',...version>=200?['weather']:[],...version>=201?['shortCircuits']:[],...version>=205?['cropBlights']:[],...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['toxicFallout']:[],...version>=305?['resourcePods305','resourcePod305']:[],...version>=310?['volcanicWinters310','lastVolcanicWinterStart310','volcanicWinter310']:[],...isRecentIncidents341(version)?['recent341']:[],...version>=382?['lastThrumboPassAt382']:[],...version>=423?['lastAlphabeaversAt423']:[],...version>=HOME_PACK_SCHEMA?['lastMassAnimalInsanityCore452']:[],...isMoodPool350(version)?['psychicDrones350','psychicSoothes350','lastPsychicDrone350','lastPsychicSoothe350','psychic350']:[]])||
+    !keys(value,['profile','adoptedAt','rng','nextCheck','introDone','checks','opportunities','heatwaves','lastHeatwaveStart','active',...version>=655?['scenario655']:[],...version>=200?['weather']:[],...version>=201?['shortCircuits']:[],...version>=205?['cropBlights']:[],...(version===294||(version===295||(version===296||isCorePhysicalSchema297(version))))?['toxicFallout']:[],...version>=305?['resourcePods305','resourcePod305']:[],...version>=310?['volcanicWinters310','lastVolcanicWinterStart310','volcanicWinter310']:[],...isRecentIncidents341(version)?['recent341']:[],...version>=382?['lastThrumboPassAt382']:[],...version>=423?['lastAlphabeaversAt423']:[],...version>=HOME_PACK_SCHEMA?['lastMassAnimalInsanityCore452']:[],...isMoodPool350(version)?['psychicDrones350','psychicSoothes350','lastPsychicDrone350','lastPsychicSoothe350','psychic350']:[]])||
     value.profile!=='cassandra-misc-v1'||!integer(value.adoptedAt,0,world.tick)||!integer(value.rng,1,0xffffffff)||
     !integer(value.nextCheck,MISC_FIRST_CHECK)||value.nextCheck%MISC_CHECK_INTERVAL!==0||
     value.nextCheck!==Math.max(MISC_FIRST_CHECK,(Math.floor(scheduleTick/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL)||
     typeof value.introDone!=='boolean'||!integer(value.checks)||!integer(value.opportunities)||!integer(value.heatwaves)||
     value.checks>Math.max(0,Math.floor((scheduleTick-Math.max(first,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))/MISC_CHECK_INTERVAL)+1)||
     value.opportunities>value.checks+(value.introDone&&value.adoptedAt<(version>=646?MISC_INTRO_TICK:miscIntroTick629(world))?1:0)||
-    value.heatwaves>value.opportunities||
+    value.heatwaves>opportunityLimit655(world,value.opportunities)||
     value.introDone!==(scheduleTick>=MISC_INTRO_TICK)||
     Object.hasOwn(value,'lastAlphabeaversAt423')&&(version<423||!integer(value.lastAlphabeaversAt423,0,world.tick))||
     Object.hasOwn(value,'lastThrumboPassAt382')&&(version<382||!integer(value.lastThrumboPassAt382,0,world.tick))||
@@ -71,7 +73,7 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
     value.lastHeatwaveStart<
       (value.adoptedAt<intro?intro:
         Math.max(first,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
-      (value.heatwaves-1)*MISC_HEAT_COOLDOWN))return false;
+      (value.heatwaves-1)*refireFloor655(world,MISC_HEAT_COOLDOWN)))return false;
   if(value.heatwaves>0&&value.lastHeatwaveStart===undefined)return false;
   if(value.active!==undefined){
     const active=value.active;
@@ -82,7 +84,8 @@ export function validMiscIncidents(value:unknown,version:number,world:Pick<World
   } else if(value.lastHeatwaveStart!==undefined&&world.tick-value.lastHeatwaveStart<1.5*TICKS_PER_DAY){
     return false;
   }
-  const calendar=value as unknown as import('./cassandra-misc.ts').CassandraMiscCalendar;
+  if(!validScenarioMap655(value,version,world))return false;
+  const calendar={...value,opportunities:opportunityLimit655(world,value.opportunities)} as unknown as import('./cassandra-misc.ts').CassandraMiscCalendar;
   return validWeatherIncidents(value.weather,version,world,calendar)&&validShortCircuits(value.shortCircuits,version,world,calendar)
     &&validCropBlightCalendar(value.cropBlights,version,world,calendar)
     &&validToxicFalloutCalendar294(toxic?.value,version,world as World,calendar)

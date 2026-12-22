@@ -30,15 +30,17 @@ export interface ToxicFalloutRotFacts294 {
 
 /** This local condition is prospective. A historical save never gains a
  * calendar, a random draw, an environmental cursor or a past exposure. */
-export function validToxicFalloutCalendar294(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'opportunities'>):boolean {
+export function validToxicFalloutCalendar294(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'>,calendar:Pick<CassandraMiscCalendar,'adoptedAt'|'opportunities'|'scenario655'>):boolean {
  try{
   if(!int(version,1,SCHEMA_VERSION))return false;
   if(value===undefined)return true;
+  // Schema 655: a scenario that creates incidents starts them at its own dates.
+  const free=version>=655&&Array.isArray(calendar.scenario655?.incidents)&&calendar.scenario655.incidents.length>0;
   if((version!==294&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))||!keys(value,['adoptedAt','count'],['lastStart','active'])||!int(w.tick)||!int(w.tick*10)||!int(w.width,1)||!int(w.height,1)||!int(w.width*w.height,1)
-   ||!int(calendar.adoptedAt,0,w.tick)||!int(calendar.opportunities)||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.count,0,calendar.opportunities))return false;
+   ||!int(calendar.adoptedAt,0,w.tick)||!int(calendar.opportunities)||!int(value.adoptedAt,calendar.adoptedAt,w.tick)||!int(value.count,0,free?Number.MAX_SAFE_INTEGER:calendar.opportunities))return false;
   if(value.count===0)return !Object.hasOwn(value,'lastStart')&&!Object.hasOwn(value,'active');
-  const first=Math.ceil(Math.max(value.adoptedAt,TOXIC_FALLOUT_FIRST_DAY294*TICKS_PER_DAY)/100)*100;
-  if(!int(value.lastStart,first,w.tick)||value.lastStart%100!==0||value.lastStart-first<(value.count-1)*TOXIC_FALLOUT_COOLDOWN_DAYS294*TICKS_PER_DAY)return false;
+  const first=free?100:Math.ceil(Math.max(value.adoptedAt,TOXIC_FALLOUT_FIRST_DAY294*TICKS_PER_DAY)/100)*100;
+  if(!int(value.lastStart,first,w.tick)||value.lastStart%100!==0||value.lastStart-first<(free?0:(value.count-1)*TOXIC_FALLOUT_COOLDOWN_DAYS294*TICKS_PER_DAY))return false;
   const startCore=value.lastStart*10,nowCore=w.tick*10;
   if(!int(startCore))return false;
   if(Object.hasOwn(value,'active')){
@@ -82,7 +84,7 @@ export function validToxicFalloutHistoricalTransport294(raw:unknown,version:unkn
    if('toxicFallout'in v&&lane!=='miscIncidents')return false;
    if(lane==='miscIncidents'&&'toxicFallout'in v){
     const d=data(v,'toxicFallout'),adopted=data(v,'adoptedAt'),opportunities=data(v,'opportunities');
-    if((version!==294&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))||!d||d.value===undefined||!adopted||!opportunities||!validToxicFalloutCalendar294(d.value,version,local as unknown as Pick<World,'tick'|'width'|'height'>,{adoptedAt:adopted.value,opportunities:opportunities.value}))return false;
+    if((version!==294&&(version!==295&&(version!==296&&!isCorePhysicalSchema297(version))))||!d||d.value===undefined||!adopted||!opportunities||!validToxicFalloutCalendar294(d.value,version,local as unknown as Pick<World,'tick'|'width'|'height'>,{adoptedAt:adopted.value,opportunities:opportunities.value,...version>=655&&data(v,'scenario655')?{scenario655:data(v,'scenario655')!.value as CassandraMiscCalendar['scenario655']}:{}}))return false;
    }
    if('miscIncidents'in v){const d=data(v,'miscIncidents');if(!d||!visit(d.value,'miscIncidents',local))return false;}
    for(const key of ['rot','corpseRot'])if(key in v){const d=data(v,key);if(!d||!visit(d.value,key,local,key==='corpseRot'||lane==='body'||data(v,'kind')?.value==='corpse',v,key==='corpseRot'?v:actor))return false;}

@@ -1,7 +1,8 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {isMoodPool350} from './mood-pool-memories-350.ts';
 import {journalLetter352} from './letter-producers-352.ts';
 import {pawnGender350} from './mood-pool-350.ts';
-import {PSYCHIC_DURATION_DAYS_350,PSYCHIC_GENDER_LABEL_350 as GENDER_LABEL,PSYCHIC_LEVEL_LABEL_350 as LEVEL_LABEL,type PsychicKind350,type PsychicLevel350} from './psychic-state-350.ts';
+import {permanentPsychic655,PSYCHIC_DURATION_DAYS_350,PSYCHIC_GENDER_LABEL_350 as GENDER_LABEL,PSYCHIC_LEVEL_LABEL_350 as LEVEL_LABEL,type PsychicKind350,type PsychicLevel350} from './psychic-state-350.ts';
 export {psychicActive350,psychicConditionText350,validPsychic350,type PsychicEmanation350,type PsychicKind350} from './psychic-state-350.ts';
 import {cropBlightIncidentPoints} from './crop-blight-incident.ts';
 import {isColonist} from './affiliation.ts';
@@ -27,9 +28,9 @@ const freePresentColonist=(w:World,p:import('./types.ts').Pawn):boolean=>w.pawns
 const emit=(w:World,message:string)=>{w.events.push({tick:w.tick,type:'need',message});if(w.events.length>80)w.events.splice(0,w.events.length-80);};
 
 export function eligiblePsychic350(w:World,kind:PsychicKind350,state:CassandraMiscCalendar=w.miscIncidents!):boolean {
- if(!isMoodPool350(w.schemaVersion)||!state||homeIncidentsBlocked261(w)||state.psychic350)return false;
+ if(!isMoodPool350(w.schemaVersion)||!state||homeIncidentsBlocked261(w)||state.psychic350||permanentPsychic655(w))return false;
  const last=kind==='drone'?state.lastPsychicDrone350:state.lastPsychicSoothe350;
- if(last!==undefined&&w.tick-last<PSYCHIC_REFIRE_DAYS_350*TICKS_PER_DAY)return false;
+ if(!scenarioFiring655()&&last!==undefined&&w.tick-last<PSYCHIC_REFIRE_DAYS_350*TICKS_PER_DAY)return false;
  return w.pawns.some(p=>freePresentColonist(w,p));
 }
 /** Only a selected Misc ticket reaches this function. */

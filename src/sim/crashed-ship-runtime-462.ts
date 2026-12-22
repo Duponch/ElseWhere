@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {crashedShipCells462} from './crashed-ship-state-462.ts';
 import {healthRandom} from './health.ts';
 import {CRASHED_SHIP_CONTENT_462,crashedShipLabel462,isCrashedShipKind462,type ActualCrashedShip462,type CrashedShipIncoming462,type CrashedShipKind462,type CrashedShipPart462} from './crashed-ship-state-462.ts';
@@ -94,7 +95,8 @@ function component(kind:CrashedShipKind462,core:number,draw:()=>number):CrashedS
 /** This capture is used only for the selected rare incident. The whole future
  * payload is ready before IDs, actors, blockers or the map are published. */
 export function eligibleCrashedShip462(world:World,kind:CrashedShipKind462,points:number):boolean {
- if(world.schemaVersion<462||!isCrashedShipKind462(kind)||!Number.isFinite(points)||points<400||!actualMechanicalBirthFaction259(world.worldFactions)||structuresOfKind(world,kind).length)return false;
+ if(world.schemaVersion<462||!isCrashedShipKind462(kind)||!Number.isFinite(points)||points<400&&!scenarioFiring655()||!actualMechanicalBirthFaction259(world.worldFactions)||structuresOfKind(world,kind).length)return false;
+ if(scenarioFiring655())return true;
  const core=effectiveCore297(world),history=world.shipCrashHistory462,last=Math.max(history?.['defoliator-ship-part']??-900000,history?.['psychic-droner-ship-part']??-900000);return core-last>=900000;
 }
 export function captureCrashedShip462(world:World,kind:CrashedShipKind462,points:number,draw:()=>number):{fire():boolean;unrepresented?:string}|undefined {

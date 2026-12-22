@@ -1,5 +1,5 @@
 import {isSchema256Or257,isSchema300OrLater} from './schema-compatibility-257.ts';
-import {validCoreStartingArrivalShape256,validateCoreStartingArrivalOwners256} from './starting-pod-save-256.ts';
+import {customPlan655,validCoreStartingArrivalShape256,validateCoreStartingArrivalOwners256} from './starting-pod-save-256.ts';
 import {validCoreStartingArrivalTransition256} from './starting-pod-transition-256.ts';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from './starting-pod-state-256.ts';
 import { ARRIVING_CRASHLANDED_REVISION } from './scenario-definitions.ts';
@@ -51,7 +51,7 @@ const cell=(v:unknown,w:Pick<World,'width'|'height'>):boolean=>object(v)&&keys(v
 
 /** Format only; original record guards and exclusive ownership run separately
  * against the REAL World before human capture or decoder adoption. */
-export function validStartingArrivalShape(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'|'scenario'>):value is StartingArrivalState|undefined {
+export function validStartingArrivalShape(value:unknown,version:number,w:Pick<World,'tick'|'width'|'height'|'scenario'|'gameProfile'>):value is StartingArrivalState|undefined {
   if(value===undefined)return true;
   if(isSchema256Or257(version)&&plainData(value)&&object(value)&&value.profile===CORE_STARTING_ARRIVAL_PROFILE_256)return validCoreStartingArrivalShape256(value,version,w);
   if(version<231||!integer(w.tick)||!integer(w.width,1)||!integer(w.height,1)||!plainData(value)||!object(value)
@@ -132,7 +132,7 @@ export function validateStartingArrivalOwners(w:World,version:number=w.schemaVer
   try {
     const d=Object.getOwnPropertyDescriptor(w,'startingArrival');
     if(d&&(!Object.hasOwn(d,'value')||d.value===undefined||!d.enumerable))return ['Invalid starting arrival field.'];
-    const solo=version>=436&&(w.scenario?.id==='rich-explorer'||w.scenario?.id==='naked-brutality');
+    const solo=version>=436&&(w.scenario?.id==='rich-explorer'||w.scenario?.id==='naked-brutality'||w.scenario?.id==='custom'&&customPlan655(w)?.standing===false);
     const arriving=solo||w.scenario?.id==='crashlanded'&&w.scenario.revision===ARRIVING_CRASHLANDED_REVISION;
     if(!d)return arriving||'startingArrival' in w?['Physical starting scenario has no arrival owner or receipt.']:[];
     const geographic=version>=256&&w.site?.revision===3&&w.climate?.revision===4&&w.planet?.revision===3;

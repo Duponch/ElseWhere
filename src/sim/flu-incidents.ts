@@ -1,10 +1,12 @@
+import {rowDisabled655,scenarioFiring655,scenarioRules655} from './scenario-rules-655.ts';
+import type {ScenarioIncident655} from './scenario-catalog-655.ts';
 import {hasBionicPart383} from './artificial-parts-rules.ts';
 import {acquireOrganDecay457,eligibleOrganDecayParts457} from './organ-decay-457.ts';
 import {HUMAN_YEAR_TICKS} from './human-age.ts';
 import { isPenoxycyline337,penoxycylineImmuneTo337 } from './penoxycyline-337.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {storytellerIncidents347,isPhoebe382,isRandy629,diseaseIntervalFactor382,diseasesDisabled646} from './game-profile.ts';
-import {BIOME_DISEASE_FACTS_256,biomeDiseaseChoice256} from './biome-disease-facts-256.ts';
+import {BIOME_DISEASE_FACTS_256,biomeDiseaseChoice256,biomeDiseaseChoice655} from './biome-disease-facts-256.ts';
 import { isPlayerPatient } from './affiliation.ts';
 import { acquireFlu } from './flu-state.ts';
 import { acquireImmuneDisease } from './immune-diseases-state.ts';
@@ -186,7 +188,7 @@ export function resolveImmuneDiseaseIncident(world:World,kind:HumanImmuneDisease
     const offered=site?.revision===3
       ?BIOME_DISEASE_FACTS_256[site.biome].diseases.some(d=>d.id==='Disease_Malaria'&&d.weight>0)
       :(site?.biome??'temperate-forest')==='temperate-forest';
-    if(!offered)return 0;
+    if(!offered&&!scenarioFiring655())return 0;
   }
   const candidates=fluCandidates(world);if(!candidates.length)return 0;
   const min=coreRound(candidates.length*.2),max=coreRound(candidates.length*.5);
@@ -316,13 +318,18 @@ export function advanceFluIncidents(world:World):void {
     if(random(animalStream)<probability){
       const habitat=site?.biome??'temperate-forest';
       const plagueWeight=habitat==='tundra'||habitat==='cold-bog'||habitat==='ice-sheet'||habitat==='sea-ice'||habitat==='desert'||habitat==='extreme-desert'?80:100;
-      resolveAnimalImmuneDisease420(world,random(animalStream)*(100+plagueWeight)<100?'animal-flu':'animal-plague',()=>random(animalStream));
+      const picked=random(animalStream)*(100+plagueWeight)<100?'animal-flu' as const:'animal-plague' as const,other=picked==='animal-flu'?'animal-plague' as const:'animal-flu' as const;
+      // Schema 655: a disease the scenario removed leaves its place to the other.
+      const kind=!rowDisabled655(world,picked)?picked:!rowDisabled655(world,other)?other:undefined;
+      if(kind)resolveAnimalImmuneDisease420(world,kind,()=>random(animalStream));
     }
     state.animalRng420=animalStream.rng;
   }
   if(random(state)>=probability)return;
   if(site?.revision===3){
-    const selected=biomeDiseaseChoice256(site.biome,random(state));
+    // Schema 655: minus those the scenario removed.
+    const removed=scenarioRules655(world)?.incidents,roll=random(state);
+    const selected=removed?.size?biomeDiseaseChoice655(site.biome,roll,id=>removed.has(id as ScenarioIncident655)):biomeDiseaseChoice256(site.biome,roll);
     if(selected==='Disease_Flu'){state.fluDraws++;resolveFluIncident(world,state);}
     else if(state.immuneDiseases&&(selected==='Disease_Plague'||selected==='Disease_Malaria')){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,selected==='Disease_Plague'?'plague':'malaria',state.immuneDiseases);}
     else if(state.immuneDiseases&&Number(world.schemaVersion)>=309&&selected==='Disease_SleepingSickness'){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,'sleeping-sickness',state.immuneDiseases);}

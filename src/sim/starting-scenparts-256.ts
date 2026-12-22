@@ -19,6 +19,7 @@ import {validGameProfile} from './game-profile-save.ts';
 import {enableCassandraRaids} from './cassandra-raids.ts';
 import {adoptFluIncidents} from './flu-incidents.ts';
 import {adoptMiscIncidents} from './cassandra-misc.ts';
+import {installScenarioMap655} from './scenario-map-655.ts';
 import {enableVisitors} from './visitors.ts';
 import {adoptColonyEconomy} from './colony-economy.ts';
 import {AIR_CONDITIONING_COST,CLOTHING_RESEARCH_COST,COMPLEX_FURNITURE_RESEARCH_COST,STONECUTTING_RESEARCH_COST} from './research.ts';
@@ -27,7 +28,8 @@ import type {WorldGenerationRandom} from './world-generation-random.ts';
 import {grantClassicStartResearch343} from './crashlanded-start-343.ts';
 import {grantFoundationalResearch382} from './foundational-research-382.ts';
 import {projectProgress,researchCost,type ResearchProject} from './research.ts';
-import type {ClassicScenario436} from './classic-start-436.ts';
+import {startPlan655,type StartSelection655} from './scenario-start-655.ts';
+import {researchParentProjects} from './research-prerequisites.ts';
 import type {Cell,World} from './types.ts';
 export const STARTING_SCENPARTS_SEED_PART_256=1561683158;
 /** Exact delivered order, intentionally distinct from a complete Core scenario. */
@@ -132,13 +134,21 @@ export function applyStartingOriginalScenParts256(world:World,input:{start850:nu
  return Object.freeze({profile:'delivered-crashlanded-geographic-v1',start850:input.start850,pawnIds:Object.freeze(pawnIds),groundPileIds:Object.freeze(ground),transportedPileIds:Object.freeze(transported),podIds:Object.freeze(arrival.pods.map(p=>p.id)),random:random.state});
 }
 
+/** ScenPart_StartingResearch: ResearchManager.FinishProject, which first
+ * finishes every unfinished prerequisite of the project. */
+function finishStartingProject655(world:World,project:ResearchProject):void {
+ const progress=projectProgress(world.research!,project);
+ if(progress.completedAt!==undefined)return;
+ for(const parent of researchParentProjects(project,Number(world.schemaVersion)))finishStartingProject655(world,parent);
+ Object.assign(progress,{points:researchCost(project),completedAt:0});
+}
 /** Existing delivered systems metadata, deliberately distinct from the newly
  * faithful875 possessions/arrival. Initial human birth/research/storyteller
  * tuning remains an explicit adaptation; no Core global completion is claimed. */
-export function adoptDeliveredStartingSystems256(world:World,landing:Cell,classic?:ClassicScenario436):void {
- const id=classic??'crashlanded';
- if(!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||world.planet?.revision!==3||(!world.startingArrival)!==(classic==='lost-tribe')||Object.hasOwn(world,'gameProfile')&&!validGameProfile(world.gameProfile,Math.max(256,Number(world.schemaVersion)),{id})||['scenario','research','raids','visitors','fluIncidents','miscIncidents','economy'].some(k=>Object.hasOwn(world,k)))throw Error('Starting systems already owned');
- if(classic==='lost-tribe'){
+export function adoptDeliveredStartingSystems256(world:World,landing:Cell,classic?:StartSelection655):void {
+ const plan=startPlan655(classic??'crashlanded'),id=classic===undefined?'crashlanded':typeof classic==='string'?classic:'custom';
+ if(!isSchema256Or257(world.schemaVersion)||world.tick!==0||world.site?.revision!==3||world.planet?.revision!==3||(!world.startingArrival)!==plan.standing||Object.hasOwn(world,'gameProfile')&&!validGameProfile(world.gameProfile,Math.max(256,Number(world.schemaVersion)),{id})||['scenario','research','raids','visitors','fluIncidents','miscIncidents','economy'].some(k=>Object.hasOwn(world,k)))throw Error('Starting systems already owned');
+ if(plan.tribal){
   world.research={project:null,points:0,electricity:{points:0}};
   const tribal:readonly ResearchProject[]=['psychoid-brewing','tree-sowing','passive-cooler','pemmican','recurve-bow'];
   for(const project of tribal)Object.assign(projectProgress(world.research,project),{points:researchCost(project),completedAt:0});
@@ -146,14 +156,11 @@ export function adoptDeliveredStartingSystems256(world:World,landing:Cell,classi
   world.research={project:null,points:CLOTHING_RESEARCH_COST,completedAt:0,airConditioning:{points:AIR_CONDITIONING_COST,completedAt:0},stonecutting:{points:STONECUTTING_RESEARCH_COST,completedAt:0},complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:0}};
   if(world.schemaVersion>=382)grantFoundationalResearch382(world.research);
   grantClassicStartResearch343(world);
-  if(classic==='rich-explorer'){
-   Object.assign(projectProgress(world.research,'gun-turrets'),{points:researchCost('gun-turrets'),completedAt:0});
-   world.research.richExplorerGrant436=true;
-  }
  }
+ for(const project of plan.research)finishStartingProject655(world,project);
  world.gameProfile??=crashlandedProfile();world.scenario={id,revision:classic?1:ARRIVING_CRASHLANDED_REVISION,landing:{...landing}};
  // Schema 347: the Tutor has no storyteller comps. Its raid agenda is born
  // (silent until the handover, it carries the tutorial raid); the disease,
  // incident and visitor calendars are born at the handover.
- enableCassandraRaids(world);if(!tutorialMode347(world)){adoptFluIncidents(world);adoptMiscIncidents(world);enableVisitors(world,true);}adoptColonyEconomy(world);
+ enableCassandraRaids(world);if(!tutorialMode347(world)){adoptFluIncidents(world);adoptMiscIncidents(world);installScenarioMap655(world);enableVisitors(world,true);}adoptColonyEconomy(world);
 }

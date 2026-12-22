@@ -1,5 +1,6 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {isClassicScenario436} from './classic-start-436.ts';
+import {isScenarioSchema655,validScenario655} from './scenario-model-655.ts';
 import {validTutorialLessonsShape349,validateTutorialLessons349} from './tutorial-lessons-state-349.ts';
 import type { World } from './types.ts';
 import {isDifficultySchema646,isDifficultyId646,validCustomDifficulty646} from './difficulty-646.ts';
@@ -21,7 +22,9 @@ export function validTutorialState347(value:unknown,ended:boolean,tick?:number,v
 }
 /** Do not infer current choices from an old scenario's name or possessions. */
 export function validGameProfile(value:unknown,version:number,scenario:unknown,expedition=false,nonStartingSettlement=false,tick?:number):boolean {
-  const classic=record(scenario)&&version>=436&&isClassicScenario436(scenario.id);
+  // Schema 655: 'custom' is the stamp of a game whose profile holds its scenario.
+  const custom655=record(scenario)&&isScenarioSchema655(version)&&scenario.id==='custom';
+  const classic=custom655||record(scenario)&&version>=436&&isClassicScenario436(scenario.id);
   if(value===undefined)return !classic&&(!record(scenario)||scenario.id!=='crashlanded');
   // The campaign difficulty is shared. A true later geographic settlement has
   // no replayed arrival scenario; its actual birth/registry supplies this fact.
@@ -44,8 +47,11 @@ export function validGameProfile(value:unknown,version:number,scenario:unknown,e
   }
   // Schema 646: every Core difficulty, Custom with its whole value record.
   if(schema646){
-    const custom=value.difficulty==='custom';
-    return dataKeys(value,['revision','storyteller','difficulty','saveMode',...custom?['customDifficulty646']:[]])&&
+    const custom=value.difficulty==='custom',held=Object.hasOwn(value,'scenario655');
+    // Every map of the campaign shares the profile; only the start map has the stamp.
+    if(custom655?!held:held&&!(isScenarioSchema655(version)&&(expedition||later)))return false;
+    if(held&&!validScenario655(value.scenario655))return false;
+    return dataKeys(value,['revision','storyteller','difficulty','saveMode',...custom?['customDifficulty646']:[],...held?['scenario655']:[]])&&
       (value.storyteller==='cassandra-partial'||value.storyteller==='phoebe-partial'||value.storyteller==='randy-partial')&&isDifficultyId646(value.difficulty)&&(!custom||validCustomDifficulty646(value.customDifficulty646));
   }
   return Object.keys(value).length===4&&Object.keys(value).every(k=>['revision','storyteller','difficulty','saveMode'].includes(k))&&

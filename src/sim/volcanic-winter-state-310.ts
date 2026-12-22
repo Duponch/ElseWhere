@@ -1,3 +1,4 @@
+import {permanent655} from './scenario-map-state-655.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import type {World} from './types.ts';
 
@@ -23,11 +24,14 @@ type VolcanicWorld=Pick<World,'tick'|'miscIncidents'>;
 
 /** 0 outside, ramping 0 -> 1 -> 0 at the edges (Core LerpInOutValue). */
 export function volcanicWinterStrength310(world:VolcanicWorld,tick=world.tick):number {
+  // MakeConditionPermanent starts it three days back: always at full strength.
+  if(permanent655(world,'VolcanicWinter'))return 1;
   const v=world.miscIncidents?.volcanicWinter310,now=tick*10;
   if(!v||now<v.startCore||now>=v.endCore)return 0;
   return Math.max(0,Math.min(1,(now-v.startCore)/VOLCANIC_WINTER_TRANSITION_CORE310,(v.endCore-now)/VOLCANIC_WINTER_TRANSITION_CORE310));
 }
 export const volcanicWinterActive310=(world:VolcanicWorld,tick=world.tick):boolean=>{
+  if(permanent655(world,'VolcanicWinter'))return true;
   const v=world.miscIncidents?.volcanicWinter310,now=tick*10;return !!v&&now>=v.startCore&&now<v.endCore;
 };
 export const volcanicTemperatureOffset310=(world:VolcanicWorld,tick=world.tick):number=>VOLCANIC_WINTER_TEMPERATURE310*volcanicWinterStrength310(world,tick);

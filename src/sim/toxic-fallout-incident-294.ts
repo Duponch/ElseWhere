@@ -1,9 +1,11 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
+import {PERMANENT_END_CORE_655,permanent655} from './scenario-map-state-655.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {extremeWeatherAllowed382} from './game-profile.ts';
 import {journalLetter352} from './letter-producers-352.ts';
 import {homeIncidentsBlocked261} from './temp-map-incidents-261.ts';
 import {TICKS_PER_DAY,type World} from './types.ts';
-import {TOXIC_FALLOUT_FIRST_DAY294,TOXIC_FALLOUT_COOLDOWN_DAYS294,TOXIC_FALLOUT_MIN_CORE294,TOXIC_FALLOUT_MAX_CORE294,toxicFalloutCellsPerCore294} from './toxic-fallout-state-294.ts';
+import {TOXIC_FALLOUT_FIRST_DAY294,TOXIC_FALLOUT_COOLDOWN_DAYS294,TOXIC_FALLOUT_MIN_CORE294,TOXIC_FALLOUT_MAX_CORE294,toxicFalloutCellsPerCore294,type ToxicFalloutActive294} from './toxic-fallout-state-294.ts';
 
 function emit(world:World,message:string):void {
   world.events.push({tick:world.tick,type:'need',message});
@@ -17,10 +19,16 @@ export function adoptToxicFallout294(world:World):void {
 export function eligibleToxicFallout294(world:World):boolean {
   const state=world.miscIncidents?.toxicFallout;
   // Core's difficulty-specific disabledWhen flag applies before selecting the ticket.
-  return (Number(world.schemaVersion)===294||(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))&&!!world.gameProfile&&extremeWeatherAllowed382(world)&&!!state&&!homeIncidentsBlocked261(world)&&!state.active&&
-    world.tick>=TOXIC_FALLOUT_FIRST_DAY294*TICKS_PER_DAY&&world.tick>=state.adoptedAt&&
+  return (Number(world.schemaVersion)===294||(Number(world.schemaVersion)===295||(Number(world.schemaVersion)===296||isCorePhysicalSchema297(Number(world.schemaVersion)))))&&!!world.gameProfile&&(scenarioFiring655()||extremeWeatherAllowed382(world))&&!permanent655(world,'ToxicFallout')&&!!state&&!homeIncidentsBlocked261(world)&&!state.active&&
+    (scenarioFiring655()||world.tick>=TOXIC_FALLOUT_FIRST_DAY294*TICKS_PER_DAY)&&world.tick>=state.adoptedAt&&
     Number.isSafeInteger(world.tick*10+TOXIC_FALLOUT_MAX_CORE294)&&state.count<Number.MAX_SAFE_INTEGER&&
-    (state.lastStart===undefined||world.tick-state.lastStart>=TOXIC_FALLOUT_COOLDOWN_DAYS294*TICKS_PER_DAY);
+    (scenarioFiring655()||state.lastStart===undefined||world.tick-state.lastStart>=TOXIC_FALLOUT_COOLDOWN_DAYS294*TICKS_PER_DAY);
+}
+/** The environmental stream of a permanent fallout (schema 655); the condition
+ * is the scenario's, so no count nor last start of the calendar changes. */
+export function permanentToxicFallout655(world:World,seed:number):ToxicFalloutActive294 {
+  const startCore=world.tick*10,area=world.width*world.height,visits=toxicFalloutCellsPerCore294(area);
+  return {startCore,endCore:PERMANENT_END_CORE_655,rng:(seed>>>0)||1,cursor:((startCore%area)*visits)%area};
 }
 /** The existing Misc lottery owns this selected ticket. A failed eligibility
  * consumes neither a duration nor a new environmental stream. */

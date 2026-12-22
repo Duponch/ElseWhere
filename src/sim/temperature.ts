@@ -1,3 +1,4 @@
+import {climateCycleOffset655} from './scenario-map-state-655.ts';
 import {advanceVents} from './vent.ts';
 import { volcanicTemperatureOffset310 } from './volcanic-winter-state-310.ts';
 import { seasonalOutdoorTemperature } from './site-climate.ts';
@@ -15,7 +16,7 @@ import {effectiveCore297} from './core-phase-297.ts';
 
 export interface ThermalRegion {cells:number[];temperature:number}
 export interface ThermalState {regions:ThermalRegion[]}
-export function outdoorTemperature(input:number|Pick<World,'tick'|'heatwaves'|'miscIncidents'|'gameProfile'|'climate'>):number {const tick=typeof input==='number'?input:input.tick;return (typeof input==='number'?21+7*Math.cos(2*Math.PI*(input%TICKS_PER_DAY/TICKS_PER_DAY+.32)):seasonalOutdoorTemperature(input))+heatwaveOffset(tick,typeof input==='number'?undefined:activeHeatwave(input))+(typeof input==='number'?0:coldSnapOffset(input)+volcanicTemperatureOffset310(input));}
+export function outdoorTemperature(input:number|Pick<World,'tick'|'heatwaves'|'miscIncidents'|'gameProfile'|'climate'>):number {const tick=typeof input==='number'?input:input.tick;return (typeof input==='number'?21+7*Math.cos(2*Math.PI*(input%TICKS_PER_DAY/TICKS_PER_DAY+.32)):seasonalOutdoorTemperature(input))+heatwaveOffset(tick,typeof input==='number'?undefined:activeHeatwave(input))+(typeof input==='number'?0:coldSnapOffset(input)+volcanicTemperatureOffset310(input)+climateCycleOffset655(input,tick));}
 const contexts=new WeakMap<World,ThermalTopologyCache>();
 export function thermalLayout(world:World):ThermalLayout {
   let cache=contexts.get(world);if(!cache){cache=new ThermalTopologyCache();contexts.set(world,cache);}return cache.read(world);

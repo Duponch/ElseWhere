@@ -1,3 +1,4 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import {calendarTick} from './calendar.ts';
 import {initialSnowTwelfthMean256} from './initial-snow-256.ts';
 import {siteClimateDefinition,TICKS_PER_YEAR} from './site-climate.ts';
@@ -86,7 +87,7 @@ export function startingBookBirth518(world:BookBirthWorld,roster:BookBirthRoster
     generateParent(parent){
      const factionId=startingRelativeFaction496(factionRegistry,parent.existingChild,random),id=allocate();
      const result=drawStartingRelative496(random,{id,sex:parent.sex,biologicalYears:parent.biologicalYears,chronologicalYears:parent.chronologicalYears,
-      ...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:roster.classic==='lost-tribe'?'Tribesperson':'Colonist',factionId},
+      ...parent.lastName!==undefined?{lastName:parent.lastName}:{},kind:tribalStart655(roster.classic)?'Tribesperson':'Colonist',factionId},
       {factions:factionRegistry,version:world.schemaVersion,names:STARTING_CANDIDATE_NAMES,nameContext:names(),allocate});
      if(result.nameState)nameState=result.nameState;
      born.push(result.person);return result.person;

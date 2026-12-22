@@ -1,3 +1,4 @@
+import {rowDisabled655} from './scenario-rules-655.ts';
 import {caravanPackStream654,drawTraderPackKinds654,isTraderPacks654,makeCaravanPacks654} from './trader-packs-654.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import { SCHEMA_594 } from './schema-594.ts';
@@ -368,13 +369,13 @@ export function advanceVisitors(w:World):void {
   // agendas keep their clocks and consume their opportunities, admitting no one;
   // the FactionArrival category of his RandomMain sends the groups (fireRandyArrival629).
   const randy=isRandy629(w);
-  if(s.introAt!==null&&w.tick>=s.introAt){const due=w.tick===s.introAt;s.introAt=null;if(due&&!randy&&arrive(w,'visitor',true))recordHomeIncident341(w,'visitor-group');}
-  if(consumeVisitorOpportunity(s.traveler,'traveler',w.tick)&&!randy&&allyAccepts335(w,'traveler')&&arrive(w,'traveler'))recordHomeIncident341(w,'traveler-group');
-  if(consumeVisitorOpportunity(s.visitor,'visitor',w.tick)&&!randy&&allyAccepts335(w,'visitor')&&arrive(w,'visitor'))recordHomeIncident341(w,'visitor-group');
+  if(s.introAt!==null&&w.tick>=s.introAt){const due=w.tick===s.introAt;s.introAt=null;if(due&&!randy&&!rowDisabled655(w,'visitor-group')&&arrive(w,'visitor',true))recordHomeIncident341(w,'visitor-group');}
+  if(consumeVisitorOpportunity(s.traveler,'traveler',w.tick)&&!randy&&!rowDisabled655(w,'traveler-group')&&allyAccepts335(w,'traveler')&&arrive(w,'traveler'))recordHomeIncident341(w,'traveler-group');
+  if(consumeVisitorOpportunity(s.visitor,'visitor',w.tick)&&!randy&&!rowDisabled655(w,'visitor-group')&&allyAccepts335(w,'visitor')&&arrive(w,'visitor'))recordHomeIncident341(w,'visitor-group');
   // From schema 332 Core's exotic caravan kind replaces this home-grown
   // merchant: its agenda keeps its clock but no longer admits anyone.
   if(s.exotic&&consumeVisitorOpportunity(s.exotic,'exotic',w.tick)&&w.schemaVersion<332)arrive(w,'visitor',false,true);
-  if(s.caravan332&&consumeVisitorOpportunity(s.caravan332,'caravan',w.tick)&&w.schemaVersion>=332&&!randy&&arriveTraderCaravan332(w))recordHomeIncident341(w,'trader-caravan');
+  if(s.caravan332&&consumeVisitorOpportunity(s.caravan332,'caravan',w.tick)&&w.schemaVersion>=332&&!randy&&!rowDisabled655(w,'trader-caravan')&&arriveTraderCaravan332(w))recordHomeIncident341(w,'trader-caravan');
 }
 /** Schema 629: the FactionArrival category of Randy's RandomMain: the trader
  * caravan, the visitor group and the traveler group (weight 4 each in
@@ -388,6 +389,7 @@ export function fireRandyArrival629(w:World,draw:()=>number):boolean {
   const rows:{id:'trader-caravan'|'visitor-group'|'traveler-group';fire:()=>boolean}[]=[
     {id:'trader-caravan',fire:()=>arriveTraderCaravan332(w,false)},{id:'visitor-group',fire:()=>arrive(w,'visitor')},{id:'traveler-group',fire:()=>arrive(w,'traveler')},
   ];
+  for(let i=rows.length-1;i>=0;i--)if(rowDisabled655(w,rows[i]!.id))rows.splice(i,1);
   while(rows.length){
     const weight=(id:string)=>4*(recent?recent(id):1),total=rows.reduce((sum,row)=>sum+weight(row.id),0);
     let roll=draw()*total,index=rows.length-1;
@@ -397,6 +399,8 @@ export function fireRandyArrival629(w:World,draw:()=>number):boolean {
   }
   return false;
 }
+/** Schema 655: the same groups sent by a CreateIncident part of the scenario. */
+export const fireScenarioVisitors655=(w:World,kind:VisitorKind):boolean=>!!w.visitors&&!homeIncidentsBlocked261(w)&&arrive(w,kind);
 /** Schema 335 StorytellerComp_FactionInteraction: travelers and visitors,
  * like trader caravans, come only for the share of the hits that the ally
  * fraction accepts (none without a friendly faction). The acceptance is a

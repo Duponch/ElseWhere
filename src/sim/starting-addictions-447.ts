@@ -1,3 +1,4 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import {artificialPartCovering} from './artificial-parts-rules.ts';
 import {recordChemicalDamage397} from './drug-complications-397.ts';
 import {createMedicalRecord,partMissing} from './injury-state.ts';
@@ -70,7 +71,7 @@ export function generateStartingAddictions447(pawn:Pawn,scenario:ClassicScenario
  // Schema 621: SpaceRefugee (0.08, no faction at generation: every chemical).
  if(factionTechLevel===null&&pawnKind!=='Drifter'&&pawnKind!=='WildMan'&&pawnKind!=='SpaceRefugee'||typeof factionTechLevel==='number'&&(!Number.isInteger(factionTechLevel)||factionTechLevel<2||factionTechLevel>5))throw Error('Initial addiction faction technology is outside the represented Core factions');
  if(pawn.traits?.includes('teetotaler'))return;
- const tribe=scenario==='lost-tribe',chance=f(pawnKind==='Drifter'?.12:pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05:pawnKind==='WildMan'?.03:pawnKind==='AncientSoldier'?.08:pawnKind==='SpaceRefugee'?.08:tribe ? .05 : .06);
+ const tribe=tribalStart655(scenario),chance=f(pawnKind==='Drifter'?.12:pawnKind==='Slave'||pawnKind==='StrangerInBlack'?.05:pawnKind==='WildMan'?.03:pawnKind==='AncientSoldier'?.08:pawnKind==='SpaceRefugee'?.08:tribe ? .05 : .06);
  const factionless=factionTechLevel===null,industrial=factionless||(factionTechLevel??(tribe?2:4))>=4;
  const chemicals=factionless?FACTIONLESS_BIRTH_CHEMICALS_518:STARTING_ADDICTION_CHEMICALS_447;
  for(let index=0;index<3;index++){

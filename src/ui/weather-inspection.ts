@@ -1,3 +1,6 @@
+import {permanent655,isPermanentEnd655,scenarioMap655} from '../sim/scenario-map-state-655';
+import {scenarioRules655} from '../sim/scenario-rules-655';
+import {SCENARIO_CONDITION_LABELS_655,type ScenarioCondition655} from '../sim/scenario-catalog-655';
 import { activeColdSnap, coldSnapOffset } from '../sim/cold-snap';
 import {volcanicTemperatureOffset310,volcanicWinterActive310} from '../sim/volcanic-winter-state-310';
 import { activeEclipse } from '../sim/eclipse';
@@ -8,9 +11,11 @@ import { TICKS_PER_DAY, type World } from '../sim/types';
 import { personNotificationTarget,NotificationFocusCycle,type NotificationTarget,type FocusNotification } from './notification-focus';
 import { createNotificationLetterDetails } from './notification-letter';
 
-type WeatherWorld = Pick<World, 'tick' | 'miscIncidents'> & {schemaVersion?:number} & Partial<Pick<World,'structures'|'shipCrashHistory462'>>;
+type WeatherWorld = Pick<World, 'tick' | 'miscIncidents'> & {schemaVersion?:number} & Partial<Pick<World,'structures'|'shipCrashHistory462'|'gameProfile'>>;
 export interface WeatherConditionInspection {
-  kind: 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'psychic' | 'psychic-ship';
+  kind: 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'psychic' | 'psychic-ship' | 'permanent';
+  /** Schema 655: which permanent condition of the scenario this row names. */
+  permanent?: ScenarioCondition655|'Planetkiller';
   title: string;
   summary: string;
   body: string;
@@ -33,9 +38,26 @@ function remainingTime(ticks: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
 
+/** Schema 655: conditions a scenario made permanent (GameCondition.Permanent),
+ * and the planetkiller's countdown, named once each. */
+function scenarioConditions655(world:WeatherWorld):WeatherConditionInspection[] {
+  const rows:WeatherConditionInspection[]=[];
+  for(const condition of scenarioMap655(world)?.conditions??[]){
+    const [label,description]=SCENARIO_CONDITION_LABELS_655[condition],title=label.charAt(0).toLocaleUpperCase('fr')+label.slice(1);
+    rows.push({kind:'permanent',permanent:condition,title,summary:`${title} · en permanence`,body:`${description.charAt(0).toLocaleUpperCase('fr')+description.slice(1)}. Le scénario de cette partie rend cette condition permanente : elle ne prendra jamais fin.`});
+  }
+  const end=world.gameProfile?.scenario655?scenarioRules655(world)?.endCore:undefined;
+  if(end!==undefined){
+    const left=Math.floor(end/10)-world.tick,days=left/TICKS_PER_DAY,when=left<=0?'impact':days>=1?`${days.toLocaleString('fr-FR',{maximumFractionDigits:1})} jours`:remainingTime(left);
+    rows.push({kind:'permanent',permanent:'Planetkiller',title:'Tueur de planète',summary:left<=0?'Tueur de planète · impact':`Tueur de planète · dans ${when}`,
+      body:left<=0?'L’engin a frappé la planète. Rien n’a survécu : la partie est terminée.':`Un engin capable de détruire la planète s’en approche. L’impact aura lieu dans ${when} : quittez ce monde avant, sinon la partie s’arrête là.`});
+  }
+  return rows;
+}
+
 /** Conditions and remaining duration come only from the confirmed snapshot. */
 export function weatherConditionInspection(world: WeatherWorld): WeatherConditionInspection[] {
-  const conditions: WeatherConditionInspection[] = [];
+  const conditions: WeatherConditionInspection[] = scenarioConditions655(world);
   const cold = activeColdSnap(world);
   if (cold) {
     const offset = coldSnapOffset(world).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -46,12 +68,12 @@ export function weatherConditionInspection(world: WeatherWorld): WeatherConditio
     });
   }
   const eclipse = activeEclipse(world);
-  if (eclipse) conditions.push({
+  if (eclipse&&!permanent655(world,'Eclipse')) conditions.push({
     kind: 'eclipse', title: 'Éclipse',
     summary: `Éclipse · reste ${remainingTime(eclipse.end - world.tick)}`,
     body: 'La lumière naturelle diminue et la production des panneaux solaires est réduite. Vérifiez les réserves des batteries, le combustible des générateurs et l’alimentation réelle des chauffages, du froid et des ateliers. Les appareils électriques ne sont pas directement neutralisés par une éclipse. Les plantes ont toujours besoin de lumière et d’une température favorable ; les lampes horticoles peuvent les éclairer si elles sont alimentées et dans leur horaire de fonctionnement. L’éclipse ne change pas l’heure et ne protège ni du froid ni des blessures. Une reprise du soleil ne répare pas les pertes déjà subies.',
   });
-  if(toxicFalloutActive294(world))conditions.push({
+  if(toxicFalloutActive294(world)&&!permanent655(world,'ToxicFallout'))conditions.push({
     kind:'toxic-fallout',title:'Retombées toxiques',summary:'Retombées toxiques · restez sous un toit',
     body:'Des retombées toxiques touchent cette carte. Placez les personnes et les animaux sous un toit réellement construit ou naturel, et adaptez leurs zones et leurs travaux. Un mur seul ne protège pas ; les personnes couchées au sol et les animaux dehors restent exposés. Surveillez l’accumulation toxique dans Santé. Les vêtements actuellement disponibles n’offrent pas de protection contre ces retombées. Les plantes et les denrées non couvertes peuvent être perdues ; les objets sensibles à la détérioration s’abîment trois fois plus vite lorsqu’ils sont exposés. Les arrivées spontanées de plantes et de faune sont interrompues. La fin arrête les nouvelles expositions, sans guérir les lésions ni restituer les plantes ou les biens perdus.',
   });
@@ -64,7 +86,7 @@ export function weatherConditionInspection(world: WeatherWorld): WeatherConditio
   }
   // Schema 350: psychic drone or soothe, shown like the other map conditions.
   const psychic=psychicActive350(world);
-  if(psychic){const text=psychicConditionText350(psychic);conditions.push({kind:'psychic',title:text.title,summary:`${text.title} · reste ${remainingTime(Math.ceil(psychic.endCore/10)-world.tick)}`,body:text.body});}
+  if(psychic&&!isPermanentEnd655(psychic.endCore)){const text=psychicConditionText350(psychic);conditions.push({kind:'psychic',title:text.title,summary:`${text.title} · reste ${remainingTime(Math.ceil(psychic.endCore/10)-world.tick)}`,body:text.body});}
   conditions.push(...shipDroneConditions(world));
   return conditions;
 }

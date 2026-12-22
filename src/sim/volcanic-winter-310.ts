@@ -1,3 +1,5 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
+import {permanent655} from './scenario-map-state-655.ts';
 import {homeIncidentsBlocked261} from './temp-map-incidents-261.ts';
 import {extremeWeatherAllowed382} from './game-profile.ts';
 import {journalLetter352} from './letter-producers-352.ts';
@@ -10,10 +12,10 @@ import {isVolcanicWinter310,VOLCANIC_WINTER_FIRST_DAY310,VOLCANIC_WINTER_MAX_COR
 const emit=(world:World,message:string)=>{world.events.push({tick:world.tick,type:'need',message});if(world.events.length>80)world.events.splice(0,world.events.length-80);};
 export function eligibleVolcanicWinter310(world:World):boolean {
   const state=world.miscIncidents;
-  return !!state&&isVolcanicWinter310(Number(world.schemaVersion))&&!!world.gameProfile&&extremeWeatherAllowed382(world)&&!homeIncidentsBlocked261(world)&&!state.volcanicWinter310
+  return !!state&&isVolcanicWinter310(Number(world.schemaVersion))&&!!world.gameProfile&&(scenarioFiring655()||extremeWeatherAllowed382(world))&&!permanent655(world,'VolcanicWinter')&&!homeIncidentsBlocked261(world)&&!state.volcanicWinter310
     &&!(Number(world.schemaVersion)>=328&&(!!state.active||!!world.heatwaves?.active))
-    &&world.tick>=VOLCANIC_WINTER_FIRST_DAY310*TICKS_PER_DAY&&Number.isSafeInteger(world.tick*10+VOLCANIC_WINTER_MAX_CORE310)
-    &&(state.lastVolcanicWinterStart310===undefined||world.tick-state.lastVolcanicWinterStart310>=VOLCANIC_WINTER_REFIRE_DAYS310*TICKS_PER_DAY);
+    &&(scenarioFiring655()||world.tick>=VOLCANIC_WINTER_FIRST_DAY310*TICKS_PER_DAY)&&Number.isSafeInteger(world.tick*10+VOLCANIC_WINTER_MAX_CORE310)
+    &&(scenarioFiring655()||state.lastVolcanicWinterStart310===undefined||world.tick-state.lastVolcanicWinterStart310>=VOLCANIC_WINTER_REFIRE_DAYS310*TICKS_PER_DAY);
 }
 /** Plants keep the growth already acquired before the light changes. */
 function checkpointGrowth310(world:World):void {for(const plant of world.resources)checkpointPlantGrowth(world,plant);}

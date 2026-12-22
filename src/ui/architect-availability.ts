@@ -1,3 +1,4 @@
+import {buildingAllowed655,scenarioCommandRefusal655} from '../sim/scenario-rules-655.ts';
 import { FLOOR_DEFINITIONS,isBuildableFloor,isFloorKind,floorAvailable } from '../sim/flooring';
 import { FURNITURE_DEFINITIONS,furnitureResearchAt,isHabitatFurnitureKind } from '../sim/furniture-stats';
 import { researchUnlocked,type ResearchProject } from '../sim/research';
@@ -67,6 +68,8 @@ export const architectCategoryAvailable=(world:World,category:ArchitectCategory)
 /** Catalogue visibility only. Placement still has its own shared simulation
  * validation; an occupied cell or an empty stock never removes an icon. */
 export function architectToolAvailable(world:World,tool:Tool):boolean {
+  // Schema 655: a designator or building that the scenario of the game took away.
+  if(world.gameProfile?.scenario655&&(!buildingAllowed655(world,tool)||scenarioCommandRefusal655(world,{type:'designate',kind:tool} as {type:string})))return false;
   if(tool==='megascreen-television'||tool==='psychic-emanator'||tool==='vanometric-power-cell'||tool==='infinite-chemreactor')return false;
   if(tool==='firefoam-popper'&&!isSchema290OrLater(world.schemaVersion))return false;
   if(isJoyTableKind354(tool)&&!joyTableTechAllows354(tool,world))return false;

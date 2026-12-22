@@ -1,3 +1,4 @@
+import {opportunityLimit655,refireFloor655} from './scenario-rules-655.ts';
 import { MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646 } from './cassandra-misc.ts';
 import { validMiscIncidents } from './cassandra-misc-save.ts';
 import { FLASHSTORM_COOLDOWN } from './flashstorm.ts';
@@ -27,13 +28,13 @@ export function validFlashstorm(value:unknown,version:number,
     !integer(value.totalStrikes)||!integer(value.lastStart,world.miscIncidents.adoptedAt,world.tick)||
     !integer(value.lastEnd)||!opportunity(value.lastStart,world.miscIncidents.adoptedAt,world,version)||
     value.lastEnd-value.lastStart<451||value.lastEnd-value.lastStart>601||
-    value.storms>world.miscIncidents.opportunities-world.miscIncidents.heatwaves||
+    value.storms>opportunityLimit655(world,world.miscIncidents.opportunities)-world.miscIncidents.heatwaves||
     value.totalStrikes>Math.min(Number.MAX_SAFE_INTEGER,value.storms*20)||
     value.totalStrikes>world.weather.lightningCount||
     value.lastStart<Math.min(Number.MAX_SAFE_INTEGER,
       (world.miscIncidents.adoptedAt<miscEarliestIntro646(world,version)?miscEarliestIntro646(world,version):
         Math.max(miscEarliestCheck646(world,version),(Math.floor(world.miscIncidents.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL))+
-      (value.storms-1)*FLASHSTORM_COOLDOWN))return false;
+      (value.storms-1)*refireFloor655(world,FLASHSTORM_COOLDOWN)))return false;
   if(value.active===undefined)return world.tick>=value.lastEnd;
   const active=value.active;
   if(!object(active)||!exactKeys(active,['start','end','endCore','center','radius','lastCoreTick','nextStrikeCore','strikes'])||

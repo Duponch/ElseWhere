@@ -1,3 +1,4 @@
+import {rowDisabled655} from './scenario-rules-655.ts';
 import {captureActualLocalDistricts256} from './actual-local-districts-256.ts';
 import {terrainSupportsAffordance256} from './natural-terrain-runtime-256.ts';
 import {foggedCell256} from './exploration-state-256.ts';
@@ -124,7 +125,7 @@ export function adoptShipChunkDrop(world:World):void {
  * once (the second check of the same tick reads Core's cached result), then
  * TryExecuteWorker searches again before dropping. */
 export function fireShipChunkDrop(world:World,state:ShipChunkDropState,draw:()=>number=()=>random(state)):boolean {
-  if(world.site?.revision!==3||world.width<=20||world.height<=20)return false;
+  if(world.site?.revision!==3||world.width<=20||world.height<=20||rowDisabled655(world,'ship-chunk-drop'))return false;
   const centre={x:Math.floor(world.width/2),z:Math.floor(world.height/2)};
   if(!findShipChunkCell(world,centre,999999,draw))return false;
   const first=findShipChunkCell(world,centre,999999,draw);if(!first)return false;

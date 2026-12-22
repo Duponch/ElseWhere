@@ -1,3 +1,4 @@
+import {startPlan655,tribalStart655} from './scenario-start-655.ts';
 import {APPAREL,isApparelItem,newApparelState,type ApparelItem} from './apparel-rules.ts';
 import {validActiveApparelColor383} from './apparel-active-color-383.ts';
 import {apparelCompatible} from './armor.ts';
@@ -6,7 +7,7 @@ import {NATIVE_STARTING_HUMAN_SCHEMA_496} from './native-human-identity-256.ts';
 import {drawStartingInventory496} from './starting-inventory-496.ts';
 import {ITEM_DEFINITIONS} from './items.ts';
 import {freshRot} from './food-preservation.ts';
-import type {StartingChemical447} from './starting-addictions-447.ts';
+import {FACTIONLESS_BIRTH_CHEMICALS_518,type StartingChemical447} from './starting-addictions-447.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {MaterialPile,Pawn} from './types.ts';
@@ -22,7 +23,7 @@ export function makeStartingApparel496(pawn:Pawn,scenario:ClassicScenarioSelecti
  const items:MaterialPile[]=[];
  for(const {item,apparel,wearable} of drawStartingApparel53(scenario,pawn,random,version)){
   const id=allocate();
-  if(wearable&&scenario!=='naked-brutality')items.push({id,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel});
+  if(wearable&&!startPlan655(scenario).naked)items.push({id,kind:'apparel',item,quantity:1,owner:{type:'apparel',pawnId:pawn.id},apparel});
  }
  return items;
 }
@@ -33,7 +34,7 @@ export function makeStartingInventory496(pawn:Pawn,scenario:ClassicScenarioSelec
 }
 
 export function validStartingGear496(value:unknown,pawnId:number,version:number,scenario?:ClassicScenarioSelection436):value is MaterialPile[] {
- if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length>6||Reflect.ownKeys(value).length!==value.length+1)return false;
+ if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length>3+FACTIONLESS_BIRTH_CHEMICALS_518.length||Reflect.ownKeys(value).length!==value.length+1)return false;
  if(value.length>0&&version<NATIVE_STARTING_HUMAN_SCHEMA_496)return false;
  const ids=new Set<number>(),worn:MaterialPile[]=[],drugs=new Set<string>();
  for(let index=0;index<value.length;index++){
@@ -44,8 +45,8 @@ export function validStartingGear496(value:unknown,pawnId:number,version:number,
     ||!plainData(pile.owner)||Reflect.ownKeys(pile.owner).length!==2||!('pawnId'in pile.owner)||pile.owner.pawnId!==pawnId)return false;
   ids.add(pile.id);
   if(pile.owner.type==='apparel'){worn.push(pile);continue;}
-  if(pile.owner.type!=='inventory'||!(scenario==='lost-tribe'?tribalDrugs:industrialDrugs).includes(pile.item)
-    ||drugs.has(pile.item)||drugs.size===3||!Number.isSafeInteger(pile.quantity)||pile.quantity<2||pile.quantity>5||ITEM_DEFINITIONS[pile.item].kind!==pile.kind)return false;
+  if(pile.owner.type!=='inventory'||!(tribalStart655(scenario)?tribalDrugs:industrialDrugs).includes(pile.item)
+    ||drugs.has(pile.item)||drugs.size===FACTIONLESS_BIRTH_CHEMICALS_518.length||!Number.isSafeInteger(pile.quantity)||pile.quantity<2||pile.quantity>5||ITEM_DEFINITIONS[pile.item].kind!==pile.kind)return false;
   const rot=freshRot(pile.item,0);
   if(pile.rot!==undefined&&!plainData(pile.rot)||Object.keys(pile).length!==5+Object.keys(rot).length||JSON.stringify(pile.rot)!==JSON.stringify(rot.rot)
     ||!['id','item','quantity','kind','owner'].every(key=>Object.hasOwn(pile,key)))return false;
@@ -58,8 +59,8 @@ export function validStartingGear496(value:unknown,pawnId:number,version:number,
 function validStartingWornApparel496(value:unknown,pawnId:number,version:number,scenario?:ClassicScenarioSelection436):value is MaterialPile[] {
  if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype||value.length>3||Reflect.ownKeys(value).length!==value.length+1)return false;
  if(value.length===0)return true;
- if(version<NATIVE_STARTING_HUMAN_SCHEMA_496||scenario==='naked-brutality')return false;
- const pool:readonly string[]=scenario==='lost-tribe'?tribal:scenario?industrial:[...industrial,...tribal];
+ if(version<NATIVE_STARTING_HUMAN_SCHEMA_496||scenario!==undefined&&startPlan655(scenario).naked)return false;
+ const pool:readonly string[]=tribalStart655(scenario)?tribal:scenario?industrial:[...industrial,...tribal];
  const ids=new Set<number>(),worn:ApparelItem[]=[];
  for(let index=0;index<value.length;index++){
   const field=Object.getOwnPropertyDescriptor(value,String(index));

@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import { startShortCircuitDischarge } from './bomb-system.ts';
 import {journalLetter352,cell352} from './letter-producers-352.ts';
 import { FireContent } from './fire-content.ts';
@@ -40,7 +41,7 @@ export function adoptShortCircuits(world:World):void {
 function calendarEligible(world:World):boolean {
   const state=world.miscIncidents?.shortCircuits;
   return world.schemaVersion>=201&&!!world.gameProfile&&!!state&&state.count<Number.MAX_SAFE_INTEGER&&
-    (state.lastStart===undefined||world.tick-state.lastStart>=SHORT_CIRCUIT_COOLDOWN);
+    (scenarioFiring655()||state.lastStart===undefined||world.tick-state.lastStart>=SHORT_CIRCUIT_COOLDOWN);
 }
 export function eligibleShortCircuit(world:World):boolean {
   return calendarEligible(world)&&candidates(world).length>0;

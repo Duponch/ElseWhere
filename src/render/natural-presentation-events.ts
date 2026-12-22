@@ -1,3 +1,4 @@
+import {permanent655} from '../sim/scenario-map-state-655';
 import {readSnapshotChanges,sameSnapshotChangeDomain,type SnapshotChanges,type SnapshotResourceStructure} from '../bridge/snapshot-changes';
 import {readSnapshotResourceStructure} from '../bridge/snapshot-changes';
 import {readResidentResourceBaseCollectionChanges379} from '../bridge/resident-collection-changes-379';
@@ -42,6 +43,8 @@ function geographicClockDefinition(value:unknown):value is import('../sim/site-c
 }
 function captureClock(world:World):Clock|undefined {
   const {tick,width,height,schemaVersion:schema,gameProfile,climate}=world;
+  // Schema 655: a permanent eclipse or volcanic winter changes the whole light curve.
+  if(permanent655(world,'Eclipse')||permanent655(world,'VolcanicWinter'))return;
   if(!Number.isSafeInteger(tick)||tick<0||tick>CLOCK_LIMIT-TICKS_PER_YEAR
     ||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1)return;
   if(climate&&(!(climate.revision===1?Object.hasOwn(CLIMATE_DEFINITIONS,climate.profile)

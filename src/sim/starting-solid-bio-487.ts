@@ -1,3 +1,4 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import {canonicalStartingName490,shuffleStartingNames490,startingSolidNameUsed490} from './starting-solid-name-490.ts';
 import {CORE_SOLID_BACKSTORY_FACTS_487} from './core-solid-backstory-facts-487.ts';
 import {startingBioWorkWeight447,type StartingBirthRandom447} from './starting-bio-traits-447.ts';
@@ -15,7 +16,7 @@ export function drawStartingSolidBio487(random:StartingBirthRandom447,scenario:C
  const pool=context.bank.solidBios487;
  if(!pool?.length){if(request?.factionLeader)random.value();return;}
  if(random.value()>=.25&&!request?.factionLeader)return;
- const defaultCategory=scenario==='lost-tribe'?'Tribal':'Offworld';
+ const defaultCategory=tribalStart655(scenario)?'Tribal':'Offworld';
  const useable=(bio:StartingSolidBio487,categories:readonly string[])=>{
   if(bio.gender!=='either'&&bio.gender!==sex||fixedLastName!==undefined&&fixedLastName.length>0&&bio.name.last!==fixedLastName)return false;
   if(request?.factionLeader&&!bio.pirateKing)return false;

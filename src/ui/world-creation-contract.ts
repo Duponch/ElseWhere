@@ -4,7 +4,7 @@ import type {WorldGenerationSettings} from '../sim/world-generation-settings';
 import type {StartingOriginalRequest256} from '../sim/starting-original-request-256';
 import type {StartingPawnsPreview} from '../sim/starting-social-preview.ts';
 /** A UI boundary, not a persisted shape or a replacement simulation protocol. */
-export interface WorldCreationPlayer256 {scenario:string;playerDef:'PlayerColony'|'PlayerTribe';playerName:string}
+export interface WorldCreationPlayer256 {scenario:import('../sim/scenario-selection-655').CreationScenario655;playerDef:'PlayerColony'|'PlayerTribe';playerName:string}
 export interface WorldCreationRequest256 {seed:string;settings:WorldGenerationSettings;player:WorldCreationPlayer256}
 export interface WorldCreationProgress256 {phase:string;completed:number;total:number}
 export interface WorldCreationFaction256 {id:number;name:string;def:string;hidden:boolean}

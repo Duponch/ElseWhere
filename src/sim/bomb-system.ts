@@ -74,6 +74,16 @@ export function startOrbitalBombWave421(w:World,sourceId:number,instigatorKey:Bo
   if(region)region.temperature=Math.min(1000,region.temperature+5*cells.length/region.cells.length);
   return true;
 }
+/** Schema 655, ScenPart_OnPawnDeathExplode: GenExplosion.DoExplosion with no
+ * instigator on the cell of the corpse, with the damage of its DamageDef. */
+export function startScenarioDeathExplosion655(w:World,sourceId:number,center:{x:number;z:number},blast:{damage:'bomb'|'flame';radius:number},core:number):boolean {
+  if(!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)return false;
+  const cells=captureBombCells(w,center,blast.radius,true);if(!cells.length)return false;
+  (w.bombWaves??=[]).push({id:w.nextId++,sourceId,center:{x:center.x,z:center.z},scenarioDeath655:{...blast},startedAtCore:core,advancedAtCore:core,cells,nextCell:0,damagedThingKeys:[]});
+  const layout=reconcileTemperature(w),region=w.thermal?.regions[layout.indices[center.z*w.width+center.x]!];
+  if(region)region.temperature=Math.min(1000,region.temperature+(blast.damage==='flame'?15:5)*cells.length/region.cells.length);
+  return true;
+}
 export function startInfernoExplosion428(w:World,p:WorldProjectile,core:number):void {
  if(w.schemaVersion<428||p.weaponItem!=='inferno-gun'||!w.projectiles?.includes(p)||p.arrival?.kind!=='impact'||p.advancedAtCore!==core||!Number.isSafeInteger(w.nextId+1)||(w.bombWaves?.length??0)>=w.width*w.height)throw Error('Invalid intrinsic inferno impact');
  const center={x:Math.floor(p.arrival.point.x),z:Math.floor(p.arrival.point.z)};
@@ -186,7 +196,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
   const mortar=wave.mortarShell404&&MORTAR_SHELLS_404[wave.mortarShell404];
   const special=wave.ied357&&'special412'in wave.ied357?IED_SPECIAL_412[wave.ied357.special412]:undefined;
   const antigrain=wave.mortarShell404==='shell-antigrain'||special?.shell==='shell-antigrain';
-  const damage=wave.crashedShip462||wave.inferno428?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
+  const damage=wave.crashedShip462||wave.inferno428||wave.scenarioDeath655?.damage==='flame'?'flame':ordnance?.fireBurst?'flame':facts?.damage??mortar?.damage??special?.damage;
   const profile=ordnance&&projectileProfile(ordnance.weapon,ordnance.quality);
   const thump=!!wave.thump612,soft=thump?'crush' as const:'shredded' as const,penetration=thump?0:profile?.armorPenetration;
   const baseAmount=wave.shipChunkDrop?SHIP_CHUNK_EXPLOSION_DAMAGE:thump?THUMP_EXPLOSION_612.damage:wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;

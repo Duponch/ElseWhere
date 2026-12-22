@@ -1,4 +1,7 @@
-import {CLASSIC_STARTS_436} from './classic-start-436.ts';
+import {startPlan655} from './scenario-start-655.ts';
+import {bornExtras655} from './scenario-things-655.ts';
+import {isApparelItem,newApparelState} from './apparel-rules.ts';
+import {drawStartingApparelColor256} from './starting-apparel-color-256.ts';
 import {consumeOriginalStartingRoster256,startingBookOwnerChanges522,type StartingOriginalRoster256} from './starting-original-roster-256.ts';
 import {captureStartingGeneratedPlacement256} from './starting-generated-placement-256.ts';
 import {captureStartingDropPhysics256} from './starting-drop-physics-256.ts';
@@ -11,7 +14,6 @@ import {ITEM_DEFINITIONS} from './items.ts';
 import {isWeaponItem,newWeaponState} from './equipment-rules.ts';
 import {GEOGRAPHIC_FAUNA_PROFILE_256} from './initial-animals-256.ts';
 import {refreshStock} from './materials.ts';
-import {freshRot} from './food-preservation.ts';
 import {appendPileEntries} from './pile-identity-directory.ts';
 import {materializeStartingLooseItems501} from './starting-loose-items-501.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -23,23 +25,27 @@ import type {PackedFurniture} from './furniture-rules.ts';
 
 /** Pawn arrival with no transporter. Each original is placed on the actual map. */
 export function arriveStanding436(world:World,roster:StartingOriginalRoster256,start:number,random:WorldGenerationRandom):void {
- if(roster.classic!=='lost-tribe'||world.startingArrival)throw Error('Missing standing tribal arrival');
- const plan=CLASSIC_STARTS_436[roster.classic],center={x:start%world.width,z:Math.floor(start/world.width)};
- const supply:MaterialPile[]=plan.supplies.map(([item,quantity])=>({
-  id:world.nextId++,item,kind:ITEM_DEFINITIONS[item].kind,quantity,owner:{type:'ground',...center},...freshRot(item,0),
-  ...isWeaponItem(item)?{weapon:newWeaponState(item)}:{},
- }));
- const names=new Set(roster.all.map(e=>e.pawn.name)),pets:ActualStartingPet256[]=[];
- for(let i=0;i<plan.pets;i++){
-  const birth=prepareStartingPetBirth256(world,roster,center,random,names);
-  if('blocked'in birth)throw Error('Tribal animal birth refused: '+birth.blocked);
-  world.nextId=birth.nextId;
-  const animal=birth.commit();names.add(animal.startingPet.name);pets.push(animal);
- }
+ const plan=startPlan655(roster.classic??'crashlanded'),center={x:start%world.width,z:Math.floor(start/world.width)};
+ if(!plan.standing||world.startingArrival)throw Error('Missing standing arrival');
+ const names=new Set(roster.all.map(e=>e.pawn.name));
+ // PlayerStartingThings of every part, in the order of the scenario.
+ const made=plan.things.map((thing):MaterialPile|ActualStartingPet256=>{
+  if('animal'in thing){
+   const birth=prepareStartingPetBirth256(world,roster,center,random,names,thing);
+   if('blocked'in birth)throw Error('Starting animal birth refused: '+birth.blocked);
+   world.nextId=birth.nextId;
+   const animal=birth.commit();names.add(animal.startingPet.name);return animal;
+  }
+  const {item,quantity}=thing,id=world.nextId++;
+  const apparel=isApparelItem(item)?newApparelState(item,undefined,world.schemaVersion):undefined,color=drawStartingApparelColor256(item,random);
+  if(apparel&&color)apparel.birthColor=color;
+  return {id,item,kind:ITEM_DEFINITIONS[item].kind,quantity,owner:{type:'ground',...center},...bornExtras655(item),
+   ...apparel?{apparel}:isWeaponItem(item)?{weapon:newWeaponState(item)}:{}};
+ });
  world.wildlife??={profile:GEOGRAPHIC_FAUNA_PROFILE_256,rng:world.seed,animals:[],eatenPlants:0,eatenNutrition:0,eatenItems:0};
- const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof pets[number]|MaterialPile|StartingPackedFurniture514)[]);
+ const capture=captureStartingDropPhysics256(world,center),groups=roster.selected.map(({pawn})=>[pawn] as (typeof pawn|typeof made[number]|StartingPackedFurniture514)[]);
  const possessions=materializeStartingLooseItems501(world,roster,random,{type:'ground',...center},startingBookOwnerChanges522(world,roster));
- [...supply,...pets,...possessions.map(entry=>entry&&('pile'in entry?entry.pile:entry.packed))].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
+ [...made,...possessions.map(entry=>entry&&('pile'in entry?entry.pile:entry.packed))].forEach((thing,index)=>{if(thing)groups[index%groups.length]!.push(thing);});
  for(const group of groups){
   let destination=findStartingPodDropSpot256(world.width,world.height,center,capture.readers,random);
   if(!destination)for(let attempt=0;attempt<1000;attempt++){

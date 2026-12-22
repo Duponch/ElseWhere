@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {isWildHuman470,type WildHuman470} from './wild-man-state-470.ts';
 import {wildHumanHeld470} from './wild-man-taming-470.ts';
 import {startingPawn} from './starting-pawns.ts';
@@ -36,8 +37,9 @@ export function wildManEligibilityReason470(w:World):string|undefined {
  if(!w.foodPolicies[0])return 'Aucune politique alimentaire humaine.';
  if(!w.worldFactions)return 'Le registre des factions est absent.';
  if(!w.worldFactions.factions.some(f=>f.id!==w.worldFactions!.playerFactionId&&WORLD_FACTION_DEFINITIONS_256[f.def].humanlike))return 'Aucune ancienne faction humaine admissible.';
- if(toxicFalloutActive294(w))return 'Des retombées toxiques sont actives.';
- if(!(temperature>16&&temperature<26))return `Température saisonnière inadmissible : ${temperature}.`;
+ const forced=scenarioFiring655();
+ if(!forced&&toxicFalloutActive294(w))return 'Des retombées toxiques sont actives.';
+ if(!forced&&!(temperature>16&&temperature<26))return `Température saisonnière inadmissible : ${temperature}.`;
  if(!civilianAdmissionFits(w,1,0))return 'La carte ne peut accueillir une nouvelle personne.';
  if(!arrivalEntry(w,w.seed))return 'Aucun bord de carte accessible depuis la colonie.';
 }

@@ -1,7 +1,8 @@
 import {FACTION_BACKSTORY_FILTERS_370,applyCoreBackstoryBody370} from './core-backstory-draw-370.ts';
 import {HUMAN_YEAR_TICKS,initialHumanAilments} from './human-age.ts';
 import {createMedicalRecord} from './injury-state.ts';
-import {MALNUTRITION_UNIT} from './malnutrition.ts';
+import {scenarioAfterGear655,scenarioBeforeGear655,scenarioTouchesBirth655} from './scenario-birth-655.ts';
+import {startPlan655,tribalStart655} from './scenario-start-655.ts';
 import {createPawnAppearance} from './pawn-appearance.ts';
 import {initialRecreation} from './recreation-rules.ts';
 import {coreSkillRecords372} from './skill-generation-372.ts';
@@ -17,7 +18,7 @@ import {bornWimpRecord362} from './wimp-record-362.ts';
 import {combineWorldSeed,WorldGenerationRandom} from './world-generation-random.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import {drawStartingShuffledName,startingNameLabel,type StartingNameContext,type StartingNameTriple} from './starting-name-bank.ts';
-import {SCHEMA_VERSION,type Pawn} from './types.ts';
+import {SCHEMA_VERSION,type MaterialPile,type Pawn} from './types.ts';
 import {drawStartingHumanName490,STARTING_SOLID_NAMES_VERSION,type StartingNameState490} from './starting-solid-name-490.ts';
 import {drawStartingSolidBio487} from './starting-solid-bio-487.ts';
 import {BACKGROUND_ADULT_MIN_TICKS} from './colonist-backgrounds.ts';
@@ -31,11 +32,10 @@ interface StartingBirthOptions496 {
  onAddictions?:(chemicals:readonly StartingChemical447[])=>void;
 }
 
-/** ScenPart_PawnModifier's post-generation pass runs after GearFor. */
-export function finishStartingBirthScenario496(pawn:Pawn,scenario:ClassicScenarioSelection436,random:WorldGenerationRandom):void {
- if(scenario!=='lost-tribe')return;
- random.value(); // ForcedHediff checks its post-generation chance again.
- pawn.hunger=random.float(0,.1)*100;
+/** ScenPart_PawnModifier's post-generation pass runs after GearFor: each part
+ * rolls its chance again, then acts on traits, needs or worn apparel. */
+export function finishStartingBirthScenario496(pawn:Pawn,scenario:ClassicScenarioSelection436,random:WorldGenerationRandom,gear?:MaterialPile[],version:number=SCHEMA_VERSION):void {
+ scenarioAfterGear655(pawn,startPlan655(scenario).modifiers,random,version,gear);
 }
 import {NATIVE_STARTING_HUMAN_SCHEMA_496} from './native-human-identity-256.ts';
 import {generateStartingInitialHealth496} from './starting-initial-health-496.ts';
@@ -69,7 +69,7 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
  const generationNames=version<STARTING_SOLID_NAMES_VERSION&&nameContext?{...nameContext,nameState490:undefined,usedSingleNames490:undefined,worldNames491:undefined}:nameContext;
  const solid=version>=487&&generationNames?drawStartingSolidBio487(random,scenario,birth.sex,generationNames):undefined;
  const background=solid?{childhood:solid.childhood,...birth.age.biologicalTicks>=BACKGROUND_ADULT_MIN_TICKS?{adulthood:solid.adulthood}:{}}:
-  drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[scenario==='lost-tribe'?'PlayerTribe':'PlayerColony']!);
+  drawStartingShuffledBackground447(random,birth.age.biologicalTicks,FACTION_BACKSTORY_FILTERS_370[startPlan655(scenario).faction]!);
  const nameDraw=!solid&&version>=STARTING_SOLID_NAMES_VERSION&&nameContext?.bank.solidNames490&&nameContext.nameState490?drawStartingHumanName490(random,birth.sex,nameContext):undefined;
  const triple=solid?.name??nameDraw?.name??(generationNames?drawStartingShuffledName(random,birth.sex,generationNames):undefined);
  if(triple)onName?.(triple);
@@ -115,13 +115,13 @@ export function drawStartingCandidate447(random:WorldGenerationRandom,identity:n
   if(ailments.length)(pawn.health??=createMedicalRecord(0)).ageAilments=ailments;
   generateStartingAddictions447(pawn,scenario,random);
  }
- if(version>=448)Object.assign(pawn.appearance,drawStartingStyles448(random,birth.sex,scenario==='lost-tribe'));
- if(scenario==='lost-tribe'){
-  if(random.value()<.5){pawn.health??=createMedicalRecord(0);pawn.health.malnutrition=Math.round(random.float(.2,.4)*MALNUTRITION_UNIT);}
+ if(version>=448)Object.assign(pawn.appearance,drawStartingStyles448(random,birth.sex,tribalStart655(scenario)));
+ if(scenarioTouchesBirth655(scenario)){
+  scenarioBeforeGear655(pawn,startPlan655(scenario).modifiers,random);
   if(!options.deferPostGear){
    const state=random.state;
    if(options.resumePostGearAt!==undefined&&options.resumePostGearAt<state.counter)throw Error('Le flux des possessions précède les affections du candidat.');
-   finishStartingBirthScenario496(pawn,scenario,options.resumePostGearAt===undefined?random:WorldGenerationRandom.fromState({seed:state.seed,counter:options.resumePostGearAt}));
+   finishStartingBirthScenario496(pawn,scenario,options.resumePostGearAt===undefined?random:WorldGenerationRandom.fromState({seed:state.seed,counter:options.resumePostGearAt}),undefined,version);
   }
  }
  return pawn;

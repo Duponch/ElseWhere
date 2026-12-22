@@ -1,3 +1,4 @@
+import {scenarioStat655} from './scenario-stats-655.ts';
 import type { Pawn,World } from './types.ts';
 import type { BackgroundSkillId,BackgroundWorkTag } from './colonist-backgrounds.ts';
 
@@ -213,7 +214,7 @@ export const traitDegree=(pawn:TraitBearer|undefined,def:CoreTraitDefName):numbe
 function traitSum(pawn:TraitBearer|undefined,key:'workSpeed'|'moveSpeed'|'meleeHit'|'meleeDodge'|'shootingAccuracy'|'aimingDelay'|'beauty'|'psychic'|'immunity'|'restRate'):number {
   let sum=0;for(const id of pawn?.traits??[]){const v=TRAITS[id][key];if(v)sum+=v;}return sum;
 }
-export const globalLearningFactor=(pawn:TraitBearer):number=>1+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].learning,0)??0);
+export const globalLearningFactor=(pawn:TraitBearer):number=>(1+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].learning,0)??0))*scenarioStat655('GlobalLearningFactor');
 /** Core MentalBreakThreshold: base 0.35 plus offsets, clamped to [0.01, 0.50].
  * No pre-361 trait set reaches either bound. */
 type BreakThresholdPawn=TraitBearer&Pick<Pawn,'health'>;
@@ -221,7 +222,7 @@ export const minorBreakThreshold=(pawn:BreakThresholdPawn):number=>{
   const state=pawn.health?.immuneDiseases?.['scaria-infection'];
   let offset=state?(state.severity>=780_000_000?8:state.severity>=330_000_000?4:state.severity>0?2:0):0;
   if(state?.additional425)for(const child of state.additional425)offset+=child.severity>=780_000_000?8:child.severity>=330_000_000?4:child.severity>0?2:0;
-  return Math.max(1,Math.min(50,35+offset+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].breakOffset,0)??0)));
+  return Math.max(1,Math.min(50,(35+offset+(pawn.traits?.reduce((sum,id)=>sum+TRAITS[id].breakOffset,0)??0))*scenarioStat655('MentalBreakThreshold')));
 };
 /** Core derives major/extreme from the modified minor threshold. Do not add the
  * trait offset separately to all three historical 35/20/5 boundaries. */
@@ -230,9 +231,9 @@ export function breakThresholds(pawn:BreakThresholdPawn):readonly [number,number
 }
 /** Core WorkSpeedGlobal from traits: base 1 plus offsets (min 0.3). Exactly 1
  * without such a trait, so a multiplication by it is skipped. */
-export const workSpeedGlobal361=(pawn:TraitBearer&{health?:import('./injury-types.ts').MedicalRecord}):number=>{const s=traitSum(pawn,'workSpeed')+(pawn.health?.drugs395?.highs?.['wake-up']?.5:0);return s?Math.max(.3,1+s):1;};
+export const workSpeedGlobal361=(pawn:TraitBearer&{health?:import('./injury-types.ts').MedicalRecord}):number=>{const s=traitSum(pawn,'workSpeed')+(pawn.health?.drugs395?.highs?.['wake-up']?.5:0),scenario=scenarioStat655('WorkSpeedGlobal');return s||scenario!==1?Math.max(.3,(1+s)*scenario):1;};
 /** Core MoveSpeed base 4.6 plus the SpeedOffset degree, as a factor of 4.6. */
-export const moveSpeedFactor361=(pawn:TraitBearer):number=>{const s=traitSum(pawn,'moveSpeed');return s?(4.6+s)/4.6:1;};
+export const moveSpeedFactor361=(pawn:TraitBearer):number=>{const s=traitSum(pawn,'moveSpeed');return (s?(4.6+s)/4.6:1)*scenarioStat655('MoveSpeed');};
 export const meleeHitOffset361=(pawn:TraitBearer):number=>traitSum(pawn,'meleeHit');
 export const meleeDodgeOffset361=(pawn:TraitBearer):number=>traitSum(pawn,'meleeDodge');
 export const shootingAccuracyOffset361=(pawn:TraitBearer):number=>traitSum(pawn,'shootingAccuracy');

@@ -1,3 +1,4 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
 import {freeColonist} from './colony-economy.ts';
 import {outdoorTemperature} from './temperature.ts';
 import {climateTick,siteClimateDefinition,seasonTemperature} from './site-climate.ts';
@@ -15,6 +16,7 @@ import {MAX_WILDLIFE,type WildAnimal} from './wildlife-state.ts';
  * local arrival navigation; no Core path or closewalk ordering is claimed. */
 export function eligibleAlphabeavers423(w:World):boolean {
  if(w.schemaVersion<423||!w.wildlife||!w.miscIncidents||w.wildlife.animals.length>=MAX_WILDLIFE)return false;
+ if(scenarioFiring655())return true;
  const biome=w.site?.biome;
  if(biome!=='tundra'&&biome!=='arid-shrubland')return false;
  if(w.miscIncidents.lastAlphabeaversAt423!==undefined&&w.tick-w.miscIncidents.lastAlphabeaversAt423<30*TICKS_PER_DAY)return false;

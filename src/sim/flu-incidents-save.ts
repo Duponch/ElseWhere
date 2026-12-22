@@ -1,3 +1,4 @@
+import {opportunityLimit655} from './scenario-rules-655.ts';
 import { FLU_CHECK_INTERVAL,fluFirstCheck382,fluLegacyFirstCheck629 } from './flu-incidents.ts';
 import type { World } from './types.ts';
 
@@ -25,12 +26,12 @@ export function validFluIncidents(world:World,version:number):boolean {
     const opportunities=Math.max(0,Math.floor((world.tick-Math.max(earliest,
       Math.ceil(extension.adoptedAt/FLU_CHECK_INTERVAL)*FLU_CHECK_INTERVAL))/FLU_CHECK_INTERVAL)+1);
     if(!integer(extension.draws,0,Math.min(Number(raw.checks),opportunities))
-      ||!integer(extension.episodes,0,extension.draws)||!integer(extension.cases,extension.episodes)
+      ||!integer(extension.episodes,0,opportunityLimit655(world,extension.draws))||!integer(extension.cases,extension.episodes)
       ||extension.episodes===0&&extension.cases!==0)return false;
   }
   const next=Math.max(first,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL),nextStrict=Math.max(strict,(Math.floor(world.tick/FLU_CHECK_INTERVAL)+1)*FLU_CHECK_INTERVAL);
   return raw.profile==='cassandra-flu-v1'&&integer(raw.rng,1,0xffffffff)
     &&(raw.nextCheck===next||raw.nextCheck===nextStrict)&&integer(raw.checks,0,Math.max(0,Math.floor((world.tick-earliest)/FLU_CHECK_INTERVAL)+1))
-    &&integer(raw.fluDraws,0,Number(raw.checks))&&integer(raw.episodes,0,Number(raw.fluDraws))
+    &&integer(raw.fluDraws,0,Number(raw.checks))&&integer(raw.episodes,0,opportunityLimit655(world,Number(raw.fluDraws)))
     &&integer(raw.cases,Number(raw.episodes));
 }

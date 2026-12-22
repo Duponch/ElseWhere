@@ -1,3 +1,4 @@
+import {refireFloor655} from './scenario-rules-655.ts';
 import { MISC_CHECK_INTERVAL,miscEarliestCheck646,miscEarliestIntro646,type CassandraMiscCalendar } from './cassandra-misc.ts';
 import { TICKS_PER_DAY,type World } from './types.ts';
 import type { CropBlightState } from './plant-blight.ts';
@@ -34,7 +35,7 @@ export function validCropBlightCalendar(value:unknown,version:number,world:Pick<
   const firstCheck=miscEarliestCheck646(world,version),intro=miscEarliestIntro646(world,version);
   const first=value.adoptedAt<intro&&calendar.adoptedAt<intro?intro
     :Math.max(firstCheck,(Math.floor(value.adoptedAt/MISC_CHECK_INTERVAL)+1)*MISC_CHECK_INTERVAL);
-  const earliest=first+(value.count-1)*30*TICKS_PER_DAY;
+  const earliest=first+(value.count-1)*refireFloor655(world,30*TICKS_PER_DAY);
   return integer(earliest)&&integer(value.lastStart,first,world.tick)&&value.lastStart>=earliest
     &&(value.lastStart===intro&&value.adoptedAt<intro&&calendar.adoptedAt<intro
       ||value.lastStart>=firstCheck&&value.lastStart%MISC_CHECK_INTERVAL===0);

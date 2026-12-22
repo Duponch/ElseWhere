@@ -1,6 +1,5 @@
 import {isSchema256Or257} from './schema-compatibility-257.ts';
-import {addCryptosleepSickness256} from './cryptosleep-sickness-256.ts';
-import {createMedicalRecord,medicalStatus} from './injury-state.ts';
+import {scenarioPostMap655} from './scenario-birth-655.ts';
 import {CORE_STARTING_ARRIVAL_PROFILE_256} from './starting-pod-state-256.ts';
 import type {CoreStartingArrivalPending256} from './starting-pod-state-256.ts';
 import type {StartingOriginalRoster256} from './starting-original-roster-256.ts';
@@ -19,7 +18,9 @@ export function applyCoreStartingPostMap256(world:World,roster:StartingOriginalR
  requireConsumedStartingOriginalRoster256(world,roster);
  const arrival=world.startingArrival,state=input.random.state,frontier=input.outerAfterWeather;
  if(roster.classic){
+  // Schema 655: the "hide off map" parts of any scenario, on the same stream.
   if(completed.has(world)||world.tick!==0||state.seed!==frontier.seed||state.counter!==frontier.counter)throw Error('Actual outer PostMapGenerate frontier is missing or consumed');
+  scenarioPostMap655(roster.selected,roster.classic,input.random);
   completed.add(world);return;
  }
  if(completed.has(world)||world.tick!==0||!isSchema256Or257(world.schemaVersion)||!arrival||arrival.profile!==CORE_STARTING_ARRIVAL_PROFILE_256||arrival.phase==='opened'
@@ -28,10 +29,6 @@ export function applyCoreStartingPostMap256(world:World,roster:StartingOriginalR
  if(current.pods.length!==3||current.pods.some((p,i)=>p.pawn!==roster.selected[i]!.pawn))throw Error('PostMapGenerate did not retain the selected originals');
  // All operations are inside the unpublished initial candidate. A refused
  // later phase discards it; no active World or historic Pawn is modified.
- for(const {pawn} of current.pods){if(input.random.value()>=Math.fround(.5))continue;
-  pawn.health??=createMedicalRecord(0);addCryptosleepSickness256(pawn.health,input.random,256);
-  // Pawn_HealthTracker.CheckForStateChange: such a colonist lands downed.
-  if(medicalStatus(pawn.health)==='downed')pawn.state='downed';
- }
+ scenarioPostMap655(roster.selected,'crashlanded',input.random);
  completed.add(world);
 }

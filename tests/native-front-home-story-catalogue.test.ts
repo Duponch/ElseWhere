@@ -45,20 +45,22 @@ test('Home and Scenario keep distinct navigation, four available starts and the 
   await f.click('options');expect(f.page.id).toBe('front-options');await f.click('front-back');expect(f.page.id).toBe('front-home');expect(f.options.onResume).not.toHaveBeenCalled();
   f.menu.showHome(true);await f.click('options');await f.click('front-back');expect(f.page.id).toBe('front-home');expect(f.control('resume').disabled).not.toBe(true);expect(f.options.onResume).not.toHaveBeenCalled();
   await f.click('new-game');expect(f.page).toMatchObject({id:'front-scenario',layout:'setup',setupProfile:'scenario',width:1020,height:764,setupCatalogueWidth:344});
-  const choices=f.page.rows.filter(row=>row.region==='catalogue');
+  const choices=f.page.rows.filter(row=>row.region==='catalogue'&&row.id.startsWith('scenario-')&&row.controls?.length===1&&!row.label);
   expect(choices.map(row=>row.controls?.[0]?.id)).toEqual(['crashlanded','lost-tribe','rich-explorer','naked-brutality']);
-  expect(choices[0]?.controls?.[0]).toMatchObject({id:'crashlanded',label:'Atterrissage forcé',active:true,caption:'3 personnes'});
+  expect(choices[0]?.controls?.[0]).toMatchObject({id:'crashlanded',label:'Atterrissage forcé',active:true});
   const scenario=layoutNativePage(f.page,{width:1440,height:900},true,(text,size)=>text.length*size*.53),rail=scenario.regions.catalogue!,details=scenario.regions.details!;
   expect([scenario.width,scenario.height,scenario.header]).toEqual([1020,764,18+45]);expect(rail.width).toBe(344);expect(details.x).toBe(rail.x+rail.width+NATIVE_FRONT_SPACING.scrollGap);
-  expect(scenario.rows.filter(row=>row.row.region==='catalogue').map(row=>row.height)).toEqual(Array(choices.length).fill(NATIVE_CREATION.scenarioHeight));
-  expect(scenario.actions.map(action=>[action.width,action.height])).toEqual([[150,38],[150,38]]);expect(scenario.actions[0]!.x).toBe(18);expect(scenario.actions[1]!.x+150).toBe(1020-18);
-  for(const [id,count,supplies] of [['lost-tribe','5 personnes',/pemmican × 400/i],['rich-explorer','1 personne',/× 2000/],['naked-brutality','1 personne',/^Aucune$/]] as const){
+  expect(scenario.rows.filter(row=>choices.some(choice=>choice.id===row.row.id)).map(row=>row.height)).toEqual(Array(choices.length).fill(NATIVE_CREATION.scenarioHeight));
+  // Schema 655: the editor button stands between Back and Next.
+  expect(scenario.actions.map(action=>action.control.id)).toEqual(['front-back','scenario-editor','scenario-next']);
+  expect(scenario.actions[0]).toMatchObject({x:18,width:150,height:38});const last=scenario.actions[2]!;expect([last.width,last.height,last.x+last.width]).toEqual([150,38,1020-18]);
+  const text=()=>f.page.rows.filter(row=>row.region!=='catalogue').map(row=>`${row.label} ${row.detail??''}`).join('\n');
+  for(const [id,count,supplies] of [['lost-tribe','5 personnes',/Pemmican × 400/],['rich-explorer','une seule personne',/× 2\s?000/],['naked-brutality','une seule personne',/sans possessions/i]] as const){
     await f.click(id);expect(f.page.id).toBe('front-scenario');
-    expect(f.control(id)).toMatchObject({active:true,caption:count});
+    expect(f.control(id).active).toBe(true);expect(text()).toContain(count);
     expect(f.page.rows.filter(row=>row.region==='catalogue').flatMap(row=>row.controls??[]).filter(control=>control.active)).toHaveLength(1);
-    expect(f.page.rows.find(row=>row.id==='supplies')?.value).toMatch(supplies);
+    expect(text()).toMatch(supplies);
   }
-  expect(f.page.rows.find(row=>row.id==='supplies')?.region).toBe('details');expect(f.page.rows.find(row=>row.id==='knowledge')?.region).toBe('details');
   const retainedNext=f.control('scenario-next');f.menu.setBusy(true);await retainedNext.onActivate();expect(f.page.id).toBe('front-scenario');f.menu.setBusy(false);
   await f.click('scenario-next');expect(f.page.id).toBe('front-story');f.untouchedBackend();expect(f.options.onLoad).not.toHaveBeenCalled();
 });

@@ -1,3 +1,4 @@
+import {scenarioStat655} from './scenario-stats-655.ts';
 import {workSpeedGlobal361} from './traits.ts';
 import {workSpeedInspirationFactor360} from './inspirations-360.ts';
 import {addToRecord652} from './pawn-records-652.ts';
@@ -342,7 +343,7 @@ export function benchSpeedFactor(world:World,station:Structure,environment:WorkE
  * work frenzy (the traits and the frenzy were left out before lot 652). */
 export function researchSpeed(pawn:Pawn,speed:number):number {
   const c=pawnBody(pawn).capacities;
-  return Math.max(.1,(.08+.115*intellectualSkill(pawn).level)*(.5+.5*Math.min(1.1,c.manipulation))*(.5+.5*Math.min(1.1,c.sight))*speed);
+  return Math.max(.1,(.08+.115*intellectualSkill(pawn).level)*(.5+.5*Math.min(1.1,c.manipulation))*(.5+.5*Math.min(1.1,c.sight))*speed*scenarioStat655('ResearchSpeed'));
 }
 export function researchRate(pawn:Pawn,station:Structure,environment:WorkEnvironment,temperature:number,world:World):number {
   const personal=researchSpeed(pawn,(glowIgnoredByBlindPawn(world,pawn)?1:environment.speedAt(pawn))*workSpeedInspirationFactor360(pawn)*workSpeedGlobal361(pawn));

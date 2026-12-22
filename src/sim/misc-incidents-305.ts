@@ -1,3 +1,5 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
+import {permanent655} from './scenario-map-state-655.ts';
 import {schemaAtLeast} from './schema-range.ts';
 import {journalLetter352,actors352} from './letter-producers-352.ts';
 import {naturalLight,seasonalNaturalLight} from './environment.ts';
@@ -53,6 +55,7 @@ const emit=(world:World,message:string)=>{world.events.push({tick:world.tick,typ
 export function eligibleAurora305(world:World):boolean {
   const state=world.worldIncidents;
   if(!state||!isMiscIncidents305(Number(world.schemaVersion))||!world.gameProfile||state.aurora)return false;
+  if(scenarioFiring655())return Number.isSafeInteger(world.tick*10+AURORA_MAX_DURATION_CORE305);
   if(state.lastAuroraStart!==undefined&&world.tick-state.lastAuroraStart<AURORA_REFIRE_TICKS305)return false;
   if(!Number.isSafeInteger(world.tick*10+AURORA_MAX_DURATION_CORE305))return false;
   return celestialGlow305(world)<=NIGHT_GLOW305&&celestialGlow305(world,world.tick+NIGHT_LOOKAHEAD_TICKS305)<=NIGHT_GLOW305;
@@ -75,6 +78,8 @@ export function advanceAurora305(world:World):void {
   if(celestialGlow305(world)>NIGHT_GLOW305&&aurora.endCore-now>AURORA_FADE_CORE305)aurora.endCore=now+AURORA_FADE_CORE305;
 }
 export function auroraActive305(world:World):boolean {
+  // GameCondition_Aurora.Permanent never fades, not even in daylight.
+  if(permanent655(world,'Aurora'))return true;
   const aurora=world.worldIncidents?.aurora;
   return !!aurora&&isMiscIncidents305(Number(world.schemaVersion))&&world.tick*10>aurora.start*10&&world.tick*10<=aurora.endCore;
 }

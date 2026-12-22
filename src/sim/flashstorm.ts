@@ -1,3 +1,5 @@
+import {scenarioFiring655} from './scenario-rules-655.ts';
+import {permanent655,scenarioMap655,type ScenarioStorm655} from './scenario-map-state-655.ts';
 import { captureStandability } from './furniture-travel.ts';
 import {extremeWeatherAllowed382} from './game-profile.ts';
 import {journalLetter352,cell352} from './letter-producers-352.ts';
@@ -16,7 +18,7 @@ export interface FlashstormState {
   lastStart:number;lastEnd:number;active?:FlashstormActive;
 }
 
-function random(state:FlashstormState):number {
+function random(state:Pick<FlashstormState,'rng'>):number {
   let value=state.rng;
   value^=value<<13;value^=value>>>17;value^=value<<5;
   state.rng=value>>>0;
@@ -38,7 +40,7 @@ function admissible(world:World):(cell:Cell)=>boolean {
   for(const resource of world.resources)if(resource.kind==='tree'||resource.kind==='rock')trees.add(resource.z*world.width+resource.x);
   return cell=>stand(cell)&&!trees.has(cell.z*world.width+cell.x)&&!isRoofed(world,cell.z*world.width+cell.x);
 }
-function chooseCenter(world:World,state:FlashstormState,radius:number):Cell {
+function chooseCenter(world:World,state:Pick<FlashstormState,'rng'>,radius:number):Cell {
   const valid=admissible(world),minimum=Math.floor(Math.PI*radius*radius/2);
   let center:Cell={x:8,z:8};
   for(let attempt=0;attempt<10;attempt++){
@@ -54,8 +56,8 @@ function chooseCenter(world:World,state:FlashstormState,radius:number):Cell {
 }
 
 export function eligibleFlashstorm(world:World):boolean {
-  if(!world.gameProfile||!extremeWeatherAllowed382(world)||!world.miscIncidents||!world.weather||world.width<=16||world.height<=16||
-    world.flashstorm?.active||world.flashstorm&&world.tick-world.flashstorm.lastStart<FLASHSTORM_COOLDOWN)return false;
+  if(!world.gameProfile||!scenarioFiring655()&&!extremeWeatherAllowed382(world)||permanent655(world,'Flashstorm')||!world.miscIncidents||!world.weather||world.width<=16||world.height<=16||
+    world.flashstorm?.active||!scenarioFiring655()&&world.flashstorm&&world.tick-world.flashstorm.lastStart<FLASHSTORM_COOLDOWN)return false;
   return Number.isSafeInteger(world.tick*10+6000)&&Number.isSafeInteger(world.tick+601+FLASHSTORM_RAIN_DELAY)&&
     world.weather.lightningCount<=Number.MAX_SAFE_INTEGER-20&&
     (!world.flashstorm||world.flashstorm.storms<Number.MAX_SAFE_INTEGER&&world.flashstorm.totalStrikes<=Number.MAX_SAFE_INTEGER-20);
@@ -80,14 +82,35 @@ export function resolveSelectedFlashstorm(world:World,seed:number):boolean {
   return true;
 }
 
+/** GameCondition_Flashstorm.Init of a permanent condition (schema 655): the
+ * area and its centre are drawn once, for the whole game. */
+export function permanentStorm655(world:World,seed:number):ScenarioStorm655 {
+  const stream={rng:(seed>>>0)||1},radius=45+Math.floor(random(stream)*16),center=chooseCenter(world,stream,radius),core=world.tick*10;
+  return {center,radius,rng:stream.rng,lastCoreTick:core,nextStrikeCore:core};
+}
 export function preventsRain(world:World):boolean {
+  // GameConditionDef.preventRain, for as long as the condition lasts.
+  if(permanent655(world,'Flashstorm'))return true;
   const state=world.flashstorm;
   return !!state&&(!!state.active||world.tick<state.lastEnd+FLASHSTORM_RAIN_DELAY);
 }
 
+function advancePermanentStorm655(world:World,storm:ScenarioStorm655,lightning:(cell:Cell,coreTick:number)=>void):void {
+  const now=world.tick*10;let valid:((cell:Cell)=>boolean)|undefined;
+  for(let core=Math.max(storm.lastCoreTick+1,storm.nextStrikeCore+1);core<=now;core++){
+    if(core<=storm.nextStrikeCore)continue;
+    const angle=random(storm)*Math.PI*2,distance=random(storm)*storm.radius;
+    const cell={x:Math.round(storm.center.x+Math.cos(angle)*distance),z:Math.round(storm.center.z+Math.sin(angle)*distance)};
+    valid??=admissible(world);if(!valid(cell))continue;
+    storm.nextStrikeCore=core+320+Math.floor(random(storm)*481);
+    lightning(cell,core);valid=undefined;
+  }
+  storm.lastCoreTick=now;
+}
 /** Ten Core decisions per local tick, with the Core strict `>` deadline.
  * Rejected candidates retry next Core tick without moving the deadline. */
 export function advanceFlashstorm(world:World,lightning:(cell:Cell,coreTick:number)=>void):void {
+  const storm=scenarioMap655(world)?.storm;if(storm)advancePermanentStorm655(world,storm,lightning);
   const state=world.flashstorm,active=state?.active;if(!state||!active)return;
   const now=world.tick*10;
   if(now<=active.lastCoreTick)return;

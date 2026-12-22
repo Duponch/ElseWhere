@@ -12,7 +12,7 @@ import {isDiningSeat,seatAt} from './dining.ts';
 import type {MoodThought} from './mood.ts';
 import {gainMoodPoolMemory350,isMoodPool350} from './mood-pool-memories-350.ts';
 export {MOOD_POOL_SCHEMA_350,MOOD_POOL_MEMORIES_350,noteBondedAnimalDeaths350,gainMoodPoolMemory350,isMoodPool350,isMoodPoolMemory350,moodPoolMemoryThoughts350,type MoodPoolMemoryKind350} from './mood-pool-memories-350.ts';
-import type {PsychicLevel350} from './psychic-state-350.ts';
+import {psychicActive350,type PsychicLevel350} from './psychic-state-350.ts';
 import type {MaterialPile,Pawn,Structure,World} from './types.ts';
 import {appearanceOf} from './pawn-appearance.ts';
 
@@ -38,7 +38,7 @@ export const PSYCHIC_STAGES_350:Readonly<Record<PsychicLevel350,{readonly label:
 export const pawnGender350=(p:Pawn,w?:Pick<World,'schemaVersion'|'seed'>):'male'|'female'|'none'=>p.appearance?.sex??(w&&Number(w.schemaVersion)>=356?appearanceOf(p,w.seed).sex:'none');
 const PSYCHIC_RANK_462:Readonly<Record<PsychicLevel350,number>>={soothe:1,low:2,moderate:3,high:4,extreme:5};
 export function psychicDroneThought350(w:World,p:Pawn,worn?:readonly MaterialPile[]):MoodThought|undefined {
- const c=w.miscIncidents?.psychic350,now=w.tick*10;
+ const c=psychicActive350(w),now=w.tick*10;
  if(!isMoodPool350(w.schemaVersion)||(!c||now<c.startCore||now>=c.endCore)&&!hasCrashedShipDrone462(w)||!w.pawns.includes(p)||p.cryptosleepHeldAt271!==undefined||p.shipCryptosleepHeldAt277!==undefined)return;
  const gender=pawnGender350(p,w),source=c&&now>=c.startCore&&now<c.endCore&&gender===c.gender?c:undefined,ship=crashedShipDroneLevel462(w,gender);
  const level=ship&&(!source||PSYCHIC_RANK_462[ship]>PSYCHIC_RANK_462[source.level])?ship:source?.level;if(!level)return;

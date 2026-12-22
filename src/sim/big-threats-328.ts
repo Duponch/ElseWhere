@@ -23,6 +23,8 @@ export function drawBigThreat328(wholeDays:number,points:number|undefined,random
   if(wholeDays<FORCE_RAID_DAYS_328)return 'raid';
   const rows=BIG_THREATS_328.filter(row=>(points===undefined||points>=row.minPoints)&&(!eligible||eligible(row.id)));
   const weight=recent?(row:typeof rows[number])=>row.id==='raid'?row.weight:row.weight*recent(row.id):(row:typeof rows[number])=>row.weight;
+  // Only a scenario that removes the raid too can leave nothing to draw.
+  if(!rows.length)throw Error('No big threat can fire');
   let roll=random()*rows.reduce((sum,row)=>sum+weight(row),0);
   for(const row of rows){roll-=weight(row);if(roll<0)return row.id;}
   return rows.at(-1)!.id;

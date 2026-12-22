@@ -1,3 +1,5 @@
+import {rowDisabled655,scenarioDates655,scenarioFiring655} from './scenario-rules-655.ts';
+import {permanent655} from './scenario-map-state-655.ts';
 import {resolveSelectedEclipse} from './cassandra-misc.ts';
 import {journalLetter352} from './letter-producers-352.ts';
 import {isRandy629,storytellerIncidents347} from './game-profile.ts';
@@ -10,7 +12,7 @@ export const WORLD_FIRST_CHECK=15*TICKS_PER_DAY+WORLD_CHECK_INTERVAL;
 /** Schema 629: Randy's World Misc comp waits one day (minDaysPassed 1), Cassandra and Phoebe fifteen. */
 export const worldFirstCheck629=(world:Pick<World,'gameProfile'>):number=>isRandy629(world)?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:WORLD_FIRST_CHECK;
 /** Schema 646: the storyteller can change in play; the past only has to fit Randy's day 1. */
-export const worldEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>version>=646?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:worldFirstCheck629(world);
+export const worldEarliestCheck646=(world:Pick<World,'gameProfile'>,version:number):number=>scenarioDates655(world)?WORLD_CHECK_INTERVAL:version>=646?TICKS_PER_DAY+WORLD_CHECK_INTERVAL:worldFirstCheck629(world);
 export const WORLD_CATEGORY_CHANCE=1/900;
 export const SOLAR_FLARE_COOLDOWN=15*TICKS_PER_DAY;
 export interface CassandraWorldCalendar {
@@ -41,7 +43,7 @@ export function adoptWorldIncidents(world:World):void {
 export function eligibleSolarFlare(world:World):boolean {
   const state=world.worldIncidents;
   return !!world.gameProfile&&!!state&&!state.active&&
-    (state.lastStart===undefined||world.tick-state.lastStart>=SOLAR_FLARE_COOLDOWN)&&
+    (scenarioFiring655()||state.lastStart===undefined||world.tick-state.lastStart>=SOLAR_FLARE_COOLDOWN)&&
     Number.isSafeInteger(world.tick*10+30000)&&state.flares<Number.MAX_SAFE_INTEGER;
 }
 /** Only an already selected World ticket reaches this function. */
@@ -57,10 +59,11 @@ export function resolveSelectedSolarFlare(world:World):boolean {
 }
 /** PowerNet reads each exact reference boundary, including the expiration tick. */
 export function electricityDisabledAtCore(world:World,coreTick:number):boolean {
+  if(permanent655(world,'SolarFlare'))return true;
   const active=world.worldIncidents?.active;
   return !!active&&coreTick>active.start*10&&coreTick<=active.endCore;
 }
-function resolveWorldEclipse(world:World,state:CassandraWorldCalendar):boolean {
+export function resolveWorldEclipse(world:World,state:CassandraWorldCalendar):boolean {
   const misc=world.miscIncidents;
   if(!misc||!resolveSelectedEclipse(world,misc,()=>random(state)))return false;
   if(world.schemaVersion>=451&&misc.weather)misc.weather.worldEclipses451=(misc.weather.worldEclipses451??0)+1;
@@ -97,7 +100,8 @@ function drawWorldIncident341(world:World,state:CassandraWorldCalendar,recent:(i
     {id:'eclipse',weight:1.5,resolve:()=>resolveWorldEclipse(world,state)},
     {id:'solar-flare',weight:1.3,resolve:()=>resolveSelectedSolarFlare(world)},
     {id:'aurora',weight:1.2,resolve:()=>resolveSelectedAurora305(world,()=>random(state))},
-  ];
+  ].filter(row=>!rowDisabled655(world,row.id)) as {id:WorldRecentIncident341;weight:number;resolve:()=>boolean}[];
+  if(!rows.length)return;
   const weight=(row:typeof rows[number])=>row.weight*recent(row.id);
   let roll=random(state)*rows.reduce((sum,row)=>sum+weight(row),0),pick=rows.at(-1)!;
   for(const row of rows){roll-=weight(row);if(roll<0){pick=row;break;}}

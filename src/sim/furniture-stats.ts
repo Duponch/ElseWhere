@@ -76,7 +76,7 @@ export const FURNITURE_DEFINITIONS:Readonly<Record<HabitatFurnitureKind,Furnitur
 export function furnitureResearchAt(kind:HabitatFurnitureKind,world:Pick<World,'schemaVersion'|'scenario'|'worldFactions'>):FurnitureDefinition['research'] {
   if(kind==='bed'&&world.schemaVersion>=CORE_TRIBAL_PROGRESSION_SCHEMA_530){
     const scenario=world.scenario?.id;
-    if(world.worldFactions||scenario==='crashlanded'||isClassicScenario436(scenario))return 'complex-furniture';
+    if(world.worldFactions||scenario==='crashlanded'||scenario==='custom'||isClassicScenario436(scenario))return 'complex-furniture';
   }
   return FURNITURE_DEFINITIONS[kind].research;
 }

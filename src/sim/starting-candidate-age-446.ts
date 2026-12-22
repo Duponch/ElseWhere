@@ -1,3 +1,4 @@
+import {tribalStart655} from './scenario-start-655.ts';
 import type {HumanAge} from './human-age.ts';
 import type {ClassicScenarioSelection436} from './classic-start-436.ts';
 import type {WorldGenerationRandom} from './world-generation-random.ts';
@@ -9,7 +10,7 @@ export const STARTING_PAWN_KINDS_446=Object.freeze({
  Colonist:Object.freeze({faction:'PlayerColony',cryptosleepCommonality:1}),
  Tribesperson:Object.freeze({faction:'PlayerTribe',cryptosleepCommonality:0}),
 });
-export const startingPawnKind446=(scenario:ClassicScenarioSelection436):keyof typeof STARTING_PAWN_KINDS_446=>scenario==='lost-tribe'?'Tribesperson':'Colonist';
+export const startingPawnKind446=(scenario:ClassicScenarioSelection436):keyof typeof STARTING_PAWN_KINDS_446=>tribalStart655(scenario)?'Tribesperson':'Colonist';
 /** StartingPawnUtility.DefaultStartingPawnRequest, without any DLC. Keeping
  * the request separate from the adapted constructor prevents scenario flavour
  * from silently imposing violence, forbidding addictions or forcing cryosleep. */

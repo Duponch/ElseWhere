@@ -1,3 +1,4 @@
+import {scenarioStat655} from './scenario-stats-655.ts';
 import { globalLearningFactor } from './traits.ts';
 import { BACKGROUND_SKILL_IDS, backgroundSkillRefusal } from './colonist-backgrounds.ts';
 import { effectiveSkillLevel } from './work-types.ts';
@@ -13,7 +14,7 @@ export interface SkillRecord { level:number; xp:number; dailyXp:number; passion:
 export interface PawnSkills { mining?:SkillRecord; plants?:SkillRecord; animals?:SkillRecord; artistic?:SkillRecord; cooking?:SkillRecord; intellectual?:SkillRecord; crafting?:SkillRecord; social?:SkillRecord; construction:SkillRecord; medicine:SkillRecord; shooting:SkillRecord; melee:SkillRecord; lastResetTick:number }
 export const xpRequired = (level:number):number => (level <= 9 ? 1000*(level+1) : 10000+2000*(Math.min(level,19)-9))*XP_SCALE;
 export const learningFactor = (skill:SkillRecord,pawn?:Pick<Pawn,'traits'>):number => (pawn?globalLearningFactor(pawn):1)* [0.35,1,1.5][skill.passion]!*(skill.dailyXp>4000*XP_SCALE ? .2 : 1);
-export const constructionSpeed = (pawn:Pawn):number => (3000+875*effectiveSkillLevel(pawn,'construction',pawn.skills.construction.level))/10000;
+export const constructionSpeed = (pawn:Pawn):number => (3000+875*effectiveSkillLevel(pawn,'construction',pawn.skills.construction.level))/10000*scenarioStat655('ConstructionSpeed');
 const decay = [100,200,400,600,1000,1800,2800,4000,6000,8000,12000];
 
 export function initialSkills(level=8,passion:0|1|2=0,lastResetTick=-1):PawnSkills {

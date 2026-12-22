@@ -1,3 +1,4 @@
+import {scenarioStat655} from './scenario-stats-655.ts';
 import { HEALTHY_BODY, type BodyAssessment } from './body-capacities.ts';
 import { pawnBody, physicalWorkFactor } from './health-rules.ts';
 import { learnSkill, type SkillRecord } from './skills.ts';
@@ -17,7 +18,7 @@ export const miningSkill=(pawn:Pawn):Readonly<SkillRecord>=>pawn.skills.mining??
 export function miningWorkSpeed(pawn:Pawn,body?:BodyAssessment,light=1):number {
   const physical=physicalWorkFactor(pawn,'mine',body);
   if(physical<=0)return 0;
-  return Math.max(.1,(.04+.12*miningSkill(pawn).level)*physical*light);
+  return Math.max(.1,(.04+.12*miningSkill(pawn).level)*physical*light*scenarioStat655('MiningSpeed'));
 }
 
 /** MiningYield affects resource ores; natural-rock chunks are non-wasteable. */

@@ -400,11 +400,11 @@ function discardWorldDraft256():void {heldWorldDraft=undefined;snapshots.discard
 function validDraftRequest256(v:WorldCreationRequest256):boolean {
  if(!v||typeof v.seed!=='string'||!validWorldGenerationSettings(v.settings)||!v.player)return false;
  const {scenario,playerDef,playerName}=v.player;
- const faction=isClassicScenario436(scenario)?CLASSIC_STARTS_436[scenario].faction:scenario==='crashlanded'||scenario==='tutorial'?'PlayerColony':undefined;
+ const faction=creationFaction655(scenario);
  return faction!==undefined&&playerDef===faction&&typeof playerName==='string'&&playerName.trim().length>0&&playerName.length<=80&&!/[\u0000-\u001f\u007f-\u009f]/.test(playerName);
 }
 function sameTicket256(a:WorldCreationTicket256|undefined,b:WorldCreationTicket256):boolean {
- return !!a&&!!b&&a.generation===b.generation&&a.key===b.key&&a.tile===b.tile&&a.size===b.size&&a.season===b.season&&a.ticket===b.ticket&&!!b.player&&a.player.scenario===b.player.scenario&&a.player.playerDef===b.player.playerDef&&a.player.playerName===b.player.playerName;
+ return !!a&&!!b&&a.generation===b.generation&&a.key===b.key&&a.tile===b.tile&&a.size===b.size&&a.season===b.season&&a.ticket===b.ticket&&!!b.player&&sameCreationScenario655(a.player.scenario,b.player.scenario)&&a.player.playerDef===b.player.playerDef&&a.player.playerName===b.player.playerName;
 }
 function requireDraftSite256(d:HeldWorldDraft256,tile:number):void {
  if(!d.draft||!d.owner||!Number.isSafeInteger(tile)||tile<0||!canPlaceWorldSettlement(d.owner.surface.tiles,tile,{settlementTiles:new Set(d.draft.factions.settlements.map(s=>s.tile))}))throw Error('Le lieu de départ n’est plus disponible.');
@@ -448,7 +448,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   if(!d||!d.draft||!d.owner||d.geographyId===undefined)throw Error('La préparation est perdue. Générez le monde à nouveau.');
   if(request.type==='world-draft-pawns'){
    if(creatingDraftColony||request.generation!==d.generation||request.key!==d.key)throw Error('Les personnes appartiennent à un autre monde préparé.');
-   const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
+   const scenario=creationStart655(d.request.player.scenario)??'crashlanded';
    const command=request.command;
    const party=command.kind==='prepare'?prepareStartingDraftPawns496(d.draft,scenario,{...command.input,...d.request.player.scenario==='tutorial'?{capableOfViolence:true}:{}}):
     command.kind==='reroll'?rerollStartingDraftPawns496(d.draft,command.roster,command.serial):undefined;
@@ -469,7 +469,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   if(startingNames&&!startingNames.worldNames491)throw Error('Le choix des colons requiert les noms du monde confirmé.');
   if(speed!==0&&world)throw Error('Mettez la partie en pause avant de créer une colonie.');
   requireDraftSite256(d,request.ticket.tile);d.ticket=undefined;d.creationId=request.id;creatingDraftColony=d;ownedCreation=d;
-  const scenario=isClassicScenario436(d.request.player.scenario)?d.request.player.scenario:'crashlanded';
+  const scenario=creationStart655(d.request.player.scenario)??'crashlanded';
   const owner=d.owner,draft=d.draft,nextThingId=draft.nextThingId,playerFactionId=draft.factions.playerFactionId,iterator=createGeographicNewGame256({draft,geography:owner,tile:request.ticket.tile,size:request.ticket.size,season:request.ticket.season,scenario,startingParty:request.startingParty,...d.request.player.scenario==='tutorial'?{tutorial:true as const}:{startQuests:true as const},...request.storyteller?{storyteller:request.storyteller}:{},...request.choices646?{choices646:request.choices646}:{}},{shrines750:ACTUAL_SHRINES_750_256});
   let created:World|undefined,completed=false;
   try{
@@ -477,7 +477,7 @@ async function handleWorldDraft256(request:DraftRequest256):Promise<void> {
   }finally{if(!completed)iterator.return(undefined as never);}
   if(heldWorldDraft!==d||!created)throw Error('La préparation est perdue. Générez le monde à nouveau.');
   const confirmedClock=configuredGeographicStartClock256(geographicSurfaceTileClimateDefinition256(owner.surface.tiles[request.ticket.tile]!),request.ticket.season);
-  if(!isSchema256Or257(created.schemaVersion)||created.width!==request.ticket.size||created.height!==request.ticket.size||created.worldMaps?.mapSize.width!==request.ticket.size||created.worldMaps.mapSize.height!==request.ticket.size||created.worldMaps.calendarOrigin!==confirmedClock.calendarOrigin||created.climate?.revision!==4||created.climate.calendarOrigin!==confirmedClock.calendarOrigin||created.planet?.revision!==3||planetGeography256(created.planet)!==owner||created.site?.revision!==3||created.site.tileId!==request.ticket.tile||created.scenario?.id!==(d.request.player.scenario==='tutorial'?'crashlanded':d.request.player.scenario)||(d.request.player.scenario==='tutorial')!==(created.gameProfile?.storyteller==='tutor')||created.worldFactions!==draft.factions||created.nextId<nextThingId||created.worldFactions.playerFactionId!==playerFactionId||!created.worldFactions.factions.some(f=>f.id===playerFactionId&&f.def===d.request.player.playerDef&&f.name===d.request.player.playerName))throw Error('L’usine locale n’a pas conservé les propriétaires, dimensions ou calendrier du monde confirmé.');
+  if(!isSchema256Or257(created.schemaVersion)||created.width!==request.ticket.size||created.height!==request.ticket.size||created.worldMaps?.mapSize.width!==request.ticket.size||created.worldMaps.mapSize.height!==request.ticket.size||created.worldMaps.calendarOrigin!==confirmedClock.calendarOrigin||created.climate?.revision!==4||created.climate.calendarOrigin!==confirmedClock.calendarOrigin||created.planet?.revision!==3||planetGeography256(created.planet)!==owner||created.site?.revision!==3||created.site.tileId!==request.ticket.tile||created.scenario?.id!==createdStamp655(d.request.player.scenario)||(d.request.player.scenario==='tutorial')!==(created.gameProfile?.storyteller==='tutor')||created.worldFactions!==draft.factions||created.nextId<nextThingId||created.worldFactions.playerFactionId!==playerFactionId||!created.worldFactions.factions.some(f=>f.id===playerFactionId&&f.def===d.request.player.playerDef&&f.name===d.request.player.playerName))throw Error('L’usine locale n’a pas conservé les propriétaires, dimensions ou calendrier du monde confirmé.');
   send({type:'operation-progress',id:request.id,stage:'validate',completed:0,total:1});
   configureSettlementLimit(created,request.maxSettlements);const errors=validateWorld(created);if(errors.length)throw Error(`La colonie produite est invalide : ${errors[0]}`);
   // Sole authoritative replacement boundary. No old colony, clock or RNG was
@@ -818,6 +818,8 @@ function runRegularTask():void {
   const now=performance.now();
   if(fault){resetSimulationClock(now);return;}
   if(shipCreditsHeld298()){speed=0;resetSimulationClock(now);return;}
+  // Schema 655: the planetkiller struck, the clock never moves again.
+  if(world&&planetDestroyed655(world)){speed=0;coreBatch297=undefined;resetSimulationClock(now);return;}
   if(world&&pendingCaravan261(world)){holdEncounterPause261(now);startEncounter261();return;}
   if(world&&pendingWorldEntry263(world)){holdWorldEntry263(now);startWorldEntry263();return;}
   if(!world||activeEncounter261||activeWorldEntry263||activeCamp256||creatingDraftColony||preparingWorldDraft){resetSimulationClock(now);return;}
@@ -860,4 +862,5 @@ function regularWake():void {
 setInterval(regularWake,20);
 
 }
-import {CLASSIC_STARTS_436,isClassicScenario436} from '../sim/classic-start-436.ts';
+import {planetDestroyed655} from '../sim/scenario-rules-655.ts';
+import {createdStamp655,creationFaction655,creationStart655,sameCreationScenario655} from '../sim/scenario-selection-655.ts';
