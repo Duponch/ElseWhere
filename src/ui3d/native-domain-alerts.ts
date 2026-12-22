@@ -17,7 +17,7 @@ import {offeredRelationshipText} from '../ui/relationship-inspection';
 import {weatherConditionInspection} from '../ui/weather-inspection';
 import {shortCircuitInspection} from '../ui/short-circuit';
 import {peaceTalksFacts293} from '../ui/peace-talks-293';
-import {raidNotificationTargets} from '../ui/raids';
+import {mechanicalRaidState,raidNotificationTargets} from '../ui/raids';
 import {startingArrivalPresentation} from '../ui/starting-arrival';
 import {knownNotificationTarget256, cellNotificationTarget, objectNotificationTarget, personNotificationTarget, actorNotificationTarget, type NotificationTarget} from '../ui/notification-focus';
 import {coreAlertsStarted, type CoreAlertPriority} from '../ui/alert-priority';
@@ -27,7 +27,7 @@ export type NativeDomainAlertAction =
   | {kind: 'quests'; questId?: number; requestId?: number; siteId?: number}
   | {kind: 'trade'; traderId?: number}
   | {kind: 'orbital'; shipId?: number}
-  | {kind: 'site'; condition: 'starting-arrival' | 'heatwave' | 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'solar-flare' | 'flashstorm' | 'short-circuit' | 'psychic' | 'psychic-ship'}
+  | {kind: 'site'; condition: 'starting-arrival' | 'heatwave' | 'cold-snap' | 'eclipse' | 'toxic-fallout' | 'volcanic-winter' | 'solar-flare' | 'flashstorm' | 'short-circuit' | 'permanent' | 'psychic' | 'psychic-ship'}
   | {kind: 'raid-focus'; raidId: number; mechanical: boolean};
 
 export interface NativeDomainAlert {
@@ -131,8 +131,8 @@ export function readNativeDomainAlerts(world: World, speed?: number): NativeDoma
   }
   if (machines) {
     const ids = new Set(mechanicalGroups.flatMap(group => group.members)), remaining = (world.mechanoids ?? []).filter(machine => ids.has(machine.id) && machine.state !== 'dead' && machine.state !== 'downed');
-    const text = `Raid mécanique : ${mechanicalSummary(remaining.map(machine => machine.mechKind))}${mechanicalGroups.length > 1 ? ` · ${mechanicalGroups.length} groupes` : ''} · ${mechanicalGroups.some(group => group.phase === 'assault') ? 'assaut' : 'regroupement'}`;
-    const body = machines.phase === 'staging' ? 'Les machines hostiles se regroupent avant leur assaut. Leur défense est déjà active. Préparez vos positions et votre circuit de défense.' : 'Les machines hostiles attaquent la colonie. Leur anatomie et les phases de leurs gestes sont inspectables ; aucun soin, recrutement ou ordre colonial ne leur est accordé.';
+    const state = mechanicalRaidState(mechanicalGroups, remaining.map(machine => machine.mechKind)), text = `Raid mécanique : ${state.summary}`;
+    const body = machines.phase === 'staging' ? state.staging : 'Les machines hostiles attaquent la colonie. Leur anatomie et les phases de leurs gestes sont inspectables ; aucun soin, recrutement ou ordre colonial ne leur est accordé.';
     add(`mech-raid:${machines.id}`, text, text, body, {kind: 'raid-focus', raidId: machines.id, mechanical: true}, 'danger', raidNotificationTargets(world));
   }
   // A finished assault is a one-off report (a Core letter), not a lasting alert:
@@ -156,7 +156,7 @@ export function readNativeDomainAlerts(world: World, speed?: number): NativeDoma
   for (const condition of weatherConditionInspection(world)) {
     const targets = condition.kind === 'cold-snap' ? people(world.pawns.filter(pawn => pawn.state !== 'dead' && (pawn.health?.hypothermia ?? 0) > 0).map(pawn => pawn.id))
       : condition.source ? [objectNotificationTarget('structure', condition.source.structureId, condition.source.cell)] : [];
-    add(condition.source ? `${condition.kind}:${condition.source.structureId}` : condition.kind, condition.summary, condition.title, condition.body, {kind: 'site', condition: condition.kind}, 'warning', targets);
+    add(condition.source ? `${condition.kind}:${condition.source.structureId}` : condition.permanent ? `${condition.kind}:${condition.permanent}` : condition.kind, condition.summary, condition.title, condition.body, {kind: 'site', condition: condition.kind}, 'warning', targets);
   }
   const solar = world.worldIncidents?.active, solarEnded = world.worldIncidents?.lastEndCore === undefined ? undefined : Math.floor(world.worldIncidents.lastEndCore / 10) + 1;
   if (solar || solarEnded !== undefined && world.tick >= solarEnded && world.tick - solarEnded < 600) {

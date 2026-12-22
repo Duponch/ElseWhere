@@ -56,6 +56,7 @@ import { NPC_MIN_MINING_SPEED_638, SAPPER_COSTS_638, SAP_EXPIRY_638, SAP_STRUCTU
 import { SAPPER_ESCORT_MELEE_650, SAPPER_ESCORT_RANGED_650, SAPPER_MINING_LEVEL_650, SAPPER_POINTS_FACTOR_650, SAPPER_WEIGHT_650, SAP_GIVE_UP_MIN_650, SAP_GIVE_UP_SPAN_650 } from '../../sim/raid-sappers-650.ts';
 import { LOOT_MASS_PER_BODY_650, RAID_LOOT_MAKERS_650, raidLootCurve650 } from '../../sim/raid-loot-650.ts';
 import { SIEGE_CORE_644 } from '../../sim/raid-siege-644.ts';
+import { RAID_ARRIVAL_333 } from '../../sim/raid-arrival-333.ts';
 import { SATISFIED_FRACTION_647, SATISFIED_MIN_DAMAGE_647 } from '../../sim/raid-assault-647.ts';
 import { STEAL_CHECK_CORE_647, STEAL_COVER_CORE_647, STEAL_HARM_CORE_647, STEAL_MIN_VALUE_647, STEAL_RADIUS_INITIAL_647, STEAL_RADIUS_ONGOING_647 } from '../../sim/raid-steal-647.ts';
 import { PICK_DAMAGE, PICK_TICKS } from '../../sim/mining-rules.ts';
@@ -434,6 +435,20 @@ export const COMBAT_DOMAIN: RuleDomain = {
       sources: [sim('raid-siege-644.ts', 'siegeSelectionWeight644'), sim('raid-siege-644.ts', 'placeSiegeBlueprints644'), sim('raid-siege-644.ts', 'advanceSiegeLord644'), sim('raid-siege-644.ts', 'processSiegeRaider644'), sim('raid-spawn.ts', 'createRaidGroup')],
       fidelity: 'adaptation', fidelityNote: 'Siege du jeu de base depuis le schéma 644 (RaidStrategyWorker_Siege, LordJob_Siege, LordToil_Siege, SiegeBlueprintPlacer, RCellFinder.FindSiegePositionFrom). Adaptations : les plans et chantiers du camp ne sont pas des objets de la carte (le joueur ne les voit ni ne les détruit avant qu’ils soient bâtis), les capsules de ravitaillement posent leur contenu sans chute visible, une perte de membre ne compte qu’au tic suivant, la défense du camp suit le contrôleur de combat des raids.',
       notes: ['docs/development/siege-644-20261219.md'], related: ['percee', 'arrivee-sape', 'conteur.raids'],
+    }),
+    rule(K, {
+      id: 'regroupement', title: 'Raids qui se regroupent avant l’assaut',
+      text: 'Un raid qui attend avant d’attaquer (humain ou mécanoïde) marche d’abord vers un point de regroupement cherché comme un camp de siège, à {far} cases au moins de tout colon et de tout bâtiment de la colonie, moins si la carte n’en offre pas. Il s’y tient dans un rayon de {radius} cases pendant {delayMin} à {delayMax} tics, puis attaque ; il attaque plus tôt s’il perd trop des siens. Les mécanoïdes arrivent à pied d’un seul côté, à pied de plusieurs côtés, en capsules près d’un bord ou en capsules près de plusieurs bords. Chaque groupe séparé a son propre point de regroupement, et une arrivée en groupes laisse {groups} fois les points. La façon d’arriver est tirée avant les membres, et ceux-ci sont achetés avec les points qui restent.',
+      values: [
+        pinned('far', 'Distance la plus grande cherchée d’abord', 70, sim('raid-siege-644.ts', 'findSiegePosition644'), '[70,60,50,40,30,20,100,10]', 'cases'),
+        pinned('radius', 'Rayon tenu autour du point', 28, sim('mechanoid-ranged.ts', 'mechStagePoint657'), '>28**2', 'cases'),
+        pinned('delayMin', 'Attente au moins', 5000, sim('mechanoid-raids.ts', 'delayCore'), '5000+Math.floor(raidRandom(draft)*10000)', 'tics'),
+        pinned('delayMax', 'Attente au plus', 15000, sim('mechanoid-raids.ts', 'delayCore'), '5000+Math.floor(raidRandom(draft)*10000)', 'tics'),
+        code('groups', 'Facteur des points d’une arrivée en groupes', RAID_ARRIVAL_333['edge-drop-groups'].factor![0]![1], sim('raid-arrival-333.ts', 'RAID_ARRIVAL_333')),
+      ],
+      sources: [sim('mech-arrival-657.ts', 'drawMechArrival657'), sim('mech-arrival-657.ts', 'raidStagePoints657'), sim('raid-siege-644.ts', 'findSiegePosition644'), sim('raid-spawn.ts', 'createRaidGroup')],
+      fidelity: 'core', fidelityNote: 'RaidStrategyWorker_StageThenAttack, LordToil_Stage et DropPodUtility du jeu de base ; capsules et groupes des mécanoïdes depuis le schéma 657. Les capsules des mécanoïdes gardent la forme et le bruit de celles des humains.',
+      notes: ['docs/development/arrivee-mecanoides-657-20261222.md', 'docs/gameplay/raid-staging-v330.md', 'docs/gameplay/raid-arrival-v333.md'], related: ['siege', 'percee', 'conteur.raids'],
     }),
     rule(K, {
       id: 'enlevement-vol', title: 'Raids qui enlèvent, volent ou repartent satisfaits',

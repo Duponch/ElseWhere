@@ -167,9 +167,10 @@ function floodFrom(space:RaidArrivalSpace333,start:Cell):Uint8Array {
 const supportsBuild=(w:World,i:number)=>{const t=w.tiles[i]!;return t.terrain!=='rock'&&terrainSupportsAffordance256(t,'Heavy',w)&&terrainSupportsAffordance256(t,'Light',w);};
 /** Up to 200 random cells of the rectangle 60 cells around the entry,
  * contracted by 14, at a distance from every free colonist and colony
- * building: 70 down to 20 by tens, then 100, then 10; the entry otherwise. */
-export function findSiegePosition644(w:World,entry:Cell,next:()=>number):Cell {
-  const space=new RaidArrivalSpace333(w),reach=space.colonyReach(),fromEntry=floodFrom(space,entry);
+ * building: 70 down to 20 by tens, then 100, then 10; the entry otherwise.
+ * `roofed` is Core's allowRoofed (StageThenAttack takes a roofed cell). */
+export function findSiegePosition644(w:World,entry:Cell,next:()=>number,options:{roofed?:boolean;space?:RaidArrivalSpace333}={}):Cell {
+  const space=options.space??new RaidArrivalSpace333(w),reach=space.colonyReach(),fromEntry=floodFrom(space,entry);
   const points=space.colonyPoints().map(p=>({x:p.x,z:p.z}));
   const minX=Math.max(0,entry.x-60)+14,maxX=Math.min(w.width-1,entry.x+60)-14,minZ=Math.max(0,entry.z-60)+14,maxZ=Math.min(w.height-1,entry.z+60)-14;
   const tryRadius=(minDist:number):Cell|null=>{
@@ -177,7 +178,7 @@ export function findSiegePosition644(w:World,entry:Cell,next:()=>number):Cell {
     for(let attempt=1;attempt<=200;attempt++){
       const c={x:minX+Math.floor(next()*(maxX-minX+1)),z:minZ+Math.floor(next()*(maxZ-minZ+1))},i=c.z*w.width+c.x;
       if(!space.standable(c)||!supportsBuild(w,i)||!fromEntry[i]||!reach?.[i])continue;
-      if(points.some(p=>distanceSquared(p,c)<minDist*minDist)||roofKindAt(w,i))continue;
+      if(points.some(p=>distanceSquared(p,c)<minDist*minDist)||!options.roofed&&roofKindAt(w,i))continue;
       // Core counts the cells of the 10-cell square around it from the
       // candidate's own support (always 35 or more once it supports both).
       return c;

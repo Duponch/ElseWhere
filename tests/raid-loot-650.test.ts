@@ -134,7 +134,7 @@ test('650: the share of a raider still in its pod is saved, given at the opening
  const old=deserializeWorld(asOldSchema(text,649));
  expect(old.raids!.active!.arrival333!.pods!.every(p=>!p.loot650)).toBe(true);
  const copy=deserializeWorld(text);
- for(let i=0;i<600&&group.arrival333?.pods?.length;i++)stepWorld(w);
+ for(let i=0;i<600&&group.arrival333?.pods?.some(p=>p.openedAtCore===undefined);i++)stepWorld(w);
  const raiders=members650(w,group);expect(raiders.length).toBeGreaterThan(0);
  const held=count(w.piles.filter(p=>p.owner.type==='inventory'||p.owner.type==='ground').map(p=>({item:p.item,quantity:p.quantity})) as LootLine650[]);
  for(const [item,n] of Object.entries(loot))expect(held[item]??0,item).toBeGreaterThanOrEqual(n);

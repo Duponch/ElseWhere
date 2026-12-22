@@ -133,7 +133,12 @@ function start(w:World,kind:'human'|'mechanoid'){
  if(kind==='mechanoid'){
   // Branch-only pure PRNG preparation, never a sequence of actual births.
   let chosen:number|undefined;
-  for(let seed=1;seed<=1024&&chosen===undefined;seed++){const r={rng:seed};raidRandom(r);const c=chooseMechanoidComposition(500,r,true);if(c?.roster.every(k=>k==='scyther'))chosen=seed;}
+  // The arrival is drawn first, then the machines (schema 657): a trial of the
+  // same tick finds a lone walk-in of scythers.
+  for(let seed=1;seed<=1024&&chosen===undefined;seed++){
+   const trial:World={...structuredClone(w),planet:w.planet};trial.shipReactorThreats275!.rng=seed;stepWorld(trial);
+   const born=trial.raids!.extraMechActive261?.[0];if(born&&!born.arrival657&&born.composition.roster.every(k=>k==='scyther'))chosen=seed;
+  }
   expect(chosen).toBeDefined();w.shipReactorThreats275!.rng=chosen!;
  }
  expect(validateWorld(w)).toEqual([]);return reactor.id;

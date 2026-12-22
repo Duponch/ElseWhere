@@ -28,6 +28,7 @@ import type {ShipReactorRaidSource275} from './ship-reactor-threats-275.ts';
 import type { Cell,MaterialPile,Pawn,World } from './types.ts';
 import {isPirateMaker571,PIRATE_MAKERS_571} from './pirate-raids-571.ts';
 import {RAID_FAMILY_MIN_POINTS_331,RAID_KINDS_331,RAID_MAKERS_331,isRaidKind331,raidFamilyOfFaction331,type RaidFamily331} from './raid-factions-331.ts';
+import {raidStagePoints657,raidStages657} from './mech-arrival-657.ts';
 import {RaidArrivalSpace333,drawRaidArrivalMode333,layoutRaidArrival333,raidArrivalMessage333,raidArrivalPointsFactor333,resolveRaidArrivalCenter333,type RaidArrival333} from './raid-arrival-333.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import type {WeaponItem} from './equipment-rules.ts';
@@ -230,7 +231,11 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     ({arrival,made,composition:final}=planned);
     if(planned.walkSites)finalSites=planned.walkSites;
     group.members=planned.members;
-    if(group.stage330)group.stage330.point={...arrival.centers[0]!};
+    if(group.stage330){
+      // Schema 657: StageThenAttack gathers at a siege position, far from the colony, not at its entry.
+      if(raidStages657(w.schemaVersion))arrival.stages657=raidStagePoints657(w,new RaidArrivalSpace333(w),arrival,arrival.pods?arrival.pods.map(p=>p.cell):finalSites,random);
+      group.stage330.point={...(arrival.stages657??arrival.centers)[0]!};
+    }
   }
   if(nativeGear&&!arrival?.pods){
     // At 40 points, the compatible makers have the same one-person roster.

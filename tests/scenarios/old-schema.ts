@@ -426,6 +426,12 @@ function strip(value:unknown,version:number):void {
   // (the raider thinks its duty again), and the burst a breaching machine is
   // firing at the wall (the burst is lost; the machine warms up again).
   if(version<638)delete o.sap638;
+  // Schema 657: a staged raid gathered at its entry, and machines only walked in.
+  if(version<657){
+    const arrival=o.arrival333 as {centers?:{x:number;z:number}[];stages657?:unknown}|undefined,stage=o.stage330 as {point?:unknown}|undefined;
+    if(arrival&&typeof arrival==='object'&&arrival.stages657){delete arrival.stages657;if(stage&&arrival.centers?.[0])stage.point={...arrival.centers[0]};}
+    delete o.arrival657;
+  }
   // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
   if(version<656){delete o.store656;delete o.count656;}
   // Schema 650 (sapeurs-butin-650): the goods of a raider still in its pod or

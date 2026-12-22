@@ -281,10 +281,12 @@ test('a pod punches a thin roof and never targets a thick one',()=>{
   expect(space).toBeDefined();
 });
 
-test('a staged drop raid stages at its landing point',()=>{
+test('a staged drop raid gathers at a siege position, not at its landing point (schema 657)',()=>{
   const {w,group}=find(colony(false),1000,g=>!!g.stage330&&(g.arrival333!.mode==='edge-drop'||g.arrival333!.mode==='edge-drop-groups'));
-  expect(group.stage330!.point).toEqual(group.arrival333!.centers[0]);
-  expect(w.events.at(-1)!.message).toMatch(/se regrouperont à leur point de chute/);
+  expect(group.stage330!.point).toEqual(group.arrival333!.stages657![0]);
+  expect(group.arrival333!.stages657!.length).toBe(group.arrival333!.centers.length);
+  expect(group.stage330!.point).not.toEqual(group.arrival333!.centers[0]);
+  expect(w.events.at(-1)!.message).toMatch(/se regrouperont à l’écart avant d’attaquer/);
   expect(validateWorld(w)).toEqual([]);
 });
 

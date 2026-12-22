@@ -125,14 +125,14 @@ test('582: a berserk mech or a lost target ends the job; validation guards the j
  cleanMapRemovedMechanical259(lm,left.tick);expect(lm.trash582).toBeUndefined();
  // The target removed (uninstalled, launched): the job ends with its order.
  const copy=deserializeWorld(serializeWorld(w)),cm=copy.mechanoids!.find(x=>x.id===m.id)!;
- releaseStructureMelee(copy,target.id);
+ releaseStructureMelee(copy,cm.trash582!.targetId);
  expect(cm.trash582).toBeUndefined();expect(cm.melee?.order??null).toBeNull();
  // Validation: a job below 582, a job beside a ranged order, a due job holding its order.
  const bad=(edit:(x:World,mx:Mechanoid)=>void)=>{const x=deserializeWorld(serializeWorld(w)),mx=x.mechanoids!.find(y=>y.id===m.id)!;edit(x,mx);return validateWorld(x);};
  expect(bad((x)=>setVersion(x,581)).length).toBeGreaterThan(0);
  expect(bad((_,mx)=>{mx.trash582!.due=true;})).toContain('Invalid mechanoid trash job.');
  expect(bad((_,mx)=>{mx.trash582!.interval=449;})).toContain('Invalid or future mechanoid population.');
- expect(bad((x,mx)=>{const other=x.structures.find(s=>s.kind==='wall')!;mx.trash582!.targetId=other.id;})).toContain('Invalid mechanoid trash job.');
+ expect(bad((x,mx)=>{const other=x.structures.find(s=>s.kind==='wall'&&s.id!==mx.trash582!.targetId)!;mx.trash582!.targetId=other.id;})).toContain('Invalid mechanoid trash job.');
  // Psychic berserk (the lance): Core's berserk mental state ends the job at
  // once, and the stunned berserk mech saves.
  applyPsychicLance417(w,m,false);

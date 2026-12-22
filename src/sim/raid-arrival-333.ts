@@ -42,6 +42,9 @@ export interface RaidArrival333 {
   /** Core CenterDrop with no close drop spot falls back to EdgeDrop, keeping
    * the 520-tick opening delay it had already set. */
   fallbackFrom?:'center-drop';
+  /** Schema 657: where each group of a staged raid gathers
+   * (RCellFinder.FindSiegePositionFrom), its entry in an older raid. */
+  stages657?:Cell[];
 }
 type Curve=readonly (readonly [number,number])[];
 interface ModeDefinition333 {weight:Curve;industrial:boolean;stage:boolean;drop:boolean;groups:boolean;factor?:Curve}
@@ -334,10 +337,10 @@ export function layoutRaidArrival333(space:RaidArrivalSpace333,resolved:{mode:Ra
   for(let g=0;g<split.centers.length;g++)for(let i=0;i<count;i++)if(split.memberGroups[i]===g){if(!pod(split.centers[g]!))return null;byMember[i]=pods.at(-1);}
   return {centers:split.centers,memberGroups:split.memberGroups,pods:byMember as Omit<RaidPod333,'pawnId'>[]};
 }
-/** The point a staging raider defends: its own group's arrival point. */
+/** The point a staging raider defends: its own group's (schema 657), before that the group's arrival point. */
 export function raidStagePoint333(arrival:RaidArrival333|undefined,members:readonly number[],pawnId:number):Cell|undefined {
   if(!arrival?.memberGroups)return undefined;const i=members.indexOf(pawnId);
-  return i<0?undefined:arrival.centers[arrival.memberGroups[i]!];
+  return i<0?undefined:(arrival.stages657??arrival.centers)[arrival.memberGroups[i]!];
 }
 /** Pods not opened yet. */
 export const raidPodsPending333=(arrival:RaidArrival333|undefined):number=>arrival?.pods?arrival.pods.reduce((n,p)=>n+(p.openedAtCore===undefined?1:0),0):0;
@@ -349,7 +352,7 @@ export const raidArrivalLabel333=(arrival:Pick<RaidArrival333,'mode'>):string=>L
 /** The French arrival sentence of the raid event. */
 export function raidArrivalMessage333(arrival:RaidArrival333,label:string,count:number,staged:boolean):string {
   const groups=arrival.centers.length,then=staged?'se regroupe(nt) avant d’attaquer. Préparez la défense.':'attaque(nt) immédiatement. Mobilisez la défense.';
-  const thenPods=staged?'Ils se regrouperont à leur point de chute avant d’attaquer. Préparez la défense.':'Ils attaqueront dès l’ouverture des capsules. Mobilisez la défense.';
+  const thenPods=staged?'Ils se regrouperont à l’écart avant d’attaquer. Préparez la défense.':'Ils attaqueront dès l’ouverture des capsules. Mobilisez la défense.';
   switch(arrival.mode){
     case 'edge-walk-in':return `Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte et ${then}`;
     case 'edge-walk-in-groups':return `Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte en ${groups} groupes, de plusieurs côtés à la fois, et ${then}`;

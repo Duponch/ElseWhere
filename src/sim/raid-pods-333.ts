@@ -53,23 +53,35 @@ export function advancePersonDropPods333(w:World,arrival:RaidArrival333,body:Dro
   let changed=false;
   for(let i=0;i<pods.length;i++){
     const pod=pods[i]!;if(pod.openedAtCore!==undefined)continue;
-    const core=effectiveCore297(w);
-    if(!pod.roofHit){
-      if(core<pod.landAtCore-RAID_POD_ROOF_CORE_333)continue;
-      // A refused roof impact keeps the pod in the air until the next tick.
-      if(!hitSkyfallerRoof256(w,pod.cell,core))continue;
-      pod.roofHit=true;
-      changed=true;
-    }
+    const core=effectiveCore297(w),hit=pod.roofHit;
+    if(!advancePodFall333(w,pod,core))continue;
+    if(!hit)changed=true;
     if(core>=pod.openAtCore&&openRaidPod333(w,arrival,pod,i,core,body))changed=true;
   }
   return changed;
 }
-const actorCells=(w:World):Set<number>=>{
+/** The fall of one pod: the roof 15 Core ticks before the impact. True once
+ * it is hit; a refused roof impact keeps the pod in the air until the next tick. */
+export function advancePodFall333(w:World,pod:RaidPod333,core:number):boolean {
+  if(pod.roofHit)return true;
+  if(core<pod.landAtCore-RAID_POD_ROOF_CORE_333||!hitSkyfallerRoof256(w,pod.cell,core))return false;
+  return pod.roofHit=true;
+}
+export const podActorCells333=(w:World):Set<number>=>{
   const cells=new Set<number>();
   for(const a of [...w.pawns,...w.wildlife?.animals??[],...w.mechanoids??[]]){cells.add(a.z*w.width+a.x);if(a.motion&&a.motion.end>w.tick)cells.add(a.motion.from.z*w.width+a.motion.from.x);}
   return cells;
 };
+const freeCell=(w:World,busy:ReadonlySet<number>)=>(c:Cell):boolean=>!busy.has(c.z*w.width+c.x)&&canStandAt(w,c);
+/** Where the content of a pod comes out: its cell, or the nearest free one. */
+export function podExitCell333(w:World,pod:RaidPod333,busy:ReadonlySet<number>):Cell|undefined {
+  const free=freeCell(w,busy);return free(pod.cell)?pod.cell:nearbyGround(w,pod.cell).find(free);
+}
+/** ActiveDropPod.leaveSlag: a steel slag chunk beside the opened pod. */
+export function leavePodSlag333(w:World,pod:RaidPod333,busy:ReadonlySet<number>):void {
+  const free=freeCell(w,busy),slag=nearbyGround(w,pod.cell).find(c=>free(c)&&!groundPile(w,c));
+  if(slag)appendPileEntries(w.piles,{id:w.nextId++,kind:'chunk',item:'slag-steel-chunk',quantity:1,owner:{type:'ground',x:slag.x,z:slag.z}} satisfies MaterialPile);
+}
 /** The raider is born at the opening, with the identity reserved at the
  * arrival. A pod with no free cell around it stays closed until there is one. */
 function openRaidPod333(w:World,arrival:RaidArrival333,pod:RaidPod333,index:number,core:number,body:DropBody):boolean {
@@ -77,15 +89,12 @@ function openRaidPod333(w:World,arrival:RaidArrival333,pod:RaidPod333,index:numb
   // Prepared owners already reserve their people and goods. Only slag is new.
   const goods=pod.loot650?.length??0;
   if(!w.foodPolicies[0]||!(prepared?civilianAdmissionFits(w,0,1):civilianAdmissionFits(w,1,3+goods))||!Number.isSafeInteger(w.nextId+(prepared?1:3+goods)))return false;
-  const busy=actorCells(w),free=(c:Cell)=>!busy.has(c.z*w.width+c.x)&&canStandAt(w,c);
-  const cell=free(pod.cell)?pod.cell:nearbyGround(w,pod.cell).find(free);if(!cell)return false;
+  const busy=podActorCells333(w),cell=podExitCell333(w,pod,busy);if(!cell)return false;
   const made=body(pod,index,{x:cell.x,z:cell.z});
   if(!made||made.commit&&!made.commit())return false;
   // Schema 650: the raider's share of the loot lay in the pod with it.
   if(pod.loot650){made.nextId=giveLoot650(made.piles,made.pawn.id,pod.loot650,w.tick,made.nextId);delete pod.loot650;}
   w.pawns.push(made.pawn);appendPileEntries(w.piles,...made.piles);w.nextId=made.nextId;pod.openedAtCore=core;
-  busy.add(cell.z*w.width+cell.x);
-  const slag=nearbyGround(w,pod.cell).find(c=>free(c)&&!groundPile(w,c));
-  if(slag){const pile:MaterialPile={id:w.nextId++,kind:'chunk',item:'slag-steel-chunk',quantity:1,owner:{type:'ground',x:slag.x,z:slag.z}};appendPileEntries(w.piles,pile);}
+  busy.add(cell.z*w.width+cell.x);leavePodSlag333(w,pod,busy);
   return true;
 }

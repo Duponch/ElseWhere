@@ -1,5 +1,6 @@
 import {RAID_ARRIVAL_333,RAID_POD_FALL_CORE_333,RAID_POD_ROOF_CORE_333,isRaidArrivalMode333,raidArrivalAllowed333,raidMaxGroups333,raidPodOpenDelay333} from './raid-arrival-333.ts';
 import {RAID_MAKERS_331,raidFamilyOfFaction331} from './raid-factions-331.ts';
+import {raidStages657} from './mech-arrival-657.ts';
 import {raidLoot650,validLootLines650} from './raid-loot-650.ts';
 import type {RaidGroup} from './raid-state.ts';
 import type {World} from './types.ts';
@@ -7,7 +8,7 @@ import type {World} from './types.ts';
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const integer=(v:unknown,min:number,max=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 const keys=(v:Record<string,unknown>,allowed:readonly string[])=>Object.keys(v).every(k=>allowed.includes(k));
-const ARRIVAL_KEYS=['mode','atCore','centers','memberGroups','pods','factionId','fallbackFrom'] as const,POD_KEYS=['pawnId','cell','landAtCore','openAtCore','roofHit','openedAtCore'] as const;
+const ARRIVAL_KEYS=['mode','atCore','centers','memberGroups','pods','factionId','fallbackFrom','stages657'] as const,POD_KEYS=['pawnId','cell','landAtCore','openAtCore','roofHit','openedAtCore'] as const;
 
 /** Strict schema 333 arrival of the active Cassandra home raid. A pod not yet
  * opened holds a reserved member ID that no live, departed or other record
@@ -26,7 +27,11 @@ export function raidArrivalErrors333(w:World,group:RaidGroup,version:number,cass
   if(!raidArrivalAllowed333(mode,family,group.sapper650?'sapper':group.stage330!==undefined)||!group.composition&&mode!=='edge-walk-in')return fail;
   if(a.fallbackFrom!==undefined&&(a.fallbackFrom!=='center-drop'||mode!=='edge-drop'))return fail;
   if(def.groups?centers.length<(n>1?2:1)||centers.length>raidMaxGroups333(n):centers.length!==(mode==='random-drop'?0:1))return fail;
-  if(!def.drop&&!centers.every(edge)||group.stage330&&(!centers[0]||centers[0].x!==group.stage330.point.x||centers[0].z!==group.stage330.point.z))return fail;
+  // Schema 657: the staging point of each group, the raid's own being the first's.
+  const stages:unknown=a.stages657;
+  if(stages!==undefined&&(!raidStages657(version)||!group.stage330||!Array.isArray(stages)||stages.length!==centers.length||!stages.every(cell)))return fail;
+  const staged=(stages as {x:number;z:number}[]|undefined)??centers;
+  if(!def.drop&&!centers.every(edge)||group.stage330&&(!staged[0]||staged[0].x!==group.stage330.point.x||staged[0].z!==group.stage330.point.z))return fail;
   if(def.groups){
     const g=a.memberGroups;
     if(!Array.isArray(g)||g.length!==n||!g.every(v=>integer(v,0,centers.length-1))||centers.some((_,i)=>g[i]!==i))return fail;

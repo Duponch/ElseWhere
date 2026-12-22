@@ -1,3 +1,4 @@
+import {closedMechPodIds657,raidStages657,validMechArrival657} from './mech-arrival-657.ts';
 import {validBreachLord614} from './raid-breach-save-614.ts';
 import {validMechLoot650} from './raid-loot-650.ts';
 import {shipCasketMechanicalReferences277,shipCasketTerminalParticipant277} from './ship-casket-notifications-277.ts';
@@ -26,7 +27,7 @@ export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,re
   const rangedAt=version>=197&&object(p)&&object(p.ranged)&&int(p.ranged.adoptedAt)?p.ranged.adoptedAt:undefined;
   for(const g of groups){
     const cell=(v:unknown)=>object(v)&&Object.keys(v).length===2&&keys(v,['x','z'])&&int(v.x,0,w.width-1)&&int(v.z,0,w.height-1);
-    if(!p||!multi&&s.active||!object(g)||!keys(g,['id','startedAt','members','lost','phase','stage','composition',...version>=260?['source260']:[],...(isSchema275OrLater(version)?['shipReactor275']:[]),...(isConcurrentRaids341(version)?['concurrent341']:[]),...version>=481?['water481']:[],...version>=484?['vanished484']:[],...version>=614?['breach614']:[],...version>=650?['loot650']:[]])||object(g)&&Object.hasOwn(g,'concurrent341')&&(g.concurrent341!==true||!multi||(s.mechActive as unknown)===g||s.profile!=='cassandra-raids-v1'||g.source260!==undefined||g.shipReactor275!==undefined)||object(g)&&Object.hasOwn(g,'source260')&&g.source260!=='camp-pressure'||object(g)&&Object.hasOwn(g,'shipReactor275')&&(!validShipReactorRaidSource275(g.shipReactor275,w,w.tick,'mechanoid')||g.source260!==undefined||g.shipReactor275.atCore!==Number(g.startedAt)*10)||(multi?!int(g.id,1,s.serial):g.id!==s.serial)||!int(g.startedAt,object(p)&&int(p.adoptedAt)?p.adoptedAt:0,w.tick)
+    if(!p||!multi&&s.active||!object(g)||!keys(g,['id','startedAt','members','lost','phase','stage','composition',...version>=260?['source260']:[],...(isSchema275OrLater(version)?['shipReactor275']:[]),...(isConcurrentRaids341(version)?['concurrent341']:[]),...version>=481?['water481']:[],...version>=484?['vanished484']:[],...version>=614?['breach614']:[],...version>=650?['loot650']:[],...raidStages657(version)?['arrival657']:[]])||object(g)&&Object.hasOwn(g,'concurrent341')&&(g.concurrent341!==true||!multi||(s.mechActive as unknown)===g||s.profile!=='cassandra-raids-v1'||g.source260!==undefined||g.shipReactor275!==undefined)||object(g)&&Object.hasOwn(g,'source260')&&g.source260!=='camp-pressure'||object(g)&&Object.hasOwn(g,'shipReactor275')&&(!validShipReactorRaidSource275(g.shipReactor275,w,w.tick,'mechanoid')||g.source260!==undefined||g.shipReactor275.atCore!==Number(g.startedAt)*10)||(multi?!int(g.id,1,s.serial):g.id!==s.serial)||!int(g.startedAt,object(p)&&int(p.adoptedAt)?p.adoptedAt:0,w.tick)
       ||!validMechComposition(g.composition,rangedAt!==undefined&&Number(g.startedAt)>=rangedAt,version)||!Array.isArray(g.members)||!object(g.composition)||!Array.isArray(g.composition.roster)||g.members.length!==g.composition.roster.length
       ||!g.members.every(id=>int(id,1,w.nextId-1))||new Set(g.members).size!==g.members.length||!Array.isArray(g.lost)
       ||!g.lost.every((id,i)=>Array.isArray(g.members)&&g.members.includes(id)&&(i===0||Number(id)>Number((g.lost as unknown[])[i-1])))
@@ -35,6 +36,8 @@ export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,re
         // Schema 614: a breach Lord attacks at once.
         :Object.hasOwn(g,'breach614')?g.phase!=='assault'||g.stage.delayCore!==0||g.source260!==undefined||g.shipReactor275!==undefined||!validBreachLord614(w,g.breach614,g.members as number[])
         :!int(g.stage.delayCore,5000,14999)))return [...errors,'Invalid mechanoid raid group.'];
+    // Schema 657: only a plain staged raid lands in pods or enters in groups.
+    if(Object.hasOwn(g,'arrival657')&&(Object.hasOwn(g,'water481')||Object.hasOwn(g,'breach614')||g.source260!==undefined||!validMechArrival657(w,g.arrival657,g as unknown as import('./mechanoid-raid-state.ts').MechanoidRaidGroup)))return [...errors,'Invalid mechanoid raid arrival.'];
     if(Object.hasOwn(g,'loot650')&&!validMechLoot650(g.loot650,g.members as number[]))return [...errors,'Invalid mechanoid raid loot.'];
     const group=g as unknown as import('./mechanoid-raid-state.ts').MechanoidRaidGroup;if(group.shipReactor275&&s.mechActive===group)errors.push('Ship reactor raid borrowed an ordinary mechanical slot.');if(s.profile==='camp-pressure-v1'&&group.source260!=='camp-pressure'&&!group.shipReactor275)errors.push('Camp pressure owner requires its real forced provenance.');if(group.source260){const id=registeredMapId(w),root=registeredCampaign(w);if(root.worldMaps?!root.worldMaps.sites.some(m=>m.id===id&&(m.kind==='camp'||m.kind==='settlement'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&m.kind==='battlefield')):!w.campaignMap||!('maps'in w.campaignMap)||!w.campaignMap.maps.some(m=>w.campaignMap?.revision===2&&m.id===w.campaignMap.activeMapId&&(m.kind==='camp'||m.kind==='settlement'||(version===261||(Number(version)===262||isSchema263OrLater(Number(version))))&&m.kind==='battlefield')))errors.push('Forced raid without its actual Camp owner.');}
     if(Object.hasOwn(group,'vanished484')){
@@ -48,8 +51,14 @@ export function validateMechanoidRaids(w:World,version:number=w.schemaVersion,re
     for(const owners of [w.pawns,w.wildlife?.animals??[],w.piles,w.jobs,w.resources,w.structures,w.stockpiles,w.growingZones,w.filth?.items??[],w.fires?.items??[],w.fires?.embers??[],w.projectiles??[],w.bombWaves??[]])for(const owner of owners)incompatible.add(owner.id);
     for(const pack of w.packed)incompatible.add(pack.building.id);
     const queued=group.water481?new Map(s.deferredWater481?.requests.flatMap(r=>'raidId'in r.owner&&r.owner.raidId===group.id?r.pending.map(p=>[p.actor.id,p.actor] as const):[])):undefined;
+    const closed=new Set(closedMechPodIds657([group]));
     for(const [index,id] of group.members.entries()){
       const held=queued?.get(id);
+      // Schema 657: a machine still in its pod is only a reserved identity.
+      if(closed.has(id)){
+        if(incompatible.has(id)||[...w.mechanoids??[],...shipCasketMechanicalReferences277(w)].some(m=>m.id===id))errors.push('Closed mechanoid pod identity already has an owner.');
+        continue;
+      }
       if(group.vanished484?.includes(id)){
         const row=registeredCampaign(w).worldPawns?.owners.find(r=>r.actor.id===id);
         if(held||w.mechanoids?.some(m=>m.id===id)||shipCasketMechanicalReferences277(w).some(m=>m.id===id)||w.piles.some(p=>p.id===id)||

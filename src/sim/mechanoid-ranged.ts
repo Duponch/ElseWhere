@@ -1,4 +1,5 @@
 import {emitOrdnance402} from './emp-emission.ts';
+import {mechStagePoint657} from './mech-arrival-657.ts';
 import type {BulletEmissionInput} from './bullet-emission.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -86,7 +87,7 @@ export function planMechanoidRangedPost(w:World,m:Mechanoid,budget:SearchBudget,
   }
   candidates.sort((a,b)=>distanceSquared(m,a)-distanceSquared(m,b)||a.id-b.id);
   if(!candidates.length)return;
-  const target=candidates[0]!,withinDuty=(c:Cell)=>group?.phase!=='staging'||distanceSquared(c,group.stage.point)<=28**2;
+  const target=candidates[0]!,stagePoint=group?.phase==='staging'?mechStagePoint657(group,m.id):undefined,withinDuty=(c:Cell)=>!stagePoint||distanceSquared(c,stagePoint)<=28**2;
   // A shot from the current post needs no route or navigation admission.
   // Complete target ranking and its pair debit still precede that decision.
   if(budget.pairs<=0)return null;budget.pairs--;
@@ -123,7 +124,7 @@ export function admitMechanoidRangedOrder(w:World,m:Mechanoid,plan:MechanoidRang
   const berserk=m.psychicBerserk417!==undefined,group=berserk?undefined:mechanicalDuty256(w,m);
   if(!group&&!berserk)return false;
   if(!target||!withinCrashedShipDuty462(m,target)||!mechanoidEnemy(w,m,target)||distanceSquared(m,target)>72**2||!q.stands()(plan.cell)
-    ||group?.phase==='staging'&&distanceSquared(plan.cell,group.stage.point)>28**2
+    ||group?.phase==='staging'&&distanceSquared(plan.cell,mechStagePoint657(group,m.id))>28**2
     ||!findShotLine(q.grid(),plan.cell,{cell:target,leans:!isAnimalTarget(target)&&!['resting','sleeping'].includes(target.state)},profile.range).ok)return false;
   let previous:Cell&{id:number}=m;for(const cell of plan.path){if(!canStep(w,previous,cell,q.blocked(),EMPTY))return false;previous={...cell,id:m.id};}
   if(previous.x!==plan.cell.x||previous.z!==plan.cell.z)return false;

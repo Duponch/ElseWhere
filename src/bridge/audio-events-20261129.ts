@@ -150,6 +150,8 @@ export class AdditionalAudioEvents {
       };
       raidPods(world.raids.active?.arrival333);
       if (world.raids.extraActive261) for (const raid of world.raids.extraActive261) raidPods(raid.arrival333);
+      raidPods(world.raids.mechActive?.arrival657);
+      if (world.raids.extraMechActive261) for (const raid of world.raids.extraMechActive261) raidPods(raid.arrival657);
       this.raidCore = core;
     }
     this.cargo = cargo;

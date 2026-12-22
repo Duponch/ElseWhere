@@ -1,4 +1,5 @@
 import {mechBreachDuty614,mechBreachStep614,mechFightsFirst614,mechHarmedBreach635} from './raid-breach-behavior-614.ts';
+import {MECH_STAGE_REACHED_657,mechStagePoint657} from './mech-arrival-657.ts';
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
 import {isHeavyMech612} from './mech-defenders-612.ts';
 import {recoverWaterSpawnOnPath484} from './water-spawn-recovery-484.ts';
@@ -226,7 +227,10 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
     if(w.schemaVersion>=484&&m.waterSpawnRecovery484&&recoverWaterSpawnOnPath484(w,m,getBlocked())){keepDue();return;}
     if(!access)budget.remaining--;m.planCooldown=20;
     if(group.phase==='staging'){
-      const point=group.stage.point,reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;
+      // Schema 657: each group's own point; close to it a machine waits (LordToil_Stage, Defend).
+      const point=mechStagePoint657(group,m.id);
+      if(distanceSquared(m,point)<=MECH_STAGE_REACHED_657**2){m.state='idle';duty.goal=null;return;}
+      const reach=access??candidateAccess(w,m,getBlocked(),EMPTY,true),path=reach.has(point.z*w.width+point.x)?routeToCell(w,point,reach):null;
       if(!path){m.state='idle';return;}m.path=path;duty.goal={...point};
     }else if(breach){
       // Schema 614: JobGiver_AIFollowEscortee, or the breacher's wander.

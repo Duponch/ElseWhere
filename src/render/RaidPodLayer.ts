@@ -107,10 +107,11 @@ export class RaidPodLayer {
   private adoptBody(world:World):boolean {
     this.confirmedTick=world.tick;
     // Every home raid group (schema 341: several may fall at once) with its own arrival clock.
-    const groups=[...world.raids?.active?[world.raids.active]:[],...(world.raids?.extraActive261??[]).filter(g=>g.concurrent341===true)];
+    const groups=[...world.raids?.active?[world.raids.active]:[],...world.raids?.extraActive261??[]];
     // A pod is drawn while falling, closed, or during its opening receipt.
     const rows:RaidPod333[]=[],arrivedAt:number[]=[];
-    for(const group of groups){const arrival=group.arrival333;
+    const mechGroups=[...world.raids?.mechActive?[world.raids.mechActive]:[],...world.raids?.extraMechActive261??[]];
+    for(const arrival of [...groups.map(g=>g.arrival333),...mechGroups.map(g=>g.arrival657)]){
       for(const pod of arrival?.pods??[])if(pod.openedAtCore===undefined||world.tick<pod.openedAtCore/10+RAID_POD_OPENING_TICKS)if(rows.length<RAID_POD_CAPACITY){rows.push(pod);arrivedAt.push(arrival!.atCore);}}
     for(const group of world.assistColony482?.groups??[]){const arrival=group.arrival;
       for(const pod of arrival?.pods??[])if(pod.openedAtCore===undefined||world.tick<pod.openedAtCore/10+RAID_POD_OPENING_TICKS)if(rows.length<RAID_POD_CAPACITY){rows.push(pod);arrivedAt.push(arrival!.atCore);}}

@@ -40,14 +40,14 @@ test('a real staging defender walks, attempts contact and recovers on the shared
 });
 
 test('one navigation budget handles an inaccessible LOS candidate and the real return to staging instead of starving its fallback',()=>{
-  const {w,m,victim}=mechanoidCombatCamp(26);Object.assign(m,{x:10,z:48});w.raids!.mechActive!.stage.point={x:8,z:48};
+  const {w,m,victim}=mechanoidCombatCamp(26);Object.assign(m,{x:16,z:48});w.raids!.mechActive!.stage.point={x:8,z:48};
   // Water prevents all crossings but remains transparent to this LOS query.
   for(let z=0;z<w.height;z++)w.tiles[z*w.width+20]={terrain:'water'};
   expect(clearShotSegment(captureWorldShotGrid(w),m,victim)).toBe(true);
   const rng=w.rng,budget={remaining:1,pairs:32768},light=new LightEnvironmentCache();
   processMechanoidCombat(w,m,()=>blockedCells(w),budget,()=>light.read(w),mechanoidCombatBatch(w));
   expect(budget.remaining).toBe(0);expect(w.rng).toBe(rng);expect(m.melee).toBeUndefined();
-  expect(m.raid?.goal).toEqual({x:8,z:48});expect(m.motion?.from).toEqual({x:10,z:48});expect(m.x).toBe(9);
+  expect(m.raid?.goal).toEqual({x:8,z:48});expect(m.motion?.from).toEqual({x:16,z:48});expect(m.x).toBe(15);
   expect(validateWorld(w)).toEqual([]);
 });
 

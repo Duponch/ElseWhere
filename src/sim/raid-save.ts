@@ -197,7 +197,7 @@ export function validateRaids(w:World,version:number,ids:Set<number>):string[] {
   // Non-fatal findings join `errors`; a fatal one is returned.
   // Schema 646: the storyteller can change in play, so the lone intro raider
   // (day 5.4, no composition) may be older than Randy's own first raids.
-  const composedFloor=version>=646?homeThreatCycle382({}).start:homeRaidFloor629(w);
+  const composedFloor=version>=646?homeThreatCycle382({}).start:homeRaidFloor629({...w,schemaVersion:version});
   const homeGroup=(a:unknown,concurrent:boolean):string|undefined=>{
     const pressureHuman=object(a)&&object(a.caravan261)&&a.caravan261.kind==='pressure';const caravan=object(a)&&a.caravan261!==undefined&&!pressureHuman;
     const expectedCount=caravan&&object(a)&&Array.isArray(a.members)?a.members.length:object(a)&&object(a.composition)&&Array.isArray(a.composition.roster)?a.composition.roster.length:Number(object(a)?a.id:s.serial)===1||version>=347&&object(a)&&a.forcedDowned347!==undefined?1:2;

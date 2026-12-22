@@ -396,6 +396,8 @@ import { adultAgeTicks } from './animal-life.ts';
 import { adoptFluIncidents } from './flu-incidents.ts';
 import { validFluIncidents } from './flu-incidents-save.ts';
 import { validEmpStructureTransport,validEmpProductionTransport } from './emp-save.ts';
+import {closedMechPodIds657} from './mech-arrival-657.ts';
+import {mechRaidGroups261} from './mechanical-raid-groups-261.ts';
 import { adoptExoticMerchantSchedule } from './visitors.ts';
 import { adoptTraderCaravanSchedule332 } from './trader-caravan-migration-332.ts';
 import { isFurnitureQuality } from './furniture-stats.ts';
@@ -1047,6 +1049,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(!errors.length&&version>=56)errors.push(...validateShooting(world,version,combatTargetIds));
   if(!errors.length&&(world.raids?.mechActive||world.raids?.extraMechActive261?.length||world.raids?.deferredWater481))errors.push(...validateMechanoidRaids(world,version,ids));
   if(!errors.length&&world.raids?.deferredWater481)for(const row of heldWaterOriginals481(world))ids.add(row.actor.id);
+  if(!errors.length&&world.raids)for(const id of closedMechPodIds657(mechRaidGroups261(world)))ids.add(id);
   if(!errors.length)for(const mech of world.mechanoids??[])errors.push(...validateMechanoidRanged(world,mech,version,combatTargetIds));
   if(!errors.length&&relationshipContext)errors.push(...validateRelationshipWorld(commercialWorld,version));
   if(!errors.length)errors.push(...validateProjectiles(world,version,ids));

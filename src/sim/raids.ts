@@ -25,7 +25,7 @@ import {advanceKidnapLord261} from './caravan-kidnap-lord-261.ts';
 import {advanceTempMapRaids261,raidSource261} from './temp-map-raids-261.ts';
 import {tempMapModern261} from './temp-map-incidents-261.ts';
 import {advanceCaravanRaid261} from './caravan-raid-261.ts';
-import { chooseMechanoidOpportunity,createMechanoidRaid,advanceMechanoidRaid } from './mechanoid-raids.ts';
+import { chooseMechanoidOpportunity,createMechanoidRaid,advanceMechanoidRaid,advanceMechRaidPods657 } from './mechanoid-raids.ts';
 import { isColonist } from './affiliation.ts';
 import { carrierOf } from './rescue-state.ts';
 import { consumeCassandraOpportunity,INTRO_RAID_TICK } from './cassandra-raids.ts';
@@ -33,6 +33,7 @@ import { raidEntries,atMapEdge } from './raid-space.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost,raidRandom,raidStaging330,type PirateRaidComposition,type PirateRaidRole } from './raid-state.ts';
 import { createRaidGroup,RAID_ROLE_OPTIONS } from './raid-spawn.ts';
 import {chooseRaidComposition331,drawRaidFaction331} from './raid-factions-331.ts';
+import {drawMechArrival657,raidStages657} from './mech-arrival-657.ts';
 import {raidPodsPending333} from './raid-arrival-333.ts';
 import {advanceRaidPods333} from './raid-pods-333.ts';
 import {chooseMechanoidComposition} from './mechanoid-raid-composition.ts';
@@ -186,7 +187,7 @@ function restoreShipFreeAgenda275(w:World):void {
 }
 /** Calendar and group outcomes, once per tick. Pawn controllers own movement. */
 export function advanceRaids(w:World):void {
-  const s=w.raids;if(!s)return;advanceKidnapLord261(w);advanceTempMapRaids261(w);
+  const s=w.raids;if(!s)return;advanceMechRaidPods657(w);advanceKidnapLord261(w);advanceTempMapRaids261(w);
   // Independent reactor Lords and (schema 341) concurrent Cassandra raids.
   if(isSchema275OrLater(w.schemaVersion))for(const group of s.extraActive261?.slice()??[])if(group.shipReactor275||group.concurrent341||group.rwsAssault480)advanceHumanRaidGroup(w,group,true);
   const multi=multiRaid261(w);if(multi)advanceMechanoidRaid(w);
@@ -306,7 +307,9 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
     const water=strategy==='water';
     const waterEntry=water?waterRaidCenter481(w,mechRandom!):undefined;
     if(water&&!waterEntry){s.mechanoid!.rng=mechRandom!.rng;return;}
-    const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged,Number(w.schemaVersion));
+    // Schema 657: StageThenAttack arrives on foot or by pods, at one place or in groups.
+    const plan=!water&&raidStages657(w.schemaVersion)?drawMechArrival657(w,points,mechRandom!):undefined;
+    const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):plan?.points??points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged,Number(w.schemaVersion));
     if(!composition){s.mechanoid!.rng=mechRandom!.rng;return;}
     if(water){
       if(createWaterRaid481(w,composition,mechRandom!,beside,waterEntry??undefined,points))s.lastFaction331=pick.factionId;

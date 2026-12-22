@@ -4,7 +4,7 @@ import {dropMechLoot650} from './raid-loot-drop-650.ts';
 import {breachNotice614,newBreachLord614,raidBreach614} from './raid-breach-614.ts';
 import {shipCasketTerminalParticipant277} from './ship-casket-notifications-277.ts';
 import {MECH_THING_DEF_612} from './mech-defenders-612.ts';
-import {journalLetter352,actors352} from './letter-producers-352.ts';
+import {journalLetter352,actors352,cell352} from './letter-producers-352.ts';
 import {isSchema275OrLater} from './schema-compatibility-257.ts';
 import {isConcurrentRaids341} from './concurrent-raids-341.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -16,6 +16,8 @@ import {registeredCampaign,registeredMapId} from './world-map-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {DEFERRED_WATER_SCHEMA_481,enqueueWaterRequests481,heldWaterOriginals481,promoteWaterOriginal481,type WaterSpawnRequest481} from './raid-water-spawn-481.ts';
 import {canUseWaterArrival481,nextMapHashTick481,partitionWaterSpawns481,resolveWaterSpawnCenter481,WATER_SPAWN_DELAY_CORE_481,type WaterSpawnCenter481} from './raid-water-plan-481.ts';
+import {advanceMechPods657,bornMech657,layoutMechArrival657,drawMechArrival657,raidStages657,type MechArrivalPlan657} from './mech-arrival-657.ts';
+import {raidArrivalMessage333,type RaidArrival333} from './raid-arrival-333.ts';
 import { captureStandability } from './furniture-travel.ts';
 import { raidEntries,atMapEdge } from './raid-space.ts';
 import { raidRandom } from './raid-state.ts';
@@ -42,17 +44,25 @@ export function chooseMechanoidOpportunity(w:World,points:number,random:{rng:num
   if(raidRandom(random)*(mech+pirate)>=mech)return undefined;
   return chooseMechanoidComposition(points,random,w.schemaVersion>=197&&!!policy.ranged,Number(w.schemaVersion));
 }
-function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},sites=raidEntries(w,random.rng,composition.roster.length),source260?:'camp-pressure',shipReactor275?:ShipReactorRaidSource275,concurrent341=false,breach614?:{smart:boolean},lootPoints650?:number):MechanoidRaidGroup|null {
+function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},entries:readonly Cell[]|null|undefined,source260?:'camp-pressure',shipReactor275?:ShipReactorRaidSource275,concurrent341=false,breach614?:{smart:boolean},lootPoints650?:number,plan657?:MechArrivalPlan657):MechanoidRaidGroup|null {
+  if(plan657&&(breach614||!raidStages657(w.schemaVersion)))return null;
   if(breach614&&(!raidBreach614(w.schemaVersion)||source260||shipReactor275))return null;
   if(shipReactor275&&!validShipReactorRaidSource275(shipReactor275,w,w.tick,'mechanoid'))return null;
   // Schema 341: a Cassandra machine raid arriving beside another raid group.
   if(concurrent341&&(shipReactor275||source260||!isConcurrentRaids341(w.schemaVersion)||w.raids?.profile!=='cassandra-raids-v1'))return null;
   const s=w.raids,count=composition.roster.length,prospective=concurrent341||!!shipReactor275||source260!==undefined&&(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion))))&&tempMapModern261(w),worldFaction259=(Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))?actualMechanicalBirthFaction259(w.worldFactions):undefined;
   if((Number(w.schemaVersion)===259||Number(w.schemaVersion)===260||(Number(w.schemaVersion)===261||(Number(w.schemaVersion)===262||isSchema263OrLater(Number(w.schemaVersion)))))&&!worldFaction259)return null;
-  if(w.schemaVersion<194||!s?.mechanoid||!shipReactor275&&(source260?s.profile!=='camp-pressure-v1':s.profile!=='cassandra-raids-v1')||!Number.isSafeInteger(w.tick*10+14999)||!prospective&&(!!s.active||!!s.mechActive)||!sites||sites.length!==count
+  if(w.schemaVersion<194||!s?.mechanoid||!shipReactor275&&(source260?s.profile!=='camp-pressure-v1':s.profile!=='cassandra-raids-v1')||!Number.isSafeInteger(w.tick*10+14999)||!prospective&&(!!s.active||!!s.mechActive)
     ||!Number.isSafeInteger(count)||count<1||!validMechanoidComposition(composition,w.schemaVersion>=197&&!!s.mechanoid.ranged,Number(w.schemaVersion))
     ||!Number.isSafeInteger(s.serial+1)||!Number.isSafeInteger(w.nextId+count)
     ||(w.mechanoids?.length??0)+w.pawns.length+(w.wildlife?.animals.length??0)+count>w.width*w.height)return null;
+  // Schema 657: the arrival (its drop center, groups and pods) is laid out before the Lord's delay.
+  const draft={rng:random.rng},members=composition.roster.map((_,i)=>w.nextId+i);
+  const walks=!plan657||plan657.resolved.mode==='edge-walk-in',walkSites=walks?entries??raidEntries(w,random.rng,count):undefined;
+  if(walks&&walkSites?.length!==count)return null;
+  const laid=raidStages657(w.schemaVersion)&&!breach614?layoutMechArrival657(w,plan657,count,draft,walkSites,members):undefined;
+  if(laid===null)return null;
+  const arrival657=laid?.arrival,sites=laid?laid.sites??[]:walkSites!;
   const stands=captureStandability(w),occupied=new Set<number>(),used=new Set<number>();
   for(const actor of [...w.pawns,...(w.wildlife?.animals??[]),...(w.mechanoids??[])]){
     occupied.add(actor.z*w.width+actor.x);
@@ -64,27 +74,30 @@ function adoptMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:
     used.add(key);
   }
   // Schema 614: a breach raid attacks at once (no StageThenAttack delay).
-  const draft={rng:random.rng},delayCore=breach614?0:5000+Math.floor(raidRandom(draft)*10000),id=s.serial+1;
-  const generated:Mechanoid[]=sites.map((c,i)=>({id:w.nextId+i,mechKind:composition.roster[i]!,...c,state:'idle',...worldFaction259?{worldFaction259:{...worldFaction259}}:{},
-    path:[],heading:0,moveCooldown:0,planCooldown:0,raid:{group:id,goal:null}}));
-  const group:MechanoidRaidGroup={...source260?{source260}:{},...shipReactor275?{shipReactor275:{...shipReactor275}}:{},...concurrent341?{concurrent341:true as const}:{},id,startedAt:w.tick,members:generated.map(m=>m.id),lost:[],phase:breach614?'assault':'staging',
-    stage:{point:{...sites[0]!},activatedAtCore:w.tick*10,delayCore},composition:{budget:composition.budget,roster:[...composition.roster]},...breach614?{breach614:newBreachLord614(breach614.smart)}:{}};
+  const delayCore=breach614?0:5000+Math.floor(raidRandom(draft)*10000),id=s.serial+1;
+  // A machine in a pod is born when the pod opens; only its identity is reserved.
+  const generated:Mechanoid[]=sites.map((c,i)=>bornMech657(members[i]!,composition.roster[i]!,c,id,worldFaction259));
+  const group:MechanoidRaidGroup={...source260?{source260}:{},...shipReactor275?{shipReactor275:{...shipReactor275}}:{},...concurrent341?{concurrent341:true as const}:{},id,startedAt:w.tick,members,lost:[],phase:breach614?'assault':'staging',
+    stage:{point:{...laid?.stage??sites[0]!},activatedAtCore:w.tick*10,delayCore},composition:{budget:composition.budget,roster:[...composition.roster]},...breach614?{breach614:newBreachLord614(breach614.smart)}:{},...arrival657?{arrival657}:{}};
   // Schema 650: MechanoidRaidLootMaker, from the points of the incident.
-  const loot650=bornMechLoot650(w,id,lootPoints650,generated);if(loot650)group.loot650=loot650;
+  const loot650=bornMechLoot650(w,id,lootPoints650,members.map((member,i)=>({id:member,mechKind:composition.roster[i]!})));if(loot650)group.loot650=loot650;
   w.nextId+=count;(w.mechanoids??=[]).push(...generated);s.serial=id;if(!shipReactor275)s.nextCheck=null;
   if(shipReactor275||prospective&&(s.active||s.mechActive||multiRaid261(w)))beginMechanicalMulti261(w);
   if(shipReactor275||concurrent341||s.mechActive)s.extraMechActive261!.push(group);else s.mechActive=group;
   if(!source260&&!shipReactor275){s.mechanoid.rng=draft.rng;s.mechanoid.lastFaction='mechanoid';}random.rng=draft.rng;
-  w.events.push({tick:w.tick,type:'command',message:breach614?breachNotice614(`${count} mécanoïdes (${composition.roster.map(k=>mechanoidDefinition(k).label).join(', ')}) arrivent au bord de la carte et attaquent immédiatement.`,breach614.smart):composition.roster.every(k=>k==='scyther')?`${count} Scyther(s) arrivent et se préparent à attaquer. Leur défense est déjà active.`:
+  w.events.push({tick:w.tick,type:'command',message:arrival657?mechArrivalNotice657(arrival657,composition):breach614?breachNotice614(`${count} mécanoïdes (${composition.roster.map(k=>mechanoidDefinition(k).label).join(', ')}) arrivent au bord de la carte et attaquent immédiatement.`,breach614.smart):composition.roster.every(k=>k==='scyther')?`${count} Scyther(s) arrivent et se préparent à attaquer. Leur défense est déjà active.`:
     `${count} mécanoïdes (${composition.roster.map(k=>mechanoidDefinition(k).label).join(', ')}) arrivent et se préparent à attaquer. Leur défense est déjà active.`});
   if(w.events.length>80)w.events.splice(0,w.events.length-80);
-  journalLetter352(w,'threat-big','Raid de mécanoïdes',actors352(group.members));
+  journalLetter352(w,'threat-big','Raid de mécanoïdes',arrival657?.pods?arrival657.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
   return group;
 }
+/** Schema 657: the notice of a machine raid by pods or in several groups. */
+const mechArrivalNotice657=(arrival:RaidArrival333,composition:MechanoidRaidComposition):string=>
+  raidArrivalMessage333(arrival,` de mécanoïdes (${composition.roster.map(k=>mechanoidDefinition(k).label).join(', ')})`,composition.roster.length,true);
 /** concurrent341: schema 341 raid arriving while a raid slot is taken.
  * lootPoints650: the points of the incident, for the goods the machines carry. */
-export function createMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},sites?:Cell[],concurrent341=false,breach614?:{smart:boolean},lootPoints650?:number):MechanoidRaidGroup|null {
- return adoptMechanoidRaid(w,composition,random,sites,undefined,undefined,concurrent341,breach614,lootPoints650);
+export function createMechanoidRaid(w:World,composition:MechanoidRaidComposition,random:{rng:number},sites?:Cell[],concurrent341=false,breach614?:{smart:boolean},lootPoints650?:number,plan657?:MechArrivalPlan657):MechanoidRaidGroup|null {
+ return adoptMechanoidRaid(w,composition,random,sites,undefined,undefined,concurrent341,breach614,lootPoints650,plan657);
 }
 
 /** Core admits the water strategy against the staged mechanical weight 1. */
@@ -137,8 +150,9 @@ export function createWaterRaid481(w:World,composition:MechanoidRaidComposition,
 }
 export function createShipReactorMechanoidRaid275(w:World,points:number,random:{rng:number},source:ShipReactorRaidSource275):MechanoidRaidGroup|null {
  if(!isSchema275OrLater(w.schemaVersion)||!w.raids?.mechanoid)return null;
- const composition=chooseMechanoidComposition(points,random,!!w.raids.mechanoid.ranged,Number(w.schemaVersion));if(!composition)return null;
- return adoptMechanoidRaid(w,composition,random,undefined,undefined,source,false,undefined,points);
+ const plan=raidStages657(w.schemaVersion)?drawMechArrival657(w,points,random):undefined;
+ const composition=chooseMechanoidComposition(plan?.points??points,random,!!w.raids.mechanoid.ranged,Number(w.schemaVersion));if(!composition)return null;
+ return adoptMechanoidRaid(w,composition,random,undefined,undefined,source,false,undefined,points,plan);
 }
 /** Forced actual player-Camp entry; no faction ticket, age gate or agenda RNG. */
 export function createCampPressureMechanoidRaid260(w:World,points:number,random:{rng:number}):MechanoidRaidGroup|null {
@@ -147,6 +161,8 @@ export function createCampPressureMechanoidRaid260(w:World,points:number,random:
  const draft={rng:random.rng},composition=chooseMechanoidComposition(points,draft,!!w.raids.mechanoid.ranged,Number(w.schemaVersion));if(!composition)return null;
  const result=adoptMechanoidRaid(w,composition,draft,undefined,'camp-pressure',undefined,false,undefined,points);if(result)random.rng=draft.rng;return result;
 }
+/** Schema 657: the pods of the machine raids fall and open once a local tick. */
+export function advanceMechRaidPods657(w:World):void {for(const g of mechRaidGroups261(w))if(g.arrival657?.pods)advanceMechPods657(w,g);}
 /** The ordinary agenda has already consumed its opportunity before this call. */
 export function advanceMechanoidRaid(w:World,core=w.tick*10):boolean {
  const groups=mechRaidGroups261(w);for(const g of groups)advanceMechanicalGroup(w,g,core);return groups.length>0;
