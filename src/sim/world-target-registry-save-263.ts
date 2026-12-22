@@ -2,6 +2,7 @@ import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
 import {plainWorldPawnData256} from './world-pawn-save-256.ts';
 import {validRetainedCaravan261,type EncounterValidation261} from './caravan-encounter-save-261.ts';
 import {validWorldEntryTarget263,worldTargetAccess263} from './world-target-access-263.ts';
+import {validPendingDrop658} from './pod-drop-658.ts';
 import type {CampaignState} from './world-map-state.ts';
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const keys=(v:Record<string,unknown>,req:readonly string[],opt:readonly string[]=[])=>req.every(k=>Object.hasOwn(v,k))&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&(req.includes(k)||opt.includes(k)));
@@ -19,7 +20,7 @@ export function validMapTargetFields263(s:Record<string,unknown>,c:EncounterVali
 export function validPendingWorldEntryFields263(r:Record<string,unknown>,c:EncounterValidation261):boolean {
  if(!Object.hasOwn(r,'pendingEntry263'))return true;
  const p=r.pendingEntry263,g=r.state;
- return isSchema263OrLater(c.version)&&plainWorldPawnData256(p)&&obj(p)&&keys(p,['revision','requestedAtCore','target'])&&p.revision===1&&p.requestedAtCore===c.atCore&&validWorldEntryTarget263(p.target)&&!!r.encounters261&&!Object.hasOwn(r,'pending261')&&r.localMapId===null&&obj(g)&&Array.isArray(g.members)&&g.members.length>0&&g.lastPersonalTick===c.atCore/10&&!g.segment&&(g.phase==='at-site'||g.phase==='awaiting-entry')&&g.tile===g.destination;
+ return isSchema263OrLater(c.version)&&plainWorldPawnData256(p)&&obj(p)&&keys(p,['revision','requestedAtCore','target'],c.version>=658?['drop658']:[])&&(!Object.hasOwn(p,'drop658')||validPendingDrop658(p.drop658,obj))&&p.revision===1&&p.requestedAtCore===c.atCore&&validWorldEntryTarget263(p.target)&&!!r.encounters261&&!Object.hasOwn(r,'pending261')&&r.localMapId===null&&obj(g)&&Array.isArray(g.members)&&g.members.length>0&&g.lastPersonalTick===c.atCore/10&&!g.segment&&(g.phase==='at-site'||g.phase==='awaiting-entry')&&g.tile===g.destination;
 }
 export function validSettlementAdmission263(s:Record<string,unknown>,version:number,tick:number,nextId:number):boolean {
  if(!Object.hasOwn(s,'attack263'))return true;

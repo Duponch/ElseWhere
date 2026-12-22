@@ -185,6 +185,7 @@ export function importBuildingSnapshot(ctx:ImportContext,t:RwsThing,s:Structure)
   const configured=s.kind==='pod-launcher'?saved('configuredTargetFuelLevel'):undefined;
   if(configured!==undefined&&configured>=0&&configured<=150)s.fuel.targetTicks409=Math.round(configured*600);
   if(s.kind==='pod-launcher'){
+   if(bool(t,'autoPlacePods',false))s.autoPod658=true;
    const exact=(saved('fuel')??0)*600===s.fuel.ticks&&(configured===undefined||configured===-1||configured*600===s.fuel.targetTicks409);
    notes.def('building-state','PodLauncher',exact?'exact':'adapted','pod-launcher',exact?'':'Réserve convertie au pas entier du réservoir local.');
   }

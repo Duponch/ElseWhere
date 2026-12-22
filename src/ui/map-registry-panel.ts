@@ -1,3 +1,4 @@
+import {detectionLine658} from './detection-view-658';
 import type {WorldMapKind} from '../sim/world-map-state';
 import {SimulationRequestError} from '../bridge/protocol';
 import {setTooltip} from './tooltip';
@@ -50,7 +51,7 @@ export function createMapRegistryPanel(host:HTMLElement,actions:MapRegistryActio
     line.append(name,facts,buttons);record={root:line,name,facts,view,prepare,settle,abandon};records.set(map.id,record);
    }
    const before=rows.children[index];if(before!==record.root)rows.insertBefore(record.root,before??null);
-   record.name.textContent=map.name;record.facts.textContent=`${kindLabel(map.kind)} · ${map.tile===null?'lieu historique':`case ${map.tile}`} · ${map.people} personne(s)${map.active?' · carte active':''}${map.campPressure?` · ${map.campPressure.alert?'Détecté':'Détection dans '+Math.max(0,((map.campPressure.notifyAtCore??0)-state!.tick*10)/2500).toFixed(1)+' h'} · tentative mécanique dans ${Math.max(0,(map.campPressure.raidAtCore-state!.tick*10)/2500).toFixed(1)} h · ${map.campPressure.raidsSent} attaque(s) créée(s)`:''}`;
+   record.name.textContent=map.name;record.facts.textContent=`${kindLabel(map.kind)} · ${map.tile===null?'lieu historique':`case ${map.tile}`} · ${map.people} personne(s)${map.active?' · carte active':''}${detectionLine658(map.campPressure,state!.tick)?` · ${detectionLine658(map.campPressure,state!.tick)}`:''}`;
    record.view.textContent=map.active?'Revenir à cette carte':'Afficher';availability(record.view,map.view);availability(record.prepare,map.view);record.prepare.textContent=(['camp','battlefield','foreign-settlement','quest-site'].includes(map.kind))?'Reformer une caravane':'Préparer une caravane';availability(record.settle,map.settle);availability(record.abandon,map.abandon);record.settle.hidden=map.kind==='settlement';
   });
  }

@@ -1611,6 +1611,16 @@ function nativeActions():NativeUiActions {
       notify('Choisissez la case à viser. Échap ou clic droit pour annuler.');
       renderState();
     },
+    // LandInSpecificCell: the map of that tile is shown, then its landing cell chosen.
+    targetPodLanding658:async(podIds,tile,mapId,partial)=>{
+      const from=snapshot&&campaignUIFacts(snapshot)?.activeMapId;
+      if(mapId!==undefined&&from!==undefined&&mapId!==from)await sendCampaignCommand({type:'map-view',mapId});
+      nativeWindows.clear();setPanel(null,true);applyTool('select');
+      utilityTarget416=undefined;mortarTarget404=undefined;shootingControls.cancel();
+      podTarget658={podIds,tile,partial,...from!==undefined&&from!==null&&mapId!==undefined&&mapId!==from?{from}:{}};
+      notify('Choisissez la case d’atterrissage. Échap ou clic droit pour annuler.');
+      renderState();
+    },
     targetAttack:mode=>{
       const active=shootingControls.mode===mode?null:mode;
       nativeWindows.current=undefined;nativeToolPalette=undefined;setPanel(null,true);applyTool('select');
@@ -1779,7 +1789,7 @@ function showPlanetImpact655():void {
 async function replaceColony(action: () => Promise<void>,confirmedDraft?:WorldCreationTicket256,isNewColony=!!confirmedDraft): Promise<void> {
   renderer?.stopIntroCinematic();
   if(introCinematicActive){introCinematicActive=false;applyIntroHudOpacity(1);}
-  mortarTarget404=undefined;utilityTarget416=undefined;
+  mortarTarget404=undefined;utilityTarget416=undefined;podTarget658=undefined;
   cancelNativeOrderPage();nativeWindows.clear();nativeBaseInspector=nativeBaseTab=null;
   firstGesturesLearning?.cancelPending();
   await initialRuntimeOptions;
@@ -2245,6 +2255,16 @@ function selectPawns(gesture:SelectionGesture,focus=false,focusId?:number) {
   if(!nativeUi)rebuildInspector(); renderState();
 }
 let mortarTarget404:number|undefined;
+/** Pods waiting for their landing cell; `from`: the map they leave, when another one is shown. */
+let podTarget658:{podIds:number[];tile:number;partial:boolean;from?:number}|undefined;
+function endPodTarget658(cell?:Cell):void {
+  const pending=podTarget658;podTarget658=undefined;if(!pending)return;
+  void attempt(async()=>{
+    if(pending.from!==undefined)await sendCampaignCommand({type:'map-view',mapId:pending.from});
+    if(cell)await client.command({type:'pod-launch409',podIds:pending.podIds,arrival:{kind:'land',tile:pending.tile,cell},...pending.partial?{partial658:true as const}:{}});
+    renderState();
+  });
+}
 /** Command_VerbTarget.groupedVerbs: the other selected guns take the same target. */
 let mortarTargetGroup660:readonly number[]=[];
 let utilityTarget416:{pawnId:number;itemId:number;target?:'corpse'|'cell'}|undefined;
@@ -2274,6 +2294,7 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=fa
     return;
   }
   if(applyArmedDevAction(x,z))return;
+  if(podTarget658){if(knownPosition256(snapshot,{x,z}))endPodTarget658({x,z});else audio.playInterface('ui.reject');return;}
   if(mortarTarget404!==undefined){const ids=[mortarTarget404,...mortarTargetGroup660],kinds=new Map(snapshot.structures.map(s=>[s.id,s.kind]));mortarTarget404=undefined;
     const fire=(structureId:number):Command=>({type:kinds.get(structureId)==='rocket-swarm-turret'?'rocket-swarm-fire':'mortar-fire',structureId,target:{x,z}});
     if(knownPosition256(snapshot,{x,z}))void attempt(()=>client.command(ids.length===1?fire(ids[0]!):{type:'gizmo-group-660',commands:ids.map(fire)}));
@@ -2390,6 +2411,7 @@ function escapeOneLevel(page:NativePage|null):boolean {
     return false;
   }
   if(utilityTarget416){utilityTarget416=undefined;audio.playInterface('ui.cancel-mode');renderState();return true;}
+  if(podTarget658){endPodTarget658();audio.playInterface('ui.cancel-mode');return true;}
   if(mortarTarget404!==undefined){mortarTarget404=undefined;audio.playInterface('ui.cancel-mode');renderState();return true;}
   if(shootingControls.active){shootingControls.cancel();audio.playInterface('ui.cancel-mode');renderState();return true;}
   if(devArmed){devArmed=undefined;devPanelHost.rebuild();return true;}
@@ -3845,6 +3867,7 @@ async function prepareWorldView(): Promise<void> {
     renderer.onInteractionCancel=reason=>{if(reason!=='presentation')cancelNativeOrderPage();orderMenu.close();};
     renderer.onContext=(cell,x,y,queue,targetId)=>{
       if(utilityTarget416){utilityTarget416=undefined;renderState();return;}
+      if(podTarget658){endPodTarget658();return;}
       if(mortarTarget404!==undefined){mortarTarget404=undefined;renderState();return;}
       if(shootingControls.active){shootingControls.cancel();renderState();return;}if(!snapshot||replacingWorld||frontMenu.isOpen())return;
       if(nativeUi){

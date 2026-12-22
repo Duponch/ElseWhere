@@ -10,7 +10,10 @@ import type {Cell,World} from './types.ts';
 /** TransportersArrivalActionUtility calls DropCellFinder with roof punching
  * and unfogged cells. Prefer the selected room over nearby indoor spaces
  * before using the general search around the selected cell. */
-export function podImpactCell421(w:World,anchor:Cell,flightId:number):Cell|undefined {
+export const podImpactCell421=(w:World,anchor:Cell,flightId:number):Cell|undefined=>podImpactCells658(w,anchor,flightId,1)?.[0];
+/** Schema 658: every pod of a flight looks for its own cell near the same
+ * target, one after the other (TransportersArrivalActionUtility.DropTravellingDropPods). */
+export function podImpactCells658(w:World,anchor:Cell,flightId:number,count:number):Cell[]|undefined {
   const index=(c:Cell)=>c.z*w.width+c.x;
   const standable=captureStandability(w);
   const rooms=new RoomTopologyCache().read(w);
@@ -32,14 +35,23 @@ export function podImpactCell421(w:World,anchor:Cell,flightId:number):Cell|undef
     const options=cells.filter(c=>distance(c)<=ring**2);
     return options[Math.floor(seededUnit340(w.seed,flightId,salt)*options.length)];
   };
-  if(room?.kind==='space'&&!room.touchesMapEdge){
-    const sameRoom=closest(candidates.filter(c=>rooms.labelAt(index(c))===room.id),0);
-    if(sameRoom)return sameRoom;
-    const indoors=closest(candidates.filter(c=>{
-      const space=rooms.at(c.x,c.z);
-      return space?.kind==='space'&&!space.touchesMapEdge;
-    }),1);
-    if(indoors)return indoors;
+  const one=(free:Cell[],salt:number):Cell|undefined=>{
+    if(room?.kind==='space'&&!room.touchesMapEdge){
+      const sameRoom=closest(free.filter(c=>rooms.labelAt(index(c))===room.id),salt);
+      if(sameRoom)return sameRoom;
+      const indoors=closest(free.filter(c=>{
+        const space=rooms.at(c.x,c.z);
+        return space?.kind==='space'&&!space.touchesMapEdge;
+      }),salt+1);
+      if(indoors)return indoors;
+    }
+    return closest(free,salt+2);
+  };
+  const cells:Cell[]=[];
+  for(let pod=0;pod<count;pod++){
+    const cell=one(cells.length?candidates.filter(c=>!cells.some(o=>o.x===c.x&&o.z===c.z)):candidates,pod*3);
+    if(!cell)return;
+    cells.push(cell);
   }
-  return closest(candidates,2);
+  return cells;
 }

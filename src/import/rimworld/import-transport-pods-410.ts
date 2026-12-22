@@ -13,7 +13,7 @@ import {items,num,text} from './xml.ts';
 export function importTransportPods410(ctx:ImportContext):void {
  const {w,notes}=ctx,pods=w.structures.filter(s=>s.kind==='transport-pod');
  if(!pods.length)return;
- const byId=new Map(pods.map(s=>[s.id,s]));
+ const byId=new Map(pods.map(s=>[s.id,s])),groups=new Map<number,typeof pods>();
  for(const source of ctx.map.things){
   if(source.def!=='TransportPod')continue;
   const pod=byId.get(ctx.thingIds.get(source.id)??-1);
@@ -24,12 +24,15 @@ export function importTransportPods410(ctx:ImportContext):void {
   const referenced=references.length?sourceWorldHumans(ctx):[];
   const lost=importPodPayload410(ctx,pod,payload,[...direct,...references.map(id=>referenced.find(r=>r.thing.id===id)?.thing)]);
   if(podPayloadCount409(payload))pod.podContents409=payload;
-  const pending=items(source.node,'leftToLoad').length>0||(num(source.node,'groupID')??-1)>=0;
+  const groupId=num(source.node,'groupID')??-1,pending=items(source.node,'leftToLoad').length>0;
+  if(groupId>=0)groups.set(groupId,[...groups.get(groupId)??[],pod]);
   const override=num(source.node,'massCapacityOverride')??-1;
   if(lost)notes.def('building-state','TransportPod (propriétaire embarqué)','dropped',undefined,'Propriétaire absent, dupliqué ou non représentable.',lost);
   notes.def('building-state','TransportPod',pending||override>=0?'adapted':'exact','transport-pod',
-   pending?'Groupe et demandes de chargement en attente non rejoués.':override>=0?'Capacité personnalisée Core non reprise.':undefined);
+   pending?'Demandes de chargement en attente non rejouées.':override>=0?'Capacité personnalisée Core non reprise.':undefined);
  }
+ // Schema 658: CompTransporter.groupID, named here by the smallest pod of the group.
+ for(const group of groups.values()){const id=Math.min(...group.map(p=>p.id));for(const pod of group)pod.podGroup658=id;}
 }
 
 /** Project actual pawn or stack owners without leaving any of them spawned on

@@ -1,7 +1,8 @@
 import {isColonist} from './affiliation.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {hitSkyfallerRoof256} from './roofing.ts';
-import {podImpactCell421} from './transport-landing-421.ts';
+import {podImpactCells658} from './transport-landing-421.ts';
+import {applyPodGroupCommand658,connectedLaunchers658,isPodGroupCommand658,placeAutoPod658,planPodGroupRelease658,podGroupOf658,podRoomGrams658,podShareIds658,podShares658,releasePodHaulers658} from './transport-group-658.ts';
 import {trackedAnimalBodySize256} from './animal-growth-runtime-256.ts';
 import {ANIMAL_SPECIES} from './animal-species.ts';
 import {captureStandability} from './furniture-travel.ts';
@@ -25,7 +26,7 @@ import type {Cell,CommandResult,MaterialPile,Pawn,Structure,World} from './types
 import {validPodArrival409} from './transport-save-409.ts';
 import {planPackedDrop654,podPackedGrams654} from './transport-packed-654.ts';
 import {joinPodContents654} from './transport-flight-409.ts';
-import {completePodWorldArrival409,validPodWorldArrival409} from './transport-arrival-409.ts';
+import {completePodWorldArrival409,podFallback658,podNews658,validPodWorldArrival409} from './transport-arrival-409.ts';
 import {rememberLocalActorBedDeparture256,prepareLocalActorBedReturn256} from './actor-bed-local-256.ts';
 import {commitActorBedEntry256} from './actor-map-bed-256.ts';
 import {rememberMapAreaDeparture,applyMapAreaEntryAlias,mapAreaEntryAlias} from './pawn-map-areas.ts';
@@ -41,13 +42,13 @@ const touch=(a:Cell,b:Cell)=>Math.abs(a.x-b.x)<=1&&Math.abs(a.z-b.z)<=1;
 const inBounds=(w:World,c:Cell)=>Number.isInteger(c.x)&&Number.isInteger(c.z)&&c.x>=0&&c.z>=0&&c.x<w.width&&c.z<w.height;
 const bodyGrams=(animal:WildAnimal)=>Math.round(70_000*(animal.growthTracker?
   trackedAnimalBodySize256(animal.species,animal.growthTracker):ANIMAL_SPECIES[animal.species].bodySize));
-const itemGrams=(item:MaterialPile['item'],version:number)=>commercialItemMassGrams(item,version)??groupCaravanUnitMass256(item,true,version);
+export const itemGrams409=(item:MaterialPile['item'],version:number)=>commercialItemMassGrams(item,version)??groupCaravanUnitMass256(item,true,version);
 
 export function podMass409(contents:PodContents409,version:number):number|undefined {
   let grams=contents.people.length*70_000;
   for(const animal of contents.animals)grams+=bodyGrams(animal);
   for(const pile of contents.piles){
-    const unit=itemGrams(pile.item,version);
+    const unit=itemGrams409(pile.item,version);
     if(unit===undefined)return;
     grams+=unit*pile.quantity;
   }
@@ -63,7 +64,7 @@ export function freeHandler409(pawn:Pawn):boolean {
     &&pawn.orders.active===null&&pawn.orders.queue.length===0;
 }
 
-function podAlreadyOwned409(world:World,id:number):MaterialPile[] {
+export function podAlreadyOwned409(world:World,id:number):MaterialPile[] {
   return world.piles.filter(p=>(p.owner.type==='apparel'||p.owner.type==='equipment'||p.owner.type==='inventory')&&p.owner.pawnId===id);
 }
 
@@ -76,11 +77,12 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
     &&actor.animalRescue.phase==='carry'&&actor.animalRescue.animalId===command.target.id&&actor.animalRescue.spotId===command.podId;
   // Schema 643: a downed person carried from the arms of a drafted colonist.
   const carriedPerson=world.schemaVersion>=643&&fromQueue&&command.target?.kind==='human'&&!!actor&&command.target.id!==actor.id
-    &&!!actor.rescue?.hold633&&actor.rescue.phase==='carry'&&actor.rescue.patientId===command.target.id&&actor.rescue.pod643===command.podId;
+    &&actor.rescue?.phase==='carry'&&actor.rescue.patientId===command.target.id&&(!!actor.rescue.hold633&&actor.rescue.pod643===command.podId||actor.rescue.load658===command.podId);
   if(!pod||!targetBuildingPlayerUse263(world,pod)||!launcherAtPod409(world,pod)||!actor||!carriedOrder&&!carriedPerson&&!freeHandler409(actor)||!touch(actor,pod))
     return fail('Un colon disponible doit être au contact de la capsule reliée.');
   if(!fromQueue&&world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
-  if(!carriedOrder&&world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
+  // A person carried in is one of several haulers at work (schema 658).
+  if(!carriedOrder&&actor.rescue?.load658===undefined&&world.podLoadOrders410&&world.pawns.some(p=>p.haul?.destination.type==='transport-pod410'&&p.haul.destination.structureId===pod.id))
     return fail('Un chargement est en cours dans cette capsule.');
   const payload=pod.podContents409??emptyPodContents409();
   const {kind,id}=command.target??{};
@@ -116,8 +118,8 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
 
   if(kind!=='item'&&world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===id))
     return fail('Déposez le mobilier emballé avant d’embarquer son porteur.');
-  const before=podMass409(payload,world.schemaVersion),added=podMass409(carried,world.schemaVersion);
-  if(before===undefined||added===undefined||before+added>POD_MASS_GRAMS_409)return fail('La charge de la capsule dépasse 150 kg, ou sa masse reste inconnue.');
+  const room=podRoomGrams658(world,pod),added=podMass409(carried,world.schemaVersion);
+  if(room===undefined||added===undefined||added>room)return fail('La charge de la capsule dépasse 150 kg, ou sa masse reste inconnue.');
   if(carried.people.length){
     const person=boarded!;
     if(world.schemaVersion>=410){
@@ -150,9 +152,8 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
 }
 
 export function canFitPodAnimal421(world:World,pod:Structure,animal:WildAnimal):boolean {
-  const cargo=podMass409(pod.podContents409??emptyPodContents409(),world.schemaVersion);
-  const added=podMass409({people:[],animals:[animal],piles:podAlreadyOwned409(world,animal.id)},world.schemaVersion);
-  return cargo!==undefined&&added!==undefined&&cargo+added<=POD_MASS_GRAMS_409
+  const room=podRoomGrams658(world,pod),added=podMass409({people:[],animals:[animal],piles:podAlreadyOwned409(world,animal.id)},world.schemaVersion);
+  return room!==undefined&&added!==undefined&&added<=room
     &&!world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===animal.id);
 }
 
@@ -169,9 +170,8 @@ export function carriedPersonPodRefusal643(world:World,person:Pawn):string|undef
   if(world.packed.some(p=>p.owner.type==='inventory'&&p.owner.pawnId===person.id))return 'Déposez le mobilier emballé avant d’embarquer son porteur.';
 }
 export function canFitPodPerson643(world:World,pod:Structure,person:Pawn):boolean {
-  const cargo=podMass409(pod.podContents409??emptyPodContents409(),world.schemaVersion);
-  const added=podMass409({people:[person],animals:[],piles:podAlreadyOwned409(world,person.id)},world.schemaVersion);
-  return cargo!==undefined&&added!==undefined&&cargo+added<=POD_MASS_GRAMS_409;
+  const room=podRoomGrams658(world,pod),added=podMass409({people:[person],animals:[],piles:podAlreadyOwned409(world,person.id)},world.schemaVersion);
+  return room!==undefined&&added!==undefined&&added<=room;
 }
 export function boardCarriedPerson643(world:World,carrier:Pawn,pod:Structure,person:Pawn):CommandResult {
   return load409(world,{type:'pod-load409',podId:pod.id,pawnId:carrier.id,target:{kind:'human',id:person.id}},true);
@@ -194,13 +194,19 @@ function visibleLandingCell409(world:World,cell:Cell):boolean {
 
 /** Plan every position before moving any owner. A blocked bed, animal cap
  * or packed floor leaves the entire landing manifest in the same holder. */
-export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,fromOtherMap:boolean):{commit():void}|undefined {
+export const prepareDrop409=(world:World,contents:PodContents409,anchor:Cell,fromOtherMap:boolean):{commit():void}|undefined=>prepareDrops658(world,[{contents,anchor}],fromOtherMap);
+/** Schema 658: several pods at once, each around its own cell. */
+export function prepareDrops658(world:World,drops:readonly {contents:PodContents409;anchor:Cell}[],fromOtherMap:boolean):{commit():void}|undefined {
+  const contents=joinPodContents654(drops.map(d=>d.contents));
   if(contents.animals.length&&(!world.wildlife||world.wildlife.animals.length+contents.animals.length>MAX_WILDLIFE))return;
   if(world.pawns.length+contents.people.length>256)return;
   const canStand=captureStandability(world),occupied=new Set<string>(),wholePiles=[...world.piles];
   const cellKey=(c:Cell)=>`${c.x},${c.z}`;
   for(const pawn of world.pawns)if(pawn.state!=='dead')occupied.add(cellKey(pawn));
   for(const animal of world.wildlife?.animals??[])if(animal.state!=='dead')occupied.add(cellKey(animal));
+  const positions=new Map<number,Cell>(),packedPlans:{commit():void}[]=[];
+  const ground=new Set(wholePiles.flatMap(p=>p.owner.type==='ground'?[cellKey(p.owner)]:[]));
+  for(const {contents:load,anchor} of drops){
   const cells:Cell[]=[];
   for(let distance=0;distance<=12;distance++)for(let dz=-distance;dz<=distance;dz++){
     const dx=distance-Math.abs(dz);
@@ -209,20 +215,20 @@ export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,f
       if(inBounds(world,cell)&&canStand(cell)&&!world.tiles[cell.x+cell.z*world.width]!.fogged)cells.push(cell);
     }
   }
-  const positions=new Map<number,Cell>();
-  for(const actor of [...contents.people,...contents.animals]){
+  for(const actor of [...load.people,...load.animals]){
     const target=cells.find(c=>!occupied.has(cellKey(c)));
     if(!target)return;
     occupied.add(cellKey(target));positions.set(actor.id,target);
   }
-  const ground=new Set(wholePiles.flatMap(p=>p.owner.type==='ground'?[cellKey(p.owner)]:[]));
-  for(const pile of contents.piles){
+  for(const pile of load.piles){
     if(pile.owner.type!=='ground')continue;
     const target=cells.find(c=>!ground.has(cellKey(c)));
     if(!target||!materialCanFit({...world,piles:wholePiles},pile.kind,pile.quantity,{type:'ground',...target},pile.item,pile))return;
     positions.set(pile.id,target);ground.add(cellKey(target));wholePiles.push({...pile,owner:{type:'ground',...target}});
   }
-  const packed=planPackedDrop654(world,contents.packed654,cells,ground);if(!packed)return;
+  const packed=planPackedDrop654(world,load.packed654,cells,ground);if(!packed)return;
+  packedPlans.push(packed);
+  }
   return {commit(){
     for(const p of contents.people){
       Object.assign(p,positions.get(p.id));
@@ -247,7 +253,7 @@ export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,f
       if(pile.owner.type==='ground'&&cell)pile.owner={type:'ground',...cell};
       appendPileEntries(world.piles,pile);
     }
-    packed.commit();
+    for(const packed of packedPlans)packed.commit();
     refreshStock(world);
     if(registeredMapId(world)!==undefined)flushRegisteredMap(world);
   }};
@@ -256,9 +262,10 @@ export function prepareDrop409(world:World,contents:PodContents409,anchor:Cell,f
 function unload409(world:World,pod:Structure):CommandResult {
   if(world.podLoadOrders410?.some(o=>o.podId===pod.id))return fail('Terminez ou annulez le chargement déjà demandé.');
   if(!pod.podContents409||!targetBuildingPlayerUse263(world,pod))return fail('Cette capsule est vide.');
-  const plan=prepareDrop409(world,pod.podContents409,pod,false);
+  // CompTransporter.CancelLoad: a group empties and ends as a whole.
+  const plan=planPodGroupRelease658(world,podGroupOf658(world,pod));
   if(!plan)return fail('Il manque de la place pour décharger toute la capsule.');
-  plan.commit();delete pod.podContents409;
+  plan.commit();
   return ok;
 }
 
@@ -266,20 +273,19 @@ export function preparePodRetirement409(world:World,structure:Structure):false|{
   const port=structure.kind==='pod-launcher'?podLauncherPort409(structure):undefined;
   const pod=port?world.structures.find(s=>s.kind==='transport-pod'&&s.x===port.x&&s.z===port.z):structure;
   if(!pod)return;
-  const orders=world.podLoadOrders410?.filter(o=>o.podId===pod.id);
-  const plan=pod.podContents409?prepareDrop409(world,pod.podContents409,pod,false):undefined;
-  if(pod.podContents409&&!plan)return false;
-  if(!plan&&!orders?.length)return;
-  return {commit(){
-    if(plan){plan.commit();delete pod.podContents409;}
-    for(const o of orders??[])removePodLoadOrder410(world,o);
-  }};
+  // Schema 658 (CompTransporter.PostDeSpawn): losing one pod cancels its group.
+  const group=podGroupOf658(world,pod),ids=new Set(group.map(p=>p.id));
+  if(pod.podGroup658===undefined&&!pod.podContents409&&!world.podLoadOrders410?.some(o=>ids.has(o.podId)))return;
+  return planPodGroupRelease658(world,group)??false;
 }
 
 function tileAtMap409(root:CampaignState,world:World):number|undefined {
   const mapId=registeredMapId(world)??root.worldMaps?.rootMapId;
   return root.worldMaps?.sites.find(s=>s.id===mapId)?.tile??root.planet?.homeTile;
 }
+
+/** The world tile the pods of this map leave from. */
+export const podOriginTile658=(world:World):number|undefined=>tileAtMap409(registeredCampaign(world),world);
 
 function validArrivalChoice409(root:CampaignState,arrival:PodArrival409,contents:PodContents409):boolean {
   if(!root.planet||!groupDestinationValid(root.planet,arrival.tile))return false;
@@ -290,12 +296,13 @@ function validArrivalChoice409(root:CampaignState,arrival:PodArrival409,contents
     :visibleLandingCell409(world,arrival.cell)))&&podPayloadCount409(contents)>0;
 }
 
-function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):CommandResult {
+function launch409(world:World,podIds:readonly number[],arrival:PodArrival409,partial=false):CommandResult {
   const root=registeredCampaign(world),planet=root.planet;
   if(!planet||!validPodArrival409(arrival,root)||!Array.isArray(podIds)
     ||!podIds.length||podIds.length>64||new Set(podIds).size!==podIds.length||!Number.isSafeInteger(world.nextId+1))
     return fail('Choisissez les capsules et une case du monde.');
-  if(world.podLoadOrders410?.some(o=>podIds.includes(o.podId)))return fail('Terminez ou annulez le chargement avant le départ.');
+  const pending=world.podLoadOrders410?.some(o=>podIds.includes(o.podId));
+  if(pending&&!partial)return fail('Terminez ou annulez le chargement avant le départ.');
   const pods:Structure[]=[],launchers:Structure[]=[];
   for(const id of podIds){
     const pod=world.structures.find(s=>s.id===id&&s.kind==='transport-pod');
@@ -305,40 +312,44 @@ function launch409(world:World,podIds:readonly number[],arrival:PodArrival409):C
       return fail('Chaque capsule doit être reliée à son lanceur et à ciel ouvert.');
     pods.push(pod);launchers.push(launcher);
   }
+  // Schema 658 (CompLaunchable.TryLaunch): the pods loaded together leave together.
+  if(pods.some(p=>podGroupOf658(world,p).some(q=>!podIds.includes(q.id))))return fail('Les capsules chargées ensemble partent ensemble.');
   if(new Set(launchers).size!==launchers.length)return fail('Chaque capsule doit disposer de son propre lanceur.');
-  const connected=new Set([launchers[0]!]);
-  for(const reachable of connected){
-    const cells=footprintCells(reachable);
-    for(const other of launchers)if(!connected.has(other)&&footprintCells(other).some(c=>
-      cells.some(x=>Math.abs(x.x-c.x)+Math.abs(x.z-c.z)===1)))connected.add(other);
-  }
-  if(connected.size!==launchers.length)return fail('Les lanceurs du départ groupé doivent se toucher.');
+  if(connectedLaunchers658(launchers).size!==launchers.length)return fail('Les lanceurs du départ groupé doivent se toucher.');
   const tile=tileAtMap409(root,world);
   if(tile===undefined)return fail('La carte de départ ne possède pas de case du monde.');
   const distance=podDistance409(planet,tile,arrival.tile);
   if(distance===undefined)return fail('La destination est hors de portée.');
   const fuel=podFuelCost409(distance)*FUEL_UNIT_TICKS;
   if(launchers.some(s=>s.fuel!.ticks<fuel))return fail('Le lanceur le moins rempli limite la portée du groupe.');
-  const contents=joinPodContents654(pods.flatMap(s=>s.podContents409?[s.podContents409]:[]));
+  const loads=pods.flatMap(s=>s.podContents409?[s.podContents409]:[]),contents=joinPodContents654(loads);
   if(!validArrivalChoice409(root,arrival,contents))return fail('Cette destination ne permet pas de recevoir ce chargement.');
   const flights=root.podFlights409??[];
   if(flights.length>=64)return fail('Trop de vols simultanés.');
+  // Leaving with a list still open: what was not brought stays here.
+  if(pending){
+    if(!releasePodHaulers658(world,new Set(podIds)))return fail('Un porteur ne peut pas poser son chargement ici.');
+    for(const order of (world.podLoadOrders410??[]).filter(o=>podIds.includes(o.podId)))removePodLoadOrder410(world,order);
+  }
   const arrivesAt=world.tick+podTravelMacroTicks409(planet,tile,arrival.tile)+11;
   const flight:PodFlight409={id:world.nextId++,launchedAt:world.tick,arrivesAt,retryAt:arrivesAt,originTile:tile,
-    originMapId:registeredMapId(world)??root.worldMaps?.rootMapId??0,arrival:structuredClone(arrival),contents};
+    originMapId:registeredMapId(world)??root.worldMaps?.rootMapId??0,arrival:structuredClone(arrival),contents,...Number(world.schemaVersion)>=658&&loads.length>1?{pods658:loads.map(podShareIds658)}:{}};
   for(const launcher of launchers){launcher.fuel!.ticks-=fuel;launcher.fuel!.burned+=fuel;}
   const launched=new Set(pods);
   world.structures=world.structures.filter(s=>!launched.has(s));
   // Schema 581: a launched pod may be a raider's trash target.
   if(Number(world.schemaVersion)>=581)for(const s of launched)releaseStructureMelee(world,s.id);
   (root.podFlights409??=[]).push(flight);
+  // Building_PodLauncher.Notify_LaunchableLaunched, once every pod has left.
+  for(const launcher of launchers)placeAutoPod658(world,launcher);
   return ok;
 }
 
 export function applyTransportCommand409(world:World,command:TransportCommand409):CommandResult {
   if(world.schemaVersion<409)return fail('Les capsules de transport exigent le schéma 409.');
   if(command.type==='pod-load409')return load409(world,command);
-  if(command.type==='pod-launch409')return launch409(world,command.podIds,command.arrival);
+  if(command.type==='pod-launch409')return launch409(world,command.podIds,command.arrival,command.partial658===true);
+  if(isPodGroupCommand658(command))return applyPodGroupCommand658(world,command);
   if(command.type==='pod-unload409'){
     const pod=world.structures.find(s=>s.id===command.podId&&s.kind==='transport-pod');
     return pod?unload409(world,pod):fail('Capsule introuvable.');
@@ -362,23 +373,29 @@ export function advancePodFlights409(root:CampaignState):void {
     if(arrival.kind!=='land'&&completePodWorldArrival409(root,flight)){
       flights.splice(i,1);continue;
     }
-    // Lot 624 (TravellingTransporters.Arrived): a landing action no longer valid because no map
-    // stands on the tile falls back to forming a caravan there, when a free colonist is aboard.
+    // Lots 624 and 658 (TravellingTransporters.Arrived): an action that is no
+    // longer valid falls back on the map, a new caravan, or one standing there.
     // No new field: it applies to every game.
-    if(arrival.kind==='land'&&!map&&!root.worldMaps?.sites.some(s=>s.tile===arrival.tile)){
-      flight.arrival={kind:'caravan',tile:arrival.tile};
-      if(validPodWorldArrival409(root,flight.arrival,flight.contents)&&completePodWorldArrival409(root,flight)){
-        const events=root.worldGroups?.events;
-        if(events){events.push({tick:root.tick,type:'command',message:'Aucune carte ne se trouve plus sur la case visée : les passagers des capsules y forment une caravane.'});if(events.length>80)events.splice(0,events.length-80);}
-        flights.splice(i,1);continue;
+    if(root.worldMaps&&(arrival.kind==='land'?!map&&!root.worldMaps.sites.some(s=>s.tile===arrival.tile):!validPodWorldArrival409(root,arrival,flight.contents))){
+      const fallback=podFallback658(root,flight);
+      if(fallback==='lost'){podNews658(root,'Les capsules de transport sont arrivées sans personne pour les accueillir : leur contenu est perdu.');flights.splice(i,1);continue;}
+      if(fallback){
+        flight.arrival=fallback;
+        if(fallback.kind==='land'){podNews658(root,'La destination des capsules n’est plus valable : elles atterrissent sur la carte de cette case.');continue;}
+        if(validPodWorldArrival409(root,fallback,flight.contents)&&completePodWorldArrival409(root,flight)){
+          if(fallback.kind==='caravan')podNews658(root,arrival.kind==='land'?'Aucune carte ne se trouve plus sur la case visée : les passagers des capsules y forment une caravane.'
+            :'La destination des capsules n’est plus valable : leurs passagers y forment une caravane.');
+          flights.splice(i,1);continue;
+        }
+        flight.arrival=arrival;
       }
-      flight.arrival=arrival;
     }
     if(arrival.kind==='land'&&map){
       const anchor=arrival.cell??{x:Math.floor(map.width/2),z:Math.floor(map.height/2)};
-      const cell=map.schemaVersion>=421?podImpactCell421(map,anchor,flight.id):anchor;
-      const drop=cell?prepareDrop409(map,flight.contents,cell,flight.originTile!==arrival.tile):undefined;
-      if(drop&&(map.schemaVersion<421||hitSkyfallerRoof256(map,cell!,effectiveCore297(map)))){
+      const loads=podShares658(flight.contents,flight.pods658);
+      const cells=map.schemaVersion>=421?podImpactCells658(map,anchor,flight.id,loads.length):[anchor];
+      const drop=cells?prepareDrops658(map,loads.map((contents,i)=>({contents,anchor:cells[i]!})),flight.originTile!==arrival.tile):undefined;
+      if(drop&&(map.schemaVersion<421||cells!.every(cell=>hitSkyfallerRoof256(map,cell,effectiveCore297(map))))){
         drop.commit();flights.splice(i,1);continue;
       }
     }

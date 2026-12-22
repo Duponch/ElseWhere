@@ -11,6 +11,7 @@ import {registerPodPacked654} from './transport-packed-654.ts';
 import type {World} from './types.ts';
 import {validWorldEntryTarget263} from './world-target-access-263.ts';
 import {podPayloadCount409} from './transport-flight-409.ts';
+import {POD_LINES_MAX_658,validPodShares658} from './transport-group-658.ts';
 
 type Data=Record<string,unknown>;
 const plain=(v:unknown):v is Data=>!!v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
@@ -21,8 +22,10 @@ const dense=(v:unknown,max:number):v is unknown[]=>Array.isArray(v)&&v.length<=m
 
 export function validPodArrival409(value:unknown,root:CampaignState):value is PodArrival409 {
   if(!plain(value)||!root.planet||!integer(value.tile,0,Number.MAX_SAFE_INTEGER)||!planetTile(root.planet,value.tile))return false;
-  if(value.kind==='target410')return root.schemaVersion>=410&&fields(value,['kind','tile','target'])&&validWorldEntryTarget263(value.target);
-  if(value.kind==='caravan')return fields(value,['kind','tile']);
+  if(value.kind==='target410')return root.schemaVersion>=410&&fields(value,['kind','tile','target',...root.schemaVersion>=658?['mode658']:[]])&&validWorldEntryTarget263(value.target)
+    &&(!Object.hasOwn(value,'mode658')||value.mode658==='edge'||value.mode658==='center');
+  if(value.kind==='caravan')return fields(value,['kind','tile',...root.schemaVersion>=658?['trade658']:[]])&&(!Object.hasOwn(value,'trade658')||integer(value.trade658,1,Number.MAX_SAFE_INTEGER));
+  if(value.kind==='give658')return root.schemaVersion>=658&&fields(value,['kind','tile','groupId'])&&integer(value.groupId,1,Number.MAX_SAFE_INTEGER);
   if(value.kind==='gift')return fields(value,['kind','tile','settlementId'])&&integer(value.settlementId,1,Number.MAX_SAFE_INTEGER);
   if(value.kind!=='land'||!fields(value,['kind','tile','cell']))return false;
   if(!Object.hasOwn(value,'cell'))return true;
@@ -69,13 +72,14 @@ function registerPayload409(data:unknown,world:World,version:number,ids:NumericM
 export function registerLocalPods409(world:World,version:number,ids:NumericMembershipSink):string[] {
   if(Object.hasOwn(world,'podLoadOrders410')){
     const queue=world.podLoadOrders410;
-    if(version<410||!dense(queue,256)||!queue.length)return ['Invalid or future transport loading list.'];
+    if(version<410||!dense(queue,version>=658?POD_LINES_MAX_658:256)||!queue.length)return ['Invalid or future transport loading list.'];
     const sources=new Set<string>();
     for(const order of queue){
       const o=order as unknown as Data;
       if(!plain(o)||!integer(o.podId,1,world.nextId-1)||!integer(o.id,1,world.nextId-1)
         ||!world.structures.some(s=>s.id===o.podId&&s.kind==='transport-pod'))return ['Invalid transport loading order.'];
-      const key=`${o.kind}:${o.id}`;
+      // Schema 658: a pile may be spread over several pods, one line in each.
+      const key=version>=658&&o.kind==='item'?`item:${o.id}:${o.podId}`:`${o.kind}:${o.id}`;
       if(sources.has(key))return ['Duplicate transport loading target.'];
       sources.add(key);
       if(o.kind==='item'){
@@ -90,11 +94,19 @@ export function registerLocalPods409(world:World,version:number,ids:NumericMembe
         return ['Invalid transport passenger order.'];
     }
   }
+  const groups=new Set<number>(),podIds=new Set<number>();
   for(const building of world.structures){
+    if(Object.hasOwn(building,'autoPod658')&&(version<658||building.kind!=='pod-launcher'||building.autoPod658!==true))return ['Invalid or future automatic transport pod.'];
+    if(Object.hasOwn(building,'podGroup658')){
+      if(version<658||building.kind!=='transport-pod'||!integer(building.podGroup658,1,world.nextId-1))return ['Invalid or future transport pod group.'];
+      groups.add(building.podGroup658);podIds.add(building.id);
+    }
     if(!Object.hasOwn(building,'podContents409'))continue;
     if(version<409||building.kind!=='transport-pod'||!registerPayload409(building.podContents409,world,version,ids))
       return ['Invalid or future transport pod contents.'];
   }
+  // A group is named by one of its own pods.
+  if([...groups].some(group=>!podIds.has(group)))return ['Invalid or future transport pod group.'];
   return [];
 }
 
@@ -103,7 +115,7 @@ export function registerPodFlights409(root:CampaignState,version:number,ids:Nume
   if(version<409||!dense(root.podFlights409,64)||!root.podFlights409.length)return ['Invalid or future transport pod flights.'];
   for(const entry of root.podFlights409){
     const f=entry as unknown as Data;
-    if(!plain(f)||!fields(f,['id','originTile','originMapId','launchedAt','arrivesAt','retryAt','arrival','contents'])
+    if(!plain(f)||!fields(f,['id','originTile','originMapId','launchedAt','arrivesAt','retryAt','arrival','contents',...version>=658?['pods658']:[]])
       ||!integer(f.id,1,root.nextId-1)||ids.has(f.id)||!integer(f.launchedAt,0,root.tick)
       ||!integer(f.arrivesAt,f.launchedAt,Number.MAX_SAFE_INTEGER)||!integer(f.retryAt,f.arrivesAt,Number.MAX_SAFE_INTEGER)
       ||!integer(f.originTile,0,Number.MAX_SAFE_INTEGER)||!root.planet||!planetTile(root.planet,f.originTile)
@@ -112,6 +124,7 @@ export function registerPodFlights409(root:CampaignState,version:number,ids:Nume
     if(!map)return ['Missing original transport map.'];
     ids.add(f.id);
     if(!registerPayload409(f.contents,map,version,ids))return ['Invalid transport pod flight ownership.'];
+    if(Object.hasOwn(f,'pods658')&&!validPodShares658(f.pods658,f.contents as PodContents409))return ['Invalid transport pod flight shares.'];
   }
   return [];
 }

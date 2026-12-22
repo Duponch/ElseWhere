@@ -28,6 +28,7 @@ import { actorNotificationTarget,cellNotificationTarget,objectNotificationTarget
 import { readColonistAvailability,type AwayColonistAvailability } from './colonist-availability';
 import { readMoodRiskAlerts } from './mood-risk-alerts';
 import { setTooltip,type TooltipContent } from './tooltip';
+import {detectionAlert658} from './detection-view-658';
 import {readResearchReadiness} from './research-readiness';
 import {partyView292} from './party-inspection-292';
 
@@ -37,8 +38,8 @@ export interface StatusAlert { key:string;text:string;targets:NotificationTarget
   priority?:CoreAlertPriority;
   /** Core info-pane explanation shown on hover and in the details page. */
   explanation?:string; }
-export function readCampaignMapAlerts(summary:Pick<CampaignSummary,'maps'|'incidents'>):StatusAlert[]{
- return [...summary.maps.filter(map=>map.campPressure?.alert).map(map=>({key:`camp-pressure:${map.id}`,text:`${mapDisplayName(map)} · détecté · risque mécanique · voir`,targets:[],campaign:{mapId:map.id}})),...summary.incidents.map(incident=>{const map=summary.maps.find(map=>map.id===incident.mapId),place=map?mapDisplayName(map):`Carte ${incident.mapId}`,label=incident.kind==='raid'?'assaillant(s)':incident.kind==='mechanoid'?'mécanoïde(s)':incident.kind==='manhunter'?'animal(aux) en rage':incident.kind==='downed'?'colon(s) à terre':'visiteur(s)';return {key:`campaign:${incident.mapId}:${incident.kind}:${incident.actorId}`,text:`${place} · ${incident.count} ${label} · voir`,targets:[],campaign:{mapId:incident.mapId,actorId:incident.actorId}};})];
+export function readCampaignMapAlerts(summary:Pick<CampaignSummary,'maps'|'incidents'|'tick'>):StatusAlert[]{
+ return [...summary.maps.flatMap(map=>{const soon=detectionAlert658(map.campPressure,summary.tick);return soon?[{key:`camp-pressure:${map.id}`,text:`${soon} · ${mapDisplayName(map)}`,targets:[],campaign:{mapId:map.id},explanation:'Des ennemis ont repéré cet endroit et vont bientôt y arriver en force. Reformez la caravane et partez avant eux, ou préparez la défense.'}]:[];}),...summary.incidents.map(incident=>{const map=summary.maps.find(map=>map.id===incident.mapId),place=map?mapDisplayName(map):`Carte ${incident.mapId}`,label=incident.kind==='raid'?'assaillant(s)':incident.kind==='mechanoid'?'mécanoïde(s)':incident.kind==='manhunter'?'animal(aux) en rage':incident.kind==='downed'?'colon(s) à terre':'visiteur(s)';return {key:`campaign:${incident.mapId}:${incident.kind}:${incident.actorId}`,text:`${place} · ${incident.count} ${label} · voir`,targets:[],campaign:{mapId:incident.mapId,actorId:incident.actorId}};})];
 }
 const present=<T>(target:T|undefined):target is T=>target!==undefined;
 const people=(world:World,pawns:readonly Pawn[])=>[...pawns].sort((a,b)=>a.id-b.id).map(p=>personNotificationTarget(world,p.id)).filter(present);
@@ -79,7 +80,7 @@ export function readAvailabilityStatusAlerts(world:World):StatusAlert[] {
 /** All predicates and targets share the same confirmed snapshot. Labels are
  * never parsed to find an entity, a medical condition or a management panel. */
 export function readStatusAlerts(world:World,food:FoodReadability=captureFoodReadability(world,{pileVisible:p=>knownPile256(world,p),structureVisible:s=>knownBuilding256(world,s)}),knownBlighted?:()=>readonly Resource[]):StatusAlert[] {
-  const rows:StatusAlert[]=[...readAvailabilityStatusAlerts(world),...(world.campaignMap?.revision===2?readCampaignMapAlerts({maps:world.campaignMap.maps,incidents:[]}):[])],colonists=world.pawns.filter(isColonist),living=colonists.filter(p=>p.state!=='dead');
+  const rows:StatusAlert[]=[...readAvailabilityStatusAlerts(world),...(world.campaignMap?.revision===2?readCampaignMapAlerts({maps:world.campaignMap.maps,incidents:[],tick:world.tick}):[])],colonists=world.pawns.filter(isColonist),living=colonists.filter(p=>p.state!=='dead');
   const campaignIncidents:readonly (MapIncident|{site:'home'|'secondary';kind:MapIncident['kind'];count:number;actorId:number})[]=world.campaignMap?.incidents??[];
   for(const incident of campaignIncidents){
     const target='mapId' in incident?{mapId:incident.mapId}:{site:incident.site},maps=world.campaignMap&&'maps' in world.campaignMap?world.campaignMap.maps:[];
@@ -203,7 +204,7 @@ export interface StatusAlertsActions {
   campaign?:(target:NonNullable<StatusAlert['campaign']>)=>void;
 }
 /** Keyed nodes keep keyboard focus and the per-alert ring through tick refreshes. */
-export function createStatusAlerts(host:HTMLElement,jumps:Partial<Record<'inspect-fire'|'inspect-blight'|'inspect-threat',HTMLButtonElement>>,actions:StatusAlertsActions):{update:(world:World,food?:FoodReadability)=>void;updateCampaign:(summary:Pick<CampaignSummary,'maps'|'incidents'>)=>void;reset:()=>void} {
+export function createStatusAlerts(host:HTMLElement,jumps:Partial<Record<'inspect-fire'|'inspect-blight'|'inspect-threat',HTMLButtonElement>>,actions:StatusAlertsActions):{update:(world:World,food?:FoodReadability)=>void;updateCampaign:(summary:Pick<CampaignSummary,'maps'|'incidents'|'tick'>)=>void;reset:()=>void} {
   const cycle=new NotificationFocusCycle(),nodes=new Map<string,{node:HTMLElement;row:StatusAlert}>();
   const activate=(row:StatusAlert)=>{if(row.campaign){actions.campaign?.(row.campaign);return;}const target=cycle.next(row.key,row.targets);if(target){actions.focus(target);if(row.tab&&target.kind==='actor')actions.tab?.(row.tab);}else if(row.context)actions.context(row.context);};
   let inspection:ReturnType<typeof readInspectAlerts>={};

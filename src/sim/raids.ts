@@ -25,7 +25,7 @@ import {mechRaidGroups261,multiRaid261} from './mechanical-raid-groups-261.ts';
 import {retainRaidResult261} from './temp-map-raids-261.ts';
 import {advanceKidnapLord261} from './caravan-kidnap-lord-261.ts';
 import {advanceTempMapRaids261,raidSource261} from './temp-map-raids-261.ts';
-import {tempMapModern261} from './temp-map-incidents-261.ts';
+import {awayMap658,tempMapModern261} from './temp-map-incidents-261.ts';
 import {advanceCaravanRaid261} from './caravan-raid-261.ts';
 import { chooseMechanoidOpportunity,createMechanoidRaid,advanceMechanoidRaid,advanceMechRaidPods657 } from './mechanoid-raids.ts';
 import { isColonist } from './affiliation.ts';
@@ -34,7 +34,7 @@ import { consumeCassandraOpportunity,INTRO_RAID_TICK } from './cassandra-raids.t
 import { raidEntries,atMapEdge } from './raid-space.ts';
 import { RAID_ROLE_COST,pirateMaxPawnCost,raidRandom,raidStaging330,type PirateRaidComposition,type PirateRaidRole } from './raid-state.ts';
 import { createRaidGroup,RAID_ROLE_OPTIONS } from './raid-spawn.ts';
-import {chooseRaidComposition331,drawRaidFaction331} from './raid-factions-331.ts';
+import {chooseRaidComposition331,drawRaidFaction331,raidFamilyOfFaction331,type RaidFactionChoice331} from './raid-factions-331.ts';
 import {drawMechArrival657,raidStages657} from './mech-arrival-657.ts';
 import {raidPodsPending333} from './raid-arrival-333.ts';
 import {advanceRaidPods333} from './raid-pods-333.ts';
@@ -232,7 +232,7 @@ export function advanceRaids(w:World):void {
   // Schema 347: while the Tutor tells the story (no storyteller comps) the
   // agenda still runs, so a due opportunity is consumed and never fires.
   // Schema 629: the agenda still consumes its opportunities for Randy, whose RandomMain sends his raids.
-  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!tutorialMode347(w)&&!isRandy629(w)&&
+  const cassandra=s.profile==='cassandra-raids-v1',opportunity=cassandra&&!tempMapModern261(w)&&consumeCassandraOpportunity(w,s)&&!awayMap658(w)&&!tutorialMode347(w)&&!isRandy629(w)&&
     // Schema 646: Storyteller drops a ThreatBig without allowBigThreats; ClassicIntro sends no raid without allowIntroThreats (its Misc substitute is absent).
     (w.tick===INTRO_RAID_TICK?introThreatsAllowed646(w):bigThreatsAllowed646(w));
   // Schema 341: an ongoing raid no longer swallows Cassandra's opportunity.
@@ -327,10 +327,10 @@ export function fireRandyThreatBig629(w:World,points:number|undefined,draw:()=>n
  * draw uses the mechanical policy RNG when the colony admitted mechanoids,
  * as the historical mechanoid-or-pirate choice did; failures commit nothing
  * more than that choice did. */
-function startFactionRaid331(w:World,points:number,random:{rng:number},mechRandom:{rng:number}|undefined,intro:boolean,beside=false):void {
+function startFactionRaid331(w:World,points:number,random:{rng:number},mechRandom:{rng:number}|undefined,intro:boolean,beside=false,forced658?:Pick<RaidFactionChoice331,'factionId'|'family'>):void {
   if(intro&&w.schemaVersion>=RAID_INTRO_TACTICS_SCHEMA_546){startClassicIntro546(w,beside);return;}
   const classicIntro=intro&&w.schemaVersion>=RAID_INTRODUCTION_SCHEMA_542;
-  const s=w.raids!,draw=classicIntro?random:mechRandom??random,pick=drawRaidFaction331(w,points,()=>raidRandom(draw));
+  const s=w.raids!,draw=classicIntro?random:mechRandom??random,pick=forced658??drawRaidFaction331(w,points,()=>raidRandom(draw));
   if(!pick){if(mechRandom)s.mechanoid!.rng=mechRandom.rng;return;}
   if(pick.family==='mechanoid'){
     // Schema 614: ResolveRaidStrategy for the Mechanoid faction draws the two
@@ -367,6 +367,18 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
   if(!sites||!createRaidGroup(w,{count,sites,random,faction331:{factionId:pick.factionId,family},...(composition?{composition,recompose333}:{}),...beside?{concurrent341:true}:{},...classicIntro?{classicIntro542:true}:{},...afterTutorial?{forceOneDowned347:true}:{}}))return;
   if(mechRandom){s.mechanoid!.rng=mechRandom.rng;s.mechanoid!.lastFaction='outlaws';}
   s.lastFaction331=pick.factionId;
+}
+
+/** Schema 658: IncidentDefOf.RaidEnemy with its faction already set
+ * (TimedDetectionRaids): everything else is an ordinary raid of that faction,
+ * beside another one if there is any. */
+export function launchForcedRaid658(w:World,points:number,factionId:number):boolean {
+  const s=w.raids,family=raidFamilyOfFaction331(w,factionId);
+  if(!s||s.profile!=='cassandra-raids-v1'||!family||family==='mechanoid'&&!s.mechanoid)return false;
+  const before=s.serial,random={rng:s.rng};
+  startFactionRaid331(w,points,random,s.mechanoid?{rng:s.mechanoid.rng}:undefined,false,raidSlotTaken341(w),{factionId,family});
+  if(s.serial>before)return true;
+  s.rng=random.rng;return false;
 }
 
 /** Classical introduction draws from the campaign's shared gameplay stream.

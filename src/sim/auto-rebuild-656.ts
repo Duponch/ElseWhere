@@ -33,6 +33,9 @@ let placer:Placer|undefined;
  * exactly the one the player would have placed. */
 export const registerBlueprintPlacer656=(place:Placer):void=>{placer=place;};
 
+/** The same placement for another automatic plan (a launcher's next pod, schema 658). */
+export const placePlan656=(world:World,command:DesignateCommand):Job|undefined=>placer?.(world,command);
+
 /** ThingUtility.CheckAutoRebuildOnDestroyed. Call once the original is gone. */
 export function rebuildDestroyed656(world:World,source:Pick<Job,'x'|'z'|'orientation'|'material'>&{kind:Job['kind']|Structure['kind']}&Partial<Pick<Structure,'factionId'|'shelf'>>):Job|undefined {
  if(!placer||!autoRebuildActive656(world)||!world.home?.includes(source.z*world.width+source.x))return;

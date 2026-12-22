@@ -13,7 +13,7 @@ export function advanceBattlefieldVictory261(root:CampaignState):void {
  for(const site of root.worldMaps?.sites??[]){
   const b=site.battlefield261;if(site.kind!=='battlefield'||!b||b.won)continue;
   const map=registeredMap(root,site.id);if(!map||battlefieldHasActiveThreat261(map))continue;
-  b.won=true;if(site.campPressure){site.campPressure.notifyAtCore=null;site.campPressure.alert=true;}
+  b.won=true;if(site.campPressure){site.campPressure.notifyAtCore=null;site.campPressure.alert=Number(root.schemaVersion)<658;}
   battlefieldWon659(root,map,site.tile??undefined);
   root.worldGroups!.events.push({tick:root.tick,type:'command',message:'La caravane a remporté la bataille. Les sorties et la réforme sont disponibles sous leurs conditions réelles.'});
   if(root.worldGroups!.events.length>80)root.worldGroups!.events.splice(0,root.worldGroups!.events.length-80);flushRegisteredMap(map);

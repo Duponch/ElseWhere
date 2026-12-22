@@ -37,7 +37,7 @@ it('imports a loaded CompTransporter with a colonist, livestock and the original
  importTransportPods410(ctx);
  const payload=w.structures.find(s=>s.id===id)!.podContents409!;
  expect(payload.people.map(p=>p.name)).toEqual(['Anne Test']);
- expect(payload.animals.map(a=>a.species)).toEqual(['chicken']);
+ expect(payload.animals.map(a=>a.species)).toEqual(['chicken']);expect(w.structures.find(s=>s.id===id)!.podGroup658).toBe(id);
  expect(payload.piles).toMatchObject([
   {item:'gold',quantity:23,owner:{type:'inventory',pawnId:payload.people[0]!.id}},
   {item:'steel',quantity:17,owner:{type:'ground',x:4,z:4}},

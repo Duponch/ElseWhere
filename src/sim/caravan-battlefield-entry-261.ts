@@ -23,6 +23,7 @@ import {commitGroupAnimalEntry256} from './group-animal-entry-256.ts';
 import {cobraCohortReason256} from './cobra-admission-256.ts';
 import {mutableWorldPawnOriginal256} from './world-pawn-state-256.ts';
 import {newCampPressure260} from './camp-pressure-state-260.ts';
+import {bornDetection658} from './detection-raids-658.ts';
 import {healthRandom} from './health.ts';
 import {refreshStock} from './materials.ts';
 import {ensureFilth} from './filth-rules.ts';
@@ -70,7 +71,7 @@ export function* prepareActualBattlefieldEntry261(input:CampaignState,groupId:nu
  for(const p of [...g.members,...playerAnimals]){const cell=playerCells.get(p.id)!,affiliation=actualExplorationAffiliation256(p);notifyExplorationSpawn256(map,cell.z*map.width+cell.x,{playerOwned:affiliation.playerOwned,playerControlled:false,respawningAfterLoad:false},physical);}
  const retained=captureRetainedCaravan261(g,captureCurrentArrival261(root,record));
  const story=pending.kind==='ambush'?firedCaravanStory261(record.story261,pending.animalAmbush261?'manhunter-ambush':'ambush',atCore):copiedCaravanStory261(record.story261);
- const random={rng:placement.rng},pressure=newCampPressure260(atCore);if(!pressure)return blocked('clock','L’échéance de pression dépasserait l’horloge sûre.');
+ const random={rng:placement.rng},pressure=Number(root.schemaVersion)>=658?bornDetection658(maps.campaignSeed,mapId,atCore,'battlefield'):newCampPressure260(atCore);if(!pressure)return blocked('clock','L’échéance de pression dépasserait l’horloge sûre.');
  pressure.notifyAtCore=atCore+Math.floor(60000*(.8+.4*healthRandom(random)));
  const provenance:CaravanRaidProvenance261|undefined=pending.animalAmbush261?undefined:{revision:1,sourceGroupId:g.id,bornAtCore:pending.atCore,factionId:pending.factionId,...pending.kind==='meeting'?{kind:'defend-caravan',traderId:pending.traderId,guardIds:pending.guardIds.slice(),defendSpot:{...foreignCells.get(pending.traderId)!}}:{kind:'assault',kidnapLord261:bornKidnapLord261(atCore)}};
  if((map.wildlife?.animals.length??0)+playerAnimals.length+pending.animals.length>MAX_WILDLIFE)return blocked('animal-capacity','La carte ne peut recevoir tous les animaux originaux sans troncature.');

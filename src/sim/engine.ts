@@ -86,6 +86,7 @@ import {applyReadBook295,applyReadingPolicy295} from './reading-runtime-295.ts';
 import {applyReadingPolicyCommand560,isReadingPolicyCommand560} from './reading-policy-560.ts';
 import {canPlaceFirefoamPopper290} from './firefoam-placement-290.ts';
 import {applyPodLoadCommand410,processPodLoading410,reconcilePodLoadOrders410} from './transport-freight-410.ts';
+import {isPodGroupCommand658} from './transport-group-658.ts';
 import {advancePodFlights409,applyTransportCommand409} from './transport-pods-409.ts';
 import {advanceDelayedRewards445} from './delayed-rewards-445.ts';
 import {isTransportBuilding409,launcherAtPod409} from './transport-pod-content-409.ts';
@@ -860,7 +861,7 @@ export function canDesignate(world: World, command: DesignateCommand|import('./c
   if(target?.ancientBed409&&command.kind==='uninstall')return refusal('incompatible-resource','Ce lit ancien ne peut pas être emballé.');
   if(target&&world.podLoadOrders410?.some(o=>o.podId===target.id||target.kind==='pod-launcher'&&
     world.structures.some(s=>s.id===o.podId&&launcherAtPod409(world,s)===target)))return refusal('occupied','Annulez le chargement avant de retirer ce bâtiment.');
-  if(target?.podContents409)return refusal('occupied','Déchargez la capsule avant de la retirer.');
+  if(target?.podContents409||target?.podGroup658!==undefined)return refusal('occupied','Déchargez la capsule avant de la retirer.');
   if(target&&command.kind==='deconstruct'&&!roadPropCanDeconstruct256(world,target))return refusal('invalid-command','Ce vestige ne peut pas être déconstruit par cette faction.');
   if(target&&world.jobs.some(j=>j.furniture?.structureId===target.id))return refusal('occupied','Ce meuble a déjà un ordre de déplacement.');
   if(target&&command.kind==='uninstall'&&!targetBuildingPlayerUse263(world,target)
@@ -967,7 +968,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command?.type==='scanner-target412')return applyScannerTarget412(world,command);
   if(command?.type==='bill-paste-660')return applyBillPaste660(world,command,(own,part)=>applyLocalCommand(own,part as LocalCommand));
   if(command?.type==='pod-queue410'||command?.type==='pod-cancel-load410')return applyPodLoadCommand410(world,command);
-  if(command?.type==='pod-load409'||command?.type==='pod-unload409'||command?.type==='pod-launch409'||command?.type==='pod-fuel-target409')
+  if(command?.type==='pod-load409'||command?.type==='pod-unload409'||command?.type==='pod-launch409'||command?.type==='pod-fuel-target409'||isPodGroupCommand658(command))
     return applyTransportCommand409(world,command);
   if(command?.type==='designate'&&isShipComputerSensorsKind298(command.kind))command={...command,orientation:command.orientation??0,material:command.material??'steel'};
   // Shift orders are admitted by the same map/actor authority as direct orders.
@@ -1058,7 +1059,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if(work==='haul'&&value===0&&pawn.burial&&pawn.orders.active!=='bury')releaseWork(world,pawn,drops);
   if(work==='firefight'&&value===0&&pawn.firefighting&&!pawn.firefighting.forced)releaseWork(world,pawn,drops);
   if(work==='warden'&&value===0&&pawn.ward)releaseWork(world,pawn,drops);
-  if(value===0&&pawn.rescue&&!pawn.rescue.hold633&&pawn.orders.active!=='rescue'&&(pawn.rescue.release?
+  if(value===0&&pawn.rescue&&!pawn.rescue.hold633&&pawn.rescue.load658===undefined&&pawn.orders.active!=='rescue'&&(pawn.rescue.release?
     (work==='basic'||work==='warden')&&!workPriority(pawn,'basic')&&!workPriority(pawn,'warden'):
     work===(world.pawns.find(p=>p.id===pawn.rescue!.patientId)?.prisoner?'warden':'doctor')))releaseWork(world,pawn,drops);
   const job = world.jobs.find(candidate => candidate.id === pawn.jobId);
@@ -1871,7 +1872,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       // Schema 592: Core's BurningResponse heads the humanlike think tree, so a
       // burning raider or helper acquires no target on the move.
       if(pawn.moveCooldown>0&&world.schemaVersion>=570&&!(pawn.burning&&world.schemaVersion>=SCHEMA_592)){if(pawn.raid)reviewRaiderOnTheMove570(world,pawn,getBlocked,budget);else if(pawn.assist482!==undefined)reviewAssistRoute570(world,pawn,getBlocked,budget);}
-      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || mortarOperators?.has(pawn.id) || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' ? 'moving' : 'idle'; continue; }
+      if (pawn.moveCooldown > 0) { if(pawn.draft)pawn.draft.lastActiveTick=world.tick; pawn.state = pawn.offerHelp447 || pawn.jobId !== null || pawn.need || pawn.haul || pawn.cooking || pawn.recreation.task || pawn.draft || rocket || mortarOperators?.has(pawn.id) || pawn.utilityApparelJob416 || pawn.research || Number(world.schemaVersion)>=378&&pawn.identity378?.banishedAt!==undefined&&!isColonist(pawn)&&!pawn.prisoner || groupOnMapMember(world,pawn.id) || scoutOnMapId(world)===pawn.id || commercialOnMapId(world)===pawn.id || pawn.brewing || factionCommsTask298(pawn) || pawn.orbitalTrade || pawn.deepWork || pawn.animalHandling || pawn.wildManTame470 || pawn.animalCare || pawn.animalFeed || pawn.animalRescue || pawn.burial || pawn.shipCasketTask277 || pawn.cryptosleepTask || pawn.openCasket || pawn.firefoamTask290 || pawn.strip351 || pawn.paintTask438 || pawn.serviceTask439 || pawn.cleaning || pawn.assist482!==undefined || pawn.visitor || pawn.podRescue || pawn.trade || pawn.burning || pawn.firefighting || pawn.hunting || pawn.mental?.crisis || pawn.raid || pawn.tactics || pawn.melee || pawn.flee || pawn.bombRefuge || pawn.heatRefuge || pawn.allowedAreaReturn || pawn.equipmentTask || pawn.ward || pawn.feed || pawn.tend || pawn.surgery || pawn.rescue || isSchema300OrLater(Number(world.schemaVersion))&&idleWanderTask300(pawn)?.kind==='move' || world.podLoadOrders410?.some(o=>o.kind==='human'&&o.walking&&o.id===pawn.id) ? 'moving' : 'idle'; continue; }
       if(processBurning(world,pawn,needsContext))continue;
       if(bombDanger(world,pawn,getBlocked,budget,getLight,bombSources))continue;
       if(pawn.coupleTask285&&processHeatRefuge(world,pawn,needsContext,thermal))continue;

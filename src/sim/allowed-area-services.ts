@@ -81,7 +81,7 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   const cryptosleep=pawn.cryptosleepTask;
   if(cryptosleep){const c=structureById(world,cryptosleep.casketId);if(!c||!isPlayerCasket271(c)||!cell(cryptosleepInteraction271(c))||cryptosleep.action==='carry'&&cryptosleep.phase==='approach'&&!patient(cryptosleep.patientId!))return false;}
   const rescue=pawn.rescue;
-  if(rescue&&!rescue.release&&!rescue.hold633){
+  if(rescue&&!rescue.release&&!rescue.hold633&&rescue.load658===undefined){
     const bed=structureById(world,rescue.bedId);
     if(isDoubleBedKind(bed?.kind)?!cell(rescue.bedSlot===undefined?undefined:bedSlotCell(bed,rescue.bedSlot)):!building(rescue.bedId))return false;
     if(!rescue.arrest&&!rescue.capture&&rescue.phase==='approach'&&pawn.orders.active!=='rescue'&&!patient(rescue.patientId))return false;

@@ -19,6 +19,8 @@ export interface RescueTask {
   hold633?:true;
   /** Schema 643: the held person is carried to this transport pod (HaulToTransporter). */
   pod643?:number;
+  /** Schema 658: a hauler loads this person into this pod, see pod-carry-658.ts. */
+  load658?:number;
   /** Schema 633: a warden takes a standing prisoner to a prison bed, see escort-633.ts. */
   escort633?:true;
 }

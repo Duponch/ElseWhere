@@ -85,7 +85,10 @@ import { postWillBuy642 } from '../../sim/post-buyback-642.ts';
 import { POST_ANIMALS_654, POST_SLAVES_654, buildingSellFactor654 } from '../../sim/post-extras-654.ts';
 import { TRADER_PACK_STOCK_654 } from '../../sim/trader-packs-654.ts';
 import { groupPackedMassGrams258 } from '../../sim/group-freight-mass-258.ts';
-import { POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
+import { POD_FUEL_CAPACITY_409, POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
+import { FUEL_PER_TILE_409, POD_MAX_TILES_409 } from '../../sim/transport-flight-409.ts';
+import { SETTLEMENT_DETECTION_CORE_658, SITE_DETECTION_DAYS_658, SITE_DETECTION_FACTOR_658 } from '../../sim/detection-raids-658.ts';
+import { DETECTION_NEXT_HOURS_658, DETECTION_NOTICE_DAYS_658, DETECTION_RAID_FACTOR_658 } from '../../sim/camp-pressure-state-260.ts';
 import type { PackedFurniture } from '../../sim/furniture-rules.ts';
 const POST_BUYBACK_SAMPLE_642 = ['revolver', 'steel-longsword', 'elephant-tusk', 'cloth-parka', 'steel-plate-armor', 'flak-vest', 'shield-belt', 'orbital-power-beam-targeter', 'bionic-arm', 'ai-core', 'shell-high-explosive', 'neurotrainer-shooting', 'go-juice', 'herbal-medicine', 'medicine', 'glitterworld-medicine', 'neutroamine', 'chemfuel', 'gold', 'hyperweave', 'pemmican', 'chicken-egg-fertilized', 'skull'] as const;
 import { TRADER_ANIMAL_RACES_407 } from '../../sim/trader-animal-facts-407.ts';
@@ -377,7 +380,7 @@ export const TRADE_DOMAIN: RuleDomain = {
     }),
     rule(T, {
       id: 'caravanes', title: 'Caravanes du joueur',
-      text: 'Un humain porte {human} kg ; un animal de bât {animal} kg par unité de taille. La caravane additionne la masse et la capacité de tous ses membres : elle n’est refusée que si le total dépasse la capacité totale, et chaque pile part entière sur un seul porteur, d’abord la bête de bât la moins chargée. Une caravane surchargée en route s’immobilise. Une case de la planète prend {base} tics du jeu de base divisés par un facteur de charge, qui vaut {empty} à vide et descend jusqu’à un à pleine charge, puis multipliés par la difficulté de la case et par {road} sur une route. Une caravane s’arrête la nuit. Des capsules de transport dont la carte d’atterrissage a disparu avant leur arrivée forment une caravane sur la case visée si un colon libre est à bord, comme dans le jeu de base (sinon elles réessaient régulièrement).',
+      text: 'Un humain porte {human} kg ; un animal de bât {animal} kg par unité de taille. La caravane additionne la masse et la capacité de tous ses membres : elle n’est refusée que si le total dépasse la capacité totale, et chaque pile part entière sur un seul porteur, d’abord la bête de bât la moins chargée. Une caravane surchargée en route s’immobilise. Une case de la planète prend {base} tics du jeu de base divisés par un facteur de charge, qui vaut {empty} à vide et descend jusqu’à un à pleine charge, puis multipliés par la difficulté de la case et par {road} sur une route. Une caravane s’arrête la nuit. Des capsules de transport dont la carte d’atterrissage a disparu avant leur arrivée forment une caravane sur la case visée si un colon libre est à bord, sinon donnent leur contenu à une caravane du joueur qui s’y trouve ; des objets que personne ne reçoit sont perdus, comme dans le jeu de base (des personnes ou des bêtes seules, elles, réessaient régulièrement).',
       values: [
         pinned('human', 'Charge d’un humain', 35, sim('group-animal-capacity-256.ts', 'caravanPawnCapacityGrams256'), 'animalCaravanCapacityGrams256(p):35000'),
         pinned('animal', 'Charge par unité de taille', 35, sim('group-animal-capacity-256.ts', 'animalCaravanCapacityGrams256'), 'animalBodySize(a)*35000'),
@@ -411,6 +414,39 @@ export const TRADE_DOMAIN: RuleDomain = {
       sources: [sim('reform-installed-654.ts', 'reformInstalledChoices654'), sim('transport-packed-654.ts', 'podPackedGrams654'), sim('transport-pack-haul-654.ts', 'commitPodPack654')],
       fidelity: 'core', fidelityNote: 'Bâtiments debout emportés à la reformation et meubles emballés dans les capsules depuis le schéma 654. Une étagère liée à d’autres et un pot de fleurs planté se désinstallent d’abord à la main.',
       notes: ['docs/development/caravanes-meubles-comptoirs-654-20261222.md'], related: ['caravanes', 'caravanes-formation', 'comptoirs'],
+    }),
+    rule(T, {
+      id: 'capsules', title: 'Capsules de transport groupées',
+      text: 'Des capsules posées sur des lanceurs qui se touchent se chargent dans une seule fenêtre : personnes (prisonniers et blessés à terre compris), bêtes, objets avec leur quantité et meubles emballés, jusqu’à {pod} kg par capsule, la masse étant comptée pour tout le groupe. La fenêtre montre la masse, les jours de nourriture et la visibilité des voyageurs. La liste est répartie entre les capsules : les lignes les plus lourdes d’abord, chacune en parts égales. Les passagers aident à charger, puis montent quand il ne reste rien à apporter ; les porteurs de la colonie chargent en même temps qu’eux et amènent les personnes à terre. Annuler le chargement repose tout à côté des capsules. Un groupe part d’un seul coup : chaque lanceur paie {fuel} chimiocarburant par case du monde (au moins un), le moins rempli limite la portée de tout le groupe ({range} cases au plus avec {capacity}). Partir alors que des objets manquent encore demande une confirmation et les laisse sur place. Un lanceur a son niveau de carburant voulu, et peut prévoir lui-même une nouvelle capsule dès que la sienne est partie. À l’arrivée, on choisit : la case d’atterrissage sur une carte du joueur, former une caravane, commercer avec une colonie, l’attaquer ou visiter un site en tombant au bord ou au centre de la carte, donner le chargement à une caravane sur la case ou à côté, ou l’offrir en cadeau. Chaque capsule tombe sur sa propre case avec son contenu et perce les toits.',
+      values: [
+        code('pod', 'Charge d’une capsule', POD_MASS_GRAMS_409 / 1000, sim('transport-pod-content-409.ts', 'POD_MASS_GRAMS_409'), 'kg'),
+        code('fuel', 'Chimiocarburant par case', FUEL_PER_TILE_409, sim('transport-flight-409.ts', 'FUEL_PER_TILE_409')),
+        code('range', 'Portée d’un lanceur plein', POD_MAX_TILES_409, sim('transport-flight-409.ts', 'POD_MAX_TILES_409'), 'cases'),
+        code('capacity', 'Réservoir d’un lanceur', POD_FUEL_CAPACITY_409, sim('transport-pod-content-409.ts', 'POD_FUEL_CAPACITY_409')),
+      ],
+      sources: [sim('transport-group-658.ts', 'planPodGroupLoad658'), sim('transport-group-658.ts', 'distributePodLoad658'), sim('transport-group-658.ts', 'placeAutoPod658'), sim('pod-drop-658.ts', 'planPodDrop658'), sim('pod-carry-658.ts', 'offerPodCarry658')],
+      fidelity: 'core', fidelityNote: 'Chargement, départ et chute groupés depuis le schéma 658. Un cadeau ne contient que des objets : on n’offre ni personne ni bête. Un vol qui n’a à bord que des bêtes ou des prisonniers et que rien ne peut recevoir continue d’essayer, là où le jeu de base les bannit.',
+      notes: ['docs/development/voyages-658-20261222.md'], related: ['caravanes', 'caravanes-meubles'],
+    }),
+    rule(T, {
+      id: 'cartes-reperees', title: 'Renforts sur une carte repérée',
+      text: 'Une caravane qui reste sur une carte étrangère finit par être repérée. Le compte à rebours part à la création de la carte : {base} jours pour une colonie attaquée, un champ de bataille ou un camp ; pour un site, la plus longue durée de ses éléments ({base} jours en général, {lump} pour un gisement, {refugee} pour un réfugié à secourir, {prisoner} pour un prisonnier à libérer), multipliée par {min} à {max}. Une lettre rouge prévient entre {noticeMin} et {noticeMax} jour après l’arrivée (à la moitié du délai au plus, après un jour exactement pour un camp), et le temps qui reste s’affiche alors. Un vrai raid arrive à l’échéance, par la faction du lieu, ou de mécanoïdes s’il n’appartient à personne qui attaque ; sa force est {factor} fois celle d’un raid de cette carte. Un autre suit toutes les {nextMin} à {nextMax} heures tant que la carte existe. Loin de la colonie, la richesse comptée est seulement ce que portent les colons libres et la valeur des animaux. Quand une colonie attaquée tombe, le compte à rebours continue si sa faction tient encore une autre colonie, et s’arrête sinon. Quitter la carte y met fin.',
+      values: [
+        code('base', 'Délai d’une colonie attaquée', SETTLEMENT_DETECTION_CORE_658 / 60000, sim('detection-raids-658.ts', 'SETTLEMENT_DETECTION_CORE_658'), 'jours'),
+        code('lump', 'Délai d’un gisement', SITE_DETECTION_DAYS_658['precious-lump'], sim('detection-raids-658.ts', 'SITE_DETECTION_DAYS_658'), 'jours'),
+        code('refugee', 'Délai d’un réfugié', SITE_DETECTION_DAYS_658['downed-refugee'], sim('detection-raids-658.ts', 'SITE_DETECTION_DAYS_658'), 'jours'),
+        code('prisoner', 'Délai d’un prisonnier', SITE_DETECTION_DAYS_658['prisoner-joiner'], sim('detection-raids-658.ts', 'SITE_DETECTION_DAYS_658'), 'jours'),
+        code('min', 'Facteur minimal d’un site', SITE_DETECTION_FACTOR_658[0], sim('detection-raids-658.ts', 'SITE_DETECTION_FACTOR_658')),
+        code('max', 'Facteur maximal d’un site', SITE_DETECTION_FACTOR_658[1], sim('detection-raids-658.ts', 'SITE_DETECTION_FACTOR_658')),
+        code('noticeMin', 'Avertissement au plus tôt', DETECTION_NOTICE_DAYS_658[0], sim('camp-pressure-state-260.ts', 'DETECTION_NOTICE_DAYS_658'), 'jour'),
+        code('noticeMax', 'Avertissement au plus tard', DETECTION_NOTICE_DAYS_658[1], sim('camp-pressure-state-260.ts', 'DETECTION_NOTICE_DAYS_658'), 'jour'),
+        code('nextMin', 'Intervalle minimal entre deux raids', DETECTION_NEXT_HOURS_658[0], sim('camp-pressure-state-260.ts', 'DETECTION_NEXT_HOURS_658'), 'heures'),
+        code('nextMax', 'Intervalle maximal entre deux raids', DETECTION_NEXT_HOURS_658[1], sim('camp-pressure-state-260.ts', 'DETECTION_NEXT_HOURS_658'), 'heures'),
+        code('factor', 'Facteur des points', DETECTION_RAID_FACTOR_658, sim('camp-pressure-state-260.ts', 'DETECTION_RAID_FACTOR_658')),
+      ],
+      sources: [sim('detection-raids-658.ts', 'bornDetection658'), sim('detection-raids-658.ts', 'launchDetectionRaid658'), sim('camp-pressure-260.ts', 'advanceCampPressure260'), sim('temp-map-incidents-261.ts', 'awayMapWealth658')],
+      fidelity: 'core', fidelityNote: 'Colonies attaquées et sites de quête depuis le schéma 658 ; une carte déjà ouverte dans une partie plus ancienne n’a pas de compte à rebours. Les raids d’un camp et d’un champ de bataille arrivent toujours à pied par un bord.',
+      notes: ['docs/development/voyages-658-20261222.md'], related: ['caravanes', 'capsules', 'conteur.quete-camp'],
     }),
     rule(T, {
       id: 'caravanes-vivres', title: 'Vivres et drogues en caravane',

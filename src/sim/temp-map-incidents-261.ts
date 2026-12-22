@@ -11,7 +11,8 @@ import {kidnapCarrierOf261} from './caravan-kidnap-261.ts';
 import {isColonist} from './affiliation.ts';
 import {computeThreatPoints,summaryHealthPercent} from './threat-points.ts';
 import {storytellerIncidents347,threatModifiers382} from './game-profile.ts';
-import {colonyWealth} from './colony-wealth.ts';
+import {colonyWealth,knownPileValue} from './colony-wealth.ts';
+import {livingAnimalMarketValue} from './pawn-market-value.ts';
 import type {World} from './types.ts';
 import type {CampaignState,WorldMapRecord} from './world-map-state.ts';
 import type {WorldLandBiome} from './world-biome-selection.ts';
@@ -49,15 +50,37 @@ export function adoptTempMapIncidents261(w:World):void {
  if(!tempMapTarget261(w)||!w.gameProfile)return;const record=tempMapRecord261(w)!;
  record.tempIncidents261??={revision:1,adoptedAtCore:w.tick*10,last:{}};
 }
+/** Schema 658 (every game): a map which is no home of the player
+ * (Map.TreatAsPlayerHomeForThreatPoints): a camp, a battlefield, an attacked
+ * settlement, a quest site. */
+export function awayMap658(w:World):boolean {
+ const record=tempMapRecord261(w);return !!record&&['camp','battlefield','foreign-settlement','quest-site'].includes(record.kind)&&!escapeShipHome565(w,record);
+}
+/** Schema 658: a raid that began on such a map (TimedDetectionRaids), or on
+ * one settled since: it needs neither the date nor the economy of a home raid. */
+export function detectionRaidMap658(w:World,version:number,startedAt:number):boolean {
+ const record=version>=658?tempMapRecord261(w):undefined;
+ return !!record&&(awayMap658(w)||record.settledAt!==undefined&&startedAt<=record.settledAt);
+}
+/** Map.PlayerWealthForStoryteller away from home: what the free colonists wear
+ * and carry, and the market value of the player's animals. The place's own
+ * goods, buildings and floors never count. */
+export function awayMapWealth658(w:World):number {
+ const free=new Set(w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead').map(p=>p.id));let sum=0;
+ for(const pile of w.piles)if((pile.owner.type==='equipment'||pile.owner.type==='apparel'||pile.owner.type==='inventory')&&free.has(pile.owner.pawnId))sum+=knownPileValue(pile,Number(w.schemaVersion),w.tick)??0;
+ for(const a of w.wildlife?.animals??[])if(a.domestic&&a.state!=='dead')sum+=livingAnimalMarketValue(a)??0;
+ return sum;
+}
 /** The clinical/adaptation model is the existing declared AdventureStory one;
  * wealth comes from this actual map, without installing a home agenda. */
 export function tempMapThreatPoints261(w:World):number|undefined {
  if(!storytellerIncidents347(w))return;
+ const away=awayMap658(w),root=registeredCampaign(w),economy=w.economy??('economy'in root?root.economy as World['economy']:undefined);
  const people=w.pawns.filter(p=>isColonist(p)&&!p.prisoner&&!p.visitor&&p.state!=='dead');
  // Schema 565: StorytellerUtility.DefaultThreatPointsNow counts the map's
  // trained combat animals here too, as for a home raid.
- return computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,...w.schemaVersion>=565?{animalPoints:homeAnimalThreatPoints329(w)}:{},knownWealth:(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,
-  colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:w.tick/6000,adaptationDays:w.economy?.adaptationDays??0,seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points;
+ return computeThreatPoints({timeFactorWholeDays:w.schemaVersion>=328,...w.schemaVersion>=565?{animalPoints:homeAnimalThreatPoints329(w)}:{},knownWealth:away?awayMapWealth658(w):(w.economy?.wealth??colonyWealth(w)).knownStorytellerWealth,freeColonists:people.length,
+  colonistHealthSum:people.reduce((n,p)=>n+(p.health?summaryHealthPercent(p.health):1),0),elapsedDays:w.tick/6000,adaptationDays:economy?.adaptationDays??0,seedBucket:Math.floor(w.tick/250),difficulty:threatModifiers382(w)}).points;
 }
 function visibility(w:World):number {
  const player=registeredCampaign(w).worldFactions!.playerFactionId;

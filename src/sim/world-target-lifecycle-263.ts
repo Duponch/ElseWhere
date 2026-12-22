@@ -4,6 +4,7 @@ import {retireBanditPacks411} from './bandit-camp-411.ts';
 import {banditCampFailedLetter} from './bandit-camp-quest.ts';
 import {sendLetter352} from './letters-352.ts';
 import {advanceSettlementLord651} from './settlement-lord-651.ts';
+import {settlementDefeatedDetection658} from './detection-raids-658.ts';
 import type {World} from './types.ts';
 import {isSchema274OrLater} from './schema-compatibility-257.ts';
 import {noteTradeRequestDestinationLost284} from './trade-request-runtime-284.ts';
@@ -46,7 +47,7 @@ export function advanceForeignSettlementDefeat263(root:CampaignState):void {
   advanceSettlementLord651(map);
   if(map.pawns.some(p=>p.worldAffiliation259?.factionId===t.factionId&&!p.prisoner&&activeThreat(p)))continue;
   if(!Number.isSafeInteger(registry.nextId+1))throw Error('World Site identity exhausted');
-  const id=registry.nextId++;registry.entries.push({kind:'destroyed-settlement',id,tile:record.tile!,factionId:t.factionId,createdAtCore:core,mapId:record.id,sourceSettlementId:settlement.id});t.destroyedSiteId=id;
+  const id=registry.nextId++;registry.entries.push({kind:'destroyed-settlement',id,tile:record.tile!,factionId:t.factionId,createdAtCore:core,mapId:record.id,sourceSettlementId:settlement.id});t.destroyedSiteId=id;settlementDefeatedDetection658(record,factions.settlements.some(s=>s!==settlement&&s.factionId===t.factionId));
   noteTradeRequestDestinationLost284(root,settlement.id,id);
   factions.settlements=factions.settlements.filter(s=>s!==settlement);
   const faction=factions.factions.find(f=>f.id===t.factionId)!;if(!factions.settlements.some(s=>s.factionId===t.factionId))faction.lifecycle259={revision:1,defeated:true,temporary:faction.lifecycle259?.temporary??false};

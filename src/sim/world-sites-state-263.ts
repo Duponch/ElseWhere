@@ -5,7 +5,9 @@ import type {RetainedCaravan261} from './caravan-encounter-state-261.ts';
 export type WorldEntryTarget263=
  |{kind:'attack-settlement';settlementId:number;factionId:number;confirmed:true}
  |{kind:'visit-site';siteId:number};
-export interface PendingWorldEntry263 {revision:1;requestedAtCore:number;target:WorldEntryTarget263}
+export interface PendingWorldEntry263 {revision:1;requestedAtCore:number;target:WorldEntryTarget263;
+ /** Schema 658: the travellers fall from transport pods instead of walking in (pod-drop-658.ts). */
+ drop658?:import('./pod-drop-658.ts').PendingDrop658}
 /** Born only after an actual first foreign-base generation; absence in an
  * older settlement never pretends that inhabitants were already generated. */
 export interface ForeignSettlementAdmission263 {revision:1;mapId:number|null;generatedAtCore:number;inhabitantIds:number[];cooldownUntilCore?:number}

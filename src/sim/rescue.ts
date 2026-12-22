@@ -28,6 +28,7 @@ import { processArrest,reconcileArrest } from './arrest.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
 import { reconcileVisitorCarry389 } from './visitor-carry-389.ts';
 import { processCarry633,reconcileCarry633 } from './carry-633.ts';
+import { processPodCarry658,reconcilePodCarry658 } from './pod-carry-658.ts';
 import { processEscort633,escortValid633 } from './escort-633.ts';
 import type { NeedContext } from './needs.ts';
 import type { BedSlot,Cell,CommandResult,Pawn,World } from './types.ts';
@@ -127,6 +128,7 @@ export function reconcileRescues(world:World):void {
   for(const actor of world.pawns)if(actor.rescue){
     if(actor.rescue.visitorExit389){reconcileVisitorCarry389(world,actor);continue;}
     if(actor.rescue.hold633){reconcileCarry633(world,actor);continue;}
+    if(actor.rescue.load658!==undefined){reconcilePodCarry658(world,actor);continue;}
     if(!allowedAreaServicesAllowed(world,actor)){if(!releaseWork(world,actor))interruptWork(world,actor);continue;}
     if(actor.rescue.release){reconcileRelease(world,actor);continue;}
     if(actor.rescue.arrest){reconcileArrest(world,actor);continue;}
@@ -139,6 +141,7 @@ export function reconcileRescues(world:World):void {
 }
 export function processRescue(world:World,actor:Pawn,context:NeedContext):void {
   if(actor.rescue?.hold633){if(actor.rescue.pod643!==undefined)processCarriedToPod643(world,actor,context);else processCarry633(world,actor,context);return;}
+  if(actor.rescue?.load658!==undefined){processPodCarry658(world,actor,context);return;}
   if(!allowedAreaServicesAllowed(world,actor)){if(!context.release())interruptWork(world,actor);return;}
   const task=actor.rescue;if(!task)return;
   if(task.release){processPrisonerRelease(world,actor,context);return;}

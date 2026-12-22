@@ -87,11 +87,12 @@ test('pods whose landing map is gone form a caravan on the tile, as TravellingTr
  expect(deserializeWorld(serializeWorld(world)).worldGroups!.groups[0]!.state).toEqual(caravan);
 },300_000);
 
-test('pods with no free colonist aboard keep retrying when their map is gone (Core would banish and destroy: still absent)',()=>{
+test('pods with goods but nobody aboard are lost when their map is gone (TransportPodsArrivedAndLost, lot 658)',()=>{
  const items=flyToLand(false);
  const flight=items.flight;
  stepWorld(items.world,flight.arrivesAt-items.world.tick+31);
- expect(items.world.podFlights409).toHaveLength(1);
+ expect(items.world.podFlights409).toBeUndefined();
+ expect(items.world.events.concat(items.world.worldGroups?.events as never??[]).some(e=>e.message.includes('perdu'))).toBe(true);
  expect(items.world.worldGroups?.groups??[]).toHaveLength(0);
 },300_000);
 

@@ -9,7 +9,7 @@ import {roofKindAt} from './roof-rules.ts';
 import {RoomTopologyCache} from './room-topology.ts';
 import {isWetTerrain} from './shallow-water.ts';
 import type {RaidFamily331} from './raid-factions-331.ts';
-import type {Cell,World} from './types.ts';
+import type {Cell,Pawn,World} from './types.ts';
 
 /** A producer may own the ongoing draw across generation and arrival.
  * Historical raids retain their serialized xorshift stream. */
@@ -154,11 +154,14 @@ export class RaidArrivalSpace333 {
   goodDropSpot(i:number,roofPunch:boolean):boolean {
     const w=this.w;return this.standable({x:i%w.width,z:Math.floor(i/w.width)})&&this.canDrop(i,roofPunch,true)&&!this.built_(i)&&!this.occupied(i);
   }
+  /** The people a drop aims at: the colony's own, or those of the faction
+   * that owns the place when the player attacks it (pod-drop-658.ts). */
+  hosts():Pawn[] {return this.w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner);}
   private points?:Cell[];
   /** FreeHumanlikesSpawnedOfFaction(player) and the colony's buildings. */
   colonyPoints():Cell[] {
     const w=this.w,player=w.worldFactions?.playerFactionId;
-    return this.points??=[...w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner),...w.structures.filter(s=>!Object.hasOwn(s,'factionId')||s.factionId===player&&player!==undefined)];
+    return this.points??=[...this.hosts(),...w.structures.filter(s=>!Object.hasOwn(s,'factionId')||s.factionId===player&&player!==undefined)];
   }
   private distant?:number[];
   /** Static part of FindRaidDropCenterDistant: unroofed, unfogged, outdoors
@@ -211,7 +214,7 @@ function closewalk(space:RaidArrivalSpace333,root:Cell,radius:number):number[] {
  * them where a pod may drop (roof punched, indoors allowed), unfogged; 301
  * tries at most. */
 export function raidDropCenterClose333(space:RaidArrivalSpace333,random:RaidArrivalRandom333):Cell|null {
-  const w=space.w,colonists=w.pawns.filter(p=>isColonist(p)&&p.state!=='dead'&&!p.prisoner),near=new Map<number,number[]>();
+  const w=space.w,colonists=space.hosts(),near=new Map<number,number[]>();
   if(!colonists.length)return null;
   for(let attempt=0;attempt<=300;attempt++){
     const c=colonists[Math.floor(arrivalDraw333(random)*colonists.length)]!;

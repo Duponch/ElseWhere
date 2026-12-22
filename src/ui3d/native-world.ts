@@ -37,6 +37,7 @@ import {previewGroupItinerary,previewGenericItinerary261,type GroupTravelEstimat
 import {worldTargetChoices263,worldSiteLabel263} from '../ui/world-target-ui-263';
 import {effectiveCore297} from '../sim/core-phase-297';
 import {worldTargetActions263} from '../sim/world-target-access-263';
+import {podLaunchRows658} from './native-pod-launch-658';
 import type {WorldEntryTarget263,WorldSite263} from '../sim/world-sites-state-263';
 import {worldSettlementAccess256} from '../sim/world-faction-access';
 import {WORLD_FACTION_DEFINITIONS_256} from '../sim/world-faction-catalog';
@@ -53,6 +54,7 @@ import {packedBuildingDetail654,postExtraTradeGood654} from './native-post-extra
 import {reformPackChoices654} from '../sim/reform-installed-654';
 import {quoteCommercial,quoteCommercialSell} from '../sim/commercial-post';
 import {itemCard,openStatCard} from './native-stat-card';
+import {detectionLine658} from '../ui/detection-view-658';
 import {createNativeWorldTradeDraft,worldTradeAmount,type NativeWorldTradeDraft,type WorldTradeGood,type WorldTradeView} from './native-world-trade-draft';
 import {createNativeTradeRequestDelivery,type NativeTradeDeliveryView} from './native-trade-request-delivery';
 import type {CaravanEncounterProgressMessage261,CampEntryProgressMessage256} from '../bridge/protocol';
@@ -641,7 +643,7 @@ export function focusNativeRescueSite447(siteId:number):boolean {
 }
 function mapRows(inspected=selectedTile):NativeRow[]{
  const input=source(),registry=readMapRegistryState(input),rows:NativeRow[]=[];
- if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,map.campPressure?`Prochain raid du camp dans ${days(map.campPressure.raidAtCore-input.tick*10)} · ${map.campPressure.raidsSent} raids déjà envoyés${map.campPressure.alert?' · alerte active':''}`:undefined,[
+ if(registry){rows.push(r('world-map-count','Cartes',`${registry.settlements} colonie(s) · plafond ${registry.maxSettlements}`,`${registry.maps.length} cartes conservées. Afficher une carte ne déplace personne.`));for(const map of registry.maps)rows.push(r(`map-${map.id}`,map.name,`${map.people} personne${map.people===1?'':'s'} · ${mapDisplayName({id:map.id,kind:map.kind,tile:null})}`,detectionLine658(map.campPressure,input.tick),[
   b(`map-${map.id}-view`,map.active?'Carte active':'Afficher',()=>send({type:'map-view',mapId:map.id}),{active:map.active,disabled:!map.view.ok,hint:map.view.reason}),
   ...map.kind==='settlement'&&map.active&&canRename657()?[b(`map-${map.id}-rename`,'Renommer',()=>renameColony657('settlement',settlementName657(source(),map.id)??''),{hint:'Donner un nom à cette colonie.'})]:[],
   b(`map-${map.id}-prepare`,'Préparer une caravane',async()=>{if(!map.active)await send({type:'map-view',mapId:map.id});await send({type:'group-select',groupId:null});openFormation();},{disabled:!map.view.ok,hint:map.view.reason}),
@@ -783,26 +785,16 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
   const world=next.world,flights=(world??next.campaign)?.podFlights409??[];
   for(const flight of flights)rows.push({...r(`pod-flight-${flight.id}`,'Capsule en vol',tileLabel(flight.arrival.tile),
     flight.retryAt>flight.arrivesAt?'Arrivée différée':undefined),region:'navigation'});
-  const pods=world?.structures.filter(s=>s.kind==='transport-pod'&&s.podContents409)??[];
-  if(pods.length&&destination!==undefined){
-    const land=readMapRegistryState(source())?.maps.some(map=>map.tile===destination)??destination===planet?.homeTile;
-    const settlement=world?.worldFactions?.settlements.find(s=>s.tile===destination);
-    const site=world?.worldSites263?.entries.find(s=>s.tile===destination&&s.kind==='item-stash');
-    const target:WorldEntryTarget263|undefined=settlement?{kind:'attack-settlement',settlementId:settlement.id,factionId:settlement.factionId,confirmed:true}:
-      site?{kind:'visit-site',siteId:site.id}:undefined;
-    const accessible=world&&target&&worldTargetActions263(world,target,destination).ok;
-    for(const pod of pods){
-      const podIds=[pod.id],contents=pod.podContents409!;
-      const controls:NativeControl[]=[];
-      if(land)controls.push(b(`pod-land-${pod.id}`,'Déposer sur la carte',()=>send({type:'pod-launch409',podIds,arrival:{kind:'land',tile:destination}})));
-      if(contents.people.length)controls.push(b(`pod-caravan-${pod.id}`,'Former une caravane',()=>send({type:'pod-launch409',podIds,arrival:{kind:'caravan',tile:destination}})));
-      if(target&&accessible&&contents.people.length)controls.push(b(`pod-target-${pod.id}`,
-        target.kind==='attack-settlement'?'Attaquer l’établissement':'Visiter le site',
-        ()=>send({type:'pod-launch409',podIds,arrival:{kind:'target410',tile:destination,target}})));
-      if(settlement&&!land&&!contents.people.length&&!contents.animals.length)
-        controls.push(b(`pod-gift-${pod.id}`,'Envoyer en cadeau',()=>send({type:'pod-launch409',podIds,arrival:{kind:'gift',tile:destination,settlementId:settlement.id}})));
-      if(controls.length)rows.push({...r(`pod-launch-${pod.id}`,'Capsule chargée',tileLabel(destination),undefined,controls),region:'navigation'});
-    }
+  // Schema 658: one row for the pods loaded together, as CompLaunchable offers them.
+  if(world&&destination!==undefined&&world.structures.some(s=>s.kind==='transport-pod'&&s.podContents409)){
+    const registry=readMapRegistryState(source()),campaign=campaignUIFacts(input);
+    const map=registry?.maps.find(map=>map.tile===destination),origin=registry?.maps.find(map=>map.active)?.tile??planet?.homeTile;
+    const caravans=(campaign?.groups??[]).flatMap(group=>group.tile===null?[]:[{id:group.id,tile:group.tile,label:groupDisplayLabel(group)}]);
+    rows.push(...podLaunchRows658({world,origin,tile:destination,tileLabel,caravans,button:b,send,
+      ...map?{mapId:map.id}:destination===planet?.homeTile?{mapId:world.worldMaps?.rootMapId??0}:{},
+      confirm:(left,accept)=>show(page('pod-partial','Partir sans tout le chargement ?',[r('pod-partial-text','Ces chargements ne sont pas encore à bord. Ils resteront ici.'),...left],
+        [b('pod-partial-accept','Lancer quand même',async()=>{await accept();rootPage();})])),
+      land:actions?.targetPodLanding658}).map(row=>({...row,region:'navigation' as const})));
   }
  }
  const section=tab==='maps'?mapRows(visual?.selected??selectedTile):tab==='groups'?groupRows():tab==='individual'?individualRows():factionRows();

@@ -1,6 +1,6 @@
 import {incrementRecord652} from './pawn-records-652.ts';
 import {expandHomeAroundFrame578} from './auto-home-578.ts';
-import {commitPodFreight410} from './transport-freight-410.ts';
+import {commitPodFreight410,passengerLoads658} from './transport-freight-410.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markFrameGeometryChanged379} from './frame-geometry-379.ts';
 import {pileById,splicePileEntries,appendPileEntries} from './pile-identity-directory.ts';
@@ -35,7 +35,7 @@ const nearby = (a: Cell, b: Cell) => sameCell(a, b) || adjacent(a, b);
 
 export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allowTarget: boolean) => void, wake: () => void): void {
   const task = pawn.haul!;
-  if(backgroundWorkRefusal(pawn,haulingWork(task.destination))){releaseWork(world,pawn);return;}
+  if(backgroundWorkRefusal(pawn,haulingWork(task.destination))&&!passengerLoads658(world,pawn,task.destination)){releaseWork(world,pawn);return;}
   if(task.constructionBatch379){processConstructionBatch379(world,pawn,move,wake);return;}
   if(task.haulOpportunity379){processHaulOpportunity379(world,pawn,move);return;}
   if(task.destination.type==='turret'&&turretReloadPawnReason(pawn)){releaseWork(world,pawn);return;}

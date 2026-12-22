@@ -450,6 +450,8 @@ function strip(value:unknown,version:number):void {
     delete o.core659;
     if(Array.isArray(o.targets)&&'cls' in o)o.targets=(o.targets as {kind?:unknown}[]).filter(t=>t?.kind!=='caravan'&&t?.kind!=='tile');
   }
+  // Schema 658: grouped transport pods, their arrivals and their hauled passengers.
+  if(version<658)withoutPodGroups658(o);
   // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
   if(version<656){delete o.store656;delete o.count656;}
   // Schema 660 (reserves-filtres): special filters and the whole smelting list.
@@ -1627,6 +1629,19 @@ export function withoutSurgerySourceStack478(json:string):string {
  visit(raw);return JSON.stringify(raw);
 }
 
+function withoutPodGroups658(row:Record<string,unknown>):void {
+  // TimedDetectionRaids of the attacked settlements and the quest sites, and SetNotifiedSilently.
+  const pressure=row.campPressure as {notifyAtCore?:unknown;alert?:unknown}|undefined;
+  if(pressure&&(row.kind==='foreign-settlement'||row.kind==='quest-site'))delete row.campPressure;
+  else if(pressure?.notifyAtCore===null)pressure.alert=true;
+ for(const key of ['podGroup658','autoPod658','pods658','drop658','mode658','trade658'])delete row[key];
+ if(row.kind==='give658'){row.kind='caravan';delete row.groupId;}
+ if((row.rescue as Record<string,unknown>|undefined)?.load658!==undefined){delete row.rescue;row.path=[];row.state='idle';delete row.motion;row.moveCooldown=0;}
+ if(Array.isArray(row.podLoadOrders410)){
+  const seen=new Set<string>();
+  row.podLoadOrders410=row.podLoadOrders410.filter(o=>{const key=`${o.kind}:${o.id}`;if(seen.has(key))return false;seen.add(key);return true;}).slice(0,256);
+ }
+}
 /** A Touch contract cannot be relabelled as the old OnCell contract. Retire
  * only this prepared future task, keeping its actual ground dose and intent. */
 export function withoutSurgeryTouch476(json:string):string {

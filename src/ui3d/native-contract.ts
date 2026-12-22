@@ -271,6 +271,8 @@ export interface NativeUiActions {
   /** Core equipment/melee target gizmos, distinct from a contextual attack. */
   targetUtility416?:(pawnId:number,itemId:number,target?:'corpse'|'cell')=>void;
   targetMortar?:(structureId:number,others?:readonly number[])=>void;
+  /** Schema 658: the landing cell of launched pods, on the map of that tile. */
+  targetPodLanding658?:(podIds:number[],tile:number,mapId:number|undefined,partial:boolean)=>void|Promise<unknown>;
   targetAttack?:(mode:'shoot'|'melee')=>void;
   speed:(speed:number)=>void|Promise<unknown>;
   rotate:(direction:number)=>void;

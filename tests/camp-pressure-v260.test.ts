@@ -20,7 +20,8 @@ function timer(){const w=deconstructionCamp();(w as {schemaVersion:number}).sche
 test('prospective timer dates are safe and absent historical state is never armed',()=>{const p=newCampPressure260(120)!;expect(p).toEqual({revision:1,raidAtCore:240120,notifyAtCore:60120,alert:false,raidsSent:0});expect(newCampPressure260(Number.MAX_SAFE_INTEGER)).toBeUndefined();expect(validCampPressure260(p,260,'camp',12)).toBe(true);expect(validCampPressure260(p,259,'camp',12)).toBe(false);expect(validCampPressure260({...p,extra:1},260,'camp',12)).toBe(false);expect(validCampPressure260(p,260,'settlement',12)).toBe(false);const f=timer();delete f.site.campPressure;const rng=f.w.rng;advanceCampPressure260(f.w);expect(f.site.campPressure).toBeUndefined();expect(f.w.rng).toBe(rng);});
 test('one-day letter and four-day failed attempt are distinct; failure advances only the real timer RNG',()=>{const {w,site,map}=timer(),p=site.campPressure!;w.tick=6000;advanceCampPressure260(w);expect(p.alert).toBe(true);expect(p.notifyAtCore).toBeNull();expect(p.raidsSent).toBe(0);const rng=w.rng,next=w.nextId,before=JSON.stringify(w.worldGroups!.events);advanceCampPressure260(w);expect(JSON.stringify(w.worldGroups!.events)).toBe(before);expect(w.rng).toBe(rng);w.tick=24000;advanceCampPressure260(w);expect(p.raidAtCore).toBeGreaterThanOrEqual(285000);expect(p.raidAtCore).toBeLessThanOrEqual(300000);expect(p.raidsSent).toBe(0);expect(w.rng).not.toBe(rng);expect(w.nextId).toBe(next);expect(map.raids).toBeUndefined();const after=w.rng;advanceCampPressure260(w);expect(w.rng).toBe(after);});
 test('new dedicated owner has no Cassandra agenda, and ordinary raid stepping never spends a ticket',()=>{const {w,map}=timer();initializeCampRaidOwner260(map);flushRegisteredMap(map);expect(map.raids!.profile).toBe('camp-pressure-v1');expect(map.raids!.cassandra).toBeUndefined();const before=JSON.stringify(map.raids);advanceRaids(map);expect(JSON.stringify(map.raids)).toBe(before);convertCampRaidOwner260(map);expect(map.raids!.profile).toBe('cassandra-raids-v1');expect(map.raids!.serial).toBe(0);expect(map.raids!.completed).toBe(0);expect(map.raids!.cassandra!.pending[0]).toBeGreaterThan(w.tick);});
-test.each([{rng:1,created:false},{rng:0x12345678,created:true}])('forced Camp producer preserves failure or creates actual edge machines without a Cassandra ticket: %j',({rng,created})=>{
+// 30 points buy no machine at all: the roster of schema 612 no longer has the refused composition of seed 1.
+test.each([{rng:1,points:30,created:false},{rng:0x12345678,points:450,created:true}])('forced Camp producer preserves failure or creates actual edge machines without a Cassandra ticket: %j',({rng,points,created})=>{
  const w=deconstructionCamp();
  // Declared isolated producer fixture. Use the existing faction producers,
  // not a fabricated faction header or a played four-day campaign.
@@ -37,7 +38,7 @@ test.each([{rng:1,created:false},{rng:0x12345678,created:true}])('forced Camp pr
  // Explicit RNG branch fixture for the supported ranged composition; this
  // is not a retry of a played Camp attempt or a newly selected map seed.
  const first=w.nextId,calendar=JSON.stringify(map.raids!.mechanoid),random={rng},before=JSON.stringify(w);
- const group=createCampPressureMechanoidRaid260(map,450,random);
+ const group=createCampPressureMechanoidRaid260(map,points,random);
  if(!created){expect(group).toBeNull();expect(JSON.stringify(w)).toBe(before);expect(random.rng).toBe(rng);return;}
  expect(group).not.toBeNull();expect(group!.source260).toBe('camp-pressure');expect(map.raids!.mechActive).toBe(group);
  expect(group!.members).toEqual(map.mechanoids!.map(m=>m.id));expect(group!.members[0]).toBe(first);expect(w.nextId).toBe(first+group!.members.length);
