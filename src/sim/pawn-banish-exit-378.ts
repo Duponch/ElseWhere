@@ -51,7 +51,7 @@ export function exitBanishedPawn378(w:World,p:Pawn):boolean {
   // The adapted historical original has no native guest tracker to clear.
   // Stop its existing local components without creating one retrospectively.
   for(const key of ['draft','flee','bombRefuge','tactics','melee','shooting','stagger','stun','meleeThreat','surgeryRequest','burning','filthFeet','priorityWork','transitExit','equipmentDropPending','droppedWeaponId'] as const)delete draft[key];
-  if(draft.social)delete draft.social.fight;delete draft.motion;draft.path=[];draft.moveCooldown=0;
+  if(draft.social)delete draft.social.fight;delete draft.motion;delete draft.crawl649;draft.path=[];draft.moveCooldown=0;
  }
  unclaimDetachedActorBed256(draft);delete draft.allowedAreaId;delete draft.allowedAreaReturn;
  const history=p.prisonerHistory259;

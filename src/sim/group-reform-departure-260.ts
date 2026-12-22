@@ -67,7 +67,7 @@ export function prepareReformDeparture260(w:World,input:ReformDepartureInput260)
  for(const r of couple.writes)put(r.object,r.key,r.value,r.present);
  const bed=captureActorBeds256(root),jobDrafts=new Map<Job,Job>();
  const jobCopy=(job:Job)=>{let draft=jobDrafts.get(job);if(!draft){draft=structuredClone(job);jobDrafts.set(job,draft);}return draft;};
- const deleted=['priorityWork','interruptedCargo','orbitalTrade','deepWork','animalHandling','animalCare','animalFeed','burial','cleaning','trade','firefighting','ward','heatRefuge','research','tend','feed','medicalSleep','equipmentTask','rescue','animalRescue','surgery','hunting','openCasket','transitExit','allowedAreaId','allowedAreaReturn','motion'];
+ const deleted=['crawl649','priorityWork','interruptedCargo','orbitalTrade','deepWork','animalHandling','animalCare','animalFeed','burial','cleaning','trade','firefighting','ward','heatRefuge','research','tend','feed','medicalSleep','equipmentTask','rescue','animalRescue','surgery','hunting','openCasket','transitExit','allowedAreaId','allowedAreaReturn','motion'];
  for(const p of people){
   const actual=reformHumanOrigin260(w,p),origin=input.humanOrigins?input.humanOrigins.get(p.id):actual;
   if(!origin||origin.x!==actual.x||origin.z!==actual.z)throw Error('Reform human origin differs from its actual occupied cell');

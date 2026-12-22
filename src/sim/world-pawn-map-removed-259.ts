@@ -59,7 +59,7 @@ const alive=(a:Pawn|WildAnimal)=>a.state!=='dead'&&!a.health?.death;
 /** Preparation touches only a private original record and read-only real-map
  * observations. Cross-actor surgery/carry/rope notifiers refuse beforehand. */
 function cleanHumanDraft(map:World,p:Pawn,area:ReturnType<typeof prepareRemovedMapAreas>['updates'][number]|undefined,draft=structuredClone(p)):Pawn {
- if(draft.motion&&draft.motion.end>map.tick){draft.x=draft.motion.from.x;draft.z=draft.motion.from.z;}delete draft.motion;draft.path=[];draft.moveCooldown=0;
+ if(draft.motion&&draft.motion.end>map.tick){draft.x=draft.motion.from.x;draft.z=draft.motion.from.z;}delete draft.motion;delete draft.crawl649;draft.path=[];draft.moveCooldown=0;
  if(draft.health){cancelCryptosleepVomit256(draft.health);cancelToxicVomit256(draft.health);}
  if(area?.next)draft.mapAreas=structuredClone(area.next);
  releaseAllowedAreaReturn(draft);finishRoomRest(map,draft);

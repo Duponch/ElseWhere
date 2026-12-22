@@ -63,7 +63,7 @@ export function planShipCasketEntry277(w:World,c:ShipCasket277,o:ShipCasketOccup
   if(o.kind==='human'){
    const p=o.pawn;if(!releaseWork(w,p,drops!,true))return false;clearQueuedOrders(w,p);delete p.priorityWork;
    if(p.health){cancelAlcoholSpatial265(p.health);cancelToxicVomit256(p.health);cancelCryptosleepVomit256(p.health);for(const illness of [p.health.foodPoisoning,p.health.flu,p.health.immuneDiseases?.malaria])if(illness)delete illness.vomit;}
-   delete p.medicalSleep;delete p.draft;cancelShooting(p);cancelMelee(p);delete p.bombRefuge;delete p.heatRefuge;delete p.allowedAreaReturn;delete p.transitExit;
+   delete p.medicalSleep;delete p.crawl649;delete p.draft;cancelShooting(p);cancelMelee(p);delete p.bombRefuge;delete p.heatRefuge;delete p.allowedAreaReturn;delete p.transitExit;
    p.moveCooldown=0;p.planCooldown=0;p.collapsePending=false;p.restZeroTicks=0;
   }else if(o.kind==='animal'){
    const p=o.animal;delete p.animalThermalRefuge288;delete p.animalAreaReturn287;delete p.haul;delete p.animalRest;delete p.meal;delete p.eggLay;delete p.mating;delete p.exitFlight;delete p.flight;delete p.exiting;delete p.flee;delete p.threat;delete p.retaliation;delete p.predation;delete p.hiveJob;

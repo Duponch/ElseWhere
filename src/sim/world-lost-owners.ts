@@ -26,7 +26,7 @@ import {dropRetainingIdentity} from './ground-placement.ts';
 import {releaseFurniture} from './furniture-transfer.ts';
 import {animalCarrier} from './animal-rest-state.ts';
 const localFields=['allowedAreaId','allowedAreaReturn','bedSlot','priorityWork','transitExit','draft','flee','bombRefuge','tactics','melee','shooting','stagger','stun','meleeThreat','equipmentDropPending','droppedWeaponId','surgeryRequest','burning','filthFeet'] as const;
-function stopAtOccupiedCell(p:Pawn,tick:number):void {if(p.motion&&p.motion.end>tick){p.x=p.motion.from.x;p.z=p.motion.from.z;}delete p.motion;p.path=[];p.moveCooldown=0;}
+function stopAtOccupiedCell(p:Pawn,tick:number):void {if(p.motion&&p.motion.end>tick){p.x=p.motion.from.x;p.z=p.motion.from.z;}delete p.motion;delete p.crawl649;p.path=[];p.moveCooldown=0;}
 /** One actual DeSpawn/StopDead cleanup, shared by the real removal and its
  * per-record private preflight. No World clone or future-cell arrival. */
 export function cleanMapRemovedAnimal256(animal:WildAnimal,tick:number):void {
@@ -74,7 +74,7 @@ export function detachMapOwners(map:World,mapId:number,tile:number,removalPlan?:
  }
  // Rescue cleanup can copy the carrier's idle `null` edge to a patient that
  // appeared earlier in the array. No local motion survives either ordering.
- for(const p of map.pawns){delete p.motion;p.path=[];p.moveCooldown=0;}
+ for(const p of map.pawns){delete p.motion;delete p.crawl649;p.path=[];p.moveCooldown=0;}
  const humans:AbandonedWorldPawn[]=before.slots.filter(s=>!['scout-away','commercial-away','group-away','group-loss',...retainedCaskets?['ancient-casket','player-casket','ship-casket']:[]].includes(s.kind)).map(s=>{
   const local=s.kind==='map',pawn=s.pawn,items=local?map.piles.filter(i=>'pawnId'in i.owner&&i.owner.pawnId===s.id&&['pawn','inventory','equipment','apparel'].includes(i.owner.type)):[...s.items],packed=local?map.packed.filter(i=>i.owner.type!=='ground'&&i.owner.pawnId===s.id):[...s.packed];
   if(local&&pawn&&(items.some(i=>i.owner.type==='pawn')||packed.some(i=>i.owner.type==='pawn')))pawn.interruptedCargo=true;
@@ -110,7 +110,7 @@ export function cleanMapRemovedHumanRecord259(p:Pawn,tick:number):void {
  for(const key of localFields)delete p[key];p.bedId=null;delete p.interruptedCargo;
  if(p.social)delete p.social.fight;
  if(p.mental?.crisis?.kind==='confused-wander'){p.mental.crisis.target=null;p.mental.crisis.waitUntil=tick;}
- delete p.motion;p.path=[];p.moveCooldown=0;
+ delete p.motion;delete p.crawl649;p.path=[];p.moveCooldown=0;
 }
 
 /** The existing ordinary-job DeSpawn carry-drop decision, shared with its

@@ -128,7 +128,7 @@ function load409(world:World,command:Extract<TransportCommand409,{type:'pod-load
     }
     // Schema 643: a downed person stays downed in the pod (CompTransporter keeps the pawn as is).
     if(!carriedPerson||person.state!=='downed')person.state='idle';
-    person.path=[];delete person.motion;person.moveCooldown=0;
+    person.path=[];delete person.motion;delete person.crawl649;person.moveCooldown=0;
     if(carriedPerson){delete actor.rescue;actor.orders.active=null;actor.path=[];actor.state='idle';actor.planCooldown=0;}
     world.pawns=world.pawns.filter(p=>p!==person);
   }

@@ -69,7 +69,7 @@ export function planCryptosleepEntry271(w:World,c:PlayerCasket271,p:Pawn):Crypto
   if(!releaseWork(w,p,drops,true))return false;done=true;clearQueuedOrders(w,p);delete p.priorityWork;
   // DeSpawn ends spatial jobs, never their disease or factual history.
   if(p.health){cancelAlcoholSpatial265(p.health);cancelToxicVomit256(p.health);cancelCryptosleepVomit256(p.health);for(const illness of [p.health.foodPoisoning,p.health.flu,p.health.immuneDiseases?.malaria])if(illness)delete illness.vomit;}
-  delete p.motion;delete p.medicalSleep;delete p.draft;delete p.shooting;delete p.melee;delete p.bombRefuge;delete p.heatRefuge;delete p.allowedAreaReturn;delete p.transitExit;
+  delete p.motion;delete p.crawl649;delete p.medicalSleep;delete p.draft;delete p.shooting;delete p.melee;delete p.bombRefuge;delete p.heatRefuge;delete p.allowedAreaReturn;delete p.transitExit;
   p.path=[];p.moveCooldown=0;p.planCooldown=0;p.collapsePending=false;p.restZeroTicks=0;p.cryptosleepHeldAt271=tick;
   if(p.state!=='downed')p.state='idle';
   c.cryptosleep={revision:1,heldAt:tick,...isCorePhysicalSchema297(Number(w.schemaVersion))?captureOccupiedHeldCore297(w):{},human:p,items,packed};
