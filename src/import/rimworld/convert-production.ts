@@ -13,6 +13,7 @@ import type {ProductionRecipe} from '../../sim/production-recipes.ts';
 import {PRODUCTION_RECIPES,stationAccepts,isTailoring,tailoringMaterialAllowed,unfinishedItem,productionWorkTotal,gunQuota,isGunRecipe,isFlakRecipe,flakWorkpiece,isComponentRecipe} from '../../sim/production-recipes.ts';
 import {newCookingBill,validBillSettings} from '../../sim/cooking-bills.ts';
 import {supportsBillReservePause289} from '../../sim/bill-pause-rules-289.ts';
+import {BILL_STORES_SCHEMA_656,supportsCountStore656,type BillStoreRef656} from '../../sim/bill-stores-656.ts';
 import {items as listItems,at,text,num,type XmlNode} from './xml.ts';
 import {filterItemIds,qualityRange,numberRange} from './colony-filters.ts';
 import {referencedThingId} from './rws-save.ts';
@@ -108,7 +109,19 @@ export function configureImportedBill(bill:CookingBill,node:XmlNode,sourceName:s
  bill.radius=Math.max(0,Math.min(999,num(node,'ingredientSearchRadius')??999));
  const store=text(node,'storeMode')??'BestStockpile';
  bill.destination=store==='DropOnFloor'||bill.recipe==='cremate-corpse'||isDisposalRecipe(bill.recipe)?'drop':'stockpile';
- if(store!=='BestStockpile'&&store!=='DropOnFloor'||text(node,'storeGroup')||text(node,'includeGroup'))changes.push('Groupe de stockage/compteur spécifique absent.');
+ // BillStoreModeDefOf.SpecificStockpile and includeGroup: a zone or a shelf.
+ const group=(field:string):BillStoreRef656|undefined=>{
+  const value=text(node,field);if(!value||value==='null')return;
+  const zone=value.startsWith('Zone_'),id=ids.get(zone?value:referencedThingId(value)??'');
+  if(id===undefined){changes.push(field==='storeGroup'?'Réserve de destination non reprise : produits déposés au sol.':'Réserve comptée non reprise : toute la colonie est comptée.');return;}
+  return {kind:zone?'zone':'shelf',id};
+ };
+ if(version>=BILL_STORES_SCHEMA_656){
+  const target=bill.destination==='stockpile'&&store==='SpecificStockpile'?group('storeGroup'):undefined;
+  if(target)bill.store656=target;else if(store==='SpecificStockpile')bill.destination='drop';
+  const counted=bill.mode==='until'&&supportsCountStore656(bill.recipe)?group('includeGroup'):undefined;
+  if(counted)bill.count656=counted;
+ }
  if(bill.mode==='until'&&(['smelt-or-destroy','smelt-weapon','smelt-apparel','cremate-corpse'].includes(bill.recipe)||isDisposalRecipe(bill.recipe))){
   // Destruction orders have no persistent output reserve in the target.
   bill.mode='times';bill.suspended=true;changes.push('Cible de réserve incompatible : facture suspendue.');

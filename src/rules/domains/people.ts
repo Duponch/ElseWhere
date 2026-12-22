@@ -790,6 +790,20 @@ export const WORK_DOMAIN: RuleDomain = {
       fidelity: 'core', notes: ['docs/development/work-planner-rimworld.md'], related: ['types', 'priorites'],
     }),
     rule(W, {
+      id: 'fusion-piles', title: 'Regrouper les piles entamées',
+      text: 'Quand plus rien n’est à ranger, un transporteur regroupe les piles incomplètes du même objet d’une même réserve (une zone de stockage, une étagère, ou un groupe d’étagères liées) : il porte la plus petite sur une pile au moins aussi grande qui a encore de la place. Deux réserves différentes ne se mélangent jamais. Une pile interdite, réservée, en feu ou hors d’atteinte est laissée en place.',
+      sources: [sim('haul-merge-656.ts', 'mergeProposal656')],
+      fidelity: 'core', fidelityNote: 'WorkGiver_Merge et ListerMergeables du jeu de base, dernier donneur du travail Transporter ; appliqué à toutes les parties depuis le lot 656.',
+      notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['planificateur', 'types'],
+    }),
+    rule(W, {
+      id: 'reserve-facture', title: 'Réserve d’une facture',
+      text: 'Une facture livre ses produits dans le meilleur stockage, les dépose au sol, ou les porte dans une seule réserve choisie (zone, étagère ou groupe d’étagères liées), même s’il en existe une plus proche ou plus prioritaire. Quand cette réserve est pleine, le produit est déposé au sol. Une facture « jusqu’à avoir » peut compter une seule réserve au lieu de toute la colonie ; elle ne compte alors ni ce qui est porté, ni ce qui est ailleurs. L’abattage, la taille de pierre et la destruction n’ont pas ce choix de comptage. Si la réserve choisie disparaît, la facture dépose ses produits au sol ; si c’est la réserve comptée, elle compte de nouveau toute la colonie. Un message le signale.',
+      sources: [sim('bill-stores-656.ts', 'billStoreGroups656'), sim('bill-stores-656.ts', 'validateBillStore656')],
+      fidelity: 'core', fidelityNote: 'BillStoreModeDefOf.SpecificStockpile, Bill_Production.includeGroup et ValidateSettings du jeu de base, depuis le schéma 656.',
+      notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['fusion-piles', 'planificateur'],
+    }),
+    rule(W, {
       id: 'emploi-du-temps', title: 'Emploi du temps',
       text: 'Chaque heure de la journée porte une affectation. Par défaut, le colon dort de {sleep} h à {wake} h et fait ce qu’il veut le reste du temps. Une heure de travail ne déclenche jamais le sommeil.',
       values: [

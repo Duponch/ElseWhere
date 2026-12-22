@@ -15,6 +15,7 @@ import {setSnowDepth} from './snow-surface.ts';
 import {removeFilth} from './filth.ts';
 import {cancelIntentJobs} from './designation-cancel.ts';
 import {damageStructure,structureMaxHp} from './thing-damage.ts';
+import {rebuildDestroyed656} from './auto-rebuild-656.ts';
 import {removeHumanSleepingSpot} from './human-sleeping-spot.ts';
 import {removeAnimalSpot} from './animal-sleeping-spot.ts';
 import {removeCraftingSpot} from './crafting-spot.ts';
@@ -138,5 +139,7 @@ export function destroyBridge(w:World,c:Cell,cause:'fire'|'bomb',bombAmount=BRID
     if(cause==='bomb'&&!neutralLossPlan(w,{items:{wood:BRIDGE_WOOD}}))return false;
   }
   if(!commitDestroyed(w,c,cause))throw Error('Preflighted bridge destruction could not retire its dependencies.');
+  // TerrainGrid.Notify_FoundationDestroyed: the bridge itself is rebuildable.
+  rebuildDestroyed656(w,{kind:'build-bridge',x:c.x,z:c.z,orientation:0});
   return true;
 }

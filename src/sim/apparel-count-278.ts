@@ -1,4 +1,5 @@
 import {APPAREL} from './apparel-definitions.ts';
+import {billStoreCellSet656} from './bill-stores-656.ts';
 import {apparelMaximum525} from './apparel-durability-525.ts';
 import {FLAK_HELMET_CRAFTING_SCHEMA_508} from './flak-helmet-crafting-508.ts';
 import {WEAPON_QUALITIES} from './equipment-rules.ts';
@@ -40,7 +41,7 @@ const spawned=(p:Pawn):boolean=>p.state!=='dead'&&!p.health?.death&&p.shipCrypto
  * includeEquipped option never reaches travellers, caskets or WorldPawns.
  * Apparel uses raw float32 HP ratios with the Core FloatRange epsilon;
  * storage's rounded percentages deliberately have a different contract. */
-export function countedApparelProducts278(world:World,bill:Pick<CookingBill,'recipe'|'apparelCount'>):number {
+export function countedApparelProducts278(world:World,bill:Pick<CookingBill,'recipe'|'apparelCount'|'count656'>):number {
  const field=Object.getOwnPropertyDescriptor(bill,'apparelCount');
  if(!isSchema278OrLater(world.schemaVersion)||!isApparelCountRecipe278(bill.recipe)||!field||!Object.hasOwn(field,'value')||!field.enumerable||!validApparelCountFilter278(field.value))return 0;
  const filter:ApparelCountFilter278=field.value,products=products278(bill.recipe),carriers=new Map<number,Pawn>(),colonists=new Set<number>(),player=world.worldFactions?.playerFactionId;
@@ -51,6 +52,7 @@ export function countedApparelProducts278(world:World,bill:Pick<CookingBill,'rec
  }
  const f=Math.fround,hpMin=f(f(filter.hpMin/100)-f(.00001)),hpMax=f(f(filter.hpMax/100)+f(.00001)),qualityMin=WEAPON_QUALITIES.indexOf(filter.qualityMin),qualityMax=WEAPON_QUALITIES.indexOf(filter.qualityMax);
  const visible=(cell:Cell)=>Number.isInteger(cell.x)&&Number.isInteger(cell.z)&&cell.x>=0&&cell.z>=0&&cell.x<world.width&&cell.z<world.height&&!foggedCell256(world,cell.z*world.width+cell.x);
+ const group=bill.count656?billStoreCellSet656(world,bill.count656):undefined;
  let count=0;
  // Schema 374: RecipeWorkerCounter.CountValidThing skips apparel worn by a corpse unless the bill includes it.
  const skipTainted=filter.includeTainted374===false;
@@ -60,8 +62,9 @@ export function countedApparelProducts278(world:World,bill:Pick<CookingBill,'rec
   const ratio=f(p.apparel.hitPoints/apparelMaximum525(p.item as keyof typeof APPAREL,p.apparel)),quality=WEAPON_QUALITIES.indexOf(p.apparel.quality);
   if(!Number.isFinite(ratio)||ratio<hpMin||ratio>hpMax||quality<qualityMin||quality>qualityMax)continue;
   const owner=p.owner;
-  if(owner.type==='ground'){if(visible(owner))count+=p.quantity;continue;}
+  if(owner.type==='ground'){if(group?group.has(owner.z*world.width+owner.x):visible(owner))count+=p.quantity;continue;}
   if(owner.type==='pawn'){
+   if(group)continue;
    const carrier=carriers.get(owner.pawnId);if(carrier&&visible(carrier))count+=p.quantity;continue;
   }
   if(filter.includeEquipped&&(owner.type==='apparel'||owner.type==='equipment'||owner.type==='inventory')&&colonists.has(owner.pawnId)){

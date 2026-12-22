@@ -3,6 +3,8 @@ import {advanceChemreactors641} from './special-buildings-641.ts';
 import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
+import {applyAutoRebuildMode656,registerBlueprintPlacer656} from './auto-rebuild-656.ts';
+import {validateBillStores656} from './bill-stores-656.ts';
 import {applyWorldFeaturesMode607} from './world-features-607.ts';
 import {reactorReadyLetters565} from './ship-end-letters-565.ts';
 import {grantFurnitureArt558} from './furniture-art-558.ts';
@@ -654,6 +656,8 @@ function applyArea(world: World, command: AreaCommand, drops:DropPlan): CommandR
       for(const pawn of world.pawns)if(pawn.cooking?.storageId&&ids.has(pawn.cooking.storageId)){pawn.cooking.storageId=null;delete pawn.cooking.storageQuantity;pawn.path=[];pawn.planCooldown=0;}
       for (const pawn of world.pawns) if (pawn.haul?.destination.type === 'stockpile' && ids.has(pawn.haul.destination.stockpileId)) releaseWork(world, pawn,drops);
       interruptAnimalStorage282(world,ids);
+      // BillUtility.Notify_ISlotGroupRemoved, at once even while paused.
+      validateBillStores656(world,message=>event(world,'command',message));
     } else {
       const jobs = world.jobs.filter(job => [...footprintCells(job),...furnitureSourceCells(world,job)].some(cell => cells.has(cellIndex(world, cell.x, cell.z))));
       const ids = new Set(jobs.map(job => job.id)); affected = ids.size;
@@ -925,6 +929,16 @@ type LocalCommand=Exclude<Command,SecondarySiteCommand>;
 function designatePlant564(world:World,cell:Cell,kind:'chop'|'cut'):void {
   const c={type:'designate' as const,kind,x:cell.x,z:cell.z};if(canDesignate(world,c).ok)applyLocalCommand(world,c);
 }
+/** The plan an admitted designation puts on the map. */
+function appendPlan(world:World,command:DesignateCommand):Job {
+  const job:Job={ id: world.nextId++, kind: command.kind, ...(Number(world.schemaVersion)>=379&&command.kind==='electric-tailor-bench'&&command.material==='steel'?{tailorSteel379:true as const}:{}), ...(world.schemaVersion>=235&&['chop','cut','harvest'].includes(command.kind)?{plantTarget:{resourceId:world.resources.find(r=>sameCell(r,command))!.id}}:{}), ...(isConstruction(command)?{construction:command.kind==='grave'?'frame' as const:'blueprint' as const,...command.kind==='grave'||command.kind==='build-bridge'||command.kind==='lay-floor'?{}:{material:command.material??(world.schemaVersion>=412&&isIedTrapKind357(command.kind)?'steel' as const:command.kind==='electric-crematorium'?'granite-blocks' as const:command.kind==='sandbags'||command.kind==='animal-flap'?'cloth' as const:command.kind==='waterproof-conduit'||command.kind==='flood-light'||command.kind==='firefoam-popper'||isShipComputerSensorsKind298(command.kind)||isShipPartKind276(command.kind)||command.kind==='ship-cryptosleep-casket'||command.kind==='cryptosleep-casket'||command.kind==='geothermal-generator'||command.kind==='watermill-generator'||command.kind==='electric-smelter'||command.kind==='biofuel-refinery'||command.kind==='chemfuel-generator'||command.kind==='nutrient-paste-dispenser'||command.kind==='hopper'||command.kind==='orbital-beacon'||command.kind==='comms-console'||command.kind==='deep-drill'||command.kind==='ground-scanner'||command.kind==='long-range-scanner'||command.kind==='moisture-pump'||command.kind==='megascreen-television'||command.kind==='psychic-emanator'||command.kind==='vanometric-power-cell'||command.kind==='infinite-chemreactor'||command.kind==='flatscreen-television'||command.kind==='vitals-monitor'||command.kind==='tool-cabinet'||command.kind==='hydroponics-basin'||command.kind==='mini-turret'||command.kind==='foam-turret'||command.kind==='autocannon-turret'||command.kind==='uranium-slug-turret'||command.kind==='rocket-swarm-turret'||command.kind==='mortar'||command.kind==='hospital-bed'||command.kind==='tube-television'?'steel' as const:'wood' as const)}}:{}),...(command.kind==='lay-floor'?{floor:command.floor}:command.kind==='remove-floor'?{floor:world.tiles[command.z*world.width+command.x]!.floor}:{}), x: command.x, z: command.z, orientation: command.kind==='autocannon-turret'||command.kind==='foam-turret'||command.kind==='animal-flap'?0:command.orientation ?? (command.kind==='ship-cryptosleep-casket'?2:isShipPartKind276(command.kind)?SHIP_PART_DEFAULT_ORIENTATION_276[command.kind]:0), footprint: 'standard', status: 'pending', reservedBy: null, progress: 0, escrow: { wood: 0, food: 0 } };
+  world.jobs.push(job);return job;
+}
+// Schema 656: a destroyed building is planned again exactly as if designated.
+registerBlueprintPlacer656((world,command)=>{
+  if(!Number.isSafeInteger(world.nextId+1)||!canDesignate(world,command).ok)return;
+  const job=appendPlan(world,command);wakePlanners(world);return job;
+});
 function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command?.type==='game-ended-wanderers')return applyGameEnderWanderers627(world,command);
   if(command?.type==='scanner-target412')return applyScannerTarget412(world,command);
@@ -969,6 +983,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command.type==='work-tab-mode')return applyWorkTabMode344(campaignAuthority(world),command);
   // Core PlaySettings.autoHomeArea toggle: the campaign setting only.
   if(command.type==='auto-home-mode')return applyAutoHomeMode578(campaignAuthority(world),command);
+  if(command.type==='auto-rebuild-mode')return applyAutoRebuildMode656(campaignAuthority(world),command);
   // Core PlaySettings.showWorldFeatures toggle: the campaign setting only.
   if(command.type==='world-features-mode')return applyWorldFeaturesMode607(campaignAuthority(world),command);
   if(isLetterCommand352(command))return applyLetterCommand352(world,command);
@@ -1024,7 +1039,7 @@ function setWorkPriority(world:World,pawn:Pawn,work:WorkType,value:number,drops:
   if (value === 0 && ((job && workType(job) === work && pawn.orders.active===null) || (pawn.haul && pawn.orders.active!=='haul' && disablesWork(world,pawn,work,haulingWork(pawn.haul.destination))) || (pawn.cooking && pawn.orders.active!=='cook' && disablesWork(world,pawn,work,taskWork(pawn.cooking,structureById(world,pawn.cooking.stationId)))))) releaseWork(world, pawn,drops);
   pawn.planCooldown = 0;
 }
-function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'|'world-features-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
+function applyCommandInternal(world: World, command: Exclude<LocalCommand,import('./world-map-state.ts').WorldMapCommand|{type:'blueprint-storage-policy'|'apparel-policy-update'|'apparel-policy-copy'|'apparel-policy-rename'|'egg-forbid'|'material-forbid'|'read-book-295'|'reading-policy-295'|'work-tab-mode'|'auto-home-mode'|'auto-rebuild-mode'|'world-features-mode'}|import('./letters-352.ts').LetterCommand352>): CommandResult {
   // Schema 369: handled by applyLocalCommand; kept here for the command type.
   if(command.type==='plan-369')return applyPlanCommand369(world,command);
   if(command.type==='queue-order-378')return refusal('invalid-command','Ordre en file invalide.');
@@ -1452,7 +1467,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
     if(ids.size){const cancelled=cancelIntentJobs(world,ids);if(!cancelled.ok)return cancelled;}
   }
   removeZonesForPlan(world,command,drops);
-  world.jobs.push({ id: world.nextId++, kind: command.kind, ...(Number(world.schemaVersion)>=379&&command.kind==='electric-tailor-bench'&&command.material==='steel'?{tailorSteel379:true as const}:{}), ...(world.schemaVersion>=235&&['chop','cut','harvest'].includes(command.kind)?{plantTarget:{resourceId:world.resources.find(r=>sameCell(r,command))!.id}}:{}), ...(isConstruction(command)?{construction:command.kind==='grave'?'frame' as const:'blueprint' as const,...command.kind==='grave'||command.kind==='build-bridge'||command.kind==='lay-floor'?{}:{material:command.material??(world.schemaVersion>=412&&isIedTrapKind357(command.kind)?'steel' as const:command.kind==='electric-crematorium'?'granite-blocks' as const:command.kind==='sandbags'||command.kind==='animal-flap'?'cloth' as const:command.kind==='waterproof-conduit'||command.kind==='flood-light'||command.kind==='firefoam-popper'||isShipComputerSensorsKind298(command.kind)||isShipPartKind276(command.kind)||command.kind==='ship-cryptosleep-casket'||command.kind==='cryptosleep-casket'||command.kind==='geothermal-generator'||command.kind==='watermill-generator'||command.kind==='electric-smelter'||command.kind==='biofuel-refinery'||command.kind==='chemfuel-generator'||command.kind==='nutrient-paste-dispenser'||command.kind==='hopper'||command.kind==='orbital-beacon'||command.kind==='comms-console'||command.kind==='deep-drill'||command.kind==='ground-scanner'||command.kind==='long-range-scanner'||command.kind==='moisture-pump'||command.kind==='megascreen-television'||command.kind==='psychic-emanator'||command.kind==='vanometric-power-cell'||command.kind==='infinite-chemreactor'||command.kind==='flatscreen-television'||command.kind==='vitals-monitor'||command.kind==='tool-cabinet'||command.kind==='hydroponics-basin'||command.kind==='mini-turret'||command.kind==='foam-turret'||command.kind==='autocannon-turret'||command.kind==='uranium-slug-turret'||command.kind==='rocket-swarm-turret'||command.kind==='mortar'||command.kind==='hospital-bed'||command.kind==='tube-television'?'steel' as const:'wood' as const)}}:{}),...(command.kind==='lay-floor'?{floor:command.floor}:command.kind==='remove-floor'?{floor:world.tiles[command.z*world.width+command.x]!.floor}:{}), x: command.x, z: command.z, orientation: command.kind==='autocannon-turret'||command.kind==='foam-turret'||command.kind==='animal-flap'?0:command.orientation ?? (command.kind==='ship-cryptosleep-casket'?2:isShipPartKind276(command.kind)?SHIP_PART_DEFAULT_ORIENTATION_276[command.kind]:0), footprint: 'standard', status: 'pending', reservedBy: null, progress: 0, escrow: { wood: 0, food: 0 } });
+  appendPlan(world,command as DesignateCommand);
   refreshStock(world); wakePlanners(world); event(world, 'command', `Nouvel ordre : ${JOB_LABEL[command.kind]} (${command.x}, ${command.z}).`); return { ok: true };
 }
 
@@ -1668,7 +1683,8 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     scheduleGrowing(world);
     if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
     scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
-    reconcileBillReservePauses289(world);
+    // A shelf or a zone lost by any other way than the command below.
+    validateBillStores656(world,message=>event(world,'command',message));reconcileBillReservePauses289(world);
     // Build only if this tick actually plans or moves. No cross-tick cache can hide
     // a command, edited terrain, restored save, or a wall that changed between calls.
     let blocked: Uint8Array | undefined;

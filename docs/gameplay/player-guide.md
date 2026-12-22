@@ -86,6 +86,13 @@ Les catégories suivent l'ordre de RimWorld : Structure, Production, Mobilier, �
 
 Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Apprivoiser** (N) et **Revendiquer** s'emploient au clic ou en traçant un rectangle. Chasser et apprivoiser se remplacent : le dernier ordre donné compte. **Annuler** retire aussi ces ordres. Un message prévient quand une espèce risque d'attaquer, quand personne n'est affecté à la chasse, quand aucun chasseur n'a d'arme de chasse ou quand personne n'est assez compétent pour apprivoiser. Les grenades, molotovs et lanceurs ne servent pas à chasser. [Détail et limites](../development/ordres-rectangle-animaux-20261222.md).
 
+## Reconstruire, regrouper les piles et choisir une réserve — schéma 656
+
+- **Reconstruction automatique** : le bouton au petit mur et à la flèche verte, dans la colonne de vue en bas à droite, est inactif au départ. Une fois activé, tout bâtiment, chantier commencé ou pont détruit dans la zone domestique laisse aussitôt son plan, avec le même matériau et la même orientation. Une étagère garde ses réglages ; un poste de travail perd ses factures.
+- **Piles entamées** : vos transporteurs regroupent d'eux-mêmes les piles incomplètes d'une même réserve quand plus rien d'autre n'est à ranger.
+- **Réserve d'une facture** : dans les détails d'une facture, **Livraison du produit** propose, après « Meilleur stockage » et « Déposer au sol », chacune de vos réserves (« Vers : … »). Pour une facture « jusqu'à avoir », **Compter dans** limite le comptage à une réserve. Si vous supprimez cette réserve, un message vous prévient.
+- **Recherche d'une tribu** : une tribu paie une fois et demie le coût d'un projet médiéval et deux fois celui d'un projet industriel ou spatial, comme dans RimWorld. La fenêtre de recherche affiche ce coût et explique l'écart. [Portée et limites](../development/gestion-colonie-656-20261222.md).
+
 ## Toits de roche et chantiers ratés
 
 Une pièce creusée sous la **roche épaisse** ne prend pas la chaleur du dehors par son toit et revient vers 15 °C quand elle est plus chaude : elle reste fraîche en été. Elle ne chauffe pas en hiver. Un chantier peut aussi **échouer** quel que soit le bâtiment : un colon peu doué en Construction perd une partie des matériaux et doit recommencer.

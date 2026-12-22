@@ -182,6 +182,9 @@ export function billControls(station:Structure,send:(command:Command)=>void,read
         if(filter!==undefined)settings.biocodeFilter497=filter;
       }
       const reserve=readReserve?.();if(reserve){if(apply.disabled||!validApparelCountFilter278(reserve))return;settings.apparelCount=reserve;}
+      // This former panel does not show the bill's own storages: it keeps them.
+      if(bill.store656&&settings.destination==='stockpile')settings.store656=bill.store656;
+      if(bill.count656)settings.count656=bill.count656;
       send({type:'bill-update',structureId:station.id,billId:bill.id,settings});
     };
     const actions=document.createElement('div');actions.className='bill-actions';actions.append(apply);if(cancelReserve)actions.append(cancelReserve);

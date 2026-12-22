@@ -73,7 +73,10 @@ describe('native HUD bounds and severity · V485',()=>{
       expect(speeds.map(speed=>px(speed.position.x))).toEqual([-118,-86,-54,-22]);
       expect(px(views[1]!.position.x-views[0]!.position.x)).toBe(-26);expect(px(views[5]!.position.x)).toBe(px(views[0]!.position.x));
       expect(px(views[5]!.position.y-views[0]!.position.y)).toBe(26);
-      const lowerSpeed=speeds[0]!.position.y-speeds[0]!.userData.h/2,upperView=views[5]!.position.y+views[5]!.userData.h/2;
+      // The eleventh button (automatic rebuild, schema 656) opens a third row.
+      const rebuild=f.piece('hud:view:auto-rebuild');expect(px(rebuild.position.x)).toBe(px(views[0]!.position.x));expect(px(rebuild.position.y-views[5]!.position.y)).toBe(26);
+      expect(rebuild.userData.active).toBe(false);expect(rebuild.userData.tooltip).toContain('Reconstruction automatique : désactivée');
+      const lowerSpeed=speeds[0]!.position.y-speeds[0]!.userData.h/2,upperView=rebuild.position.y+rebuild.userData.h/2;
       expect(px(lowerSpeed-upperView)).toBe(4);
       const date=f.piece('hud:clock'),weather=f.piece('hud:weather-label'),temperature=f.piece('hud:temperature');
       expect([px(date.userData.w),px(date.userData.h)]).toEqual([200,48]);expect(px(weather.userData.h)).toBe(26);expect(px(temperature.userData.h)).toBe(26);

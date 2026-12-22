@@ -123,7 +123,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   if((smithing||patchleather||brewing||pemmican||kibble||medicine||coreDrug||biofuel||smelting||cremation||burningApparel)&&(!station||!bill||bill.recipe!==task.recipe||!stationAccepts(station,task.recipe!))){context.release();return;}
   const work=taskWork(task,station);
   if(backgroundWorkRefusal(pawn,work)||!station||!bill||bill.suspended||isSurvivalMealRecipe(task.recipe)&&!stationAccepts(station,task.recipe)||!existingProductionAllowed(world,taskRecipe(task))||task.phase!=='output'&&!productionWorkerQualified(pawn,taskRecipe(task))||workPriority(pawn,work)===0&&pawn.orders.active!=='cook'||(task.phase!=='output'&&(!foodStationUsable(station)||!productionStationUsable(station)))) {context.release();return;}
-  if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination);return;}
+  if(task.phase==='output'){if(!recipeHasProducts(taskRecipe(task))){context.release();return;}processProductionOutput(world,pawn,context,bill.destination,bill.store656);return;}
   const recipe=PRODUCTION_RECIPES[taskRecipe(task)];
   if(isShellRecipe401(task.recipe)&&!validShellIngredients401(task.recipe,task.ingredients)){context.release();return;}
   if(isProstheticRecipe273(task.recipe)&&bill.recipe!==task.recipe){context.release();return;}

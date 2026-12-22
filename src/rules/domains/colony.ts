@@ -215,6 +215,13 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
       fidelity: 'core', fidelityNote: 'AutoHomeAreaMaker du jeu de base, depuis le schéma 578 ; rien n’est ajouté rétroactivement autour des bâtiments d’une partie plus ancienne.',
       notes: ['docs/development/zone-domestique-auto-578-20261211.md'], related: ['combat.lacher', 'deplacement.zones'],
     }),
+    rule(C, {
+      id: 'reconstruction', title: 'Reconstruction automatique',
+      text: 'Le réglage de reconstruction automatique, inactif par défaut (bouton de la colonne de vue, en bas à droite), repose un plan identique (même construction, même matériau, même orientation) chaque fois qu’un bâtiment, un chantier commencé ou un pont de la colonie est détruit dans la zone domestique, par un combat, un feu ou un effondrement. Le plan ne se pose que si la recherche est acquise et si la place est libre. Une étagère reconstruite garde ses réglages de stockage. Une déconstruction voulue ne laisse aucun plan.',
+      sources: [sim('auto-rebuild-656.ts', 'rebuildDestroyed656')],
+      fidelity: 'core', fidelityNote: 'PlaySettings.autoRebuild et ThingUtility.CheckAutoRebuildOnDestroyed du jeu de base, depuis le schéma 656. Comme dans le jeu de base, les factures d’un poste détruit ne reviennent pas.',
+      notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['zone-domestique', 'demolition'],
+    }),
   ],
 };
 

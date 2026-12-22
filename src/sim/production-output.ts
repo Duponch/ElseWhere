@@ -11,6 +11,7 @@ import { storageOccupancyAllows } from './occupancy.ts';
 import { storageConditionAccepts } from './storage-condition.ts';
 import { depositMaterialPart } from './materials.ts';
 import { storageCells,storageCellById,storageCellAccepts } from './shelf-storage.ts';
+import { billStoreCells656,type BillStoreRef656 } from './bill-stores-656.ts';
 import { routeToJob, type Reachability } from './pathfinding.ts';
 import type { NeedContext } from './needs.ts';
 import type { Cell, MaterialPile, Pawn, Structure, World } from './types.ts';
@@ -31,7 +32,7 @@ function depositAndContinue(world:World,pawn:Pawn,product:MaterialPile,cell:Cell
   else {pawn.cooking!.storageId=null;delete pawn.cooking!.storageQuantity;pawn.path=[];pawn.planCooldown=0;pawn.state='working';}
 }
 /** A sculpture remains a whole building through output and stockpile delivery. */
-function processArtOutput(world:World,pawn:Pawn,context:ProductionContext,destination:'stockpile'|'drop'):void {
+function processArtOutput(world:World,pawn:Pawn,context:ProductionContext,destination:'stockpile'|'drop',store?:BillStoreRef656):void {
   const policy=captureAllowedArea(world,pawn),allows=(cell:Cell)=>!policy||allowedAreaAllows(world,pawn,cell,policy);
   const task=pawn.cooking!,pack=world.packed.find(p=>p.building.id===task.productId);
   if(!pack||pack.owner.type!=='pawn'||pack.owner.pawnId!==pawn.id){context.release();return;}
@@ -44,7 +45,8 @@ function processArtOutput(world:World,pawn:Pawn,context:ProductionContext,destin
     }
     task.storageId=null;delete task.storageQuantity;
     if(pawn.planCooldown>0)return;
-    const targets=world.stockpiles.filter(s=>allows(s)&&s.filters.furniture&&storageConditionAccepts(s,pack.building)&&storageOccupancyAllows(world,s)&&furnitureSlot(world,s,pawn.id))
+    // BillStoreModeDefOf.SpecificStockpile: only the cells of that storage.
+    const targets=(store?billStoreCells656(world,store).filter(s=>s.shelfId===undefined):world.stockpiles).filter(s=>allows(s)&&s.filters.furniture&&storageConditionAccepts(s,pack.building)&&storageOccupancyAllows(world,s)&&furnitureSlot(world,s,pawn.id))
       .sort((a,b)=>b.priority-a.priority||(pawn.x-a.x)**2+(pawn.z-a.z)**2-((pawn.x-b.x)**2+(pawn.z-b.z)**2)||a.id-b.id);
     if(targets.length){
       const reach=context.candidates?context.candidates():context.search();if(!reach)return;
@@ -69,10 +71,10 @@ function processArtOutput(world:World,pawn:Pawn,context:ProductionContext,destin
   }
   pawn.state='working';pawn.planCooldown=20;
 }
-export function processProductionOutput(world:World,pawn:Pawn,context:ProductionContext,destination:'stockpile'|'drop'):void {
+export function processProductionOutput(world:World,pawn:Pawn,context:ProductionContext,destination:'stockpile'|'drop',store?:BillStoreRef656):void {
   if(pawn.cooking&&!recipeHasProducts(taskRecipe(pawn.cooking))){context.release();return;}
   const policy=captureAllowedArea(world,pawn),allows=(cell:Cell)=>!policy||allowedAreaAllows(world,pawn,cell,policy);
-  if(isArtRecipe(pawn.cooking?.recipe)){processArtOutput(world,pawn,context,destination);return;}
+  if(isArtRecipe(pawn.cooking?.recipe)){processArtOutput(world,pawn,context,destination,store);return;}
   const task=pawn.cooking!,product=world.piles.find(p=>p.id===task.productId);
   if(!product){context.release();return;}
   const boundedButchery=world.schemaVersion>=BUTCHERY_STORAGE_CLAIM_SCHEMA_535&&task.recipe==='butcher-creature';
@@ -89,7 +91,7 @@ export function processProductionOutput(world:World,pawn:Pawn,context:Production
     }
     task.storageId=null;delete task.storageQuantity;
     if(pawn.planCooldown>0)return;
-    const targets=storageCells(world).filter(s=>allows(s)&&storageCellAccepts(world,s,product))
+    const targets=(store?billStoreCells656(world,store):storageCells(world)).filter(s=>allows(s)&&storageCellAccepts(world,s,product))
       .sort((a,b)=>b.priority-a.priority||(pawn.x-a.x)**2+(pawn.z-a.z)**2-((pawn.x-b.x)**2+(pawn.z-b.z)**2)||a.id-b.id);
     if(targets.length) {
       const reach=context.candidates?context.candidates():context.search();if(!reach)return;

@@ -72,6 +72,7 @@ import { isApparelCountRecipe278, isBillTaintedSchema374, newApparelCountFilter2
 import { isSchema278OrLater } from '../sim/schema-compatibility-257';
 import { groundMaxStacks } from '../sim/shelf-storage';
 import { stockpileZoneId } from '../sim/stockpile-zones';
+import { billStoreAccepts656, billStoreGroups656, supportsCountStore656, type BillStoreRef656 } from '../sim/bill-stores-656';
 import { buildCopy346,buildCopyJob346 } from './native-build-copy-346';
 import { draftedPawns,selectionDraftCommand, selectionFireAtWillCommand, selectionStopCommand } from '../ui/drafting-controls';
 import { meleeTools } from '../sim/melee-statistics';
@@ -746,6 +747,40 @@ function billPasteRows(world: World, structure: Structure): NativeRow[] {
   const label = PRODUCTION_RECIPES[copy.recipe].label, refusal = billPasteRefusal(world, structure, copy);
   return [{ id: 'bill-paste', label: 'Facture copiée', value: label, controls: [control('bill-paste', 'Coller', async () => { feedback = await pasteBillFromClipboard({ send, readWorld: () => (owner.readState?.() ?? latest).world }, structure.id, latest.epoch); }, !!refusal, false, refusal ?? `Ajouter à ce poste une facture « ${label} » avec tous les réglages copiés.`)] }];
 }
+type BillEdit = (mutate: (settings: BillSettings) => void) => Promise<void>;
+const storeKey = (ref: BillStoreRef656 | undefined): string => ref ? `${ref.kind}-${ref.id}` : '';
+/** Every storage of the map a bill may name, with the label shown for it.
+ * Zones carry no name of their own yet: they are numbered in creation order. */
+function billStoreChoices(world: World, bill: CookingBill): { ref: BillStoreRef656; label: string; accepts: boolean }[] {
+  const groups = billStoreGroups656(world), zones = groups.filter(g => g.ref.kind === 'zone').map(g => g.ref.id).sort((a, b) => a - b);
+  return groups.map(({ ref, cells }) => {
+    const shelf = ref.kind === 'shelf' ? world.structures.find(s => s.id === ref.id) : undefined;
+    const label = ref.kind === 'zone' ? `Zone de stockage ${zones.indexOf(ref.id) + 1} (${cells.length} cases)`
+      : ref.kind === 'linked' ? world.linkedStorage286?.groups.find(g => g.id === ref.id)?.name ?? `Groupe de stockage ${ref.id}`
+      : `${shelf ? buildingLabels[shelf.kind] : 'Étagère'} (${cells[0]!.x}, ${cells[0]!.z})`;
+    return { ref, label, accepts: billStoreAccepts656(cells, bill.recipe) };
+  });
+}
+/** Dialog_BillConfig: best stockpile, drop on the floor, or one storage. */
+function billDestinationRow(world: World, bill: CookingBill, edit: BillEdit): NativeRow {
+  const id = `bill-destination-${bill.id}`, current = bill.store656 ? `${id}-${storeKey(bill.store656)}` : `${id}-${bill.destination}`;
+  const entry = (key: string, label: string, change: (settings: BillSettings) => void, disabled = false) => control(`${id}-${key}`, label, () => edit(change), disabled, current === `${id}-${key}`);
+  const entries = [entry('stockpile', 'Meilleur stockage', settings => { settings.destination = 'stockpile'; delete settings.store656; }),
+    entry('drop', 'Déposer au sol', settings => { settings.destination = 'drop'; delete settings.store656; })];
+  if (world.schemaVersion >= 656) for (const { ref, label, accepts } of billStoreChoices(world, bill))
+    entries.push(entry(storeKey(ref), `Vers : ${label}${accepts ? '' : ' (incompatible)'}`, settings => { settings.destination = 'stockpile'; settings.store656 = { ...ref }; }, !accepts));
+  const value = entries.find(item => item.id === current)?.label ?? 'Réserve disparue';
+  return { id, label: 'Livraison du produit', value, compact: true, controls: [selectOf(id, value, current, entries)] };
+}
+/** The included group of a target count: the whole colony, or one storage. */
+function billCountRow(world: World, bill: CookingBill, edit: BillEdit): NativeRow {
+  const id = `bill-count-store-${bill.id}`, current = `${id}-${storeKey(bill.count656) || 'all'}`;
+  const entries = [control(`${id}-all`, 'Toute la colonie', () => edit(settings => { delete settings.count656; }), false, !bill.count656)];
+  for (const { ref, label, accepts } of billStoreChoices(world, bill))
+    entries.push(control(`${id}-${storeKey(ref)}`, `${label}${accepts ? '' : ' (incompatible)'}`, () => edit(settings => { settings.count656 = { ...ref }; }), !accepts, current === `${id}-${storeKey(ref)}`));
+  const value = entries.find(item => item.id === current)?.label ?? 'Réserve disparue';
+  return { id, label: 'Compter dans', value, compact: true, controls: [selectOf(id, value, current, entries)] };
+}
 function billRows(world: World, structure: Structure, billId?:number): NativeRow[] {
   const rows: NativeRow[] = [];
   // ITab_Bills: one « add a bill » button that opens the list of recipes.
@@ -800,7 +835,8 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
       numberRow(`bill-target-${bill.id}`, 'Quantité', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
       sliderRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
     for (const item of PRODUCTION_RECIPES[bill.recipe].inputs) rows.push(booleanRow(`bill-filter-${bill.id}-${item}`, ITEM_DEFINITIONS[item].label, bill.filters[item] === true, allowed => edit(settings => { settings.filters[item] = allowed; })));
-    if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(choices(`bill-destination-${bill.id}`, 'Livraison du produit', bill.destination, ['stockpile', 'drop'] as const, destination => edit(settings => { settings.destination = destination; }), value => value === 'stockpile' ? 'Meilleur stockage' : 'Déposer au sol'));
+    if (!['cremate-corpse', 'burn-apparel'].includes(bill.recipe)) rows.push(billDestinationRow(world, bill, edit));
+    if (bill.mode === 'until' && world.schemaVersion >= 656 && supportsCountStore656(bill.recipe)) rows.push(billCountRow(world, bill, edit));
     if (bill.smeltFilter) {
       const filter = bill.smeltFilter;
       rows.push(rangeRow(`smelt-hp-${bill.id}`, 'État des objets', [filter.hpMin,filter.hpMax], 0, 100, (low,high) => edit(settings => { settings.smeltFilter!.hpMin=low;settings.smeltFilter!.hpMax=high; }),value=>`${value} %`),

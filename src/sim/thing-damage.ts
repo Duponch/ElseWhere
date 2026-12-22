@@ -33,6 +33,7 @@ import {commitShelfRemoval} from './shelf-retirement.ts';
 import {prepareRemovedFogStructure256,commitRemovedFogBlocker256} from './exploration-runtime-256.ts';
 import {removeHydroponicPlants} from './hydroponics.ts';
 import {rebuildSpikeTrap} from './spike-trap-rebuild.ts';
+import {rebuildDestroyed656} from './auto-rebuild-656.ts';
 import {detachMissingFlakBills} from './flak-work.ts';
 import { releaseStructureMelee } from './melee-state.ts';
 import {invalidateAnimalPens} from './animal-pens.ts';
@@ -317,7 +318,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   if(foam)rebuildFirefoamPopper290(world,s);
   if(waveId!==undefined){if(foamDetonates)registerFirefoamWave290(world,s,waveId,core);else registerBombWave(world,s,waveId,core,external?.instigatorKey??s.rocketSwarm414?.wick?.instigatorKey??s.turret?.wick?.instigatorKey??s.fuelWick630?.instigatorKey);}
   for(const p of world.pawns)if(p.firefoamTask290?.structureId===s.id)reconcileFirefoamManual290(world,p);
-  commitRemovedFogBlocker256(world,fogRemoval);notifyShipRootDestruction298(world,s);if(s.kind==='ship-reactor')notifyEscapeShipReactorRemoved419(world,s);return true;
+  commitRemovedFogBlocker256(world,fogRemoval);if(installed)rebuildDestroyed656(world,s);notifyShipRootDestruction298(world,s);if(s.kind==='ship-reactor')notifyEscapeShipReactorRemoved419(world,s);return true;
 }
 import {retireRocketOperator415} from './rocket-swarm-414.ts';
 import {retirePetRescueBed415} from './animal-rescue-ledger-415.ts';

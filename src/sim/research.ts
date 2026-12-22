@@ -352,6 +352,7 @@ export function researchRate(pawn:Pawn,station:Structure,environment:WorkEnviron
   return Math.round(difficulty===1?.0825*personal*bench*RESEARCH_SCALE:.0825*personal*bench*RESEARCH_SCALE*difficulty);
 }
 import {appendResearchTale407} from './history-407.ts';
+import {researchCostFactor656} from './research-tech-656.ts';
 
 export function processResearch(world:World,pawn:Pawn,move:(target:Cell,exact:boolean)=>unknown,rate:(s:Structure)=>number,event:(text:string)=>void):void {
   if(!allowedAreaServicesAllowed(world,pawn)){releaseAssignments(world,pawn);return;}
@@ -360,7 +361,7 @@ export function processResearch(world:World,pawn:Pawn,move:(target:Cell,exact:bo
   if(pawn.x!==task.spot.x||pawn.z!==task.spot.z){move(task.spot,true);return;}
   pawn.path=[];pawn.state='working';
   const state=world.research!,project=state.project!,progress=projectProgress(state,project),cost=researchCost(project);
-  const gained652=rate(station);progress.points=Math.min(cost,progress.points+gained652);addToRecord652(world,pawn,'ResearchPointsResearched',gained652/RESEARCH_SCALE);
+  const gained652=Math.round(rate(station)/researchCostFactor656(world,project));progress.points=Math.min(cost,progress.points+gained652);addToRecord652(world,pawn,'ResearchPointsResearched',gained652/RESEARCH_SCALE);
   pawn.skills.intellectual??={...intellectualSkill(pawn)};learnSkill(pawn.skills.intellectual,1000,pawn);task.worked++;
   if(progress.points===cost){state.project=null;progress.completedAt=world.tick;
     appendResearchTale407(world,pawn,project);

@@ -40,6 +40,7 @@ Puis l’éditeur de scénario, les superpositions de carte, la reconstruction a
 - 22 décembre : branches 4 à 6 livrées (lots 647 à 649). Restent de la branche 4 le butin des pillards et la stratégie « sapeurs », de la branche 5 le rééquilibrage des enclos.
 - 22 décembre : branche 8 terminée (température sous la roche épaisse, échec de construction pour tous les cadres). Branche 7 commencée : [ordres au rectangle pour les animaux et la revendication](ordres-rectangle-animaux-20261222.md) ; [catégories Sécurité et Divers, et ordre de Core dans l’Architecte](architecte-categories-20261222.md) ; la fiche d’information la termine (lot 652).
 - 22 décembre : branche 1 terminée ([changer de conteur en cours de partie](changer-conteur-20261222.md)), branche 4 terminée (lot 650 : sapeurs et butin des pillards), branche 9 terminée (lot 651 : colonies étrangères générées comme Core). Restent de l’ordre retenu le rééquilibrage des enclos (branche 5) et la branche 10 (journal de combat, grammaire des interactions, adolescents).
+- 22 décembre : [gestion de la colonie](gestion-colonie-656-20261222.md) livrée (lot 656 : reconstruction automatique, piles regroupées, réserve d’une facture, recherche tribale). En cours : journaux et interactions (653), meubles en voyage et comptoirs (654), éditeur de scénario (655), noms, superpositions et tableaux (657).
 
 ## Anomalies relevées par l’audit
 

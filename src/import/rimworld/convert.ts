@@ -734,6 +734,8 @@ function importZones(ctx:ImportContext):void {
     if(!kept)markStockpileRowsChanged(w);
     w.stockpiles.push(cell);used.add(i);kept++;}
    notes.def('zones',cls,kept===cells.length?'exact':'adapted','zone de stockage',kept===cells.length?undefined:`${cells.length-kept} cases sur ${cells.length} non admises (mur, roche, eau).`);
+   // A bill may name this zone (Bill_Production.storeGroup, includeGroup).
+   const loadId=text(zone,'ID');if(zoneId!==undefined&&loadId)ctx.thingIds.set('Zone_'+loadId,zoneId);
    if(kept)notes.countAfter('zones');
   }else{
    const plant=zonePlant(text(zone,'plantDefToGrow'));

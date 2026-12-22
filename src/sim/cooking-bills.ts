@@ -27,6 +27,7 @@ import {isSchema289OrLater} from './schema-compatibility-257.ts';
 import {isSchema273OrLater,isSchema278OrLater,isSchema283OrLater} from './schema-compatibility-257.ts';
 import {validBillWorkerPolicy283} from './bill-worker-rules-283.ts';
 import {validBillReservePauseState289} from './bill-pause-rules-289.ts';
+import {billStoreCellSet656,supportsCountStore656,validBillStores656} from './bill-stores-656.ts';
 import {isApparelCountRecipe278,newApparelCountFilter278,validApparelCountFilter278,countedApparelProducts278} from './apparel-count-278.ts';
 import {isProstheticRecipe273,prostheticRecipeAvailable273} from './prosthetic-content-273.ts';
 import {isSchema272OrLater,isSchema269OrLater,isSchema270OrLater} from './schema-compatibility-257.ts';
@@ -123,7 +124,8 @@ export function validBillSettings(value:unknown,recipe:ProductionRecipe='simple-
   if(cremation?!Object.hasOwn(v,'cremationFilter')||!validCremationFilter(v.cremationFilter):Object.hasOwn(v,'cremationFilter'))return false;
   const biocode='biocodeFilter497'in v?Object.getOwnPropertyDescriptor(v,'biocodeFilter497'):undefined;
   if('biocodeFilter497'in v&&(!biocode||!biocode.enumerable||!Object.hasOwn(biocode,'value')||version<BILL_WEAPON_BIOCODE_SCHEMA_497||!supportsBillWeaponBiocode497(recipe)||!validBillWeaponBiocode497(biocode.value)))return false;
-  return Object.keys(v).every(k=>['id','recipe','mode','target','suspended','filters','radius','destination',...smelting?['smeltFilter']:[],...cremation?['cremationFilter']:[],...apparelCount?['apparelCount']:[],...worker?['worker']:[],...reservePause?['reservePause']:[],...biocode?['biocodeFilter497']:[]].includes(k))
+  if(!validBillStores656(v,version)||v.count656&&!supportsCountStore656(recipe))return false;
+  return Object.keys(v).every(k=>['id','recipe','mode','target','suspended','filters','radius','destination',...v.store656?['store656']:[],...v.count656?['count656']:[],...smelting?['smeltFilter']:[],...cremation?['cremationFilter']:[],...apparelCount?['apparelCount']:[],...worker?['worker']:[],...reservePause?['reservePause']:[],...biocode?['biocodeFilter497']:[]].includes(k))
     &&(smelting||cremation?['times','forever']:['times','until','forever']).includes(v.mode)&&Number.isSafeInteger(v.target)&&v.target>=0&&v.target<=9999
     &&typeof v.suspended==='boolean'&&!!v.filters&&typeof v.filters==='object'&&!Array.isArray(v.filters)
     &&(recipe!=='smelt-weapon'||version>=342||Object.keys(v.filters).every(i=>laterSmeltingGunVersion(i)<=version))
@@ -151,9 +153,14 @@ export const countsOnWholeMap569=(world:Pick<World,'schemaVersion'>,pile:Pick<Ma
 export function countedProducts(world:World,bill?:CookingBill):number {
   if(bill&&Object.hasOwn(bill,'apparelCount'))return countedApparelProducts278(world,bill);
   const recipe=bill?.recipe??'simple-meal';
+  // RecipeWorkerCounter.CountProducts with an included group: its stored
+  // things alone, without what people carry.
+  const group=bill?.count656?billStoreCellSet656(world,bill.count656):undefined;
+  if(isArtRecipe(recipe)&&group)return world.packed.filter(p=>p.building.kind===recipe&&p.owner.type==='ground'&&group.has(p.owner.z*world.width+p.owner.x)).length;
   if(isArtRecipe(recipe))return world.structures.filter(s=>s.kind===recipe).length+world.packed.filter(p=>p.building.kind===recipe&&p.owner.type!=='inventory').length;
   let products=COUNTED_PRODUCTS.get(recipe);
   if(!products){products=new Set(Object.keys(ITEM_DEFINITIONS).filter(item=>recipe==='butcher-creature'?isAnimalMeat(item):isRecipeProduct(recipe,item as keyof typeof ITEM_DEFINITIONS)));COUNTED_PRODUCTS.set(recipe,products);}
+  if(group)return world.piles.reduce((n,p)=>products.has(p.item)&&p.owner.type==='ground'&&group.has(p.owner.z*world.width+p.owner.x)?n+p.quantity:n,0);
   const stored=new Map(storageCells(world).map(z=>[z.z*world.width+z.x,z] as const));
   const meal=isPemmicanRecipe(recipe)||isKibbleRecipe(recipe)||isSurvivalMealRecipe(recipe)||recipe==='fine-meal'||recipe==='cook-fine-meal-bulk'||recipe==='vegetarian-fine-meal'||recipe==='cook-vegetarian-fine-meal-bulk'||recipe==='carnivore-fine-meal'||recipe==='cook-carnivore-fine-meal-bulk'||recipe==='lavish-meal'||recipe==='cook-lavish-meal-bulk'||recipe==='vegetarian-lavish-meal'||recipe==='cook-vegetarian-lavish-meal-bulk'||recipe==='cook-carnivore-lavish-meal'||recipe==='cook-carnivore-lavish-meal-bulk';
   return world.piles.reduce((n,p)=>{

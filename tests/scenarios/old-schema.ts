@@ -426,6 +426,8 @@ function strip(value:unknown,version:number):void {
   // (the raider thinks its duty again), and the burst a breaching machine is
   // firing at the wall (the burst is lost; the machine warms up again).
   if(version<638)delete o.sap638;
+  // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
+  if(version<656){delete o.store656;delete o.count656;}
   // Schema 650 (sapeurs-butin-650): the goods of a raider still in its pod or
   // of a raid machine; the sappers' Lord, a sapping job at a wall or struck in
   // melee, a machine's one, and the grenade of JobGiver_AISapper.
@@ -1362,6 +1364,8 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;
   // Schema 578: the campaign's automatic home area setting (absent: on).
   if(version<578&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoHomeOff578;
+  // Schema 656: the campaign's automatic rebuild setting (absent: off).
+  if(version<656&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoRebuild656;
   // Schema 607: the campaign's region names display setting (absent: shown).
   if(version<607&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).worldFeaturesHidden607;
   // Schema 352: the campaign's letters, their stack and archive.

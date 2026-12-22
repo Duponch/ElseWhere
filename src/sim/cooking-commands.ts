@@ -16,6 +16,7 @@ import { isCookingOrder } from './order-types.ts';
 import { newCookingBill, validBillSettings } from './cooking-bills.ts';
 import {supportsBillReservePause289,validBillReservePausePolicy289,validBillPauseCommand289,adjustBillReserveTarget289} from './bill-pause-rules-289.ts';
 import {canResumeBillReserve289,reconcileBillReservePause289} from './bill-pause-289.ts';
+import {validateBillStore656} from './bill-stores-656.ts';
 import { releaseWork, type DropPlan } from './work-release.ts';
 import type { Command, CommandResult, World } from './types.ts';
 
@@ -75,6 +76,9 @@ export function applyBillCommand(world:World,command:BillCommand,drops:DropPlan)
     if(s.biocodeFilter497===undefined)delete bill.biocodeFilter497;
     else bill.biocodeFilter497=s.biocodeFilter497;
     if(isCremationRecipe(bill.recipe))bill.cremationFilter={...s.cremationFilter!};
+    if(s.store656)bill.store656={...s.store656};else delete bill.store656;
+    if(s.count656)bill.count656={...s.count656};else delete bill.count656;
+    validateBillStore656(world,bill);
     adjustBillReserveTarget289(bill,oldTarget);reconcileBillReservePause289(world,bill);
   }
   return {ok:true};

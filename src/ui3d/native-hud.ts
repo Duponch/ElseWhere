@@ -76,7 +76,7 @@ export interface NativeHudActions {
 }
 export interface NativeAlertStart {key:string;text:string;priority:Exclude<CoreAlertPriority,'medium'>;bell:boolean;targets:readonly NotificationTarget[]}
 export type NativeHudViewAction=typeof NATIVE_VIEW_ACTIONS[number];
-export interface NativeHudViewState {walls:string;roofs:boolean;foliage:boolean;zones:boolean;camera:string;roomStats:boolean;beauty:boolean;bedOwners:boolean;autoHome:boolean}
+export interface NativeHudViewState {walls:string;roofs:boolean;foliage:boolean;zones:boolean;camera:string;roomStats:boolean;beauty:boolean;bedOwners:boolean;autoHome:boolean;autoRebuild:boolean}
 export interface NativeHudWindowBounds {x:number;y:number;width:number;height:number}
 interface ResourceTag {
   id: string;
@@ -210,7 +210,7 @@ export class NativeHudCards {
   private rightDockOpen=false;
   private notificationsAutoHide=false;
   private rightDockOffset=3.16;
-  private viewState:NativeHudViewState={walls:'hauts',roofs:false,foliage:true,zones:true,camera:'iso',roomStats:false,beauty:false,bedOwners:true,autoHome:true};
+  private viewState:NativeHudViewState={walls:'hauts',roofs:false,foliage:true,zones:true,camera:'iso',roomStats:false,beauty:false,bedOwners:true,autoHome:true,autoRebuild:false};
   private readonly column=globalColumn(NATIVE_VIEW_ACTIONS.length);
   private readonly weatherPiece: CardboardPiece;
   private readonly weatherLabelPiece: CardboardPiece;
@@ -480,9 +480,10 @@ export class NativeHudCards {
     const labels:Record<NativeHudViewAction,string>={walls:`Murs : ${this.viewState.walls}`,roofs:`Toits : ${this.viewState.roofs?'visibles':'masqués'}`,
       foliage:`Feuillage : ${this.viewState.foliage?'visible':'masqué'}`,zones:`Zones : ${this.viewState.zones?'visibles':'masquées'}`,home:'Recentrer sur la colonie',camera:`Vue : ${this.viewState.camera}`,
       'room-stats':`Statistiques de pièce (G) : ${this.viewState.roomStats?'activées':'désactivées'}`,beauty:`Beauté (T) : ${this.viewState.beauty?'activée':'désactivée'}`,'bed-owners':`Propriétaires de lits : ${this.viewState.bedOwners?'visibles':'masqués'}`,
-      'auto-home':`Extension automatique de la zone domestique : ${this.viewState.autoHome?'activée':'désactivée'}`};
+      'auto-home':`Extension automatique de la zone domestique : ${this.viewState.autoHome?'activée':'désactivée'}`,
+      'auto-rebuild':`Reconstruction automatique : ${this.viewState.autoRebuild?'activée':'désactivée'} (un bâtiment détruit dans la zone domestique laisse son plan)`};
     for(const [action,button] of this.viewButtons){
-      const active=action==='roofs'?this.viewState.roofs:action==='foliage'?!this.viewState.foliage:action==='zones'?this.viewState.zones:action==='walls'?this.viewState.walls!=='hauts':action==='camera'?this.viewState.camera!=='iso':action==='room-stats'?this.viewState.roomStats:action==='beauty'?this.viewState.beauty:action==='bed-owners'?this.viewState.bedOwners:action==='auto-home'?this.viewState.autoHome:false;
+      const active=action==='roofs'?this.viewState.roofs:action==='foliage'?!this.viewState.foliage:action==='zones'?this.viewState.zones:action==='walls'?this.viewState.walls!=='hauts':action==='camera'?this.viewState.camera!=='iso':action==='room-stats'?this.viewState.roomStats:action==='beauty'?this.viewState.beauty:action==='bed-owners'?this.viewState.bedOwners:action==='auto-home'?this.viewState.autoHome:action==='auto-rebuild'?this.viewState.autoRebuild:false;
       if(button.userData.tooltip!==labels[action]||button.userData.active!==active){button.userData.tooltip=labels[action];button.userData.active=active;button.redraw(undefined,active?PALETTE.sageMountain:PALETTE.creamPaper);}
     }
   }
@@ -552,7 +553,7 @@ export class NativeHudCards {
   }
 
   private drawViewControl(action:NativeHudViewAction,ctx:CanvasRenderingContext2D,w:number,h:number,_rng:()=>number):void {
-    const icons:Record<NativeHudViewAction,string>={walls:'wall',roofs:'roof',foliage:'resource-tree',zones:'zones',home:'home',camera:'camera','room-stats':'room-stats',beauty:'beauty-view','bed-owners':'bed','auto-home':'home-area-auto'};
+    const icons:Record<NativeHudViewAction,string>={walls:'wall',roofs:'roof',foliage:'resource-tree',zones:'zones',home:'home',camera:'camera','room-stats':'room-stats',beauty:'beauty-view','bed-owners':'bed','auto-home':'home-area-auto','auto-rebuild':'auto-rebuild'};
     drawPicto(ctx,icons[action],w/2,h/2,Math.min(w,h)*.39);
   }
 

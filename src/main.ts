@@ -1,6 +1,7 @@
 import {crawlLabel649} from './sim/crawl-649';
 import {mortarManLabel649} from './sim/mortar-man-649';
 import {autoHomeActive578} from './sim/auto-home-578';
+import {autoRebuildActive656} from './sim/auto-rebuild-656';
 import {isPaintTool438,type PaintColor438} from './sim/surface-paint-state-438';
 import {isThingAreaAction} from './sim/animal-area-orders';
 let nativePaintColor438:PaintColor438='Structure_Red';
@@ -1550,6 +1551,8 @@ function applyNativeViewControl(action:NativeHudViewAction):void {
   else if(action==='home'){const pawn=snapshot?.pawns[0];if(pawn)renderer?.focusPawn(pawn.id);}
   // Core PlaySettings.autoHomeArea: a campaign setting, changed by command.
   else if(action==='auto-home'){if(snapshot&&Number(snapshot.schemaVersion)>=578){const enabled=!autoHomeActive578(snapshot);void attempt(()=>client.command({type:'auto-home-mode',enabled}));audio.playInterface(enabled?'ui.toggle-on':'ui.toggle-off');}}
+  // Core PlaySettings.autoRebuild: also a campaign setting.
+  else if(action==='auto-rebuild'){if(snapshot&&Number(snapshot.schemaVersion)>=656){const enabled=!autoRebuildActive656(snapshot);void attempt(()=>client.command({type:'auto-rebuild-mode',enabled}));audio.playInterface(enabled?'ui.toggle-on':'ui.toggle-off');}}
   // Core Checkbox_TurnedOn/Off for the view toggles (the walls cut away = on).
   const toggled=action==='walls'?wallCutaway:action==='roofs'?nativeRoofsVisible:action==='foliage'?foliageVisible:action==='zones'?nativeZonesVisible:action==='room-stats'?nativeEnvironmentModes.room:action==='beauty'?nativeEnvironmentModes.beauty:action==='bed-owners'?nativeBedOwnersVisible:undefined;
   if(toggled!==undefined)audio.playInterface(toggled?'ui.toggle-on':'ui.toggle-off');
@@ -1668,7 +1671,7 @@ function refreshNativeUi():void {
   if(snapshot){nativeHud?.setSelection([...selection.ids]);nativeHud?.update(snapshot,currentSpeed,renderer?.stats.fps??0);}
   syncNativeLetters();
   nativeGuidance?.setHudVisible(!!snapshot&&(!frontMenu.isOpen()||nativeGameOptions)&&!launchProgress);syncNativeGuidance();
-  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible,autoHome:snapshot?autoHomeActive578(snapshot):true});
+  nativeHud?.setViewState({walls:wallCutaway?'coupés':'hauts',roofs:nativeRoofsVisible,foliage:foliageVisible,zones:nativeZonesVisible,camera:nativePerspective?'perspective':'iso',roomStats:nativeEnvironmentModes.room,beauty:nativeEnvironmentModes.beauty,bedOwners:nativeBedOwnersVisible,autoHome:snapshot?autoHomeActive578(snapshot):true,autoRebuild:!!snapshot&&autoRebuildActive656(snapshot)});
   updateNativeEnvironmentStats();
   if(launchProgress){paintLaunch();return;}
   const state=readNativeState(),actions=nativeActions(),terminalPage=nativeShipTerminal298?.update(state);

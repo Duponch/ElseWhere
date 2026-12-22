@@ -6,6 +6,7 @@ import { ANCIENT_CRATE_GLOW_630, ANCIENT_CRATE_OPEN_CORE_630 } from '../../sim/a
 import { ANCIENT_DECOR_PARAMS_628, ANCIENT_DECOR_SEEDS_628 } from '../../sim/ancient-decor-generation-628.ts';
 import { GAME_ENDER_CHECK_TICKS, GAME_ENDER_COUNTDOWN_TICKS, GAME_ENDER_MIN_TICK, NEW_WANDERERS_COUNT, NEW_WANDERERS_DELAY_TICKS, NEW_WANDERERS_RESPITE_TICKS } from '../../sim/game-ender-state-627.ts';
 import { researchProjects } from '../../ui/research-projects.ts';
+import { researchCostFactor656, researchTechLevel656, TECH_LEVEL_LABELS_656 } from '../../sim/research-tech-656.ts';
 import { RESEARCH_PREREQUISITES, RESEARCH_PARENT_LABELS } from '../../sim/research-prerequisites.ts';
 import { TRADE_CATALOGUE } from '../../sim/trade-catalogue.ts';
 import { TAINTED_VALUE_FACTOR_327 } from '../../sim/trade-prices.ts';
@@ -95,9 +96,11 @@ const itemLabel = (id: string): string => (ITEM_DEFINITIONS as Readonly<Record<s
 const biomeLabel = (id: string): string => (BIOME_LABELS as Readonly<Record<string, string>>)[id] ?? id;
 
 const R = 'recherche';
+/** The one fact the cost factor reads: whose colony it is. */
+const TRIBE_656 = { worldFactions: { playerFactionId: 1, factions: [{ id: 1, def: 'PlayerTribe' }] } } as unknown as Pick<World, 'worldFactions'>;
 export const RESEARCH_DOMAIN: RuleDomain = {
   id: R, label: 'Recherche', coverage: 'partial',
-  missing: ['Niveau technologique de chaque projet', 'Effet de la température et de la propreté en détail'],
+  missing: ['Effet de la température et de la propreté en détail'],
   summary: 'Projets, coûts, prérequis et vitesse de recherche.',
   rules: [
     rule(R, {
@@ -127,7 +130,21 @@ export const RESEARCH_DOMAIN: RuleDomain = {
             prerequisites?.hidden.map(projectTitle).join(', ') || '—'];
         }), at('src/ui/research-projects.ts', 'researchProjects'))],
       sources: [sim('research-prerequisites.ts', 'RESEARCH_PREREQUISITES')],
-      fidelity: 'core', fidelityNote: 'Prérequis du jeu de base depuis le schéma 530. Une partie plus ancienne garde deux prérequis adaptés (repas de survie sans pâte nutritive, lit d’hôpital sans matériaux stériles), et une partie antérieure au schéma 340 ses tourelles après l’armurerie.', notes: ['docs/gameplay/architect-research-v358.md', 'docs/development/codex-import59-20261205.md'], related: ['vitesse'],
+      fidelity: 'core', fidelityNote: 'Prérequis du jeu de base depuis le schéma 530. Une partie plus ancienne garde deux prérequis adaptés (repas de survie sans pâte nutritive, lit d’hôpital sans matériaux stériles), et une partie antérieure au schéma 340 ses tourelles après l’armurerie.', notes: ['docs/gameplay/architect-research-v358.md', 'docs/development/codex-import59-20261205.md'], related: ['vitesse', 'niveau'],
+    }),
+    rule(R, {
+      id: 'niveau', title: 'Niveau technologique de la colonie',
+      text: 'Chaque projet a un niveau technologique. Une tribu est néolithique, toute autre colonie industrielle. Un projet coûte {perLevel} fois son coût de base en plus par niveau de retard de la colonie ; un projet spatial compte comme industriel pour ce calcul. Une colonie industrielle paie donc toujours le coût de base, une tribu paie {medieval} fois un projet médiéval et {industrial} fois un projet industriel ou spatial. La fenêtre de recherche affiche le coût que paie votre colonie.',
+      formula: 'coût payé = coût × (un + {perLevel} × niveaux de retard)',
+      values: [
+        pinned('perLevel', 'Surcoût par niveau de retard', 0.5, sim('research-tech-656.ts', 'researchCostFactor656'), 'playerTechLevel656(world))*.5'),
+        code('medieval', 'Projet médiéval pour une tribu', researchCostFactor656(TRIBE_656, 'smithing'), sim('research-tech-656.ts', 'researchCostFactor656')),
+        code('industrial', 'Projet industriel pour une tribu', researchCostFactor656(TRIBE_656, 'electricity'), sim('research-tech-656.ts', 'researchCostFactor656')),
+      ],
+      tables: [table('niveaux', 'Niveau de chaque projet', ['Projet', 'Niveau', 'Facteur pour une tribu'],
+        researchProjects.map(p => [p.title, TECH_LEVEL_LABELS_656[researchTechLevel656(p.id)], researchCostFactor656(TRIBE_656, p.id)]), sim('research-tech-656.ts', 'researchTechLevel656'))],
+      fidelity: 'core', fidelityNote: 'ResearchProjectDef.CostFactor et CostApparent du jeu de base ; appliqué à toutes les parties depuis le lot 656.',
+      notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['projets', 'vitesse'],
     }),
   ],
 };

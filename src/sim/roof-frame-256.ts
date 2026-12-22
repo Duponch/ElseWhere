@@ -3,6 +3,7 @@ import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
  * leavings are fractions of the original delivered piles in container order. */
 import {STRUCTURE_DEFINITIONS,footprintCells} from './definitions.ts';
 import {structureMaxHp} from './thing-damage-rules.ts';
+import {rebuildDestroyed656} from './auto-rebuild-656.ts';
 import {healthRandom} from './health.ts';
 import {groundCapacity,planGroundPlacement} from './ground-placement.ts';
 import {transferPile,refreshStock} from './materials.ts';
@@ -59,6 +60,9 @@ export function damageFrameFromRoof256(world:World,job:Job,amount:number,thick:b
  world.jobs=world.jobs.filter(j=>j!==job);delete (job as DamagedFrame256).frameDamage;
  for(const pawn of world.pawns){if(pawn.jobId===job.id||pawn.haul&&constructionHaulId(pawn.haul.destination)===job.id)interruptWork(world,pawn,true);
   pawn.orders.queue=pawn.orders.queue.filter(o=>typeof o==='number'?o!==job.id:!isHaulOrder(o)||constructionHaulId(o.destination)!==job.id);}
- refreshStock(world);return true;
+ refreshStock(world);
+ // Frame.Destroy: a frame killed in the home area leaves a new blueprint too.
+ if(job.construction==='frame'){const again=rebuildDestroyed656(world,job);if(again&&job.storage380)again.storage380=structuredClone(job.storage380);}
+ return true;
 }
 export const frameCovers256=(job:Job,index:number,width:number):boolean=>isConstruction(job)&&footprintCells(job).some(c=>c.z*width+c.x===index);

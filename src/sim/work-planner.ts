@@ -68,6 +68,7 @@ import {isGunTurret406,turretAmmoItem410} from './autocannon-406.ts';
 import { turretReloadCapacity,wantsTurretReload,turretReloadPawnReason } from './mini-turret-reload.ts';
 import { fuelCapacity, wantsFuel, fuelItem, refuelable,isFueledBuilding } from './fuel.ts';
 import { mayImproveStorage } from './idle-logistics.ts';
+import { mayMergeStorage656,mergeProposal656 } from './haul-merge-656.ts';
 import { asideCapacity, findAsideDestination } from './haul-aside.ts';
 import { storageCapacity,createGroundCapacityReader,type StorageGeometry } from './ground-placement.ts';
 import {groundOccupancyAllowsIndexed,storageOccupancyAllowsIndexed} from './occupancy.ts';
@@ -168,6 +169,8 @@ interface Candidate {prisonerRelease?:NonNullable<ReturnType<typeof releasePropo
 interface Candidate {cleaning?:import('./cleaning.ts').CleaningProposal}
 /** A delivery's destination cell (the thing RimWorld's giver scans, or the storage). */
 interface Candidate {via?:Cell}
+/** WorkGiver_Merge: a stored stack topped up from another one. */
+interface Candidate {merge656?:true}
 /** The family of a candidate compared before its proposal is built. */
 interface Candidate {family?:'tend'|'feed'|'surgery'|'rescue'}
 function compareCandidate(a: Candidate, b: Candidate): number { return a.priority - b.priority || a.rank - b.rank || a.distance - b.distance || a.id - b.id; }
@@ -201,7 +204,7 @@ const WORK_FAMILIES:readonly {id:number;givers:readonly (readonly [RimWorkGiverI
  {id:14,givers:[['HaulGeneral'],['HaulGeneral','build']]},
  {id:15,givers:[['ConstructFinishFrames'],['ConstructDeliverResourcesToBlueprints'],['ConstructDeliverResourcesToFrames'],['DeliverResourcesToBlueprints'],['DeliverResourcesToFrames']]},
  {id:16,givers:[['DoBillsBrew'],['DoBillsButcherFlesh'],['DoBillsCook'],['DoBillsCookCampfire'],['DoBillsCremate'],['DoBillsFabricationBench'],['DoBillsMachiningTable'],['DoBillsMakeApparel'],['DoBillsMakeWeapons'],['DoBillsProduceDrugs'],['DoBillsRefinery'],['DoBillsSculpt'],['DoBillsSmelter'],['DoBillsStonecut'],['DoBillsUseCraftingSpot']]},
- {id:17,givers:[['RearmTurrets'],['Refuel'],['CookFillHopper'],['FillFermentingBarrel'],['HaulGeneral'],['HunterHunt'],['ConstructDeliverResourcesToBlueprints'],['ConstructDeliverResourcesToFrames'],['DeliverResourcesToBlueprints'],['DeliverResourcesToFrames']]},
+ {id:17,givers:[['RearmTurrets'],['Refuel'],['CookFillHopper'],['FillFermentingBarrel'],['HaulGeneral'],['HaulMerge'],['HunterHunt'],['ConstructDeliverResourcesToBlueprints'],['ConstructDeliverResourcesToFrames'],['DeliverResourcesToBlueprints'],['DeliverResourcesToFrames']]},
  {id:18,givers:[['DoctorRescue']]},
  {id:19,givers:[['DoctorTendToAnimals']]},
  {id:20,givers:[['DoctorFeedAnimals']]},
@@ -279,6 +282,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
     }
   };
   const giverOf=(c:Candidate):RimWorkGiverId=>{
+    if(c.merge656)return 'HaulMerge';
     if(c.firefighting)return 'FightFires';
     if(c.patientRest)return c.patientRest.work==='patient'?'PatientGoToBedTreatment':'PatientGoToBedRecuperate';
     if(c.tend||c.family==='tend')return c.target===pawn?'DoctorTendToSelf':c.rank<=-5?'DoctorTendEmergency':'DoctorTendToHumanlikes';
@@ -368,7 +372,7 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
   const fires=once(()=>filteredStructures(world,'fuel-and-turrets',s=>isGunTurret406(s.kind)||isFueledBuilding(s.kind)).filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&(isGunTurret406(s.kind)?(canReload??=!turretReloadPawnReason(pawn))&&wantsTurretReload(world,s):wantsFuel(world,s))));
   const hoppers=once(()=>workPriority(pawn,'haul')>0?structuresOfKind(world,'hopper').filter(s=>!orderedClaims.structures?.has(s.id)&&allows(s)&&hopperFillWanted(world,s.id)):[]);
   if (!world.jobs.length && !brewing() && !stripping() && !painting && !servicing && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && (!storageCells(world).length || !world.piles.length && !world.packed.length || workPriority(pawn,'haul') === 0)) { pawn.planCooldown = PLAN_INTERVAL; return; }
-  if (!world.jobs.length && !brewing() && !stripping() && !painting && !servicing && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world)) {pawn.planCooldown=PLAN_INTERVAL;return;}
+  if (!world.jobs.length && !brewing() && !stripping() && !painting && !servicing && !emptyingEggBox() && !deepWorking() && !handling() && !leading() && !gathering() && !vet() && !vetFeed() && !animalRescuing() && !cleaning() && !burying() && !fightingFire() && !warding() && !releasePatients().length && !selfCare() && !selfTreatment() && !tendable().length && !operations().length && !feedable().length && !patients().length && !researching() && !hunting() && !cooking() && !fires().length && !hoppers().length && !mayImproveFurnitureStorage(world) && !mayImproveStorage(world) && !(rim&&workPriority(pawn,'haul')>0&&mayMergeStorage656(world))) {pawn.planCooldown=PLAN_INTERVAL;return;}
   const blocked = getBlocked();
   const clearingCells=new Set<number>();
   for(const job of world.jobs){
@@ -860,6 +864,19 @@ export function planWork(world: World, pawn: Pawn, getBlocked: NavigationGrid, o
       if(delivered&&(!best||cmp(delivered,best)<0))best=delivered;
       }
       budget.pairs-=Math.min(visited,budget.pairs);
+    }
+    // The last hauling giver, met only when nothing else is left to carry.
+    if(rim&&workPriority(pawn,'haul')>0&&reachableBy('HaulMerge')){
+      const merge=mergeProposal656(world,pawn,{piles:sources,zones:zonesByCell,
+        pileReserved:pile=>(sourceReserved.get(pile.id)??0)>0,cellReserved:zone=>(zoneReserved.get(zone.id)??0)>0,
+        reach:cell=>canReach(world,cell,candidateReach,true),
+        capacity:(zone,pile)=>allows(zone)?storageCapacity(world,zone,pile,undefined,storageGeometry,placementFacts):0});
+      if(merge){
+        const {source,cell}=merge,owner=source.owner as Cell,quantity=Math.min(merge.quantity,carryStackLimit379(world,pawn,source.item));
+        const candidate:Candidate={merge656:true,priority:workPriority(pawn,'haul'),rank:3,distance:Math.abs(pawn.x-owner.x)+Math.abs(pawn.z-owner.z),id:source.id,sourceId:source.id,quantity,
+          destination:{type:'stockpile',stockpileId:cell.id},target:owner,via:{x:cell.x,z:cell.z}};
+        if(quantity>0&&(!best||cmp(candidate,best)<0))best=candidate;
+      }
     }
   }
 

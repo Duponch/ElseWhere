@@ -40,6 +40,10 @@ export interface CookingBill {
   apparelCount?:ApparelCountFilter278;
   worker?:import('./bill-worker-state-283.ts').BillWorkerPolicy283;
   reservePause?:import('./bill-pause-state-289.ts').BillReservePause289;
+  /** Schema 656: the one storage that receives the products (destination
+   * 'stockpile' only), and the one storage a target count reads. */
+  store656?:import('./bill-stores-656.ts').BillStoreRef656;
+  count656?:import('./bill-stores-656.ts').BillStoreRef656;
 }
 // Admission has its own command: changing it must not cancel engaged work.
 export type BillSettings=Omit<CookingBill,'id'|'recipe'|'worker'|'reservePause'>;

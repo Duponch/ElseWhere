@@ -4,6 +4,7 @@ import type {World} from '../sim/types';
 import {intellectualSkill,needsHighTechBench,needsResearchAnalyzer,researchPrerequisite,researchUnlocked,RESEARCH_SCALE,type ResearchProject} from '../sim/research';
 import {researchProjects,type ProjectNode} from '../ui/research-projects';
 import {captureResearchStationIssues,readResearchReadiness,type ResearchStationIssue} from '../ui/research-readiness';
+import {playerTechLevel656,researchCostFactor656,researchTechLevel656,TECH_LEVEL_LABELS_656} from '../sim/research-tech-656';
 import {RESEARCH_PARENT_LABELS,researchParentProjects,researchPrerequisitesAt} from '../sim/research-prerequisites';
 import {coreResearchExtent,coreResearchLinks,coreResearchNodePosition,NATIVE_RESEARCH} from './native-research-geometry';
 import {researchUnlocks,type ResearchUnlockKind} from './native-research-unlocks';
@@ -26,6 +27,14 @@ let helpOpen=false,ownerIdentity='',lastTick=-1,researchSearch='',focusRevision=
 const fold=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr');
 const searchable=new Map(researchProjects.map(project=>[project.id,fold([project.id,project.title,project.detail].join(' '))]));
 
+/** DrawTechLevelInfo: shown when the project is ahead of the colony. */
+function techLevelRow(world:World,project:ProjectNode):NativeRow[] {
+  const level=researchTechLevel656(project.id),own=playerTechLevel656(world);if(level<=own)return [];
+  const factor=researchCostFactor656(world,project.id);
+  const text=`Votre faction est de niveau ${TECH_LEVEL_LABELS_656[own]} et ce projet de niveau ${TECH_LEVEL_LABELS_656[level]} : la recherche avance à ${Math.round(100/factor)} % de sa vitesse.`
+    +(factor!==1?` Coût de base ${project.cost} points, ${project.cost*factor} pour votre faction.`:'');
+  return [detail('research-tech-level',text,undefined,{emphasis:'muted'})];
+}
 /** Draft-only selection; no progress or command is stored in this UI state. */
 export function resetNativeResearch():void{selectedProject=undefined;helpOpen=false;ownerIdentity='';lastTick=-1;researchSearch='';focusRevision++;focusTarget=undefined;}
 const button=(id:string,label:string,onActivate:NativeControl['onActivate'],extra:Partial<NativeControl>={}):NativeControl=>({id,label,onActivate,...extra});
@@ -51,7 +60,10 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
   const byId=new Map(world.pawns.map(pawn=>[pawn.id,pawn]));
   const names=(ids:readonly number[])=>ids.map(id=>byId.get(id)?.name??`#${id}`).join(', ')||'Aucun';
   const active=projects.find(project=>project.id===world.research?.project);
-  const points=(project:ProjectNode)=>(project.progress(world)?.points??0)/RESEARCH_SCALE;
+  // ResearchProjectDef.CostApparent and ProgressApparent: a tribe reads the
+  // points its technology level makes it pay.
+  const costOf=(project:ProjectNode)=>project.cost*researchCostFactor656(world,project.id);
+  const points=(project:ProjectNode)=>(project.progress(world)?.points??0)/RESEARCH_SCALE*researchCostFactor656(world,project.id);
   const prerequisite=(project:ResearchProject)=>researchParentProjects(project,world.schemaVersion).map(parent=>RESEARCH_PARENT_LABELS[parent]).join(' + ')||'Aucun';
   // Core MainTabWindow_Research.DrawUnlockableHyperlinks: « Débloque » then
   // one « Débloqué avec … » group per set of other required projects.
@@ -102,12 +114,13 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     detail('research-equipment','Poste',needsResearchAnalyzer(selected.id)?'Bureau haute technologie + multi-analyseur reliés et alimentés':needsHighTechBench(selected.id)?'Bureau haute technologie alimenté':'Bureau simple ou haute technologie',{labelWidth:88}),
     detail('research-prerequisite','Prérequis',prerequisite(selected.id),{labelWidth:88,hint:selectedFacts.missing?`Nécessite ${selectedFacts.missing}`:'Prérequis acquis'}),
     ...unlockRows(selected.id),
-    detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:selected.cost,label:`${Math.round(selectedPoints)} / ${selected.cost}`,color:'#7e9860'},hint:`${Math.round(selectedPoints)} / ${selected.cost} points`}),
+    detail('research-selected-progress','Progression',undefined,{meter:{value:selectedPoints,max:costOf(selected),label:`${Math.round(selectedPoints)} / ${costOf(selected)}`,color:'#7e9860'},hint:`${Math.round(selectedPoints)} / ${costOf(selected)} points`}),
+    ...techLevelRow(world,selected),
     detail('research-selected-action','',undefined,{controlStyle:'button',controls:[button('research-start',selectedFacts.done?'Recherche terminée':selectedFacts.isActive?'Recherche en cours':'Lancer la recherche',()=>start(selected.id),{icon:'recherches',disabled:selectedFacts.disabled,hint:`${selected.title}\n${selectedFacts.hint}`})]}),
     detail('research-active-heading','Projet actif',undefined,{emphasis:'heading'}),
     detail('research-active','',undefined,{controlStyle:'button',controls:[button('research-active-project',active?.title??'Aucun projet',()=>{if(active)select(active.id,true);},{disabled:!active,hint:active?'Revenir au dossier du projet actif.':'Aucun projet de recherche choisi.'})]}),
   ];
-  if(active&&active.id!==selected.id)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:active.cost,label:`${Math.round(points(active))} / ${active.cost}`,color:'#7e9860'}}));
+  if(active&&active.id!==selected.id)rows.push(detail('research-active-progress','Progression',undefined,{meter:{value:points(active),max:costOf(active),label:`${Math.round(points(active))} / ${costOf(active)}`,color:'#7e9860'}}));
   rows.push(
     detail('research-pause-row','',undefined,{controlStyle:'button',controls:[button('research-pause','Suspendre la recherche',()=>actions.command({type:'research-project',project:null}),{disabled:!world.research?.project,hint:'Suspendre le projet actif en conservant tous les progrès.'})]}),
     detail('research-station-heading','Installation et chercheurs',undefined,{emphasis:'heading'}),
@@ -130,8 +143,8 @@ export function buildNativeResearch(world:World,actions:NativeUiActions,onRefres
     const status=initial?'Acquise au départ':current.done?'Terminée':current.missing?'Verrouillée':current.issue?'En attente du poste':current.isActive?'En cours':'Disponible';
     const searchMatch=matchingIds?.has(project.id)??true;
     rows.push({id:`research-node-${project.id}`,label:project.title,region:'graph',controlStyle:'research',
-      graphNode:{...position,width:NATIVE_RESEARCH.nodeWidth,height:NATIVE_RESEARCH.nodeHeight,points:progress,cost:project.cost,state,searchMatch},
-      controls:[button(`research-${project.id}-select`,project.title,()=>select(project.id),{active:selected.id===project.id,color:searchMatch?nodeColors[state]:'#e4dbc9',icon:project.id,hint:`${project.title}\n${project.detail}\nProgression : ${Math.round(progress)} / ${project.cost}\nPrérequis : ${prerequisite(project.id)}\nÉtat : ${status}`}),
+      graphNode:{...position,width:NATIVE_RESEARCH.nodeWidth,height:NATIVE_RESEARCH.nodeHeight,points:progress,cost:costOf(project),state,searchMatch},
+      controls:[button(`research-${project.id}-select`,project.title,()=>select(project.id),{active:selected.id===project.id,color:searchMatch?nodeColors[state]:'#e4dbc9',icon:project.id,hint:`${project.title}\n${project.detail}\nProgression : ${Math.round(progress)} / ${costOf(project)}\nPrérequis : ${prerequisite(project.id)}\nÉtat : ${status}`}),
         button(`research-${project.id}-start`,'▶',()=>start(project.id),{disabled:current.disabled,active:current.isActive,hint:`Lancer ${project.title}\n${current.hint}`})]});
   }
   return {id:'research',title:'Recherche',layout:'research',height:900,rows,
