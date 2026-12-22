@@ -1,3 +1,4 @@
+import {noteOperation652} from './pawn-records-652.ts';
 import {resolveExciseCarcinoma460,exciseCarcinomaDoctorSkill460} from './excise-carcinoma-460.ts';
 import {notifyBotchedSurgery} from './grudges.ts';
 import {generalRemovalOption459,prepareGeneralRemoval459} from './general-removal-459.ts';
@@ -194,7 +195,7 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   if(task.common458){
     doctor.state='working';doctor.path=[];task.workCore+=10;task.progress+=gained;
     if(!finishing)return;
-    learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore),doctor);
+    learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore),doctor);noteOperation652(world,doctor,patient);
     delete patient.surgeryRequest;
     if(task.common458==='euthanize')commitEuthanasia458(world,doctor,patient,context);
     else context.event(`${doctor.name} a anesthésié ${patient.name}.`);
@@ -204,7 +205,7 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   doctor.state='working';doctor.path=[];task.workCore+=10;task.progress+=gained;
   if(!finishing)return;
   // The actual work-time XP precedes the surgery statistic in Core.
-  learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore),doctor);
+  learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore),doctor);noteOperation652(world,doctor,patient);
   const potency=task.exciseCarcinoma460?exciseCarcinomaPotency460(task):undefined;
   if(task.exciseCarcinoma460&&potency===undefined)throw Error('Missing actual complete excision medicine ledger');
   if(task.cureScaria425||task.exciseCarcinoma460)consumeImplantIngredients(world,task);

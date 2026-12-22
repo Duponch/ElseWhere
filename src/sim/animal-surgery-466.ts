@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {STERILIZE_SCHEMA_556,STERILIZE_WORK_556,STERILIZE_MEDICINE_SKILL_556} from './animal-sterilize-556.ts';
 import {medicalModel,modelHasPart} from './body-model.ts';
 import {partMissing,remainingPartHealth,addResolvedInjury,reconcileMedicalDeath} from './injury-state.ts';
@@ -143,7 +144,7 @@ export function processAnimalSurgery466(w:World,doctor:Pawn,a:WildAnimal,task:An
  const work=animalSurgeryWork466(operation);task.progress+=10*medicalSurgerySpeed(doctor,doctorGlow());task.workCore425!+=10;doctor.state='working';doctor.path=[];
  if(task.progress<work)return;
  requireAnimalDeathCapacity256(w,a);
- learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);
+ learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);incrementRecord652(w,doctor,'OperationsPerformed');
  if(operation.common458){delete a.surgery466;if(operation.common458==='euthanize')euthanize(w,a);context.event(`${doctor.name} a ${operation.common458==='euthanize'?'euthanasié':'anesthésié'} l’animal ${a.id}.`);release();return;}
  if(operation.sterilize556){
   // surgeryIgnoreEnvironment: neither bed, light, cleanliness nor the outdoors; no consumed medicine reads potency 1.

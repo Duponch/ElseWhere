@@ -1,3 +1,4 @@
+import {noteImpact652} from './pawn-records-652.ts';
 import {meleeStunCore318} from './stun.ts';
 import {markActorMotionSource297} from './actor-motion-source-297.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -37,6 +38,7 @@ export function damageMechanoidWithBullet(w:World,m:Mechanoid,hit:UnarmoredBulle
   if(m.state==='dead'||record.death||!hit.damage)return null;
   const random={rng:w.rng},draw=()=>healthRandom(random);
   const impact=resolveUnarmoredBullet(record,hit,draw,mechanoidProtection('sharp',penetration,draw,m.mechKind));
+  noteImpact652(w,impact.layers,instigatorKey,true);
   if(impact.selected&&!commitMechanoidImpact(w,m,impact.record,random,core,instigatorKey===undefined?undefined:{instigatorKey}))throw new Error('Mechanical Bullet transaction refused');
   return impact;
 }
@@ -45,6 +47,7 @@ export function damageMechanoidWithBomb(w:World,m:Mechanoid,core:number,amount=B
   if(m.state==='dead'||record.death||!amount)return null;
   const random={rng:w.rng},draw=()=>healthRandom(random);
   const impact=resolveBombImpact(record,hit,draw,mechanoidProtection('sharp',penetration,draw,m.mechKind));
+  noteImpact652(w,impact.layers,instigatorKey);
   if(!commitMechanoidImpact(w,m,impact.record,random,core,instigatorKey===undefined?undefined:{instigatorKey}))throw new Error('Mechanical Bomb transaction refused');
   if(impact.layers.some(l=>l.severity>0))delayMechanoidImpact(w,m,core);
   return impact;

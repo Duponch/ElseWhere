@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {drugBingeWeight361,onlyAllowedMinorBreaks361,traitForbidsDrugBinge361,traitMentalStateRoll361} from './trait-mental-361.ts';
 import {markCrisisNotMood362} from './trait-links-362.ts';
 import {resurrectionBreakDue417} from './resurrection-effects-417.ts';
@@ -75,7 +76,7 @@ function commitBreak(world:World,pawn:Pawn,crisis:MentalCrisis,rng=world.rng,tra
   // Schema 581: the mental state ends the raider's current (trash) job.
   delete pawn.draft;cancelShooting(pawn);dropTrashJob581(pawn);cancelMelee(pawn);delete pawn.flee;
   interruptDraftWork(world,pawn);
-  mentalState(pawn).crisis=crisis;
+  mentalState(pawn).crisis=crisis;incrementRecord652(world,pawn,'TimesInMentalState');
   markHumanMentalThreat379(world,pawn);
   pawn.needCooldown=0;pawn.planCooldown=0;
   const chemical=crisis.kind==='drug-binge'?crisis.withdrawalBinge398?.chemical:undefined;

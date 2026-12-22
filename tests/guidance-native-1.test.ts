@@ -232,7 +232,7 @@ describe('loading-screen tips · Aide en partie (interface)',()=>{
     const control=(id:string):NativeControl=>{const found=[...(page?.rows.flatMap(row=>row.controls??[])??[]),...(page?.actions??[])].find(item=>item.id===id);if(!found)throw Error('Missing native control '+id);return found;};
     const tip=()=>page?.rows.find(row=>row.id==='loading-tip')?.detail;
     menu.showCreation();await control('scenario-next').onActivate();
-    await control('difficulty-Récit d’aventure').onActivate();await control('reloadable').onActivate();await control('story-next').onActivate();
+    await control('difficulty-adventure-story').onActivate();await control('reloadable').onActivate();await control('story-next').onActivate();
     expect(page?.id).toBe('front-world');expect(tip()).toBeUndefined();
     void control('generate-world').onActivate();
     const first=tip();expect(GAMEPLAY_TIPS).toContain(first);

@@ -1,3 +1,4 @@
+import {incrementRecord652,noteKill652} from './pawn-records-652.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {slaughteredByCrisis} from './malicious-state.ts';
 import {clearReleaseForSlaughter364} from './execute-release-364.ts';
@@ -120,7 +121,8 @@ export function processSlaughter(world:World,pawn:Pawn,task:SlaughterTask,contex
   animal.health=record;world.rng=random.rng;delete animal.domestic!.slaughter;
   silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal));
   // Schema 592: ExecutionUtility keeps the slaughterer as the instigator.
-  if(animal.state==='dead')notifyAnimalKilledBy592(world,animal,`pawn:${pawn.id}`);
+  if(animal.state==='dead'){notifyAnimalKilledBy592(world,animal,`pawn:${pawn.id}`);noteKill652(world,'animal',`pawn:${pawn.id}`);}
+  incrementRecord652(world,pawn,'AnimalsSlaughtered');
   // JobDriver_Slaughter: Notify_SlaughteredTarget for a slaughterer.
   slaughteredByCrisis(world,pawn);
   // Local filth uses layers at the contact cell and spills only to its eight

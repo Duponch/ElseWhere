@@ -1,3 +1,4 @@
+import {noteOperation652} from './pawn-records-652.ts';
 import {markPileMembershipChanged,appendPileEntries} from './pile-identity-directory.ts';
 import {notifyBotchedSurgery} from './grudges.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
@@ -105,7 +106,7 @@ export function processImplantSurgery(w:World,d:Pawn,context:NeedContext,doctorG
   if(finishing&&!mixedSurgerySplitBudget493(w,task,false,restitution.length)){release(w,d);return;}
   d.state='working';d.path=[];task.workCore+=10;task.progress+=gained;
   if(!finishing)return;
-  learnSkill(d.skills.medicine,surgeryBaseXp(task.workCore),d);
+  learnSkill(d.skills.medicine,surgeryBaseXp(task.workCore),d);noteOperation652(w,d,p);
   if(isProstheticItem273(task.implant)){
     consumeImplantIngredients(w,task);
     // The final recipe splits precede the new returned body-part Things.

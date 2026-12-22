@@ -1,3 +1,4 @@
+import {noteDowned652,noteKill652} from './pawn-records-652.ts';
 import {noteDownedGuilt613} from './guilt-613.ts';
 import {noteAssistLoss489} from './assist-panic-489.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
@@ -97,7 +98,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
       // Core MakeDowned keeps the inventory only in a bed; Kill always drops it.
       dropInventory577=status==='dead'||!bed;
       if(status==='downed'&&wasSleeping)pawn.medicalSleep=true;else delete pawn.medicalSleep;
-      if(status==='downed'&&pawn.state!=='dead')noteDownedGuilt613(world,pawn);
+      if(status==='downed'&&pawn.state!=='dead'){noteDownedGuilt613(world,pawn);noteDowned652(world,'human',killerKey);}
       pawn.collapsePending=false;pawn.restZeroTicks=0;pawn.state=status;
         if(pawn.assist482!==undefined)noteAssistLoss489(world,pawn,status==='dead'?'killed':'incapped');
         if(status==='dead'){
@@ -109,6 +110,7 @@ export function reconcilePawnHealth(world:World,pawn:Pawn,body=pawnBody(pawn),ex
         }
         markCorpseWornApparel284(world.piles,pawn,world.schemaVersion);
         if(pawn.visitor&&visitorDeathSource)notifyVisitorDeath389(world,pawn,visitorDeathSource);
+        noteKill652(world,'human',killerKey);
         delete pawn.surgeryRequest;notifyPawnDeath(world,pawn,killerKey);notifyBillWorkerUnavailable283(world,pawn.id);
       }
       announce(world,status==='dead'?`${pawn.name} est décédé.`:`${pawn.name} est à terre.`);

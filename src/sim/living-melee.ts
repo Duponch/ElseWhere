@@ -1,3 +1,4 @@
+import {noteImpact652} from './pawn-records-652.ts';
 import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
 import {noteHarmGuilt613} from './guilt-613.ts';
@@ -88,12 +89,13 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     }
     if(w.schemaVersion>=256&&tool.kind==='toxic-bite'&&!isMechanoidTarget(target)){applyToxicBite256(impact.record,impact.totalDamageDealt,isAnimalTarget(target)?animalBodySize(target):1,toxicResistance256(target),random,!!options.huntingForFood);reconcileMedicalDeath(impact.record);}
     protection?.commit();harm?.();injured=impact.layers.length>0;layers647=impact.layers;stun=impact.stun;
+    noteImpact652(w,impact.layers,combatTargetKey(attacker),false,isPawnTarget(target)?target:undefined);
     if(isAnimalTarget(target)){
       commitAnimalImpact(w,target,impact.record,randomState,core,combatTargetKey(attacker));
       // Schema 348, Notify_DamageTaken: a landed blow (even deflected) may enrage a wild animal.
       if(isManhunterRevengeSchema348(w.schemaVersion))rollManhunterOnHarm348(w,target,combatTargetKey(attacker),randomState,core);
     }
-    else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core,target.temple?.sleepThenAssault446?{instigatorKey:combatTargetKey(attacker)}:undefined))throw new Error('Mechanical melee transaction refused');}
+    else if(isMechanoidTarget(target)){if(!commitMechanoidImpact(w,target,impact.record,randomState,core,{recordKey652:combatTargetKey(attacker),...target.temple?.sleepThenAssault446?{instigatorKey:combatTargetKey(attacker)}:{}}))throw new Error('Mechanical melee transaction refused');}
     else {target.health=impact.record;if(target.visitor&&w.schemaVersion>=384)notifyVisitorHarm384(w,target,isPawnTarget(attacker)?attacker:undefined,w.schemaVersion>=389?toughDamage361(target,damage):impact.totalDamageDealt,undefined,false,core);}
   }
   w.rng=randomState.rng;

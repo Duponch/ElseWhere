@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {newChemreactorCountdown641} from './special-buildings-data-641.ts';
 import {expandHomeAroundBuilding578} from './auto-home-578.ts';
 import {appendStructureEntries} from './structure-navigation.ts';
@@ -119,6 +120,7 @@ export function advanceFurniture(world:World,pawn:Pawn,job:Job,move:(target:Cell
     world.packed=world.packed.filter(p=>p!==pack);appendStructureEntries(world,pack.building);expandHomeAroundBuilding578(world,pack.building);clearSnowForStructure(world,pack.building);normalizeBillWorkersAtInstall283(world,pack.building);
     bedOwnership?.commit();
   } else {release();return false;}
+  incrementRecord652(world,pawn,job.kind==='uninstall'?'ThingsUninstalled':'ThingsInstalled');
   world.jobs=world.jobs.filter(j=>j!==job);pawn.jobId=null;pawn.path=[];pawn.state='idle';pawn.planCooldown=0;
   world.events.push({tick:world.tick,type:'job',message:`${pawn.name} a ${job.kind==='uninstall'?'désinstallé':'installé'} le meuble.`});
   if(world.events.length>80)world.events.shift();return true;

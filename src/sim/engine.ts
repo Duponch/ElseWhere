@@ -1,3 +1,4 @@
+import {incrementRecord652,noteCompletedJob652} from './pawn-records-652.ts';
 import {advanceChemreactors641} from './special-buildings-641.ts';
 import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
@@ -1504,6 +1505,7 @@ function completeJob(world: World, pawn: Pawn, job: Job): void {
     if(isShipComputerSensorsKind298(job.kind)||isShipPartKind276(job.kind)||job.kind==='geothermal-generator'||job.kind==='watermill-generator'||job.kind==='vent'||job.kind==='fence'||job.kind==='fence-gate'||job.kind==='pen-marker'||job.kind==='wall'||isRoomDoor(job.kind)||job.kind==='cooler')invalidateAnimalPens(world);
   }
   if(job.kind==='cooler'||job.kind==='wall'||isRoomDoor(job.kind))autoRoofRooms(world,job);
+  noteCompletedJob652(world,pawn,job.kind);
   if(job.kind==='harvest'&&continueHarvestBatch429(world,pawn,job))return;
   removeIdentity(world.jobs,job); pawn.jobId = null; pawn.path = []; if(!medicallyStopped(pawn))pawn.state = 'idle'; pawn.planCooldown = 0;
   event(world, 'job', `${pawn.name} a terminé le travail : ${JOB_LABEL[job.kind]}.`); wakePlanners(world);
@@ -1989,7 +1991,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if(pawn.rescue){processRescue(world,pawn,needsContext);continue;}
       if (pawn.haul) { const refueling=pawn.haul.destination.type==='fuel';processHaul(world, pawn, (target, allow) => moveToward(world, pawn, target, allow, getBlocked, budget,false,getLight), () => {wakePlanners(world);if(refueling)invalidateEnvironment();});continue; }
       if(pawn.cooking) {const priorProduct=pawn.cooking.productId,priorPhase=pawn.cooking.phase;processCooking(world,pawn,{
-        workRate:(station,worker)=>workSpeedInspirationFactor360(worker)*getEnvironment().production(station,worker,glowIgnoredByBlindPawn(world,worker),toolCabinetWorkSpeedOffset355(world,station)).total*(pawn.cooking!.recipe==='butcher-creature'?1:workSpeedGlobal361(worker))*((isFoodWorkstation(station.kind)||station.kind==='butcher-spot'||station.kind==='crafting-spot'||station.kind==='tailor-bench'||station.kind==='electric-tailor-bench'||station.kind==='machining-table'||station.kind==='art-bench'||station.kind==='drug-lab'||station.kind==='fueled-smithy'||station.kind==='electric-smithy'||station.kind==='brewery'||station.kind==='biofuel-refinery'||station.kind==='electric-crematorium'||station.kind==='electric-smelter')?tailoringTemperatureFactor(new TemperatureView(world,thermal).at(world,station.kind==='electric-crematorium'?pawn.cooking!.spot:station)):1)*(taskWork(pawn.cooking!)==='cook'||isMechSalvageRecipe(pawn.cooking!.recipe)||isMedicineRecipe(pawn.cooking!.recipe)||isBiofuelRecipe(pawn.cooking!.recipe)||isDisposalRecipe(pawn.cooking!.recipe)||pawn.cooking!.recipe==='smelt-weapon'||pawn.cooking!.recipe==='smelt-apparel'||pawn.cooking!.recipe==='smelt-or-destroy'||isSmithingRecipe267(pawn.cooking!.recipe)||pawn.cooking!.recipe==='cremate-corpse'?1:physicalWorkFactor(pawn,'craft',body)),
+        workRate:(station,worker)=>workSpeedInspirationFactor360(worker)*getEnvironment().production(station,worker,glowIgnoredByBlindPawn(world,worker),toolCabinetWorkSpeedOffset355(world,station)).total*workSpeedGlobal361(worker)*((isFoodWorkstation(station.kind)||station.kind==='butcher-spot'||station.kind==='crafting-spot'||station.kind==='tailor-bench'||station.kind==='electric-tailor-bench'||station.kind==='machining-table'||station.kind==='art-bench'||station.kind==='drug-lab'||station.kind==='fueled-smithy'||station.kind==='electric-smithy'||station.kind==='brewery'||station.kind==='biofuel-refinery'||station.kind==='electric-crematorium'||station.kind==='electric-smelter')?tailoringTemperatureFactor(new TemperatureView(world,thermal).at(world,station.kind==='electric-crematorium'?pawn.cooking!.spot:station)):1)*(taskWork(pawn.cooking!)==='cook'||isMechSalvageRecipe(pawn.cooking!.recipe)||isMedicineRecipe(pawn.cooking!.recipe)||isBiofuelRecipe(pawn.cooking!.recipe)||isDisposalRecipe(pawn.cooking!.recipe)||pawn.cooking!.recipe==='smelt-weapon'||pawn.cooking!.recipe==='smelt-apparel'||pawn.cooking!.recipe==='smelt-or-destroy'||isSmithingRecipe267(pawn.cooking!.recipe)||pawn.cooking!.recipe==='cremate-corpse'?1:physicalWorkFactor(pawn,'craft',body)),
         candidates:()=>searchCandidates(world,pawn,getBlocked(),occupied,budget),
         search:goals=>search(world,pawn,getBlocked(),occupied,budget,goals),
         move:(target,exact)=>moveToward(world,pawn,target,true,getBlocked,budget,exact,getLight),
@@ -2043,7 +2045,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
         continue;
       }
       if(job.kind==='flick'){
-        if(footprintCells(job).some(c=>adjacent(pawn,c))&&!footprintCells(job).some(c=>sameCell(pawn,c))){pawn.path=[];finishArrivalFacing256(pawn,job);pawn.state='working';if(advancePowerFlick(world,job)){releaseWork(world,pawn);world.jobs=world.jobs.filter(j=>j!==job);invalidateEnvironment();event(world,'job',`${pawn.name} a actionné l’interrupteur.`);}}
+        if(footprintCells(job).some(c=>adjacent(pawn,c))&&!footprintCells(job).some(c=>sameCell(pawn,c))){pawn.path=[];finishArrivalFacing256(pawn,job);pawn.state='working';if(advancePowerFlick(world,job)){incrementRecord652(world,pawn,'SwitchesFlicked');releaseWork(world,pawn);world.jobs=world.jobs.filter(j=>j!==job);invalidateEnvironment();event(world,'job',`${pawn.name} a actionné l’interrupteur.`);}}
         else moveToward(world,pawn,job,false,getBlocked,budget,false,getLight);
         continue;
       }

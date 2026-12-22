@@ -102,12 +102,12 @@ export const RESEARCH_DOMAIN: RuleDomain = {
   rules: [
     rule(R, {
       id: 'vitesse', title: 'Vitesse de recherche',
-      text: 'Un chercheur produit {perTick} point par tic du jeu de base, multiplié par sa vitesse personnelle ({base} plus {perLevel} par niveau d’Intellectuel, pondérée par la manipulation et la vue) et par celle de l’établi : {hiTech} pour un établi de haute technologie, {simple} pour un établi simple, plus {analyzer} avec un multi-analyseur relié à {analyzerRange} cases au plus. Dehors, l’établi est multiplié par {outdoor} ; hors d’un laboratoire, par {notLab}.',
+      text: 'Un chercheur produit {perTick} point par tic du jeu de base, multiplié par sa vitesse personnelle ({base} plus {perLevel} par niveau d’Intellectuel, pondérée par la manipulation, la vue et la vitesse de travail générale : lumière, traits, drogues, inspiration) et par celle de l’établi : {hiTech} pour un établi de haute technologie, {simple} pour un établi simple, plus {analyzer} avec un multi-analyseur relié à {analyzerRange} cases au plus. Dehors, l’établi est multiplié par {outdoor} ; hors d’un laboratoire, par {notLab}.',
       formula: 'points = {perTick} × personnel × établi',
       values: [
         pinned('perTick', 'Points par tic', 0.0825, sim('research.ts', 'researchRate'), '.0825*personal*bench*RESEARCH_SCALE'),
-        pinned('base', 'Vitesse au niveau zéro', 0.08, sim('research.ts', 'researchRate'), '(.08+.115*skill.level)'),
-        pinned('perLevel', 'Gain par niveau', 0.115, sim('research.ts', 'researchRate'), '(.08+.115*skill.level)'),
+        pinned('base', 'Vitesse au niveau zéro', 0.08, sim('research.ts', 'researchSpeed'), '(.08+.115*intellectualSkill(pawn).level)'),
+        pinned('perLevel', 'Gain par niveau', 0.115, sim('research.ts', 'researchSpeed'), '(.08+.115*intellectualSkill(pawn).level)'),
         pinned('hiTech', 'Établi de haute technologie', 1, sim('research.ts', 'benchSpeedFactor'), "hi-tech-research-bench'?1:.75"),
         pinned('simple', 'Établi simple', 0.75, sim('research.ts', 'benchSpeedFactor'), "hi-tech-research-bench'?1:.75"),
         pinned('analyzer', 'Bonus du multi-analyseur', 0.1, sim('research.ts', 'benchSpeedFactor'), '?.1:0'),

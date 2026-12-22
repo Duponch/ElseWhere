@@ -332,7 +332,13 @@ function cardRowBox(row:NativeRow,x:number,top:number,measure:TextMeasure):Nativ
     textWidth:card.width,inlineActions:false,labelLines:[],valueLines:[],matrix:false,controls:[],card};
 }
 const requestedWidth=(page:NativePage,fallback:number)=>page.width?(page.width>20?page.width:page.width*100):fallback;
-const infoWrap=(value:string,width:number,measure:TextMeasure):string[]=>!value.includes('\n')&&measure(value,NATIVE_TEXT.small)<=width?[value]:value.split(/\s+/).some(word=>measure(word,NATIVE_TEXT.small)>width)?wrapNativeCardText(value,width,measure):wrapNativeText(value,width,measure);
+const infoWrap=(value:string,width:number,measure:TextMeasure):string[]=>!value.includes('\n')&&measure(value,NATIVE_TEXT.small)<=width?[value]:value.split('\n').flatMap(paragraph=>{
+  // The factors of a statistic are written under their heading, as Core's
+  // explanations: the wrapped lines keep the indentation of their paragraph.
+  const lead=/^ */.exec(paragraph)![0],room=lead?Math.max(1,width-measure(lead,NATIVE_TEXT.small)):width;
+  const lines=paragraph.split(/\s+/).some(word=>measure(word,NATIVE_TEXT.small)>room)?wrapNativeCardText(paragraph,room,measure):wrapNativeText(paragraph,room,measure);
+  return lead?lines.map(line=>lead+line):lines;
+});
 /** Storage rows keep disclosure and permission as independent hit targets. */
 function storageTreeRowBox(row:NativeRow,x:number,top:number,width:number,measure:TextMeasure):NativeRowBox {
   const indent=Math.max(0,row.tree!.depth)*17,controlSize=24,controlTop=1.5;
@@ -1125,12 +1131,15 @@ function filesPage(page:NativePage,viewport:{width:number;height:number},measure
  * note about refusal is permitted to acquire a neighbour's controls. */
 function tradeRowBox(row:NativeRow,x:number,top:number,width:number,visibleHeight:number):NativeRowBox {
   const m=NATIVE_TRADE,c=nativeTradeColumns(width),height=c.compact?m.compactRowHeight:m.rowHeight;
-  const entries=row.controls??[],count=entries.length,before=Math.floor(count/2);
+  const info=row.controls?.find(control=>control.id.endsWith('-info')),entries=(row.controls??[]).filter(control=>control!==info),count=entries.length,before=Math.floor(count/2);
   const h=Math.max(1,Math.min(26,visibleHeight)),gap=Math.min(6,c.adjust*.025);
   const button=Math.max(1,Math.min(26,(c.adjust-count*gap)/(count+2))),fieldWidth=Math.max(1,Math.min(100,c.adjust-count*(button+gap)));
   const left=x+c.adjustX+(c.adjust-count*(button+gap)-fieldWidth)/2,y=top+height-h-2;
   const controls:NativeControlBox[]=entries.map((control,index)=>({control,style:'button',x:left+index*(button+gap)+(index<before?0:fieldWidth+gap),y,width:button,height:h}));
-  return{row,x,top,width,height,labelWidth:c.name,textWidth:c.name,controlTop:y-top,controlHeight:h,controlColumns:count,labelLines:[],valueLines:[],detailLines:[],matrix:false,inlineActions:true,controls,
+  // TransferableUIUtility keeps the information button beside the name.
+  const infoSize=info?Math.min(24,h,c.name/5):0,textWidth=c.name-(info?infoSize+4:0);
+  if(info)controls.push({control:info,style:'button',x:x+c.name-infoSize-2,y:top+(c.compact?1:(height-infoSize)/2),width:infoSize,height:infoSize});
+  return{row,x,top,width,height,labelWidth:c.name,textWidth,controlTop:y-top,controlHeight:h,controlColumns:count,labelLines:[],valueLines:[],detailLines:[],matrix:false,inlineActions:true,controls,
     ...(row.input?{inputRect:{x:left+before*(button+gap),y,width:fieldWidth,height:h}}:{})};
 }
 
@@ -1198,7 +1207,7 @@ function infoPage(page:NativePage,viewport:{width:number;height:number},measure:
     const item=rowBox(tabs,left,y-header,inner,measure,false);item.height=tabHeight;item.controls=controls.map((control,index)=>({control,style:'tab',x:left+index*(cell+gap),y:y-header,width:cell,height:tabHeight}));
     regions.navigation={x:left,y,width:inner,height:tabHeight,contentHeight:tabHeight};rows.push(item);
   }
-  const stats=page.infoCard?.section!=='bio'&&page.infoCard?.section!=='health',stack=inner<m.compactBelow,detailInset=Math.min(m.detailInset,inner/16,bodyHeight/14),bar=Math.min(NATIVE_WINDOW.scrollbar,inner/12);
+  const stats=!page.infoCard||page.infoCard.section==='stats',stack=inner<m.compactBelow,detailInset=Math.min(m.detailInset,inner/16,bodyHeight/14),bar=Math.min(NATIVE_WINDOW.scrollbar,inner/12);
   if(stats){
     const half=inner/2,upper=stack?bodyHeight*.54:bodyHeight,regionWidth=stack?inner:half;
     const catalogue:NativeRegionBox={x:left,y:header,width:Math.max(1,regionWidth-bar),height:Math.max(1,upper),contentHeight:0};regions.catalogue=catalogue;
@@ -1217,17 +1226,23 @@ function infoPage(page:NativePage,viewport:{width:number;height:number},measure:
     }
     catalogue.contentHeight=top;
   }else regions.details={x:left,y:header,width:Math.max(1,inner-bar),height:Math.max(1,bodyHeight-10),contentHeight:0};
+  // RecordsCardUtility: two columns side by side, durations and counts.
+  const columns=page.infoCard?.section==='records'&&!stack,columnWidth=(regions.details!.width-m.recordGap)/2,columnTops=[0,0];
   const details=regions.details!;let detailTop=0,detailWidth=details.width;
   for(const row of page.rows.filter(row=>row.region==='details')){
     const fixed=row.bio?NATIVE_BIO_SIZE.width:row.card?cardLayoutOf(row,measure).width:0;
-    const rowWidth=Math.max(details.width,fixed),x=details.x+Math.max(0,(details.width-fixed)/2)*(fixed?1:0),top=details.y-header+detailTop,item=rowBox(row,x,top,rowWidth,measure,false);
+    if(columns)detailTop=columnTops[row.column??0]!;
+    const rowWidth=columns?columnWidth:Math.max(details.width,fixed),x=columns?details.x+(row.column??0)*(columnWidth+m.recordGap):details.x+Math.max(0,(details.width-fixed)/2)*(fixed?1:0),top=details.y-header+detailTop,item=rowBox(row,x,top,rowWidth,measure,false);
+    const ledger=page.infoCard?.section==='records'&&row.emphasis!=='heading';if(ledger)item.labelWidth=rowWidth*.62;
     if(!fixed&&!row.controls?.length&&!row.meter){
-      item.labelLines=infoWrap(row.label,Math.max(1,row.value?Math.min(item.labelWidth,rowWidth*.40):rowWidth-2),measure);
+      item.labelLines=infoWrap(row.label,Math.max(1,ledger?item.labelWidth-8:row.value?Math.min(item.labelWidth,rowWidth*.40):rowWidth-2),measure);
       item.valueLines=row.value?infoWrap(row.value,Math.max(1,rowWidth-item.labelWidth-8),measure):[];
       item.height=Math.max(row.emphasis==='heading'?34:28,Math.max(item.labelLines.length,item.valueLines.length)*NATIVE_LINE.small+8);
     }
-    detailWidth=Math.max(detailWidth,item.width);detailTop+=item.height+4;rows.push(item);
+    if(ledger)item.height=Math.max(1,item.labelLines.length,item.valueLines.length)*NATIVE_LINE.small;
+    detailWidth=Math.max(detailWidth,columns?details.width:item.width);detailTop+=item.height+4;if(columns)columnTops[row.column??0]=detailTop;rows.push(item);
   }
+  if(columns)detailTop=Math.max(...columnTops);
   details.contentHeight=Math.max(0,detailTop-4);if(detailWidth>details.width)details.contentWidth=detailWidth;
   const closeWidth=Math.min(m.closeWidth,Math.max(1,(width-2*pad)*.38)),buttonY=height-pad-buttonHeight;
   const closeX=search&&width<620?width-pad-closeWidth:(width-closeWidth)/2;

@@ -10,6 +10,7 @@
  *   (EatCorpseBodyPartsUntilFoodLevelPct); the torso consumes the whole body.
  * Schema 570 (corpse-food-570.ts): a human corpse too, with the ingestion
  * thoughts of human flesh eaten raw; an Ascetic gets no AteCorpse (taste). */
+import {addToRecord652} from './pawn-records-652.ts';
 import {MALNUTRITION_UNIT} from './malnutrition.ts';
 import {corpseFresh,CORPSE_ROT_TICKS} from './corpses.ts';
 import {corpsePartNutrition,selectCorpsePart,projectCorpseConsumption} from './corpse-anatomy.ts';
@@ -89,7 +90,7 @@ export function biteCorpse568(world:World,pawn:Pawn,pile:MaterialPile):'again'|'
  if(world.schemaVersion>=HUMAN_CORPSE_FOOD_SCHEMA_570){
   const thoughts=corpseIngestionThoughts570(world,pile,pawn),bite=planCorpseBite570(world,pile,Math.max(0,(100-pawn.hunger)/100));
   if(!bite||!commitCorpseBite570(world,pile,bite))return 'stop';
-  pawn.hunger=Math.min(100,pawn.hunger+bite.nutrition*100);
+  pawn.hunger=Math.min(100,pawn.hunger+bite.nutrition*100);addToRecord652(world,pawn,'NutritionEaten',bite.nutrition);
   for(const kind of thoughts)gainMoodPoolMemory350(pawn,kind,world.tick);
   if(pile.item==='human-corpse'&&thoughts.some(kind=>kind!=='ate-corpse'))noteRawHumanMeat634(world,pawn,world.pawns);
   return bite.consumesWhole||pawn.hunger>=90?'done':'again';
@@ -101,7 +102,7 @@ export function biteCorpse568(world:World,pawn:Pawn,pile:MaterialPile):'again'|'
   const contents=planAnimalBodyRetirement256(world,pile.id,false);if(!contents||!contents.commit())return 'stop';
   splicePileEntries(world.piles,world.piles.indexOf(pile),1);
  }else corpse.consumedParts=projection.consumedParts;
- pawn.hunger=Math.min(100,pawn.hunger+part.nutrition*100);
+ pawn.hunger=Math.min(100,pawn.hunger+part.nutrition*100);addToRecord652(world,pawn,'NutritionEaten',part.nutrition);
  gainMoodPoolMemory350(pawn,'ate-corpse',world.tick);
  return projection.consumesWhole||pawn.hunger>=90?'done':'again';
 }

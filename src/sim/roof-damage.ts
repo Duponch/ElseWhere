@@ -1,3 +1,4 @@
+import {noteDamage652} from './pawn-records-652.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {medicalModel} from './body-model.ts';
 import { apparelProtection } from './apparel-protection.ts';
@@ -34,6 +35,7 @@ export function damageFromRoofCollapse(world:World,cells:ReadonlySet<number>):vo
     }
     const traits=medicalPartInjuryRule(health,part.id);
     const wasLying=isLying(pawn);
+    noteDamage652(world,pawn,amount/HP_UNIT);
     if(amount>0)addResolvedInjuryBatch(health,[{part:part.id,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity:amount}],()=>healthRandom(randomState));
     protection.commit();harm();world.rng=randomState.rng;pawn.health=health;reconcilePawnHealth(world,pawn,undefined,true,false,'collapse');
     if(amount>0)disturbance.damage(pawn,world.tick*10,wasLying);

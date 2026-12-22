@@ -33,7 +33,15 @@ import {isCorePhysicalSchema297} from '../sim/physical-schema-297.ts';
 import {readingRefusal295} from '../sim/reading-runtime-295';
 import type { NativeControl, NativeGesture, NativePage, NativeRow, NativeUiActions, NativeUiState } from './native-contract';
 import {personalOrderCommands378} from '../ui/order-queue-378';
-import {buildNativeInfoCard,infoFactsFromRows,type NativeInfoSource,type NativeInfoView,type InfoSection} from './native-info-card';
+import {buildNativeInfoCard,infoFactsFromRows,type NativeInfoFact,type NativeInfoSource,type NativeInfoView,type InfoSection} from './native-info-card';
+import {factsWithStats} from '../ui/stats/info-facts';
+import {personStats} from '../ui/stats/person-stats';
+import {itemStats} from '../ui/stats/item-stats';
+import {infoControl,itemCard,itemFacts,itemInfoIcon,recipeProduct} from './native-stat-card';
+import {structureStats} from '../ui/stats/structure-stats';
+import {animalStats,mechanoidStats} from '../ui/stats/creature-stats';
+import {plantStats,terrainStats} from '../ui/stats/nature-stats';
+import {recordView} from '../ui/stats/record-view';
 import type { Command, MaterialPile, Pawn, StorageSettings, Structure, World } from '../sim/types';
 import type { MedicalRecord } from '../sim/injury-types';
 import type { CookingBill, BillSettings } from '../sim/cooking-types';
@@ -786,6 +794,8 @@ function billRows(world: World, structure: Structure, billId?:number): NativeRow
       continue;
     }
     if(bill.recipe==='smelt-or-destroy')rows.push(row(`bill-description-${bill.id}`,'Fonte et destruction',smeltOrDestroyDescription433));
+    const product=recipeProduct(bill.recipe);
+    if(product)status.controls=[...status.controls??[],infoControl(`bill-product-${bill.id}`,ITEM_DEFINITIONS[product].label,owner,()=>itemCard(product,latest.world??undefined))];
     rows.push(status,choices(`bill-mode-${bill.id}`, 'Répéter', bill.mode, ['smelt-or-destroy','smelt-weapon', 'smelt-apparel', 'cremate-corpse', 'burn-apparel'].includes(bill.recipe) ? ['times', 'forever'] as const : ['times', 'until', 'forever'] as const, mode => edit(settings => { settings.mode = mode; }), mode => ({ times: 'Faire X fois', until: 'Jusqu’à en avoir X', forever: 'Sans limite' })[mode]),
       numberRow(`bill-target-${bill.id}`, 'Quantité', bill.target, 0, 9999, target => edit(settings => { settings.target = target; })),
       sliderRow(`bill-radius-${bill.id}`, 'Rayon des ingrédients depuis le poste', bill.radius, 0, 999, radius => edit(settings => { settings.radius = radius; })));
@@ -1409,10 +1419,9 @@ const healthOverviewInfo:NativeControl={id:'info-health-overview',label:'Vue d�
 function readOnlyHealth(card:HealthSpec):HealthSpec {
   return{...card,tab:'overview',tabs:{overview:healthOverviewInfo,operationsLabel:'Opérations'},settings:[],operations:undefined,entries:card.entries.map(entry=>({...entry,info:undefined}))};
 }
-/** The human dossier uses the same skill, need and clinical facts as the
- * inspect tabs. No historical Records are inferred from unrelated events. */
-import {CORE_RECORD_DEFS_407} from '../sim/history-core-defs-407.ts';
-
+/** Dialog_InfoCard of a person: its statistics, then the needs and the load
+ * that no other tab of the card shows; skills, traits, backgrounds, wounds and
+ * capacities stay in « Personnage » and « Santé », as in Core. */
 function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
   const sex=appearanceOf(pawn,world.seed).sex,colonist=isColonist(pawn)&&!pawn.prisoner,alive=pawn.state!=='dead',bio=bioCard(world,pawn,sex,colonist),health=pawn.health;
   const facts:NativeRow[]=[],add=(category:string,id:string,label:string,value?:string,hint?:string)=>facts.push({...row(id,label,value,hint),infoCategory:category});
@@ -1420,35 +1429,19 @@ function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
   add('Général','pawn-affiliation','Statut',pawn.prisoner?'Prisonnier':colonist?'Colon':pawn.visitor?'Visiteur':pawn.podRescue?'Naufragé':'Hors-la-loi');
   if(bio.faction)add('Général','pawn-faction','Faction',bio.faction.label,bio.faction.hint.split('\n\nCliquer')[0]);
   if(pawn.age){add('Général','pawn-biological-age','Âge biologique',`${biologicalYears(pawn.age)} ans`);add('Général','pawn-chronological-age','Âge chronologique',`${chronologicalYears(pawn.age)} ans`);}
+  const capacities=alive?capacitySpecs(Object.entries(pawnBody(pawn).capacities),key=>capacityLabels[key]??key,key=>tooltipText(healthCapacityTooltip(pawn,key as Parameters<typeof healthCapacityTooltip>[1]))):[];
+  const identity=infoFactsFromRows(facts);facts.length=0;
   add('Santé','pawn-condition','État général',healthCondition(pawn));
   add('Santé','pawn-health','Santé générale',pct(health?summaryHealthPercent(health):1),'Indicateur utilisé par la jauge de santé de l’inspecteur.');
-  const capacities=alive?capacitySpecs(Object.entries(pawnBody(pawn).capacities),key=>capacityLabels[key]??key,key=>tooltipText(healthCapacityTooltip(pawn,key as Parameters<typeof healthCapacityTooltip>[1]))):[];
-  for(const cap of capacities)add('Capacités',`pawn-capacity-${cap.id}`,cap.label,cap.value,cap.hint);
   if(alive){
+    if(isCarePatient(pawn))add('Santé','pawn-medical-policy','Politique médicale',MEDICAL_CARE[medicalCare(pawn)],'Médicaments autorisés pour les soins.');
     add('Besoins','need-mood','Humeur',`${Math.round(pawn.mood)} %`,`Seuils de crise : ${breakThresholds(pawn).map(value=>`${Math.round(value)} %`).join(' / ')}.`);
     for(const [key,label]of [['hunger','Nourriture'],['rest','Sommeil'],['beauty','Beauté'],['comfort','Confort']] as const)add('Besoins',`need-${key}`,label,`${Math.round(pawn[key])} %`,needHelp[key]);
-    const carried=commercialMass(world,pawn),comfort=comfortableTemperature(world,pawn);
+    const carried=commercialMass(world,pawn);
     if(carried)add('Équipement et possessions','pawn-mass','Masse portée',`${gearMassLabel(carried.grams)} / ${gearMassLabel(carried.capacityGrams)}`,'Masse physique portée et capacité de charge utilisée pour les déplacements.');
-    add('Équipement et possessions','pawn-comfortable-temperature','Température confortable',`${comfort.min.toFixed(0)} ~ ${comfort.max.toFixed(0)} °C`,'Limites de la personne après application de l’isolation de son équipement réel.');
-    if(isCarePatient(pawn))add('Santé','pawn-medical-policy','Politique médicale',MEDICAL_CARE[medicalCare(pawn)],'Médicaments autorisés pour les soins.');
-    add('Compétences et travail','pawn-work-factor','Facteur de travail général',pct(workSpeedGlobal361(pawn)),'Facteur du profil avant les effets propres au travail, à la lumière et aux capacités.');
-    add('Compétences et travail','pawn-learning-factor','Apprentissage général',pct(globalLearningFactor(pawn)),'Facteur d’apprentissage des traits avant passion et saturation.');
-    add('Compétences et travail','pawn-movement-factor','Facteur de marche du profil',pct(moveSpeedFactor361(pawn)),'Facteur des traits, avant les autres effets sur la marche.');
   }
-  const savedCounters=world.history407?.pawnRecords?.find(row=>row.actorId===pawn.id)?.values;
-  savedCounters?.forEach((value,i)=>{
-    if(!value)return;
-    const def=CORE_RECORD_DEFS_407[i]!;
-    const label=def.replace(/([a-z0-9])([A-Z])/g,'$1 $2');
-    const amount=(def.startsWith('Time')?value/60000:value).toLocaleString('fr-FR',{maximumFractionDigits:2});
-    add('Compteurs importés',`core-record-${i}`,label,def.startsWith('Time')?amount+' j':amount);
-  });
-  for(const skill of bio.skills)add('Compétences et travail',skill.id,skill.label,`${skill.level} / 20${skill.disabled?' (indisp.)':''}`,skill.hint);
-  for(const trait of bio.traits)add('Profil',trait.id,trait.label,undefined,trait.hint);
-  for(const story of bio.stories)add('Profil',`background-${story.chip.id}`,story.chip.label,story.phase,story.chip.hint);
   const records=bodyRows(health);
   if(pawn.body?.consumedParts382)for(const m of pawn.body.consumedParts382)records.push(row(`missing-${m.part}`,BODY_PARTS[m.part].label,'Partie consommée après le décès','Absence physique observée ; le dossier clinique reste arrêté au moment du décès.'));
-  facts.push(...records.map(record=>({...record,infoCategory:'Santé'})));
   const entries=healthEntries(records,{
     injury:id=>{const injury=health?.injuries.find(entry=>entry.id===id);return injury?{part:injury.part,bleeding:injuryBleed(health!,injury)>0,tended:injury.tended!==undefined}:undefined;},
     missing:part=>health?.missing.find(entry=>entry.part===part),infectionPart:index=>health?.infections?.cases[index]?.part??undefined,
@@ -1456,15 +1449,34 @@ function humanInfoSource(world:World,pawn:Pawn):NativeInfoSource {
   });
   const pain=painLabel(health?medicalPain(health):0),bleed=health?health.injuries.reduce((sum,injury)=>sum+injuryBleed(health,injury),0):0;
   const card:HealthSpec={type:'health',tab:'overview',tabs:{overview:healthOverviewInfo,operationsLabel:'Opérations'},settings:[],pain:alive?{...pain,hint:`Niveau de douleur : ${pct(health?medicalPain(health):0)}`}:undefined,capacities,entries,bleed:bleed>.01?{text:`Saignement : ${pct(bleed)}/jour`,hint:'Somme des plaies qui saignent encore.'}:undefined,emptyText:'(Aucun problème de santé)'};
-  return{id:`inspect-pawn-${pawn.id}-info`,title:`${pawn.name} · Informations`,icon:'factions',facts:infoFactsFromRows(facts),sections:[{id:'bio',label:'Personnage',rows:[{id:'info-bio-card',label:'',bio:{...bio,faction:bio.faction?{...bio.faction,onActivate:undefined}:undefined}}]},{id:'health',label:'Santé',rows:[{id:'info-health-card',label:'',card}]}]};
+  return{id:`inspect-pawn-${pawn.id}-info`,title:`${pawn.name} · Informations`,icon:'factions',facts:[...identity,...factsWithStats(alive?personStats(world,pawn):[],infoFactsFromRows(facts))],sections:[{id:'bio',label:'Personnage',rows:[{id:'info-bio-card',label:'',bio:{...bio,faction:bio.faction?{...bio.faction,onActivate:undefined}:undefined}}]},{id:'health',label:'Santé',rows:[{id:'info-health-card',label:'',card}]},{id:'records',label:'Bilans',rows:recordRows(world,pawn.id)}]};
 }
+/** RecordsCardUtility: durations on the left, counts on the right. */
+function recordRows(world:World,actorId:number):NativeRow[] {
+  const view=recordView(world,actorId);
+  return ([['time','Temps',0],['misc','Divers',1]] as const).flatMap(([key,title,column])=>[{...heading(`records-${key}`,title),column},...view[key].map(line=>({...row(`record-${line.def}`,line.label,line.value,line.description),column}))]);
+}
+/** The statistics of a pile, then what its older dossier says besides. */
 function itemInfoSource(world:World,state:NativeUiState,id:number):NativeInfoSource|undefined {
   const holder=state.selectedAnimalId??state.selectedPawnIds[0],pile=world.piles.find(entry=>entry.id===id);
   if(!pile||holder===undefined||!('pawnId'in pile.owner)||pile.owner.pawnId!==holder||state.selectedAnimalId!==undefined&&pile.owner.type!=='inventory')return;
   // Gear is an ownership view. An item moved to another owner no longer belongs
   // to the open dossier, even if a retained hit plane still has its old ID.
   const info=itemInformation(pile,world);
-  return{id:`inspect-item-information-${id}`,title:info.title,description:info.description,icon:pile.weapon?'sword':pile.apparel?'shirt':'information',backId:'item-information-back',facts:info.rows.map((fact,index)=>({id:`item-information-${index}`,category:fact.category,label:fact.label,value:fact.value,explanation:fact.description}))};
+  return{id:`inspect-item-information-${id}`,title:info.title,description:info.description,icon:itemInfoIcon(pile),backId:'item-information-back',facts:itemFacts(world,pile)};
+}
+/** Statistics of whatever else is selected, before the facts of its dossier. */
+function selectionFacts(world:World,state:NativeUiState,dossier:readonly NativeInfoFact[]):NativeInfoFact[] {
+  const animal=state.selectedAnimalId===undefined?undefined:world.wildlife?.animals.find(entry=>entry.id===state.selectedAnimalId);
+  if(animal)return factsWithStats(animalStats(world,animal),dossier,/^animal-(capacity-|wildness$|trainability$)/);
+  const mech=state.selectedMechanoidId===undefined?undefined:world.mechanoids?.find(entry=>entry.id===state.selectedMechanoidId);
+  if(mech)return factsWithStats(mechanoidStats(world,mech),dossier,/^mech-(capacity-|armor-|part-|mass$|ranged-range$)/);
+  const selected=state.selectedObjects?.length===1?state.selectedObjects[0]:undefined;
+  if(selected?.kind==='structure'){const s=world.structures.find(entry=>entry.id===selected.id);if(s)return factsWithStats(structureStats(world,s),dossier);}
+  if(selected?.kind==='pile'){const pile=world.piles.find(entry=>entry.id===selected.id);if(pile)return factsWithStats(itemStats(pile,world.schemaVersion),dossier);}
+  if(selected?.kind==='resource'){const plant=world.resources.find(entry=>entry.id===selected.id);if(plant)return factsWithStats(plantStats(world,plant),dossier);}
+  if(!state.selectedObjects?.length&&state.selectedCell)return factsWithStats(terrainStats(world,state.selectedCell),dossier);
+  return [...dossier];
 }
 function inspectorInfoSource(world:World,state:NativeUiState,actions:NativeUiActions,target:NonNullable<typeof subpage>):NativeInfoSource|undefined {
   if(target.kind==='item')return itemInfoSource(world,state,target.itemId!);
@@ -1481,7 +1493,7 @@ function inspectorInfoSource(world:World,state:NativeUiState,actions:NativeUiAct
   const card=currentPaneSpec()?.tabs?.find(tab=>tab.id==='health')?.rows().find(entry=>entry.card?.type==='health')?.card;
   const selected=state.selectedObjects?.length===1?state.selectedObjects[0]:undefined;
   const icon=state.selectedAnimalId!==undefined?'animaux':state.selectedMechanoidId!==undefined?'chip':selected?.kind==='structure'?world.structures.find(entry=>entry.id===selected.id)?.kind:selected?.kind==='resource'||selected?.kind==='growing'?'growing':selected?.kind==='rock'?'mine':selected?.kind==='packed'?'haul':'information';
-  return{id:`${parent.id}-info`,title:`${parent.title} · Informations`,description:parent.subtitle,icon,facts:infoFactsFromRows(parent.inspectInfo),sections:card?.type==='health'?[{id:'health',label:'Santé',rows:[{id:'info-health-card',label:'',card:readOnlyHealth(card)}]}]:undefined};
+  return{id:`${parent.id}-info`,title:`${parent.title} · Informations`,description:parent.subtitle,icon,facts:selectionFacts(world,state,infoFactsFromRows(parent.inspectInfo)),sections:card?.type==='health'?[{id:'health',label:'Santé',rows:[{id:'info-health-card',label:'',card:readOnlyHealth(card)}]}]:undefined};
 }
 /** The modal info card is attached to the actual map selection and, for
  * inventory, the actual owner. Presentation callbacks never send a command. */

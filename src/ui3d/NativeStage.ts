@@ -2630,7 +2630,7 @@ export class NativeStage {
       if(facts.index%2||facts.quantity){ctx.fillStyle=facts.quantity?NATIVE_INK.highlight:NATIVE_INK.rowAlt;ctx.fillRect(r.x,top,r.width,r.height);}
       const shade=facts.refused?NATIVE_INK.subtle:NATIVE_INK.text,nameY=c.compact?18:r.height/2+4,iconSize=Math.min(24,c.name/6),inset=facts.icon?iconSize+7:0;
       if(facts.icon)drawNativeActionIconInBox(ctx,facts.icon,r.x+3,top+(c.compact?2:(r.height-iconSize)/2),iconSize,iconSize,shade);
-      text(row.label,inset,c.name-inset,nameY,'small',shade,!!facts.quantity,false);
+      text(row.label,inset,(r.textWidth??c.name)-inset,nameY,'small',shade,!!facts.quantity,false);
       const count=tradeNumber.format(facts.available),price=facts.refused||facts.unitPrice===null?'—':tradeNumber.format(facts.unitPrice),y=r.height/2+4,outgoing=facts.side!=='buy';
       if(c.compact)text(`${facts.side==='gift'?'Don':facts.side==='sell'?'Vente':'Achat'} ${count} · ${price}/u`,0,c.adjustX,r.height-9,'small',shade,false,false);
       else{

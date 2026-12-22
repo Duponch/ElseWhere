@@ -10,6 +10,7 @@ import {isNewMetalKnife502,METAL_KNIFE_SCHEMA_502} from '../../src/sim/metal-kni
 import {isNewMetalFlakHelmet503,METAL_FLAK_HELMET_SCHEMA_503} from '../../src/sim/metal-flak-helmet-503.ts';
 import {LEGACY_TRAIT_IDS} from '../../src/sim/traits.ts';
 import {readFileSync} from 'node:fs';
+import {FIRST_TIME_RECORD_652} from '../../src/sim/pawn-records-652.ts';
 import {BASE_TARGET_KINDS_651} from '../../src/sim/world-target-building-263.ts';
 import {isAncientDecor628,isAncientActive630} from '../../src/sim/ancient-decor-data-628.ts';
 import {gunzipSync} from 'node:zlib';
@@ -192,12 +193,23 @@ export function asOldSchema(json:string,version:number):string {
   const raw=JSON.parse(json) as Record<string,unknown>;
   raw.schemaVersion=version;
   stripFutureContent(raw,version);
+  if(version<652)dropRecordCounts652(raw);
   if(version<648)dropHumanPredation648(raw);
   if(version<NATIVE_APPAREL_DURABILITY_SCHEMA_525&&json.includes('"maximum525"'))stripApparelMaximum525(raw);
   if(version<SCHEMA_593&&json.includes('"nextDecay"'))restoreTamenessDeadlines593(raw);
   return JSON.stringify(raw);
 }
 
+/** Lot 652 counts actions (kills, meals, tends...) in the existing records of
+ * a person. A native game had only durations there before it. */
+function dropRecordCounts652(raw:Record<string,unknown>):void {
+  const history=raw.history407 as {startAbsCore?:number;tales?:unknown[];playLog?:unknown[];series?:unknown[];pawnRecords?:{values:number[]}[]}|undefined;
+  if(!history?.pawnRecords||history.startAbsCore!==0)return;
+  for(const row of history.pawnRecords)row.values=row.values.map((value,i)=>i<FIRST_TIME_RECORD_652?0:value);
+  history.pawnRecords=history.pawnRecords.filter(row=>row.values.some(value=>value!==0));
+  if(!history.pawnRecords.length)delete history.pawnRecords;
+  if(!history.pawnRecords&&Object.keys(history).every(key=>key==='startAbsCore'||(history[key as 'tales'])?.length===0))delete raw.history407;
+}
 /** Schema 648: before it, a predator hunted animals only. */
 function dropHumanPredation648(raw:Record<string,unknown>):void {
   const animals=(raw.wildlife as {animals?:Record<string,unknown>[]}|undefined)?.animals;if(!animals)return;

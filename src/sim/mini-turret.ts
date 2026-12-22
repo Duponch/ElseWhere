@@ -102,7 +102,7 @@ function turretFriendlyHuman263(w:World,s:Structure,p:World['pawns'][number]):bo
   const targetId=p.worldAffiliation259?.factionId??(factionOf(p)==='colony'?f?.playerFactionId:null);
   return !f||id===null||targetId===null||targetId===undefined||targetId===id||!f.relations.some(r=>r.aId===Math.min(id,targetId)&&r.bId===Math.max(id,targetId)&&r.kind==='hostile');
 }
-const turretProfile=(kind:Structure['kind'])=>kind==='mini-turret'?MINI_TURRET_PROFILE:
+export const turretProfile=(kind:Structure['kind'])=>kind==='mini-turret'?MINI_TURRET_PROFILE:
   kind==='autocannon-turret'?AUTOCANNON_PROFILE_406:URANIUM_TURRET_PROFILE_410;
 const turretMinRange=(kind:Structure['kind'])=>kind==='mini-turret'?0:
   kind==='autocannon-turret'?AUTOCANNON_MIN_RANGE_406:URANIUM_TURRET_MIN_RANGE_410;

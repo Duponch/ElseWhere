@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {claimLocalActorBed256,captureActorBeds256,localBedClaimAvailable256} from './actor-bed-local-256.ts';
 import { allowedAreaAllows,allowedAreaReason } from './allowed-area-state.ts';
 import { hostileTo,isColonist,isRescuableVisitor } from './affiliation.ts';
@@ -151,6 +152,7 @@ export function processArrest(world:World,actor:Pawn,context:NeedContext):void {
     else if(!completeCapture(world,patient,drops))return;
     resetMentalBreakForArrest(patient);cancelFutureCombat(world,patient);delete patient.hostilityResponse;
     task.phase='carry';actor.path=[];actor.planCooldown=0;syncPatient(world,actor);
+    incrementRecord652(world,actor,'PeopleCaptured');
     context.event(`${actor.name} arrête ${patient.name} et le porte vers la prison.`);
   }
   if(!same(actor,bed)){context.move(bed,true);syncPatient(world,actor);return;}

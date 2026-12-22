@@ -51,6 +51,10 @@ import { ROMANCE_KINDS_620, ROMANCE_KINDS_625, ROMANCE_MEMORY_DEFINITIONS } from
 import { RESCUE_COLONIST_WEIGHT_625, rescueNobodyWeight625 } from '../../sim/rescue-relatives-625.ts';
 import { JOINER_COLONIST_FACTOR_637, REFUGEE_COLONIST_FACTOR_637, relationNobodyWeight637 } from '../../sim/arrival-relatives-637.ts';
 import { coreTechKind574 } from '../../sim/raider-gear-574.ts';
+import { CORE_RECORD_DEFS_407 } from '../../sim/history-core-defs-407.ts';
+import { FIRST_TIME_RECORD_652 } from '../../sim/pawn-records-652.ts';
+import { PERSON_STATS } from '../../ui/stats/person-stats.ts';
+import { RECORD_TEXTS } from '../../ui/stats/record-view.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
@@ -731,6 +735,26 @@ export const SKILLS_DOMAIN: RuleDomain = {
       text: 'Chaque personne porte de un à trois traits tirés selon leur fréquence et leurs incompatibilités. Un trait peut changer l’humeur, l’apprentissage, le seuil de rupture, la vitesse de travail ou de marche, ou interdire des travaux.',
       tables: [table('traits', 'Les traits', ['Trait', 'Effet'], Object.values(TRAITS).map(t => [t.label, t.description]), sim('traits.ts', 'TRAITS'))],
       fidelity: 'core', notes: ['docs/gameplay/traits-v361.md', 'docs/gameplay/trait-links-v362.md'], related: ['humeur.ruptures'],
+    }),
+    rule(S, {
+      id: 'fiche-statistiques', title: 'Fiche d’information',
+      text: 'Le bouton « i » ouvre une fiche qui range les statistiques par catégorie, avec à droite le calcul de la ligne choisie : valeur de base, compétence, santé, lumière, traits, matière, qualité, état. Les valeurs sont celles que la partie applique à cet instant ; une personne en compte jusqu’à {persons}. Le travail qu’une personne ne fait jamais garde sa ligne, sans valeur. La recherche surligne les lignes dont le nom correspond.',
+      values: [code('persons', 'Statistiques d’une personne', PERSON_STATS.length, { file: 'src/ui/stats/person-stats.ts', symbol: 'PERSON_STATS' })],
+      sources: [{ file: 'src/ui/stats/item-stats.ts', symbol: 'itemStats' }, { file: 'src/ui/stats/structure-stats.ts', symbol: 'structureStats' }, { file: 'src/ui/stats/creature-stats.ts', symbol: 'animalStats' }, { file: 'src/ui/stats/nature-stats.ts', symbol: 'plantStats' }],
+      fidelity: 'core', fidelityNote: 'StatsReportUtility, StatWorker et StatDef du jeu de base ; textes adaptés, statistiques que la partie n’applique pas absentes.',
+      notes: ['docs/development/fiche-statistiques-652-20261222.md'], related: ['traits', 'niveaux'],
+    }),
+    rule(S, {
+      id: 'bilans', title: 'Bilans d’une personne',
+      text: 'L’onglet Bilans de la fiche compte ce qu’une personne a fait : {times} durées à gauche, {counts} nombres à droite (ennemis tués, dégâts, repas, soins, récoltes…). Les durées avancent toutes les {interval} tics de RimWorld, les nombres au moment où l’action se termine. Rien n’est compté pour ce qui s’est passé avant.',
+      values: [
+        code('times', 'Durées', CORE_RECORD_DEFS_407.length - FIRST_TIME_RECORD_652, sim('pawn-records-652.ts', 'FIRST_TIME_RECORD_652')),
+        code('counts', 'Nombres', FIRST_TIME_RECORD_652, sim('pawn-records-652.ts', 'FIRST_TIME_RECORD_652')),
+        pinned('interval', 'Mise à jour des durées', 80, sim('native-history-408.ts', 'advancePawnRecords408'), 'values[i]!+80', 'tics'),
+      ],
+      tables: [table('bilans', 'Les bilans', ['Bilan', 'Ce qui est compté'], CORE_RECORD_DEFS_407.map(def => [...RECORD_TEXTS[def]]), { file: 'src/ui/stats/record-view.ts', symbol: 'RECORD_TEXTS' })],
+      fidelity: 'core', fidelityNote: 'Records_Misc.xml, Records_Time.xml et RecordsCardUtility du jeu de base.',
+      notes: ['docs/development/fiche-statistiques-652-20261222.md'], related: ['fiche-statistiques'],
     }),
   ],
 };

@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {reservedServiceCells} from './service-reservations.ts';
 import {ancientCasketOpenIntent256,ancientCasketOpenerCapable256 as capable,ancientCasketClaim256} from './ancient-casket-open-intent-256.ts';
 export {ancientCasketClaim256} from './ancient-casket-open-intent-256.ts';
@@ -48,11 +49,11 @@ export function processAncientCasketOpening256(w:World,p:Pawn,context:NeedContex
  if(result==='cancel'){cancel();return false;}if(result==='wait')return true;
  if(isAncientCrate630(target)){
   const crate=planAncientCrateRelease630(w,target);if(!crate.ok){context.event(crate.reason);cancel();return false;}
-  const opened=crate.commit();cancel();context.event(`${p.name} ouvre une caisse hermétique ancienne${opened.retained?` ; ${opened.retained} contenu(s) restent dans la caisse faute de place`:''}.`);return true;
+  const opened=crate.commit();cancel();incrementRecord652(w,p,'ContainersOpened');context.event(`${p.name} ouvre une caisse hermétique ancienne${opened.retained?` ; ${opened.retained} contenu(s) restent dans la caisse faute de place`:''}.`);return true;
  }
  const release=planAncientCasketRelease256(w,target);if(!release.ok){context.event(release.reason);cancel();return false;}
  const committed=release.commit();if(!committed.ok){cancel();return false;}
- cancel();context.event(`${p.name} ouvre une capsule ancienne ; ${committed.retained} contenu(s) restent détenus si aucune sortie physique n’est disponible.`);return true;
+ cancel();incrementRecord652(w,p,'ContainersOpened');context.event(`${p.name} ouvre une capsule ancienne ; ${committed.retained} contenu(s) restent détenus si aucune sortie physique n’est disponible.`);return true;
 }
 
 /** Context validation shared by RAW and the private reconstructed snapshot,

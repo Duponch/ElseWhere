@@ -1,3 +1,5 @@
+import {sharedLightEnvironmentCache} from './light-environment.ts';
+import {glowIgnoredByBlindPawn} from './glow-rules-301.ts';
 import {workSpeedGlobal361} from './traits.ts';
 import {releaseAnimalThermalRefuge288} from './animal-thermal-refuge-288.ts';
 import {animalProductDefinition256} from './animal-products-v256.ts';
@@ -85,6 +87,17 @@ export function productProposal(world:World,pawn:Pawn,reach:Reachability):Produc
 export function startProduct(pawn:Pawn,proposal:ProductProposal):void {
   pawn.animalHandling=proposal.task;pawn.path=proposal.path;pawn.state=proposal.path.length?'moving':'working';pawn.planCooldown=0;
 }
+/** Core AnimalGatherSpeed. `speed` is WorkSpeedGlobal, light included (the
+ * light was left out before lot 652). */
+export function animalGatherSpeed(pawn:Pawn,speed:number):number {
+  const body=pawnBody(pawn).capacities;
+  return Math.max(.1,(.04+.12*(pawn.skills.animals?.level??0))*body.manipulation*(.5+.5*Math.min(1,body.sight))*speed);
+}
+/** Core AnimalGatherYield: the chance that the milk or the wool is not lost. */
+export function animalGatherYield(pawn:Pawn):number {
+  const body=pawnBody(pawn).capacities;
+  return (YIELD_BY_ANIMALS_LEVEL[Math.min(20,pawn.skills.animals?.level??0)]??1)*(.7+.3*body.manipulation)*(.8+.2*Math.min(1,body.sight));
+}
 /** A completed gesture gathers at most one physical stack batch. A failed
  * placement retains maturity and does not consume the one yield draw. */
 export function processProduct(world:World,pawn:Pawn,task:ProductTask,ctx:NeedContext):void {
@@ -100,16 +113,14 @@ export function processProduct(world:World,pawn:Pawn,task:ProductTask,ctx:NeedCo
   }
   releaseAnimalThermalRefuge288(world,animal);task.phase='interact';pawn.path=[];pawn.state='working';
   const def=animalProductDefinition(animal)!;
-  const body=pawnBody(pawn).capacities;
-  const level=pawn.skills.animals?.level??0,sight=Math.min(1,body.sight);
-  const rate=Math.max(.1,(.04+.12*level)*body.manipulation*(.5+.5*sight)*workSpeedInspirationFactor360(pawn)*workSpeedGlobal361(pawn));
+  const rate=animalGatherSpeed(pawn,(glowIgnoredByBlindPawn(world,pawn)?1:sharedLightEnvironmentCache(world).speedAt(world,pawn))*workSpeedInspirationFactor360(pawn)*workSpeedGlobal361(pawn));
   if(task.progress+rate<def.work){task.progress+=rate;return;}
   const plan=planGroundPlacement(world,def.quantity,pawn,def.item);
   const identities=plan?.reduce((n,part)=>n+materialIdentityCount(world,part.quantity,{type:'ground',...part.cell},def.item),0)??0;
   if(!plan||world.piles.length+identities>32768||!Number.isSafeInteger(world.nextId+identities)){
     task.progress=Math.max(0,def.work-rate);return;
   }
-  const chance=Math.min(1,(YIELD_BY_ANIMALS_LEVEL[Math.min(20,level)]??1)*(.7+.3*body.manipulation)*(.8+.2*sight));
+  const chance=Math.min(1,animalGatherYield(pawn));
   const success=chance>=1||healthRandom(world)<chance;
   if(success)addGroundMaterial(world,ITEM_DEFINITIONS[def.item].kind,def.quantity,pawn,def.item);
   animal.domestic!.productFullness=0;

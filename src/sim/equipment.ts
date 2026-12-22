@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {isNeurotrainer400,neurotrainerSkill400,newTrainableSkill400,NEUROTRAINER_FACTS_400} from './neurotrainers-400.ts';
 import {weaponBiocodeRefusal495} from './weapon-biocoding-495.ts';
 import {learnDirectSkill} from './skills.ts';
@@ -177,7 +178,7 @@ export function processEquipment(world:World,pawn:Pawn,context:NeedContext):void
     world.piles=filterPileEntries(world.piles,p=>p!==pile);world.destroyed=losses;
     refreshStock(world);
     if(isPsychicPulser405(item)){
-      applyPsychicPulse405(world,item);
+      applyPsychicPulse405(world,item);incrementRecord652(world,pawn,'ArtifactsActivated');
       announce(world,`${pawn.name} a activé un pulsateur psychique.`);
     }else if(isNeurotrainer400(item)){
       const skill=neurotrainerSkill400(item),record=pawn.skills[skill]??=newTrainableSkill400();

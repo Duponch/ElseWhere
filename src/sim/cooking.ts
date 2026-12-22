@@ -1,3 +1,4 @@
+import {incrementRecord652,noteProducts652} from './pawn-records-652.ts';
 import {grantWeaponArt561} from './weapon-art-561.ts';
 import {isMedicineRecipe} from './core-bulk-recipes-551.ts';
 import {isSurvivalMealRecipe} from './core-bulk-recipes-551.ts';
@@ -88,11 +89,11 @@ function take(world:World,pawn:Pawn,pile:MaterialPile,quantity:number):MaterialP
   if(!eggAllowedForPlayer256(pile)||pile.quantity<quantity||pile.owner.type!=='ground')return null;
   const carried=indexedCarriedPiles(world,pawn.id);
   if(carried?carried.length>0:world.piles.some(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawn.id))return null;
-  if(pile.quantity===quantity){assignPileOwner(pile,{type:'pawn',pawnId:pawn.id});return pile;}
+  if(pile.quantity===quantity){assignPileOwner(pile,{type:'pawn',pawnId:pawn.id});incrementRecord652(world,pawn,'ThingsHauled');return pile;}
   if(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1))return null;
   markPileContentWrite379(pile).quantity-=quantity;
   const split:MaterialPile={id:world.nextId++,item:pile.item,kind:pile.kind,quantity,owner:{type:'pawn',pawnId:pawn.id},...copyPileCondition(pile)};
-  appendPileEntries(world.piles,split);return split;
+  appendPileEntries(world.piles,split);incrementRecord652(world,pawn,'ThingsHauled');return split;
 }
 export function processCooking(world:World,pawn:Pawn,context:ProductionContext):void {
   const task=pawn.cooking!;
@@ -257,7 +258,7 @@ export function processCooking(world:World,pawn:Pawn,context:ProductionContext):
   for(const [id,quantity] of used)markPileContentWrite379(pileById(world,id)!).quantity-=quantity;
   world.piles=filterPileEntries(world.piles,p=>p.quantity>0);
   const id=world.nextId++;if(weapon)grantWeaponArt561(world,pawn,id,item,weapon);appendPileEntries(world.piles,{id,item,kind:ITEM_DEFINITIONS[item].kind,quantity:kibble?kibbleOutputUnits(station):recipe.outputUnits,owner:{type:'pawn',pawnId:pawn.id},...freshRot(item,world.tick),...(foodPoison?{foodPoison}:{}),...humanIngredient422?{humanIngredient422:true as const}:{},...insectIngredient456?{insectIngredient456:true as const}:{},...apparel?{apparel}:{},...(weapon?{weapon}:{})});
-  world.rng=random.rng;
+  world.rng=random.rng;noteProducts652(world,pawn,item,kibble?kibbleOutputUnits(station):recipe.outputUnits,!!apparel||!!weapon);
   if(medicineSkill)pawn.skills.intellectual=medicineSkill;
   if(isTailoring(task.recipe)){(world.tailoring??={completed:0,cancelled:0,lostCloth:0}).completed++;}
   task.ingredients=[];task.productId=id;task.phase='output';task.progress=0;if(culinary)pawn.skills.cooking=completedCookingSkill(pawn,task.workTicks??0);delete task.workTicks;pawn.planCooldown=0;

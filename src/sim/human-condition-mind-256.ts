@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {rotStinkWanderAvoid632} from './rot-stink-632.ts';
 import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
@@ -46,7 +47,7 @@ export function startHumanConfusion256(p:Pawn,clock:number,w?:World):boolean {
  if(p.state==='dead'||p.state==='downed'||p.state==='sleeping'||p.mental?.crisis||w&&carrierOf(w,p.id))return false;
  if(!hasHumanConditionMind256(p))throw Error('Historical human has no clinical wander authority');
  if(w){if(p.draft){delete p.draft;notifyMasterDraftChange580(w,p);}delete p.draft;cancelShooting(p);cancelMelee(p);delete p.flee;stop(w,p);}
- mentalState(p).crisis={kind:'confused-wander',age:0,target:null,waitUntil:clock};return true;
+ mentalState(p).crisis={kind:'confused-wander',age:0,target:null,waitUntil:clock};if(w)incrementRecord652(w,p,'TimesInMentalState');return true;
 }
 /** Disease recovery is not mood recovery: no catharsis or fabricated reward. */
 export function recoverHumanConfusion256(p:Pawn,w?:World):void {

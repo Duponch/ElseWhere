@@ -2,7 +2,7 @@ import type {NativeControl,NativePage,NativeRow} from './native-contract';
 import {NATIVE_INFO} from './native-dialog-metrics';
 
 export interface NativeInfoFact {id:string;category:string;label:string;value:string;explanation:string}
-export type InfoSection='stats'|'bio'|'health';
+export type InfoSection='stats'|'bio'|'health'|'records';
 export interface NativeInfoView {query:string;selected?:string;section:InfoSection}
 export interface NativeInfoSource {
   id:string;title:string;description?:string;icon?:string;facts:readonly NativeInfoFact[];
@@ -48,6 +48,7 @@ export function infoFactsFromRows(rows:readonly NativeRow[]):NativeInfoFact[] {
 function factMatchesWords(fact:NativeInfoFact,words:readonly string[]):boolean {
   if(!words.length)return true;const haystack=fold([fact.category,fact.label,fact.value,fact.explanation].join(' '));return words.every(word=>haystack.includes(word));
 }
+const labelMatchesWords=(fact:NativeInfoFact,words:readonly string[]):boolean=>{const label=fold(fact.label);return words.every(word=>label.includes(word));};
 export function infoFactMatches(fact:NativeInfoFact,query:string):boolean{return factMatchesWords(fact,queryWords(query));}
 const button=(id:string,label:string,action:()=>void,hint?:string,active=false):NativeControl=>({id,label,onActivate:action,hint:hint??label,active});
 
@@ -61,7 +62,9 @@ export function buildNativeInfoCard(source:NativeInfoSource,view:NativeInfoView,
   if(section==='stats'){
     const facts:NativeInfoFact[]=[...(source.description?[{id:'info-description',category:'Général',label:'Description',value:'',explanation:source.description}]:[]),...source.facts];
     const categories=new Map<string,NativeInfoFact[]>();for(const fact of facts){const group=categories.get(fact.category)??[];group.push(fact);categories.set(fact.category,group);}
-    const words=queryWords(view.query),active=words.length>0,matches=new Set(active?facts.filter(fact=>factMatchesWords(fact,words)).map(fact=>fact.id):[]);
+    const words=queryWords(view.query),active=words.length>0;
+    // Core matches the label of a line. The other texts only answer when no label does.
+    const labelled=active?facts.filter(fact=>labelMatchesWords(fact,words)):[],matches=new Set((labelled.length?labelled:active?facts.filter(fact=>factMatchesWords(fact,words)):[]).map(fact=>fact.id));
     const displayed=[...categories.values()].flat();
     const first=active?displayed.find(fact=>matches.has(fact.id)):displayed[0];
     const selected=facts.find(fact=>fact.id===view.selected)??first;selectedId=selected?.id;

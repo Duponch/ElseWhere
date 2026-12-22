@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import { tryAddGroundMaterial } from './materials.ts';
 import {markResourceChanged,markResourceArrayChanged,closedResourceIdentityLookup} from './resource-mutation-journal.ts';
 import {terrainJournalReadOwner} from './terrain-read-scope.ts';
@@ -32,7 +33,7 @@ export function gatherResource(world: World, resource: Resource, kind:'chop'|'ha
     if(!tryAddGroundMaterial(world,ITEM_DEFINITIONS[item].kind,roll.quantity,resource,item))return null;
   }
   if(kind==='cut'&&resource.blight)designateBlightedCrops(world,resource);
-  world.rng=roll.rng;
+  world.rng=roll.rng;if(worker&&roll.quantity>0)incrementRecord652(world,worker,'PlantsHarvested');
   const removed=!(kind==='harvest'&&(resource.species?FLORA_DEFINITIONS[resource.species].persistent:resource.kind==='berries'));
   let stump:Resource|undefined;
   if(!removed){resource.growth=AFTER_HARVEST_GROWTH;resource.growthTick=world.tick;markResourceChanged(world,resource);}

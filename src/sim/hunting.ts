@@ -1,3 +1,4 @@
+import {incrementRecord652,noteKill652} from './pawn-records-652.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {planAnimalDeathExplosion256,isExplosiveAnimal256} from './animal-death-explosion-v256.ts';
 import {wornShield396} from './shield-belt-396.ts';
@@ -144,7 +145,8 @@ export function processHunting(w:World,p:Pawn,ctx:HuntContext):void {
     if(!record.death)record.death={tick:w.tick,cause:'execution'};
     const death=planAnimalDeathExplosion256(w,a,record);death.commit();a.health=record;w.rng=random.rng;reconcileAnimalHealth(w,a);
     // Schema 592: DoHuntingExecution keeps the hunter as the instigator.
-    if((a.state as string)==='dead')notifyAnimalKilledBy592(w,a,`pawn:${p.id}`);
+    if((a.state as string)==='dead'){notifyAnimalKilledBy592(w,a,`pawn:${p.id}`);noteKill652(w,'animal',`pawn:${p.id}`);}
+    incrementRecord652(w,p,'AnimalsSlaughtered');
     // Publish the terminal phase before the dead animal becomes a physical pile.
     // The body conversion can happen in this same tick.
     cancelShooting(p);task.phase='collect';task.progress=0;p.state='idle';

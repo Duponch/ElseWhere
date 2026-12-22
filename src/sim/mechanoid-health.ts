@@ -1,3 +1,4 @@
+import {noteKill652} from './pawn-records-652.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {mechRaidGroup261} from './mechanical-raid-groups-261.ts';
@@ -58,7 +59,8 @@ export function mechaRemainingCoverage(owner:MechanicalBody):number {
   return Math.max(0,Math.min(1,model.parts.reduce((sum,p,i)=>sum+(partMissing(record,p.id)?0:model.coverage[i]!),0)));
 }
 export const mechaMass=(owner:MechanicalBody):number=>mechanoidDefinition(owner.mechKind).mass*mechaRemainingCoverage(owner);
-export interface MechanoidImpactContext {externalViolence?:boolean;instigatorKey?:string}
+/** `recordKey652`: the author of a melee blow, only for the kill counters. */
+export interface MechanoidImpactContext {externalViolence?:boolean;instigatorKey?:string;recordKey652?:string}
 
 /** Trigger_PawnHarmed on the sleep graph is restricted to Faction.OfPlayer.
  * Read the real event's instigator only for a sleeping imported group. */
@@ -110,5 +112,6 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
     if(status==='dead'&&group?.members.includes(m.id)&&!group.lost.includes(m.id)){group.lost.push(m.id);group.lost.sort((a,b)=>a-b);}
     if(changed){w.events.push({tick:w.tick,type:'command',message:`${mechanoidDefinition(m.mechKind).label} ${m.id} ${status==='dead'?'est neutralisé':'est immobilisé'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}
   }else if(m.state==='downed'){m.state='idle';m.planCooldown=0;}
+    if(changed&&status==='dead')noteKill652(w,'mechanoid',context.instigatorKey??context.recordKey652);
   return true;
 }

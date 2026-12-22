@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {isWallAttachment} from './wall-torch-413.ts';
 import {roadPropCanRepair256} from './local-road-prop-ownership-256.ts';
 import {damagedStructures379,structureDamageChanged379} from './structure-family-379.ts';
@@ -56,7 +57,7 @@ export function advanceRepair(world:World,pawn:Pawn,job:Job,light:number,body:Bo
     if(job.progress>=threshold){
       setWorkUnits(job,(job.progress-threshold)*WORK_FRACTIONS+(job.workRemainder??0));job.repair!.warmed=true;
       if(reset)delete job.repair!.loadedReset453;
-      if(--s.damage===0){learnSkill(pawn.skills.construction,50*(core+1),pawn);delete s.damage;structureDamageChanged379(world,s);return true;}
+      if(--s.damage===0){learnSkill(pawn.skills.construction,50*(core+1),pawn);delete s.damage;structureDamageChanged379(world,s);incrementRecord652(world,pawn,'ThingsRepaired');return true;}
     }
   }
   learnSkill(pawn.skills.construction,500,pawn);

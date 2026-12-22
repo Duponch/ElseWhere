@@ -51,6 +51,7 @@ import {commercialPreparationReason,previewCommercialLoading} from '../sim/comme
 import {commercialPhaseView,commercialCargoSources} from '../ui/commercial-panel';
 import {quoteCommercial,quoteCommercialSell} from '../sim/commercial-post';
 import {reservedSourcesByPile} from '../sim/materials';
+import {itemCard,openStatCard} from './native-stat-card';
 import {createNativeWorldTradeDraft,worldTradeAmount,type NativeWorldTradeDraft,type WorldTradeGood,type WorldTradeView} from './native-world-trade-draft';
 import {createNativeTradeRequestDelivery,type NativeTradeDeliveryView} from './native-trade-request-delivery';
 import type {CaravanEncounterProgressMessage261,CampEntryProgressMessage256} from '../bridge/protocol';
@@ -188,7 +189,7 @@ function worldTradeGood(pile:MaterialPile|CommercialStockPile,side:WorldTradeGoo
  const quality=pile.book?.quality??pile.weapon?.quality??pile.apparel?.quality;
  const label=pile.book?pile.book.title:'owner'in pile&&pile.weapon?weaponLabel(pile):'owner'in pile&&pile.apparel?apparelLabel(pile):ITEM_DEFINITIONS[pile.item].label;
  const detail=[quality?QUALITY_LABELS[quality]:undefined,'owner'in pile&&pile.owner.type==='inventory'?`Porteur n° ${pile.owner.pawnId}`:undefined,'owner'in pile&&pile.apparel?`${pile.apparel.hitPoints}/${apparelHitPointsMaximum525(pile)} PV`:pile.damage!==undefined?`Usure ${pile.damage}`:undefined].filter(Boolean).join(' · ');
- return {id:pile.id,label,side,available,unitPrice,refusal,icon:`item-${pile.item}`,detail:detail||undefined};
+ return {id:pile.id,label,side,available,unitPrice,refusal,icon:`item-${pile.item}`,detail:detail||undefined,info:()=>{if(actions)openStatCard(actions,itemCard(pile.item,undefined,pile as Partial<MaterialPile>));}};
 }
 function returnToGroupTrade(id:number,openedScope:string):void {
  try{if(liveTradeScope()===openedScope&&campaignUIFacts(source())?.groups.some(group=>group.id===id)){groupDetail(id);return;}}catch{/* The visit ended; the world root remains available. */}

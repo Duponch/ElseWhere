@@ -1,3 +1,4 @@
+import {noteDowned652,noteImpact652,noteKill652} from './pawn-records-652.ts';
 import {noteAnimalHarmGuilt613} from './guilt-613.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
 import {noteColonyAnimalKilledTale634} from './thoughts-634.ts';
@@ -125,6 +126,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
   const impact=resolveUnarmoredBullet(record,hit,()=>healthRandom(random),armor?naturalArmorProtection321(armor,'sharp',hit.armorPenetration!,()=>healthRandom(random)):undefined,w.schemaVersion>=324);
   if(!impact.selected)return;
   const preyId=a.predation?.targetId;
+  if(instigatorId!==undefined)noteImpact652(w,impact.layers,combatTargetKeyForHive256(w,instigatorId),true);
   commitAnimalImpact(w,a,impact.record,random,core,instigatorId===undefined?undefined:combatTargetKeyForHive256(w,instigatorId));
   // Schema 348, Pawn_MindState.Notify_DamageTaken: the revenge draw precedes
   // the flight below, which an enraged animal no longer takes.
@@ -138,7 +140,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
 }
 /** Shared violent-injury transaction; delayed blood loss never enters it. */
 export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-types.ts').MedicalRecord,random:{rng:number},core=isCorePhysicalSchema297(Number(w.schemaVersion))?effectiveCore297(w):w.tick*10,instigator?:import('./mini-turret-state.ts').BombInstigatorKey,collapse=false):void {
-  const lordId=a.hive?.lordId,wasAlive=a.state!=='dead'&&!a.health?.death;
+  const lordId=a.hive?.lordId,wasAlive=a.state!=='dead'&&!a.health?.death,wasDowned652=a.state==='downed';
   if(wasAlive)noteAnimalHarmGuilt613(w,a,instigator);
   // Core DeathOnDownedChance_NonColonyAnimal: never for a colony animal (318).
   if(a.state!=='downed'&&medicalStatus(record)==='downed'&&!(w.schemaVersion>=318&&a.domestic)&&healthRandom(random)<.5)record.death={tick:w.tick,cause:'downed'};
@@ -149,7 +151,8 @@ export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-
   commitScariaDeath261(record,scariaRotChance347(w),()=>healthRandom(random));
   w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a);
   // Schema 592: the blow's instigator killed it (KilledMyBondedAnimal).
-  if(wasAlive&&a.state==='dead')notifyAnimalKilledBy592(w,a,instigator);
+  if(wasAlive&&a.state==='dead'){notifyAnimalKilledBy592(w,a,instigator);noteKill652(w,'animal',instigator);}
+  if(wasAlive&&!wasDowned652&&(a.state as string)==='downed')noteDowned652(w,'animal',instigator);
   // Schema 634: KilledColonyAnimal (a slaughter goes through its own transaction).
   if(wasAlive&&a.state==='dead')noteColonyAnimalKilledTale634(w,a,instigator);
   if(lordId!==null&&lordId!==undefined){if(a.state==='dead'){if(!collapse)receiveHiveMemo256(w,'pawn-lost',core,lordId);}else{const f=hiveInstigatorFaction256(w,instigator);notifyHivePawnHarmed256(w,lordId,f.hasFaction,f.parentFaction,core,()=>healthRandom(random));}w.rng=random.rng;}

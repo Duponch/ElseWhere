@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {reservedServiceCells} from './service-reservations.ts';
 import {isBedKind} from './bed-kinds.ts';
@@ -123,7 +124,7 @@ export function reconcileWarden(world:World):void {
 function rapport(world:World,actor:Pawn,p:Pawn):void {
   const impact=socialImpact(actor,wornSocialImpactOffset353(world,actor.id));expireSocialMemories(p,world.tick);
   p.social??={rng:socialSeed(world.seed,p.id),memories:[]};addSocialMemory(p.social,actor.id,'rapport',world.tick,impact,{pawn:p,world});
-  actor.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(actor.skills.social,45*XP_SCALE,actor);
+  actor.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(actor.skills.social,45*XP_SCALE,actor);incrementRecord652(world,actor,'PrisonersChatted');
 }
 function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):boolean {
   const prisoner=p.prisoner;if(!prisoner||!prisonerChatReady(world,p))return false;
@@ -147,6 +148,7 @@ function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):b
     if(initializesWorkLikeCore302(world.schemaVersion))enableAndInitializeWork(p);
     // Core DoRecruit: the new colonist remembers who recruited them (319).
     if(world.schemaVersion>=319){const state=p.social??={rng:socialSeed(world.seed,p.id),memories:[]};expireSocialMemories(p,world.tick);addSocialMemory(state,actor.id,'recruited-me',world.tick,1,{pawn:p,world});}
+    incrementRecord652(world,actor,'PrisonersRecruited');
     clearQueuedOrders(world,p);context.event(`${p.name} rejoint la colonie après les conversations avec ${actor.name}.`);
     if(inspired360)useInspiration360(world,actor,'recruitment');
     // Core InteractionWorker_RecruitAttempt.DoRecruit: a PositiveEvent letter.

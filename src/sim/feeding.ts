@@ -1,3 +1,4 @@
+import {addToRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
 import {assignPileOwner} from './pile-index.ts';
@@ -97,7 +98,7 @@ export function processFeeding(world:World,doctor:Pawn,context:NeedContext):void
   // Anchor health under the old hunger before nutrition changes. Feeding has
   // no Medicine XP and a lying patient gets no new ate-without-table thought.
   const ingestedAt299=localIngestionCore299(world,p);
-  splicePileEntries(world.piles,world.piles.indexOf(food),1);p.hunger=Math.min(100,p.hunger+nutritionOf(food));
+  splicePileEntries(world.piles,world.piles.indexOf(food),1);p.hunger=Math.min(100,p.hunger+nutritionOf(food));addToRecord652(world,p,'NutritionEaten',nutritionOf(food)/100);
   commitHumanIngestion299(p,ingestedAt299);
   gainFoodJoy394(world.schemaVersion,p,food);
   rememberMeal(world,p,true,rawFoodThought(food.item),food.item,food.humanIngredient422,food.insectIngredient456);

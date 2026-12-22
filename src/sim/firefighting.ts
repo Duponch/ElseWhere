@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import { workPriority } from './work-types.ts';
 import { urgentWorkEnabled } from './urgent-care.ts';
 import { rimWorkGiverOrder301 } from './work-givers-rimworld.ts';
@@ -130,6 +131,7 @@ export function processFirefighting(w:World,p:Pawn,context:NeedContext):boolean 
   p.path=[];p.state='working';task.phase='beat';task.spentCore+=10;
   if(w.tick*10>fire.bornCore&&w.tick*10>=task.cooldownCore){
     task.cooldownCore=w.tick*10+FIREFIGHT_COOLDOWN_CORE;extinguishFire(w,fire.id,32);
+    if(!w.fires.items.some(f=>f.id===fire.id))incrementRecord652(w,p,'FiresExtinguished');
     // The fire went out and took the task with it: an ordered pawn keeps it and moves on to the next one.
     if(task.forced&&task.spentCore<FIREFIGHT_ORDER_LIMIT_CORE&&!p.firefighting&&!w.fires.items.some(f=>f.id===fire.id)){
       const next=nextForcedFire623(w,p,fire.id);
@@ -147,7 +149,7 @@ export function processBurning(w:World,p:Pawn,context:NeedContext):boolean {
   if(p.moveCooldown>0)return true;
   if(reaction.phase==='extinguish'){
     p.path=[];p.state='working';reaction.remainingCore=Math.max(0,reaction.remainingCore-10);
-    if(!reaction.remainingCore)extinguishFire(w,fire.id,1000);return true;
+    if(!reaction.remainingCore&&extinguishFire(w,fire.id,1000))incrementRecord652(w,p,'FiresExtinguished');return true;
   }
   if(p.path.length&&reaction.target){context.move(reaction.target,true);return true;}
   if(reaction.remainingCore>0){reaction.remainingCore=Math.max(0,reaction.remainingCore-10);p.state='idle';return true;}

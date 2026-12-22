@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {assignPileOwner} from './pile-index.ts';
 import { furnitureHaulCell, furnitureHaulValid } from './furniture-haul-rules.ts';
 import { releaseWork } from './work-release.ts';
@@ -15,7 +16,7 @@ export function processFurnitureHaul(world:World,pawn:Pawn,move:(target:Cell,all
   if(!(pawn.x===target.x&&pawn.z===target.z)&&!adjacent(pawn,target)){move(target,true);return;}
   pawn.path=[];
   if(task.phase==='pickup') {
-    task.pickupCell={x:target.x,z:target.z};assignPileOwner(pack,{type:'pawn',pawnId:pawn.id});task.phase='deliver';task.carryPileId=pack.building.id;pawn.state='working';return;
+    task.pickupCell={x:target.x,z:target.z};assignPileOwner(pack,{type:'pawn',pawnId:pawn.id});task.phase='deliver';task.carryPileId=pack.building.id;pawn.state='working';incrementRecord652(world,pawn,'ThingsHauled');return;
   }
   assignPileOwner(pack,{type:'ground',x:target.x,z:target.z});pawn.haul=null;pawn.state='idle';pawn.planCooldown=0;
   if(pawn.orders.active==='haul')pawn.orders.active=null;

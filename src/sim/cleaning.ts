@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {snowClearingWanted,snowClearingProposal,processSnowClearing} from './snow-clearing.ts';
 import { workPriority } from './work-types.ts';
 import { allowedAreaAllows,allowedAreaReason,captureAllowedArea,type AllowedAreaPolicy } from './allowed-area-state.ts';
@@ -93,7 +94,7 @@ export function processCleaning(w:World,p:Pawn,context:NeedContext):boolean {
   for(let core=0;core<10;core++){
     if(task.progress+1/factor>FILTH_DEFINITIONS[f.kind].work){
       if(f.thickness===1&&!Number.isSafeInteger(w.filth!.cleaned+1))return true;
-      const complete=f.thickness===1;if(complete)w.filth!.cleaned++;
+      const complete=f.thickness===1;if(complete){w.filth!.cleaned++;incrementRecord652(w,p,'MessesCleaned');}
       thinFilth(w,f);task.progress=0;if(complete)break;
     }else task.progress+=1/factor;
   }

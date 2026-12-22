@@ -1,3 +1,6 @@
+import {workSpeedGlobal361} from './traits.ts';
+import {workSpeedInspirationFactor360} from './inspirations-360.ts';
+import {addToRecord652} from './pawn-records-652.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
 import {WATERMILL_414} from './watermill-content-414.ts';
 import {FLATSCREEN_413} from './flatscreen-413.ts';
@@ -335,9 +338,14 @@ export function benchSpeedFactor(world:World,station:Structure,environment:WorkE
   const base=((station.kind==='hi-tech-research-bench'?1:.75)+facilityOffset)*(outdoor?.75:1)*researchCleanlinessFactor(cleanliness)*(room&&!outdoor&&room.role!=='laboratory'?.8:1);
   return base===0?0:base*bookcaseBonusAt383(world,station,environment.topology);
 }
+/** Core ResearchSpeed. `speed` is WorkSpeedGlobal: light, traits, drugs and a
+ * work frenzy (the traits and the frenzy were left out before lot 652). */
+export function researchSpeed(pawn:Pawn,speed:number):number {
+  const c=pawnBody(pawn).capacities;
+  return Math.max(.1,(.08+.115*intellectualSkill(pawn).level)*(.5+.5*Math.min(1.1,c.manipulation))*(.5+.5*Math.min(1.1,c.sight))*speed);
+}
 export function researchRate(pawn:Pawn,station:Structure,environment:WorkEnvironment,temperature:number,world:World):number {
-  const c=pawnBody(pawn).capacities,skill=intellectualSkill(pawn);
-  const personal=Math.max(.1,(.08+.115*skill.level)*(.5+.5*Math.min(1.1,c.manipulation))*(.5+.5*Math.min(1.1,c.sight))*(glowIgnoredByBlindPawn(world,pawn)?1:environment.speedAt(pawn)));
+  const personal=researchSpeed(pawn,(glowIgnoredByBlindPawn(world,pawn)?1:environment.speedAt(pawn))*workSpeedInspirationFactor360(pawn)*workSpeedGlobal361(pawn));
   const bench=Math.max(.25,benchSpeedFactor(world,station,environment)*tailoringTemperatureFactor(temperature));
   // Core ResearchPerformed x researchSpeedFactor (1.2 at the tutorial's Easy).
   const difficulty=researchSpeedFactor347(world);
@@ -352,7 +360,7 @@ export function processResearch(world:World,pawn:Pawn,move:(target:Cell,exact:bo
   if(pawn.x!==task.spot.x||pawn.z!==task.spot.z){move(task.spot,true);return;}
   pawn.path=[];pawn.state='working';
   const state=world.research!,project=state.project!,progress=projectProgress(state,project),cost=researchCost(project);
-  progress.points=Math.min(cost,progress.points+rate(station));
+  const gained652=rate(station);progress.points=Math.min(cost,progress.points+gained652);addToRecord652(world,pawn,'ResearchPointsResearched',gained652/RESEARCH_SCALE);
   pawn.skills.intellectual??={...intellectualSkill(pawn)};learnSkill(pawn.skills.intellectual,1000,pawn);task.worked++;
   if(progress.points===cost){state.project=null;progress.completedAt=world.tick;
     appendResearchTale407(world,pawn,project);

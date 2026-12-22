@@ -119,7 +119,10 @@ describe('a building: the pane of InspectPaneUtility with its tabs, gizmos and i
     await ui.page.actions!.find(control => control.id === 'inspect-info')!.onActivate();
     const card = ui.page;
     expect(card.title).toMatch(/Informations$/); expect(card.layout).toBe('info');
-    expect(card.rows.filter(row=>row.infoEntry&&row.id!=='info-description').map(row=>row.id).sort()).toEqual(facts.sort());
+    // Lot 652: the statistics come first; the condition of the building is its « Points de vie ».
+    const entries=card.rows.filter(row=>row.infoEntry&&row.id!=='info-description').map(row=>row.id);
+    expect(entries).toEqual(expect.arrayContaining([...facts.filter(id=>id!=='structure-condition'),'stat-HitPoints','stat-WorkTableWorkSpeedFactor']));
+    expect(entries.filter(id=>!id.startsWith('stat-')).sort()).toEqual(facts.filter(id=>id!=='structure-condition').sort());
     await card.actions!.find(control => control.id === 'info-back')!.onActivate();
     expect(ui.page.rows[0]!.id).toBe('pawn-tabs');
   });

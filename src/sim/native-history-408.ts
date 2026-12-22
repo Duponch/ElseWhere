@@ -1,40 +1,23 @@
 import {isColonist} from './affiliation.ts';
+import {isConstruction} from './construction-rules.ts';
 import {groupPawnInterval256} from './group-core-cadence-256.ts';
-import {CORE_RECORD_DEFS_407,HISTORY_SERIES_407,type HistorySeriesKind407} from './history-core-defs-407.ts';
-import {emptyHistory407,HISTORY_SAMPLE_LIMIT_407,type History407,type HistorySeries407} from './history-407.ts';
+import {HISTORY_SERIES_407,type HistorySeriesKind407} from './history-core-defs-407.ts';
+import {emptyHistory407,HISTORY_SAMPLE_LIMIT_407,type HistorySeries407} from './history-407.ts';
+import {countersFor652,recordIndex652,type RecordDef652} from './pawn-records-652.ts';
 import {populationAdaptDays320,populationIntent320} from './population-intent-320.ts';
 import {isRoofed} from './roof-rules.ts';
 import {campaignAuthority} from './secondary-site-context.ts';
 import type {Pawn,World} from './types.ts';
-
-type Counters408=NonNullable<History407['pawnRecords']>;
-type RecordDef408=typeof CORE_RECORD_DEFS_407[number];
-const indices=new WeakMap<Counters408,Map<number,number[]>>();
-const recordIndex=(def:RecordDef408)=>CORE_RECORD_DEFS_407.indexOf(def);
-
-function countersFor408(history:History407,actorId:number):number[]|undefined {
-  const rows=history.pawnRecords??=[];
-  let index=indices.get(rows);
-  if(!index){index=new Map(rows.map(row=>[row.actorId,row.values]));indices.set(rows,index);}
-  const found=index.get(actorId);
-  if(found)return found;
-  if(rows.length>=4096)return;
-  const values=Array<number>(CORE_RECORD_DEFS_407.length).fill(0);
-  const position=rows.findIndex(row=>row.actorId>actorId);
-  rows.splice(position<0?rows.length:position,0,{actorId,values});
-  index.set(actorId,values);
-  return values;
-}
 
 /** Pawn_RecordsTracker's confirmed 80-Core-tick sample, via the existing
  * local human lifecycle. A removed actor's actual counters remain archived. */
 export function advancePawnRecords408(world:World,pawn:Pawn):void {
   if(world.schemaVersion<408||pawn.state==='dead'||pawn.cryptosleepHeldAt271!==undefined
     ||pawn.shipCryptosleepHeldAt277!==undefined||!groupPawnInterval256(pawn.id,world.tick*10,80,10))return;
-  const root=campaignAuthority(world),history=root.history407??=emptyHistory407(0),values=countersFor408(history,pawn.id);
+  const root=campaignAuthority(world),history=root.history407??=emptyHistory407(0),values=countersFor652(history,pawn.id);
   if(!values)return;
-  const time=(def:RecordDef408)=>{const i=recordIndex(def);values[i]=Math.fround(values[i]!+80);};
-  if(isColonist(pawn)&&!pawn.prisoner)time('TimeAsColonistOrColonyAnimal');
+  const time=(def:RecordDef652)=>{const i=recordIndex652(def);values[i]=Math.fround(values[i]!+80);};
+  if(isColonist(pawn)&&!pawn.prisoner)time(pawn.assist482===undefined?'TimeAsColonistOrColonyAnimal':'TimeAsQuestLodger');
   if(pawn.prisoner)time('TimeAsPrisoner');
   if(pawn.need?.kind==='sleep'&&pawn.need.bedId!==undefined&&(pawn.state==='sleeping'||pawn.medicalSleep)){
     time('TimeInBed');if(pawn.need.medical)time('TimeInBedForMedicalReasons');
@@ -44,16 +27,25 @@ export function advancePawnRecords408(world:World,pawn:Pawn):void {
   if(pawn.recreation.task)time('TimeGettingJoy');
   if(isRoofed(world,pawn.x+pawn.z*world.width))time('TimeUnderRoof');
   if(pawn.draft)time('TimeDrafted');
-  if(pawn.mental?.crisis)time('TimeInMentalState');
-  if(pawn.haul)time('TimeHauling');
-  if(pawn.animalHandling||pawn.animalCare||pawn.animalFeed)time('TimeHandlingAnimals');
+  if(pawn.burning)time('TimeOnFire');
+  if(pawn.mental?.crisis||pawn.social?.fight)time('TimeInMentalState');
+  // RecordWorker_TimeHauling: something in the hands (Pawn_CarryTracker).
+  if(pawn.haul?.phase==='deliver'||pawn.burial?.phase==='carry'||pawn.rescue?.phase==='carry')time('TimeHauling');
+  // measuredTimeJobs: Slaughter, Milk, Shear, Tame, Train.
+  if(pawn.animalHandling&&!['lead','release','unrope643'].includes(pawn.animalHandling.kind))time('TimeHandlingAnimals');
+  if(pawn.firefighting||pawn.burning?.phase==='extinguish')time('TimeFirefighting');
+  // PrisonerAttemptRecruit, PrisonerExecution, the two walks to a bed, ReleasePrisoner.
+  if(pawn.ward&&pawn.ward.kind!=='food'||pawn.rescue&&(pawn.rescue.release||world.pawns.find(p=>p.id===pawn.rescue!.patientId)?.prisoner))time('TimeWardening');
   if(pawn.hunting)time('TimeHunting');
-  if(pawn.tend||pawn.surgery)time('TimeTreatingAndFeeding');
+  if(pawn.tend||pawn.feed||pawn.animalCare||pawn.animalFeed)time('TimeTreatingAndFeeding');
   if(pawn.research)time('TimeResearching');
+  if(pawn.cleaning)time('TimeCleaning');
   const job=pawn.jobId===null?undefined:world.jobs.find(j=>j.id===pawn.jobId);
-  if(job?.kind==='mine')time('TimeMining');
-  if(job?.kind==='sow'||job?.kind==='harvest'||job?.kind==='cut'||job?.kind==='chop')time('TimeSowingAndHarvesting');
-  if(job?.kind==='repair'||job?.kind==='fix-breakdown')time('TimeRepairing');
+  if(!job)return;
+  if(job.kind==='mine')time('TimeMining');
+  else if(job.kind==='sow'||job.kind==='harvest'||job.kind==='cut'||job.kind==='chop')time('TimeSowingAndHarvesting');
+  else if(job.kind==='repair')time('TimeRepairing');
+  else if(job.kind==='deconstruct'||job.kind==='uninstall'||isConstruction(job)&&job.kind!=='install')time('TimeConstructing');
 }
 
 export function seriesTick408(series:HistorySeries407,index:number):number {

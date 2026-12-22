@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {freeColonistPair443,prisonerPair443} from './prisoner-social-443.ts';
 import {tutorialMode347} from './game-profile.ts';
 import { interruptDraftWork } from './drafting.ts';
@@ -49,7 +50,7 @@ export function startSocialFight(world:World,a:Pawn,b:Pawn):boolean {
     if(pawn.draft){delete pawn.draft;notifyMasterDraftChange580(world,pawn);}
     delete pawn.draft;
     pawn.social??={rng:socialSeed(world.seed,pawn.id),memories:[]};
-    pawn.social.fight={opponentId:target.id,startedAt:world.tick};
+    pawn.social.fight={opponentId:target.id,startedAt:world.tick};incrementRecord652(world,pawn,'TimesInMentalState');
     pawn.melee={order:{targetId:target.id,startedDowned:false,auto:'social'},strike:null};
     pawn.path=path;pawn.planCooldown=0;
     pawn.state=path.length||pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick?'moving':'idle';

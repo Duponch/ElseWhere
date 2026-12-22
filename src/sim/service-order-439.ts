@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {isCrater439,CRATERS_439,fillCrater439} from './crater-439.ts';
 import {constructionSpeed} from './skills.ts';
 import {physicalWorkFactor} from './health-rules.ts';
@@ -140,6 +141,7 @@ export function processService439(w:World,p:Pawn,ctx:NeedContext,light:()=>numbe
  t.progressCore=total;
  const completed=t.kind==='fill-in'?fillCrater439(w,s,p):t.kind==='eject-fuel'?ejectFuelAtService439(w,s,p):openAtService(w,s);
  if(!completed){t.progressCore=total-10;return true;}
+ if(t.kind==='open')incrementRecord652(w,p,'ContainersOpened');
  ctx.event(t.kind==='fill-in'?`${p.name} a comblé le cratère.`:t.kind==='open'?`${p.name} a ouvert le contenant.`:`${p.name} a éjecté le combustible au sol.`);finish(w,p,t);return true;
 }
 export function reconcileService439(w:World):void{

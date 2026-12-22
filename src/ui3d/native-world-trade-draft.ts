@@ -5,7 +5,7 @@ import type {NativeControl,NativePage,NativeRow} from './native-contract';
 import {NATIVE_MESSAGE,NATIVE_TRADE} from './native-dialog-metrics';
 
 type Side=NonNullable<NativeRow['tradeEntry']>['side'];
-export interface WorldTradeGood {id:number;side:Side;label:string;icon?:string;available:number;unitPrice:number|null;refusal?:string;detail?:string}
+export interface WorldTradeGood {id:number;side:Side;label:string;icon?:string;available:number;unitPrice:number|null;refusal?:string;detail?:string;info?:()=>void}
 export type WorldTradeQuote={ok:false;reason:string}|{ok:true;signature:string;preview:NativeRow[];review:NativeRow[];reviewTitle?:string;forgone?:number;command:(acceptShortfall:boolean)=>Command};
 export interface WorldTradeView {
   /** A visit, not its mutable stock or its current valuation. */
@@ -87,6 +87,7 @@ export function createNativeWorldTradeDraft(options:Options):NativeWorldTradeDra
         button(`${controlId}-less`,'−',gesture=>{edit(good,(value,limit)=>adjustedCount(value,-1,0,limit,gesture),token);},!!reason||count<=0),
         button(`${controlId}-more`,'+',gesture=>{edit(good,(value,limit)=>adjustedCount(value,1,0,limit,gesture),token);},!!reason||count>=max),
         button(`${controlId}-all`,'>>',()=>{edit(good,(_value,limit)=>limit,token);},!!reason||count>=max,'Tout transférer'),
+        ...good.info?[button(`${controlId}-info`,'i',good.info,false,`Informations : ${good.label}`)]:[],
       ]};
   }
   function visible(goods:readonly WorldTradeGood[]):WorldTradeGood[] {

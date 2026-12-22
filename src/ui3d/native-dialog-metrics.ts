@@ -19,4 +19,4 @@ export function nativeTradeColumns(width:number){
 
 /** Verse.Dialog_InfoCard, StatDrawEntry and StatsReportUtility. The 18-point
  * Window margin is followed by a second 18-point inset around the card. */
-export const NATIVE_INFO={width:950,height:760,margin:18,cardInset:18,titleHeight:34,iconSize:34,iconOffset:9,tabBand:45,tabHeight:30,detailInset:10,rowInset:8,valueFraction:.45,categoryHeight:25,footerReserve:38,closeWidth:120,closeHeight:40,searchWidth:240,searchHeight:24,compactBelow:520} as const;
+export const NATIVE_INFO={width:950,height:760,margin:18,cardInset:18,titleHeight:34,iconSize:34,iconOffset:9,tabBand:45,tabHeight:30,detailInset:10,rowInset:8,valueFraction:.45,categoryHeight:25,footerReserve:38,closeWidth:120,closeHeight:40,searchWidth:240,searchHeight:24,compactBelow:520,recordGap:36} as const;

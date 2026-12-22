@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {assistMayFight482} from './assist-colony-state-482.ts';
 import {wornShield396} from './shield-belt-396.ts';
@@ -186,6 +187,7 @@ function emitShot(world:World,pawn:Pawn,core:number,queries:Queries,plan:Pick<Sh
   const spread=ordnance402(weapon.item)?.scatter,draw=()=>healthRandom(random);
   const emission=spread?emitOrdnance402(emissionInput,draw,pawn,spread):
     weapon.item==='emp-launcher'?emitEmpProjectile(emissionInput,draw,pawn):emitRevolverBullet(emissionInput,draw);
+  incrementRecord652(world,pawn,'ShotsFired');
   registerWorldProjectile(world,emission.flight,profile.quality,{friendlyPawnIds:world.pawns.filter(p=>!hostileTo(pawn,p,world)).map(p=>p.id),friendlyFireFactor:friendlyFireFactor(world)},random.rng,core,weapon.item as ProjectileProfileId);
   if(ordnance402(weapon.item)?.damage==='flame')notePyroUsed620(world,pawn,weapon.item,target,profile.range);
 }

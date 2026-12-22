@@ -185,7 +185,7 @@ export interface NativePage {
   columnRatio?:number;
   layout?:'inspector'|'table'|'tools'|'dialog'|'front'|'architect'|'palette'|'research'|'storage'|'world'|'setup'|'quests'|'history'|'menu'|'message'|'options'|'home'|'files'|'trade'|'info'|'map-search'|'launch';
   /** Core information window, with a separate stat list and explanation. */
-  infoCard?:{section:'stats'|'bio'|'health';icon?:string;focusRow?:string};
+  infoCard?:{section:'stats'|'bio'|'health'|'records';icon?:string;focusRow?:string};
   /** Map-search rows precede its two toolbar rows; the layout can address a
    * visible slice without rebuilding geometry for the whole result list. */
   mapSearchCount?:number;

@@ -60,7 +60,7 @@ function stealthCurve(x:number):number {
 /** StatDef HuntingStealth: base 1, skill factors 0.05 x Shooting and
  * 0.05 x Animals (only for a pawn with skills; the no-skill factor is 1),
  * the Moving capacity at weight 1, then the curve; minimum 0. */
-function pawnHuntingStealth348(p:Pawn):number {
+export function pawnHuntingStealth348(p:Pawn):number {
   const level=(skill:'shooting'|'animals')=>Math.max(0,Math.min(20,effectiveSkillLevel(p,skill,p.skills[skill]?.level??0)));
   return Math.max(0,stealthCurve(.05*level('shooting')*(.05*level('animals'))*pawnBody(p).capacities.moving));
 }

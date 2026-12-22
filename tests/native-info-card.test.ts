@@ -3,6 +3,9 @@ import {describe,expect,it,vi} from 'vitest';
 import {createWorld,applyCommand} from '../src/sim/index';
 import {addMaterial} from '../src/sim/materials';
 import {animalWildness315} from '../src/sim/animal-domestic-v256';
+import {medicalTendQuality} from '../src/sim/care-rules';
+import {formatStat} from '../src/ui/stats/stat-model';
+import {itemStats} from '../src/ui/stats/item-stats';
 import {physicalTravelUnitMass} from '../src/sim/tree-transfer-mass';
 import {knownPile256} from '../src/ui/exploration-readers-256';
 import {itemInformation} from '../src/ui/item-information';
@@ -92,8 +95,8 @@ describe('information sheet — real selected entities',()=>{
   it('opens a human dossier with the real Bio and Health, supports narrow card panning and returns to the same tab',async()=>{
     const world=createWorld(6015,16,16),pawn=world.pawns[0]!,before=JSON.stringify(world),ui=inspect(world,{selectedPawnIds:[pawn.id]},'needs');
     await ui.click('inspect-info');expect(ui.page.layout).toBe('info');expect(ui.page.modal).toBe(true);expect(ui.page.closeOwnsNavigation).toBe(true);
-    expect(row(ui.page,'skill-medicine').value).toContain(`${pawn.skills.medicine.level} / 20`);expect(row(ui.page,'need-mood').value).toBe(`${Math.round(pawn.mood)} %`);
-    expect(row(ui.page,'info-tabs').controls?.map(control=>control.id)).toEqual(['info-tab-stats','info-tab-bio','info-tab-health']);
+    expect(row(ui.page,'stat-MedicalTendQuality').value).toBe(formatStat(medicalTendQuality(pawn),'percent'));expect(row(ui.page,'need-mood').value).toBe(`${Math.round(pawn.mood)} %`);
+    expect(row(ui.page,'info-tabs').controls?.map(control=>control.id)).toEqual(['info-tab-stats','info-tab-bio','info-tab-health','info-tab-records']);
     const box=layoutNativePage(ui.page,viewport,false,measure);expect(box.header).toBe(133);
     await ui.click('info-tab-bio');expect(row(ui.page,'info-bio-card').bio?.name).toBe(pawn.name);
     await ui.click('info-tab-health');const health=row(ui.page,'info-health-card').card;expect(health?.type).toBe('health');if(health?.type==='health'){expect(health.settings).toEqual([]);expect(health.tabs.operations).toBeUndefined();expect(health.entries.every(entry=>!entry.info)).toBe(true);}
@@ -113,7 +116,8 @@ describe('information sheet — real selected entities',()=>{
   });
   it('opens real item information from a selected human inventory and removes it when ownership changes',async()=>{
     const world=createWorld(6017,16,16),pawn=world.pawns[0]!;addMaterial(world,'food',3,{type:'inventory',pawnId:pawn.id},'rice');const pile=world.piles.find(pile=>pile.owner.type==='inventory'&&pile.owner.pawnId===pawn.id)!;
-    const ui=inspect(world,{selectedPawnIds:[pawn.id]},'gear');await ui.click(`item-information-${pile.id}`);expect(ui.page.title).toBe(itemInformation(pile,world).title);expect(ui.page.rows.filter(row=>row.infoEntry&&row.id!=='info-description').length).toBe(itemInformation(pile,world).rows.length);
+    const ui=inspect(world,{selectedPawnIds:[pawn.id]},'gear');await ui.click(`item-information-${pile.id}`);expect(ui.page.title).toBe(itemInformation(pile,world).title);const entries=ui.page.rows.filter(row=>row.infoEntry&&row.id!=='info-description');
+    expect(entries.filter(row=>row.id.startsWith('stat-'))).toHaveLength(itemStats(pile,world.schemaVersion).length);expect(new Set(entries.map(row=>row.label)).size).toBe(entries.length);expect(entries.some(row=>row.label==='Quantité')).toBe(true);
     pile.owner={type:'inventory',pawnId:world.pawns[1]!.id};ui.rebuild();expect(ui.page.layout).toBe('inspector');expect(ui.page.inspectTab?.id).toBe('gear');expect(ui.actions.command).not.toHaveBeenCalled();
   });
   it('opens a real item from an animal inventory and shows carried mass, including a packed original, but not an unowned pile',async()=>{
@@ -125,7 +129,7 @@ describe('information sheet — real selected entities',()=>{
     const card=row(ui.page,'tab-card').card;expect(card?.type).toBe('gear');if(card?.type!=='gear')throw Error('Gear card missing');
     const items=card.sections.flatMap(section=>section.rows);expect(items.map(entry=>entry.id)).toEqual([`inventory-${carried.id}`,`packed-${world.packed[0]!.building.id}`]);expect(items[0]?.grams).toBe(physicalTravelUnitMass(carried,world.schemaVersion)!*3);expect(items[1]?.grams).toBe(2500);expect(items.every(entry=>!entry.drop&&!entry.ingest)).toBe(true);
     await ui.click(`item-information-${carried.id}`);expect(ui.page.layout).toBe('info');expect(ui.page.title).toBe(itemInformation(carried,world).title);expect(ui.page.rows.some(row=>row.infoEntry&&row.label==='Quantité'&&row.value==='3')).toBe(true);
-    await ui.click('item-information-back');expect(ui.page.inspectTab?.id).toBe('gear');await ui.click('inspect-info');expect(row(ui.page,'animal-wildness').value).toBe(`${Math.round(animalWildness315(animal.species)*100)} %`);expect(row(ui.page,'animal-inventory-mass').value).toBeDefined();
+    await ui.click('item-information-back');expect(ui.page.inspectTab?.id).toBe('gear');await ui.click('inspect-info');expect(row(ui.page,'stat-Wildness').value).toBe(`${Math.round(animalWildness315(animal.species)*100)} %`);expect(row(ui.page,'animal-inventory-mass').value).toBeDefined();
     await ui.click('info-tab-health');expect(row(ui.page,'info-health-card').card?.type).toBe('health');await ui.click('info-back');expect(ui.page.inspectTab?.id).toBe('gear');expect(ui.actions.command).not.toHaveBeenCalled();
   });
   it('shows only species trainables and separates maintenance intent from acquired progress, without filling an invented journal',async()=>{

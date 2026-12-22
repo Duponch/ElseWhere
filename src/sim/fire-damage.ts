@@ -1,3 +1,4 @@
+import {noteDamage652} from './pawn-records-652.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {planAnimalDeathExplosion256,isExplosiveAnimal256,requireAnimalDeathCapacity256} from './animal-death-explosion-v256.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
@@ -18,12 +19,12 @@ import { mechanoidProtection } from './mechanoid-impact.ts';
 import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
 
-function localizedBurn(record:MedicalRecord,amount:number,random:()=>number,protect?:ImpactProtection,tough=1):boolean {
+function localizedBurn(record:MedicalRecord,amount:number,random:()=>number,protect?:ImpactProtection,tough=1,wounded?:(severity:number)=>void):boolean {
   const part=selectBulletPart(record,random,undefined,'outside');if(!part)return false;
   const damage=protect?.(part,amount).amount??amount;if(!damage)return false;
   const model=medicalModel(record),hp=remainingPartHealth(record,part);let severity=tough===1?damage*HP_UNIT:Math.round(damage*tough*HP_UNIT);
   if(part!=='torso'&&severity>=hp&&random()>=Math.min(1,(severity-hp)/(model.byId[part].hp*HP_UNIT*.7)))severity=Math.max(0,hp-HP_UNIT);
-  if(severity)addResolvedInjury(record,part,'burn',severity,random);return true;
+  if(severity){addResolvedInjury(record,part,'burn',severity,random);wounded?.(severity);}return true;
 }
 /** Shared anatomy and Heat armor. Fire owns draws, not the combat weapon stream. */
 export function burnPawn(world:World,pawn:Pawn,amount:number):boolean {
@@ -42,7 +43,7 @@ export function burnPawn(world:World,pawn:Pawn,amount:number):boolean {
   const state=ensureFireState(world),random=()=>fireRandom(state);
   const record=structuredClone(pawn.health??createMedicalRecord(world.tick));
   const worn=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id).map(p=>({id:p.id,item:p.item,quantity:p.quantity} as const));
-  const guard=apparelProtection(world,pawn,'heat',0,random),penetrated=localizedBurn(record,amount,random,guard.protect,incomingDamageFactor361(pawn));guard.commit();harm();
+  const guard=apparelProtection(world,pawn,'heat',0,random),penetrated=localizedBurn(record,amount,random,guard.protect,incomingDamageFactor361(pawn),severity=>noteDamage652(world,pawn,severity/HP_UNIT));guard.commit();harm();
   for(const p of worn)if(!world.piles.some(i=>i.id===p.id))state.ledger.items[p.item]=(state.ledger.items[p.item]??0)+p.quantity;
   pawn.health=record;reconcilePawnHealth(world,pawn,undefined,true);
   const apparel=world.piles.filter(p=>p.owner.type==='apparel'&&p.owner.pawnId===pawn.id);

@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {createArtInscription408} from './art-tales-408.ts';
 import {filterPileEntries} from './pile-identity-directory.ts';
 import { artisticSkill, artWorkTotal, isArtRecipe } from './art-rules.ts';
@@ -31,7 +32,7 @@ export function completeArtProduction(world: World,pawn: Pawn,task: CookingTask,
     orientation:0,footprint:'standard',material:work.material,quality,art:{authorId:pawn.id,createdAt:world.tick,...inscription?{inscription391:inscription}:{}}};
   world.piles = filterPileEntries(world.piles,p => p !== workpiece);
   world.packed.push({building,owner:{type:'pawn',pawnId:pawn.id}});
-  world.nextId++;
+  world.nextId++;incrementRecord652(world,pawn,'ThingsCrafted');
   world.rng = random.rng;
   task.ingredients = [];
   task.productId = building.id;

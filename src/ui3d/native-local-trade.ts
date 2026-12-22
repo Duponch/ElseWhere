@@ -27,6 +27,8 @@ export interface NativeLocalTradeOptions {
   show: (page: NativePage) => void;
   close: () => void;
   isCurrent: () => boolean;
+  /** Information card of a good, above the trade. */
+  showInfo?: (pile: MaterialPile) => void;
   focusPawn: (id: number) => void;
   focusCell?: (cell: Cell) => void;
   /** Presentation: the trade window opens (Core Dialog_Trade CommsWindow_Open). */
@@ -38,7 +40,7 @@ import {actualAnimalName256} from '../sim/starting-pet-state-256.ts';
 
 interface Good {
   key: string; id: number; packed: boolean; side: 'buy' | 'sell'; available: number;
-  unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string;
+  unitPrice: number; label: string; icon?:string;detail?: string; refusal?: string; pile?:MaterialPile;
 }
 type Quote = { ok: false; reason: string } | { ok: true; signature: string; net: number; paid: number; forgone: number; gain?: number };
 interface Confirmation { lines: TradeLine[]; signature: string; net: number; paid: number; forgone: number; acceptShortfall: boolean;stamp:string|undefined;gift?:{silver:number;gain:number} }
@@ -132,7 +134,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     const localStock=mode === 'visitors' && trader ? tradeGoods(world,pawn,trader) : undefined;
     const stock = localStock ?? (mode === 'orbital' && ship ? orbitalTradeGoods(world, pawn, ship) : undefined);
     if (!stock) return { goods: [], silver: 0, merchantSilver: 0 };
-    const result: Good[] = stock.goods.map(good => ({ key: `pile:${good.pile.id}`, id: good.pile.id, packed: false, side: good.side, available: good.available, unitPrice: good.unitPrice, refusal: good.refusal, label: pileLabel(good.pile),icon:`item-${good.pile.item}` }));
+    const result: Good[] = stock.goods.map(good => ({ key: `pile:${good.pile.id}`, id: good.pile.id, packed: false, side: good.side, available: good.available, unitPrice: good.unitPrice, refusal: good.refusal, label: pileLabel(good.pile),icon:`item-${good.pile.item}`,pile:good.pile }));
     for (const good of localStock?.artGoods??[]) {
       const building = good.packed.building, kind = building.kind;
       if(kind==='telescope'){
@@ -210,6 +212,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
         button(`good-${good.key}-less`, '−', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, -1, 0, max, gesture)), !!good.refusal || count <= 0),
         button(`good-${good.key}-more`, '+', gesture => editQuantityNow(good.key, stamp, (value, max) => adjustedCount(value, 1, 0, max, gesture)), !!good.refusal || count >= Math.min(good.available, 250000)),
         button(`good-${good.key}-all`, '>>', () => editQuantityNow(good.key, stamp, (_value, max) => max), !!good.refusal || count >= Math.min(good.available, 250000), false, 'Tout transférer'),
+        ...good.pile && options.showInfo ? [button(`good-${good.key}-info`, 'i', () => options.showInfo!(good.pile!), false, false, `Informations : ${good.label}`)] : [],
       ] };
   }
   function editQuantityNow(key: string, stamp: string | undefined, adjust: (value: number, max: number) => number): void {

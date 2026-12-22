@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {isWildHuman470,WILD_MAN_COOLDOWN_CORE_470,WILD_MAN_MIN_HANDLING_470,type WildHuman470,type WildManTame470} from './wild-man-state-470.ts';
 import {isColonist} from './affiliation.ts';
 import {backgroundWorkRefusal} from './colonist-backgrounds.ts';
@@ -136,13 +137,13 @@ export function processWildHumanTame470(w:World,p:WildHuman470,ctx:NeedContext):
  if(useInspiration360(w,p,'taming')||healthRandom(w)<chance){
   // Change allegiance of the same human; retain all identity, relations,
   // health and item owners. No animal adoption or new persona is involved.
-  commitJoinedPlayer259(w,a);a.faction='colony';delete a.wildMan470;
+  commitJoinedPlayer259(w,a);a.faction='colony';delete a.wildMan470;incrementRecord652(w,p,'PrisonersRecruited');
   const social=a.social??={rng:socialSeed(w.seed,a.id),memories:[]};expireSocialMemories(a,w.tick);addSocialMemory(social,p.id,'recruited-me',w.tick,1,{pawn:a,world:w});
   enableAndInitializeWork(a);notePopulationGain320(w);ctx.event(`${a.name} rejoint la colonie après son apprivoisement.`);
  }else{
   ctx.event(`${p.name} n’a pas réussi à apprivoiser ${a.name}.`);
   if(healthRandom(w)<.1){
-   releaseWork(w,a);mentalState(a).crisis={kind:'berserk',age:0,target:null,waitUntil:0,targetId:null,jobUntilCore:null,notMood362:true};
+   releaseWork(w,a);mentalState(a).crisis={kind:'berserk',age:0,target:null,waitUntil:0,targetId:null,jobUntilCore:null,notMood362:true};incrementRecord652(w,a,'TimesInMentalState');
    markHumanMentalThreat379(w,a);
   }
  }

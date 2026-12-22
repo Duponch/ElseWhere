@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {BEAM_DURATION_CORE_421,BEAM_PULSES_PER_TICK_421,drawOrbitalBeamCell421} from './orbital-power-beam-421.ts';
 import {BOMBARDMENT_END_CORE_421,BOMBARDMENT_FIRES_421,BOMBARDMENT_IMPACT_CORE_421,BOMBARDMENT_IMPACTS_421,BOMBARDMENT_INTERVAL_CORE_421,BOMBARDMENT_WARMUP_CORE_421,bombardmentTargets421} from './orbital-bombardment-421.ts';
 import {startOrbitalBombWave421} from './bomb-system.ts';
@@ -60,6 +61,7 @@ export function attachPawnFire(w:World,pawnId:number,size=.1,core=w.tick*10):boo
   // drafted colonist stays drafted, without destination or queued moves.
   if(Number(w.schemaVersion)>=580&&p.draft){p.draft.target=null;p.draft.queue=[];p.path=[];}else delete p.draft;
   delete p.shooting;delete p.melee;delete p.tactics;delete p.flee;if(p.raid){delete p.raid.trash581;delete p.raid.sap638;}
+  incrementRecord652(w,p,'TimesOnFire');
   p.burning={phase:'panic',remainingCore:0};announce(w,`${p.name} est en feu !`);return true;
 }
 export function attachAnimalFire(w:World,animalId:number,size=.1,core=w.tick*10):boolean {

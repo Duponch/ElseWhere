@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {expandMinedVein437} from './mine-vein-437.ts';
 import {markTerrainCellChanged} from './terrain-mutation-journal.ts';
 import {effectiveMineableYield347} from './game-profile.ts';
@@ -43,7 +44,8 @@ export function advanceMining(world:World,pawn:Pawn,job:Job,lightFactor:()=>numb
   // The successful final hit removes this job: do not rebuild illumination just
   // to capture a stroke that will never happen, after another miner opened rock.
   const nextStroke=()=>{job.pickTicks=strokeDuration();return false;};
-  return strikeMineable(world,pawn,job,body,job.id)||nextStroke();
+  if(!strikeMineable(world,pawn,job,body,job.id))return nextStroke();
+  incrementRecord652(world,pawn,'CellsMined');return true;
 }
 
 /** A physical mining stroke shared by designated work and an escaping visitor. */

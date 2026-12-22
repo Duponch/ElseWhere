@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {BOND_CHANCES_606,tryDevelopBondRelation606} from './animal-bonds.ts';
 import {isAnimalFurnitureKind440} from './animal-bed-kinds-440.ts';
 import {animalRestingSpot} from './animal-rest.ts';
@@ -241,7 +242,7 @@ export function processAnimalCare(w:World,doctor:Pawn,ctx:AnimalCareContext,ligh
   // TendUtility.DoTend: a humanlike tending an animal may bond (0.004),
   // after the tends and before the medicine is used up.
   const bonds:string[]=[];tryDevelopBondRelation606(w,doctor,patient,BOND_CHANCES_606.tend,message=>bonds.push(message));
-  consumeMedicine(w,task);reconcileAnimalHealth(w,patient);
+  consumeMedicine(w,task);reconcileAnimalHealth(w,patient);incrementRecord652(w,doctor,'TimesTendedOther');
   ctx.event(`${doctor.name} a soigné ${patient.species==='hare'?'le lièvre':animalSpecies(patient.species).label} ${patient.id} ${item?`avec ${ITEM_DEFINITIONS[item].label}`:'sans médicament'}.`);
   for(const message of bonds)ctx.event(message);
   task.progress=0;delete task.duration;
@@ -271,7 +272,7 @@ function processAnimalScariaCure425(w:World,doctor:Pawn,a:WildAnimal,task:Animal
  }
  task.progress+=10*medicalSurgerySpeed(doctor,light());task.workCore425!+=10;doctor.state='working';doctor.path=[];
  if(task.progress<4500)return;
- learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);
+ learnSkill(doctor.skills.medicine,surgeryBaseXp(task.workCore425!),doctor);incrementRecord652(w,doctor,'OperationsPerformed');
  const bed=animalRestingSpot(w,a)!;const capture=captureCleanliness(w);
  const chance=surgerySuccessChance({doctor,medicine:task.consumedMedicine!,recipeFactor:1,...(w.schemaVersion>=440?{bedSurgeryFactor:isAnimalFurnitureKind440(bed.kind)?1:.7,bedQuality:bed.quality}:{}),patientGlow:patientGlow(bed),roomCleanliness:capture.cleanliness(bed),outdoors:surgeryOutdoors(w,bed,capture),inspired:useInspiration360(w,doctor,'surgery')});
  consumeImplantIngredients(w,task);

@@ -11,12 +11,12 @@ import { HUMAN_BODY,type BodyGroup,type BodyPartId } from './body-definition.ts'
 import { bodyEfficiencies } from './body-capacities.ts';
 import { medicalModel } from './body-model.ts';
 import { HP_UNIT } from './injury-rules.ts';
-import { equippedWeapon,isWeaponItem,weaponMeleeQualityFactor } from './equipment-rules.ts';
+import { equippedWeapon,isWeaponItem,weaponMeleeQualityFactor,type WeaponQuality } from './equipment-rules.ts';
 import { pawnBody } from './health-rules.ts';
 import { partMissing } from './injury-state.ts';
 import {isMaceItem269} from './mace-content-269.ts';
 import {isMaceToolId269,maceTool269,type MaceToolId269} from './mace-combat-269.ts';
-import type { Pawn,World } from './types.ts';
+import type { MaterialPile,Pawn,World } from './types.ts';
 
 export type MeleeDamage='toxic-bite'|'blunt'|'poke'|'bite'|'scratch'|'cut'|'stab';
 export type MeleeToolId=MetalKnifeTool502|'tusk-scratch'|'tusk-stab'|'tusk-base'|'thrumbo-point-scratch'|'thrumbo-point-stab'|'thrumbo-base'|SpearToolId272|LongswordToolId270|MaceToolId269|BreachAxeTool402|NeolithicTool403|'left-power-claw'|'right-power-claw'|`animal256-tool-${number}-${number}`|'left-bionic-fist'|'right-bionic-fist'|'left-fist'|'right-fist'|'left-claw'|'right-claw'|'head'|'teeth'|'grip'|'pila-shaft'|'pila-point'|'barrel'|'barrel-poke'|'minigun-barrel'|'jade-knife-handle'|'jade-knife-blade'|'jade-knife-point'|'knife-handle'|'knife-blade'|'knife-point'|'left-blade-cut'|'left-blade-stab'|'right-blade-cut'|'right-blade-stab';
@@ -35,11 +35,61 @@ export function meleeDodgeChance(level:number,moving=1,sight=1):number {
 }
 /** Skillless Core mechanical baseline .62; capacities shift the stat itself. */
 export const mechaMeleeHitChance=(sight=1,manipulation=1):number=>curve(12*(Math.min(sight,1.5)-1)+12*(Math.min(manipulation,1.5)-1),[[-24,.05],[-14,.1],[-4,.5],[6,.8],[16,.9],[36,.96],[56,.98]]);
+const addMeleeTool=(tools:MeleeTool[],id:MeleeToolId,damage:number,kind:MeleeDamage,factor=1,penetration=damage*.015)=>{const cooldownCore=meleeRecoveryCore(id);tools.push({id,damage,kind,penetration,cooldownCore,weight:damage*(1+penetration)/(cooldownCore/60)*factor});};
+/** Tools of a held weapon alone, before any ranking: the attacks a person
+ * adds to its own, and the ones of the weapon's information card. */
+export function weaponMeleeTools(version:number,weapon:MaterialPile['item'],quality:WeaponQuality):MeleeTool[] {
+  const tools:MeleeTool[]=[];
+  const add=(id:MeleeToolId,damage:number,kind:MeleeDamage,factor?:number,penetration?:number)=>addMeleeTool(tools,id,damage,kind,factor,penetration);
+  const factor=weaponMeleeQualityFactor(quality);
+  if(version>=502&&isNewMetalKnife502(weapon)){
+    for(const part of ['handle','blade','point'] as const){const tool=metalKnifeTool502(`${weapon}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
+  } else if(weapon==='jade-knife'&&version>=436){
+    add('jade-knife-handle',9*1.5*factor,'blunt');
+    add('jade-knife-blade',12*factor,'cut');
+    add('jade-knife-point',13*factor,'stab');
+  } else if(weapon==='plasteel-knife'){
+    add('knife-handle',9*.9*factor,'blunt');add('knife-blade',12*1.1*factor,'cut');add('knife-point',13*1.1*factor,'stab');
+  } else if(weapon==='elephant-tusk'&&version>=412){
+    add('tusk-scratch',18.2,'scratch');add('tusk-stab',18.2,'stab');add('tusk-base',9,'blunt',.5);
+  } else if(weapon==='thrumbo-horn'&&version>=382){
+    add('thrumbo-point-scratch',28,'scratch');add('thrumbo-point-stab',28,'stab');add('thrumbo-base',9,'blunt');
+  } else if(isSpearItem272(weapon)){
+    if(version>=272)for(const part of ['shaft-blunt','shaft-poke','point'] as const){const t=spearTool272(`${weapon}-${part}`);add(t.id,t.damage*factor,t.kind,1,t.penetration*factor);}
+  } else if(isLongswordItem270(weapon)){
+    if(version>=270)for(const part of ['handle','tip','edge'] as const){const tool=longswordTool270(`${weapon}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
+  } else if(isMaceItem269(weapon)){
+    if(version>=269)for(const part of ['handle','head'] as const){const tool=maceTool269(`${weapon}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
+  } else if(version>=403&&isNeolithicWeapon403(weapon)){
+    const item=weapon,def=neolithicWeapon403(item);
+    for(let index=0;index<def.tools.length;index++){
+      const tool=def.tools[index]!;
+      add(`${item}-tool-${index}`,tool.damage*(def.family==='club'?1:factor),tool.kind);
+    }
+  } else if(isBreachAxe402(weapon)){
+    for(const action of AXE_ACTIONS_402){
+      const id=`${weapon}-${action}` as const,tool=breachAxeTool402(id);
+      add(id,tool.damage*factor,tool.kind);
+    }
+  } else if(weapon==='pila'){
+    add('pila-shaft',9*factor,'blunt');add('pila-point',9*factor,'stab');
+  } else if(weapon==='minigun'){
+    add('minigun-barrel',11.7*factor,'blunt');
+  } else if(weapon==='charge-lance'){
+    add('barrel',9*factor,'blunt');add('barrel-poke',9*factor,'poke');
+  } else if(weapon==='short-bow'||weapon==='recurve-bow'||weapon==='greatbow'){
+    // Core Bow_Short, Bow_Recurve and Bow_Great: one limb tool, Blunt and
+    // Poke, power 9, cooldown 2 s:
+    // the two existing gun verbs without the grip.
+    const damage=9*factor;add('barrel',damage,'blunt');add('barrel-poke',damage,'poke');
+  } else {const damage=9*factor;add('grip',damage,'blunt');add('barrel',damage,'blunt');add('barrel-poke',damage,'poke');}
+  return tools;
+}
 /** Natural adult and the delivered held weapons. Qualities affect melee damage;
  * capacities affect hit/dodge, not a fictitious fist damage multiplier. */
 export function meleeTools(world:World,pawn:Pawn,body=()=>pawnBody(pawn)):MeleeTool[] {
   const tools:MeleeTool[]=[];
-  const add=(id:MeleeToolId,damage:number,kind:MeleeDamage,factor=1,penetration=damage*.015)=>{const cooldownCore=meleeRecoveryCore(id);tools.push({id,damage,kind,penetration,cooldownCore,weight:damage*(1+penetration)/(cooldownCore/60)*factor});};
+  const add=(id:MeleeToolId,damage:number,kind:MeleeDamage,factor?:number,penetration?:number)=>addMeleeTool(tools,id,damage,kind,factor,penetration);
   const exists=(id:typeof HUMAN_BODY[number]['id'])=>!pawn.health||!partMissing(pawn.health,id);
   const efficiency=bodyToolEfficiency324(world,pawn);
   // LeftHand/RightHand groups are the fingers; missing every finger removes the tool.
@@ -54,48 +104,7 @@ export function meleeTools(world:World,pawn:Pawn,body=()=>pawnBody(pawn)):MeleeT
   if(exists('head'))add('head',5*(efficiency?Math.max(.4,efficiency.part('head')):1),'blunt',.2);
   const weapon=equippedWeapon(world,pawn);
   if(weapon?.weapon&&isWeaponItem(weapon.item)&&!pawn.equipmentDropPending&&body().capacities.manipulation>0) {
-    const factor=weaponMeleeQualityFactor(weapon.weapon.quality);
-    if(world.schemaVersion>=502&&isNewMetalKnife502(weapon.item)){
-      for(const part of ['handle','blade','point'] as const){const tool=metalKnifeTool502(`${weapon.item}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
-    } else if(weapon.item==='jade-knife'&&world.schemaVersion>=436){
-      add('jade-knife-handle',9*1.5*factor,'blunt');
-      add('jade-knife-blade',12*factor,'cut');
-      add('jade-knife-point',13*factor,'stab');
-    } else if(weapon.item==='plasteel-knife'){
-      add('knife-handle',9*.9*factor,'blunt');add('knife-blade',12*1.1*factor,'cut');add('knife-point',13*1.1*factor,'stab');
-    } else if(weapon.item==='elephant-tusk'&&world.schemaVersion>=412){
-      add('tusk-scratch',18.2,'scratch');add('tusk-stab',18.2,'stab');add('tusk-base',9,'blunt',.5);
-    } else if(weapon.item==='thrumbo-horn'&&world.schemaVersion>=382){
-      add('thrumbo-point-scratch',28,'scratch');add('thrumbo-point-stab',28,'stab');add('thrumbo-base',9,'blunt');
-    } else if(isSpearItem272(weapon.item)){
-      if(world.schemaVersion>=272)for(const part of ['shaft-blunt','shaft-poke','point'] as const){const t=spearTool272(`${weapon.item}-${part}`);add(t.id,t.damage*factor,t.kind,1,t.penetration*factor);}
-    } else if(isLongswordItem270(weapon.item)){
-      if(world.schemaVersion>=270)for(const part of ['handle','tip','edge'] as const){const tool=longswordTool270(`${weapon.item}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
-    } else if(isMaceItem269(weapon.item)){
-      if(world.schemaVersion>=269)for(const part of ['handle','head'] as const){const tool=maceTool269(`${weapon.item}-${part}`);add(tool.id,tool.damage*factor,tool.kind);}
-    } else if(world.schemaVersion>=403&&isNeolithicWeapon403(weapon.item)){
-      const item=weapon.item,def=neolithicWeapon403(item);
-      for(let index=0;index<def.tools.length;index++){
-        const tool=def.tools[index]!;
-        add(`${item}-tool-${index}`,tool.damage*(def.family==='club'?1:factor),tool.kind);
-      }
-    } else if(isBreachAxe402(weapon.item)){
-      for(const action of AXE_ACTIONS_402){
-        const id=`${weapon.item}-${action}` as const,tool=breachAxeTool402(id);
-        add(id,tool.damage*factor,tool.kind);
-      }
-    } else if(weapon.item==='pila'){
-      add('pila-shaft',9*factor,'blunt');add('pila-point',9*factor,'stab');
-    } else if(weapon.item==='minigun'){
-      add('minigun-barrel',11.7*factor,'blunt');
-    } else if(weapon.item==='charge-lance'){
-      add('barrel',9*factor,'blunt');add('barrel-poke',9*factor,'poke');
-    } else if(weapon.item==='short-bow'||weapon.item==='recurve-bow'||weapon.item==='greatbow'){
-      // Core Bow_Short, Bow_Recurve and Bow_Great: one limb tool, Blunt and
-      // Poke, power 9, cooldown 2 s:
-      // the two existing gun verbs without the grip.
-      const damage=9*factor;add('barrel',damage,'blunt');add('barrel-poke',damage,'poke');
-    } else {const damage=9*factor;add('grip',damage,'blunt');add('barrel',damage,'blunt');add('barrel-poke',damage,'poke');}
+    tools.push(...weaponMeleeTools(world.schemaVersion,weapon.item,weapon.weapon.quality));
   }
   return rankMeleeTools(tools);
 }

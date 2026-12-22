@@ -32,6 +32,7 @@ import {effectiveCore297} from '../sim/core-phase-297';
 import {nativeArrivalRows} from './native-arrivals';
 import {NATIVE_HISTORY,NATIVE_MENU,NATIVE_QUESTS} from './native-main-tab-metrics';
 import {NATIVE_MESSAGE} from './native-dialog-metrics';
+import {buildingCard,hasBuildingCard,infoControl} from './native-stat-card';
 import {nativeTextEntitiesFor} from './native-text-entities';
 import {ORDERS_PALETTE_ORDER,toolDefinitions,workColumns} from './native-catalog';
 import {BUILD_CATEGORIES as categories,CATEGORY_ORDERS,compareArchitectTools} from '../ui/architect-order';
@@ -254,7 +255,7 @@ function architect(state:NativeUiState,actions:NativeUiActions,world:World):Nati
  if(query&&!tools.length)rows.push({...row('architect-no-results','Aucune construction disponible.'),region:'catalogue',emphasis:'muted'});
  if(selected){
   const entity=constructionToolObject(selected.id,state.constructionMaterial),material=entity.material;
-  rows.push({...row('architect-selected',constructionThingLabel(selected.title,entity),undefined,selected.hint),region:'details',emphasis:'heading'});
+  rows.push({...row('architect-selected',constructionThingLabel(selected.title,entity),undefined,selected.hint,hasBuildingCard(entity.kind)?[infoControl('architect-selected',selected.title,actions,()=>buildingCard({kind:entity.kind as import('../sim/types').StructureKind,material:entity.material},world))]:undefined),region:'details',emphasis:'heading'});
   for(const line of constructionMaterialLines(entity,world,undefined,true).sort((a,b)=>b.required-a.required))rows.push({...row(`architect-cost-${line.item}`,line.label,String(line.required)),region:'details',compact:true});
   if(materials.length>1&&material)rows.push({...row('architect-material','Matériau',undefined,undefined,[button(`tool-${selected.id}-material`,constructionMaterialLabel(material),()=>{}, {hint:'Matériau de la construction sélectionnée',select:{value:material,options:materials.map(material=>({value:material,label:constructionMaterialLabel(material)})),onChange:value=>{const material=materials.find(item=>item===value);if(material)actions.material(material);}}})]),region:'details',compact:true});
   if(isCarpetFloor355(selected.id))rows.push({...row('architect-carpet-color','Couleur',undefined,undefined,[button(`tool-${selected.id}-color`,carpetColor355(selected.id).label,()=>{},{hint:'Couleur du tapis : les 63 teintes du jeu de base',select:{value:selected.id,options:CARPET_FLOORS_355.map(id=>({value:id,label:carpetColor355(id).label})),onChange:value=>{if(isCarpetFloor355(value))actions.tool(value);}}})]),region:'details',compact:true});

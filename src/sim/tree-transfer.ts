@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {markResourceArrayChanged} from './resource-mutation-journal.ts';
@@ -116,6 +117,7 @@ export function applyTreeCommand(w:World,c:TreeCommand):CommandResult|undefined 
 const contact=(w:World,p:Pawn,c:Cell)=>Math.abs(p.x-c.x)+Math.abs(p.z-c.z)===1&&!p.path.length&&p.moveCooldown===0&&(!p.motion||p.motion.end<=w.tick)&&canStopAt(w,p);
 function finish(w:World,j:TreeJob):void {
   const actor=w.pawns.find(p=>p.id===j.reservedBy);w.jobs=w.jobs.filter(x=>x!==j);
+  if(actor&&j.tree.kind==='replant')incrementRecord652(w,actor,'ThingsInstalled');
   if(actor){actor.jobId=null;actor.orders.active=null;actor.path=[];actor.state='idle';actor.planCooldown=0;}
   w.events.push({tick:w.tick,type:'job',message:j.tree.kind==='extract'?'Un arbre original a été déraciné.':'Un arbre original a été replanté.'});if(w.events.length>80)w.events.shift();
 }

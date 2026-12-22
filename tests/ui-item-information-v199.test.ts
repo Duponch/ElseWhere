@@ -63,7 +63,7 @@ test('nutrition is per consumed unit and supported mass explicitly belongs to co
   expect(view.rows.find(row=>row.label==='Masse unitaire')!.description).toContain('ne limite pas le transport ordinaire');
   expect(view.rows.some(row=>/capacité|charge maximale/i.test(row.label))).toBe(false);
   const simple:MaterialPile={...food,item:'simple-meal'};
-  expect(value(itemInformation(simple),'Nutrition')).toBe('0.9');expect(value(itemInformation(simple),'Masse unitaire')).toBeUndefined();
+  expect(value(itemInformation(simple),'Nutrition')).toBe('0.9');expect(value(itemInformation(simple),'Masse unitaire')).toBe('0.44 kg');
   const wood:MaterialPile={id:4,kind:'wood',item:'wood',quantity:12,owner:{type:'ground',x:1,z:1}};
   expect(value(itemInformation(wood),'Nutrition')).toBeUndefined();expect(value(itemInformation(wood),'Masse unitaire')).toBe('0.4 kg');
   expect(JSON.stringify(food)).toBe(before);

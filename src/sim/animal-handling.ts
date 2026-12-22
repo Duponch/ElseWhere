@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
 import {pileById,appendPileEntries,splicePileEntries} from './pile-identity-directory.ts';
@@ -265,7 +266,7 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
       // animal (MessageTameAndNameSuccess, else MessageTameSuccess), then the
       // tamer may bond with it (0.01).
       const named=Object.hasOwn(a,'startingPet'),before=animalMessageLabel606(a);
-      adoptAsColonyAnimal(w,a);
+      adoptAsColonyAnimal(w,a);incrementRecord652(w,p,'AnimalsTamed');
       const name=named?undefined:actualAnimalName256(a);
       ctx.event(name?`${p.name} a apprivoisé ${before}. Nom donné : ${name}.`:`${p.name} a apprivoisé ${before}.`);
       tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.tame,message=>ctx.event(message));

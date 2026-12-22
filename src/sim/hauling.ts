@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {expandHomeAroundFrame578} from './auto-home-578.ts';
 import {commitPodFreight410} from './transport-freight-410.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -53,13 +54,14 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
     if (!aiCore298&&source.kind!=='book'&&source.kind!=='plant'&&source.kind!=='corpse'&&source.kind!=='mech-corpse'&&source.kind!=='unfinished'&&!singleWeapon&&source.kind!=='apparel'&&(!Number.isSafeInteger(world.nextId + 1) || (source.quantity > task.quantity && world.piles.length >= 32768))) { releaseWork(world, pawn); return; }
     task.pickupCell={x:source.owner.x,z:source.owner.z};
     if(aiCore298||source.kind==='book'||source.kind==='plant'||source.kind==='corpse'||source.kind==='mech-corpse'||source.kind==='unfinished'||singleWeapon||source.kind==='apparel'||source.item==='elephant-tusk'&&source.quantity===task.quantity){
-      assignPileOwner(source,{type:'pawn',pawnId:pawn.id});task.carryPileId=source.id;task.phase='deliver';pawn.path=[];pawn.planCooldown=0;pawn.state='working';return;
+      assignPileOwner(source,{type:'pawn',pawnId:pawn.id});task.carryPileId=source.id;task.phase='deliver';pawn.path=[];pawn.planCooldown=0;pawn.state='working';incrementRecord652(world,pawn,'ThingsHauled');return;
     }
     markPileContentWrite379(source).quantity -= task.quantity;
     if (!source.quantity) splicePileEntries(world.piles,world.piles.indexOf(source), 1);
     const carryId = world.nextId++;
     appendPileEntries(world.piles,{ id: carryId, kind: source.kind, item: source.item, quantity: task.quantity, owner: { type: 'pawn', pawnId: pawn.id }, ...copyPileCondition(source),
       ...source.item==='elephant-tusk'&&source.weapon?{weapon:{...source.weapon}}:{} });
+    incrementRecord652(world,pawn,'ThingsHauled');
     task.carryPileId = carryId; task.phase = 'deliver'; pawn.path = []; pawn.planCooldown = 0; pawn.state = 'working'; planNextHaulOpportunity379(world,pawn); return;
   }
   const target = destinationCell(world, task.destination);

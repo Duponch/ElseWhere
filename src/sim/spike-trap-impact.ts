@@ -1,3 +1,4 @@
+import {noteImpact652} from './pawn-records-652.ts';
 import {toughDamage361} from './traits.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -24,6 +25,9 @@ import { advanceAnimalHealth,commitAnimalImpact } from './wildlife-health.ts';
 
 // Core SharpDamageMultiplier of the stuff (jade has none: the stat default 1).
 const SHARP:Partial<Record<ConstructionMaterial,number>>={wood:.4,steel:1,silver:.85,gold:.75,plasteel:1.1,uranium:1.1,jade:1,'sandstone-blocks':.5,'granite-blocks':.65,'limestone-blocks':.6,'slate-blocks':.6,'marble-blocks':.6};
+/** Core TrapMeleeDamage of the spike trap: 100 x SharpDamageMultiplier of its
+ * material, shared between five hits of 0.8 to 1.2 times their part. */
+export const spikeTrapMeleeDamage=(material:ConstructionMaterial|undefined):number|undefined=>{const sharp=material===undefined?undefined:SHARP[material];return sharp===undefined?undefined:100*sharp;};
 export interface SpikeTrapImpactPlan {
   readonly key:LivingTargetKey;readonly atCore:number;readonly rngBefore:number;readonly rngAfter:number;
   readonly factor:number;readonly damage:number;readonly penetration:number;
@@ -44,15 +48,15 @@ function invalidRecord(world:World,actor:LivingTarget,record:MedicalRecord):bool
  * World.rng. The guard always retains the original World stream. No hit/dodge,
  * attacker, XP, ranged stagger, scare or corpse allocation is manufactured. */
 export function planSpikeTrapImpact(world:World,key:LivingTargetKey,material:ConstructionMaterial,atCore:number,rngStart=world.rng):SpikeTrapImpactPlan|undefined {
-  const multiplier=SHARP[material],target=combatTargetByKey(world,key);
-  if(world.schemaVersion<226||multiplier===undefined||!target||target.state==='dead'||target.health?.death
+  const melee=spikeTrapMeleeDamage(material),target=combatTargetByKey(world,key);
+  if(world.schemaVersion<226||melee===undefined||!target||target.state==='dead'||target.health?.death
     ||!uint32(world.rng)||!uint32(rngStart)||!Number.isSafeInteger(atCore)||(isCorePhysicalSchema297(Number(world.schemaVersion))?atCore!==effectiveCore297(world):atCore<Math.max(0,(world.tick-1)*10)||atCore>world.tick*10)
     ||isAnimalTarget(target)&&animalCarrier(world,target.id)||!isAnimalTarget(target)&&!isMechanoidTarget(target)&&carrierOf(world,target.id))return;
   if(target.health&&invalidRecord(world,target,target.health))return;
   try {
     const projection=spikeTrapImpactProjection(world),draft=projection.view,actor=combatTargetByKey(draft,key)!;
     draft.rng=rngStart;
-    const factor=.8+.4*healthRandom(draft),damage=100*multiplier/5*factor,penetration=damage*.015;
+    const factor=.8+.4*healthRandom(draft),damage=melee/5*factor,penetration=damage*.015;
     // Match the existing projectile/melee owner preparation on this isolated
     // view, including infection timing, medical rest and coupled release.
     if(isAnimalTarget(actor))advanceAnimalHealth(draft,actor);
@@ -100,5 +104,7 @@ export function planSpikeTrapImpact(world:World,key:LivingTargetKey,material:Con
 export function commitSpikeTrapImpact(world:World,plan:SpikeTrapImpactPlan):boolean {
   const p=prepared.get(plan);
   if(!p||p.world!==world||p.tick!==world.tick||isCorePhysicalSchema297(Number(world.schemaVersion))&&p.core297!==effectiveCore297(world)||world.rng!==plan.rngBefore||!p.adopt())return false;
-  world.rng=plan.rngAfter;prepared.delete(plan);return true;
+  world.rng=plan.rngAfter;prepared.delete(plan);
+  if(plan.key.startsWith('pawn:'))for(const impact of plan.impacts)noteImpact652(world,impact.layers,undefined,false,{id:Number(plan.key.slice(5))});
+  return true;
 }

@@ -1,3 +1,4 @@
+import {incrementRecord652} from './pawn-records-652.ts';
 import {expandHomeAroundFrame578} from './auto-home-578.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markFrameGeometryChanged379} from './frame-geometry-379.ts';
@@ -203,7 +204,7 @@ export function processConstructionBatch379(w:World,p:Pawn,move:(target:Cell,all
   if((p.motion?.end??0)>w.tick||p.moveCooldown>0)return;
   const quantity=Math.min(allocation.quantity,room);
   if(!carry&&quantity<source.quantity&&(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1))){stop(w,p);return;}
-  task.pickupCell={x:(source.owner as Cell).x,z:(source.owner as Cell).z};
+  task.pickupCell={x:(source.owner as Cell).x,z:(source.owner as Cell).z};incrementRecord652(w,p,'ThingsHauled');
   if(carry){markPileContentWrite379(carry).quantity+=quantity;markPileContentWrite379(source).quantity-=quantity;if(!source.quantity)splicePileEntries(w.piles,w.piles.indexOf(source),1);}
   else if(quantity===source.quantity){assignPileOwner(source,{type:'pawn',pawnId:p.id});task.carryPileId=source.id;}
   else{markPileContentWrite379(source).quantity-=quantity;const id=w.nextId++;appendPileEntries(w.piles,{id,kind:source.kind,item:source.item,quantity,owner:{type:'pawn',pawnId:p.id},...copyPileCondition(source)});task.carryPileId=id;}

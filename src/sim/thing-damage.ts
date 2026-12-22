@@ -1,3 +1,4 @@
+import {noteDamage652} from './pawn-records-652.ts';
 import {isCrater439} from './crater-data-439.ts';
 import {notifyEscapeShipReactorRemoved419} from './escape-ship-site-419.ts';
 import {rocketswarmExplosive414} from './bomb-eligibility.ts';
@@ -207,7 +208,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   const damage=emits?max:(s.damage??0)+amount,prior647=s.damage??0;
   if(damage<max){markPileContentWrite379(s).damage=damage;structureDamageChanged379(world,s);if(cause!=='fire')world.rng=rng;
     // Schema 647: DamageWatcher for a home assault Lord's satisfied exit.
-    if(installed)noteColonyBuildingDamage647(world,s,damage-prior647);
+    if(installed){noteColonyBuildingDamage647(world,s,damage-prior647);noteDamage652(world,undefined,damage-prior647,external?.instigatorKey);}
     if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey);
     // IED: startWickOnDamageTaken Bullet/Arrow, then the 20 % hit-point threshold.
     if(ied){if(cause==='bullet'||max-damage<=IED_COMMON_357.startWickHitPoints)startIedWick357(s,core,external?.instigatorKey);}
@@ -269,7 +270,7 @@ export function damageStructure(world:World,s:Structure,amount:number,cause:Stru
   podRelease?.commit();
   if(s.rocketSwarm414?.order?.operatorId!==undefined)retireRocketOperator415(world,s);
   if(world.wildlife?.petRescues415)retirePetRescueBed415(world,s.id);
-  if(installed)noteColonyBuildingDamage647(world,s,Math.max(0,max-prior647));
+  if(installed){noteColonyBuildingDamage647(world,s,Math.max(0,max-prior647));if(!external?.detonate)noteDamage652(world,undefined,max-prior647,external?.instigatorKey);}
   world.structures=world.structures.filter(b=>b!==s);world.packed=world.packed.filter(p=>p!==packed);
   if(wreck)notifyCrashedShipHarmed462(world,wreck,core,external?.instigatorKey,true);
   bedOwnership?.commit();

@@ -1,3 +1,4 @@
+import {addToRecord652} from './pawn-records-652.ts';
 import {DESPERATE_CORPSE_SCHEMA_568,edibleCorpse568,biteCorpse568} from './desperate-corpse-568.ts';
 import {CORE_DRUGS_395,validDrugIntake395} from './core-drugs-395.ts';
 import {coreDrugPile395,finishCoreDrug395} from './drug-intake-395.ts';
@@ -166,7 +167,7 @@ export function processEating(world: World, pawn: Pawn, context: NeedContext): v
       return;
     }
     splicePileEntries(world.piles,world.piles.indexOf(pile), 1);
-    pawn.hunger = Math.min(100, pawn.hunger + nutritionOf(pile));
+    pawn.hunger = Math.min(100, pawn.hunger + nutritionOf(pile));addToRecord652(world,pawn,'NutritionEaten',nutritionOf(pile)/100);
     commitHumanIngestion299(pawn,ingestedAt299);
     if(coreDrug){
       pawn.need=null;pawn.state='idle';pawn.planCooldown=0;pawn.needCooldown=0;if(task.forced)pawn.orders.active=null;
