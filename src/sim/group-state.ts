@@ -165,3 +165,5 @@ export function groupUnloadingMember565(world:World,id:number):boolean {
  return !!g&&'memberIds'in g&&g.phase==='unloading'&&g.memberIds.includes(id);
 }
 export const groupOnMapMember=(world:World,id:number):boolean=>world.worldMaps||world.campaignMap?.revision===2?!!pawnWorldGroup(world,id):!!world.group&&'memberIds' in world.group&&world.group.memberIds.includes(id);
+/** Schema 658: pack animals waiting to be emptied, without a member of their own. */
+export const animalsAlone658=(state:unknown,version:unknown):boolean=>Number(version)>=658&&!!state&&typeof state==='object'&&(state as {phase?:unknown}).phase==='unloading'&&Array.isArray((state as {animalIds?:unknown}).animalIds)&&((state as {animalIds:unknown[]}).animalIds).length>0;

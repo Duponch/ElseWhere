@@ -444,14 +444,14 @@ function strip(value:unknown,version:number):void {
     if(arrival&&typeof arrival==='object'&&arrival.stages657){delete arrival.stages657;if(stage&&arrival.centers?.[0])stage.point={...arrival.centers[0]};}
     delete o.arrival657;
   }
+  // Schema 658: grouped transport pods, their arrivals and their hauled passengers.
+  if(version<658)withoutPodGroups658(o);
   // Schema 659 (avis-recits-sante-659): the Core type of a journal line, and
   // the letter targets that are a caravan or a tile of the planet.
   if(version<659){
     delete o.core659;
     if(Array.isArray(o.targets)&&'cls' in o)o.targets=(o.targets as {kind?:unknown}[]).filter(t=>t?.kind!=='caravan'&&t?.kind!=='tile');
   }
-  // Schema 658: grouped transport pods, their arrivals and their hauled passengers.
-  if(version<658)withoutPodGroups658(o);
   // Schema 656 (gestion-colonie-656): a bill's own storage and counted storage.
   if(version<656){delete o.store656;delete o.count656;}
   // Schema 660 (reserves-filtres): special filters and the whole smelting list.
@@ -1652,6 +1652,9 @@ function withoutPodGroups658(row:Record<string,unknown>):void {
   else if(pressure?.notifyAtCore===null)pressure.alert=true;
  for(const key of ['podGroup658','autoPod658','pods658','drop658','mode658','trade658'])delete row[key];
  if(row.kind==='give658'){row.kind='caravan';delete row.groupId;}
+ // A carrier emptied by a helper, and the animals alone that wait for one.
+ if((row.haul as Record<string,unknown>|null|undefined)?.unload658!==undefined){row.haul=null;row.path=[];row.state='idle';delete row.motion;row.moveCooldown=0;}
+ if(Array.isArray(row.groups))row.groups=row.groups.filter(g=>!(g?.state?.phase==='unloading'&&g.state.memberIds?.length===0));
  if((row.rescue as Record<string,unknown>|undefined)?.load658!==undefined){delete row.rescue;row.path=[];row.state='idle';delete row.motion;row.moveCooldown=0;}
  if(Array.isArray(row.podLoadOrders410)){
   const seen=new Set<string>();

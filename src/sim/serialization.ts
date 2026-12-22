@@ -253,6 +253,7 @@ import { validCorpseShape,validateCorpses } from './corpse-save.ts';
 import { validHuntingTask,validateHunting } from './hunting-save.ts';
 import { validateStrip351 } from './strip-351.ts';
 import { validateEggBoxes374 } from './egg-box-374.ts';
+import { validateUnloadCarriers658 } from './unload-everything-658.ts';
 import { isEggBoxSchema374 } from './egg-box-state-374.ts';
 import { validatePlans369 } from './plans-369.ts';
 import { isStrip351 } from './strip-state-351.ts';
@@ -1000,7 +1001,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
   if(errors.length)return errors;
   errors.push(...validateCommercialBindings(commercialWorld,version,ids));
   if(errors.length)return errors;
-  errors.push(...validateCorpses(world,version),...validateHunting(world,version),...validateStrip351(world,version),...validateEggBoxes374(world,version));
+  errors.push(...validateCorpses(world,version),...validateHunting(world,version),...validateStrip351(world,version),...validateEggBoxes374(world,version),...validateUnloadCarriers658(world,version));
   errors.push(...validatePlans369(world,version));
   errors.push(...validateResearch(world,version));
   if(!validBiofuelTransport(commercialWorld,version))errors.push('Invalid biofuel content, original owner or fuel transport.');
@@ -1210,7 +1211,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
       const pile = pileById.get(haul.phase === 'pickup' ? haul.sourcePileId : haul.carryPileId!);
       if(haul.destination.type==='stockpile'&&haul.destination.forHunting&&(pile?.kind!=='corpse'||haul.quantity!==1||haul.whole))errors.push('Hunting can only haul one corpse.');
       if (haul.phase === 'pickup') {
-        if (haul.carryPileId !== null || !pile || pile.owner.type !== 'ground' && !(pile.owner.type==='egg-box374'&&haul.eggBox374!==undefined&&isEggBoxSchema374(version)) || reservedSource(world, pile.id) > pile.quantity) errors.push('Invalid source quantity reservation.');
+        if (haul.carryPileId !== null || !pile || pile.owner.type !== 'ground' && !(pile.owner.type==='egg-box374'&&haul.eggBox374!==undefined&&isEggBoxSchema374(version)) && !(pile.owner.type==='inventory'&&haul.unload658!==undefined&&version>=658) || reservedSource(world, pile.id) > pile.quantity) errors.push('Invalid source quantity reservation.');
       } else if (!pile || pile.owner.type !== 'pawn' || pile.owner.pawnId !== pawn.id || pile.quantity !== haul.quantity || owned[0]?.id !== haul.carryPileId) errors.push('Invalid carried quantity.');
       if(haul.destination.type==='transport-pod410'){
         if(version<410||!pile||haul.sourcePileId!==haul.destination.loadSourceId||podFreightCapacity410(world,haul.destination,pile.item,pawn.id)<haul.quantity)errors.push('Invalid transport loading reservation.');
@@ -1237,7 +1238,7 @@ function validateSchema(raw: unknown, version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 1
       } else if (haul.destination.type === 'aside') {
         if (!validSowingClearance(world,haul.destination)||!pile || asideCapacity(world, haul.destination, pile.item, pawn.id) < haul.quantity
           || (pile.owner.type === 'ground' && cellKey(pile.owner) === cellKey(haul.destination))) errors.push('Invalid clearing destination reservation.');
-      } else {
+      } else if (!(haul.unload658!==undefined&&haul.destination.type==='stockpile'&&haul.destination.stockpileId===0)) {
         const zone = haul.destination.type==='stockpile'?storageCellById(world,haul.destination.stockpileId):undefined;
         if (!zone || !pile || !storageCellAccepts(world,zone,pile) || (version>=431&&haul.partialStorage431 ? !divisibleStorageStack431(pile) : version>=6 ? storageCapacity(world,zone,pile,pawn.id)<haul.quantity : groundQuantity(world, zone) + reservedDestination(world, haul.destination) > zone.capacity)) errors.push('Invalid storage capacity reservation.');
         if (zone && pile?.owner.type === 'ground' && cellKey(zone) === cellKey(pile.owner)) errors.push('Haul source is its own destination.');

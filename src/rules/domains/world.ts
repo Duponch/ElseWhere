@@ -87,6 +87,8 @@ import { TRADER_PACK_STOCK_654 } from '../../sim/trader-packs-654.ts';
 import { groupPackedMassGrams258 } from '../../sim/group-freight-mass-258.ts';
 import { POD_FUEL_CAPACITY_409, POD_MASS_GRAMS_409 } from '../../sim/transport-pod-content-409.ts';
 import { FUEL_PER_TILE_409, POD_MAX_TILES_409 } from '../../sim/transport-flight-409.ts';
+import { UNLOAD_CARRIER_TICKS_658 } from '../../sim/unload-everything-658.ts';
+import { CARAVAN_NOT_MOVING_FACTOR_658, caravanVisibility261 } from '../../sim/caravan-incident-calculation-261.ts';
 import { SETTLEMENT_DETECTION_CORE_658, SITE_DETECTION_DAYS_658, SITE_DETECTION_FACTOR_658 } from '../../sim/detection-raids-658.ts';
 import { DETECTION_NEXT_HOURS_658, DETECTION_NOTICE_DAYS_658, DETECTION_RAID_FACTOR_658 } from '../../sim/camp-pressure-state-260.ts';
 import type { PackedFurniture } from '../../sim/furniture-rules.ts';
@@ -167,7 +169,7 @@ const T = 'commerce';
 const packKilos654 = (kind: string): number => groupPackedMassGrams258({ building: { kind } } as PackedFurniture, 654)! / 1000;
 export const TRADE_DOMAIN: RuleDomain = {
   id: T, label: 'Commerce, factions et caravanes', coverage: 'partial',
-  missing: ['Stocks de chaque marchand (plans du fournisseur militaire orbital)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Cadavres humains emportés à la reformation au camp', 'Rachat au comptoir d’une personne ou d’un animal qu’on vient d’y vendre'],
+  missing: ['Stocks de chaque marchand (plans du fournisseur militaire orbital)', 'Demandes commerciales et pourparlers en détail', 'Fourrage des caravanes', 'Colons restés qui aident à charger une caravane', 'Cadavres humains emportés à la reformation au camp', 'Rachat au comptoir d’une personne ou d’un animal qu’on vient d’y vendre'],
   summary: 'Prix, négociation, bonne volonté des factions, marchands ; formation, charge, vivres et cargaison des caravanes sur la planète.',
   rules: [
     rule(T, {
@@ -398,7 +400,36 @@ export const TRADE_DOMAIN: RuleDomain = {
       values: [code('radius', 'Distance d’arrivée à la sortie', CARAVAN_ANIMAL_ARRIVAL_RADIUS_589, sim('caravan-animals-exit-589.ts', 'CARAVAN_ANIMAL_ARRIVAL_RADIUS_589'), 'cases')],
       sources: [sim('caravan-busy-animal-589.ts', 'busyFormationAnimal589')],
       fidelity: 'adaptation', fidelityNote: 'Le jeu de base mène les bêtes encordées derrière leur meneur, au pas de la plus lente ; Elsewhere les fait marcher seules jusqu’à la sortie, où leur meneur les attend (schéma 589). Le résultat est le même : tout le monde est à la sortie avant le départ.',
-      notes: ['docs/development/expedition-yes-566-20261210.md', 'docs/development/caravanes-depart-betes-589-20261213.md'], related: ['caravanes'],
+      notes: ['docs/development/expedition-yes-566-20261210.md', 'docs/development/caravanes-depart-betes-589-20261213.md'], related: ['caravanes', 'caravanes-correction', 'caravanes-route'],
+    }),
+    rule(T, {
+      id: 'caravanes-correction', title: 'Corriger une caravane qui se forme',
+      text: 'Tant qu’une caravane se forme, on peut lui ajouter une personne ou une bête de la carte, ou lui en retirer une, sans tout annuler : ce que portait celle qui s’en va retourne à la réserve et le reste du chargement continue. Une personne à terre qu’on ajoute est portée, une bête est menée par un membre. « Forcer le départ » fait partir tout de suite ceux qui tiennent debout avec ce qui est déjà chargé ; ce qui manquait encore reste sur la carte, comme les personnes à terre ou en crise. Un membre qui meurt quitte la formation sans l’annuler, et un bien détruit est retiré de la liste. La page de la caravane donne l’étape en cours et ce qui reste à charger. Annuler la formation, ou rentrer à la colonie, fait déposer à chacun ce qu’il transporte, sauf les drogues de sa politique et les médicaments qu’il garde sur lui. Un colon chargé de transporter vide aussi les sacs des bêtes, une pile à la fois, en {ticks} tic du jeu par pile.',
+      values: [code('ticks', 'Durée pour vider une pile', UNLOAD_CARRIER_TICKS_658, sim('unload-everything-658.ts', 'UNLOAD_CARRIER_TICKS_658'), 'tic')],
+      sources: [sim('forming-caravan-658.ts', 'applyFormingCaravan658'), sim('forming-caravan-658.ts', 'forceDepartWarning658'), sim('unload-everything-658.ts', 'bornUnloading658'), sim('unload-everything-658.ts', 'unloadCarrierProposal658')],
+      fidelity: 'adaptation', fidelityNote: 'Ordres du jeu de base depuis le schéma 658. Les colons qui restent n’aident pas encore à charger la caravane : seuls ses membres le font. Un colon qui vide un sac pose la pile à côté de lui si aucune réserve ne la veut.',
+      notes: ['docs/development/voyages-658-20261222.md'], related: ['caravanes-formation', 'caravanes-route'],
+    }),
+    rule(T, {
+      id: 'caravanes-route', title: 'Gérer une caravane en route',
+      text: 'En route, la page de la caravane permet d’abandonner toute une pile ou une partie : ce qui est abandonné est perdu pour de bon. Les armes et les vêtements changent de mains aussitôt, sans travail, entre les sacs et les colons ou les prisonniers ; ce qui ne va plus avec rejoint les sacs de quelqu’un qui n’est pas surchargé, et un vêtement mis ainsi est porté de force. Un prisonnier ne prend pas d’arme, ni une personne incapable de violence, ni celle à qui l’arme n’est pas liée. Chaque membre peut changer de politique de drogues. La visibilité dit combien la caravane se fait remarquer : {one} % pour un corps de taille humaine, {six} % pour six, {max} % au plus à partir de douze, et {still} % de cette valeur quand la caravane n’avance pas. Elle multiplie la fréquence des embuscades, des exigences et des rencontres.',
+      values: [
+        code('one', 'Visibilité d’une personne seule', Math.round(caravanVisibility261(1, true) * 100), sim('caravan-incident-calculation-261.ts', 'caravanVisibility261'), '%'),
+        code('six', 'Visibilité de six personnes', Math.round(caravanVisibility261(6, true) * 100), sim('caravan-incident-calculation-261.ts', 'caravanVisibility261'), '%'),
+        code('max', 'Visibilité maximale', Math.round(caravanVisibility261(12, true) * 100), sim('caravan-incident-calculation-261.ts', 'caravanVisibility261'), '%'),
+        code('still', 'Part gardée à l’arrêt', CARAVAN_NOT_MOVING_FACTOR_658 * 100, sim('caravan-incident-calculation-261.ts', 'CARAVAN_NOT_MOVING_FACTOR_658'), '%'),
+      ],
+      sources: [sim('caravan-abandon-658.ts', 'applyCaravanAbandon658'), sim('caravan-gear-658.ts', 'applyCaravanGear658'), sim('caravan-gear-658.ts', 'caravanGearRefusal658'), sim('caravan-gear-658.ts', 'applyCaravanDrugPolicy658')],
+      fidelity: 'core', fidelityNote: 'Depuis le schéma 658. Une personne à terre ne reçoit pas d’arme, alors que le jeu de base regarde seulement si elle peut se servir de ses mains.',
+      notes: ['docs/development/voyages-658-20261222.md'], related: ['caravanes', 'caravanes-correction', 'conteur.caravanes'],
+    }),
+    rule(T, {
+      id: 'ce-qu-ils-achetent', title: 'Montrer ce qu’un marchand achète',
+      text: 'Avant de partir ou de vendre, on peut lire la liste de tout ce qu’un marchand accepte d’acheter, que la colonie en ait ou non : objets par catégorie, meubles et œuvres, animaux, prisonniers. Le bouton se trouve sur chaque colonie étrangère du monde, sur la page d’une caravane qui la visite, et dans la fenêtre d’échange avec un marchand de passage ou un vaisseau. Une faction ennemie pour toujours ne commerce pas et ne montre rien. Pour une colonie déjà visitée, la fenêtre dit aussi quand son stock sera renouvelé : tous les {days} jours.',
+      values: [code('days', 'Délai de renouvellement d’un comptoir', COMMERCIAL_RESTOCK_TICKS / 6000, sim('commercial-state.ts', 'COMMERCIAL_RESTOCK_TICKS'), 'jours')],
+      sources: [sim('sellable-items-658.ts', 'sellable658'), sim('sellable-items-658.ts', 'settlementSellable658')],
+      fidelity: 'core', fidelityNote: 'Depuis le schéma 658. La liste suit les biens que chaque marchand accepte vraiment dans Elsewhere.',
+      notes: ['docs/development/voyages-658-20261222.md'], related: ['comptoirs', 'marchands', 'vaisseaux-orbitaux'],
     }),
     rule(T, {
       id: 'caravanes-meubles', title: 'Meubles emballés en voyage',

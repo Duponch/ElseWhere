@@ -158,6 +158,13 @@ test('a caravan split hands the carried corpse to the half that takes it',()=>{
 
 test('a 595 caravan corpse is refused by the 594 contract',()=>{
  const f=camp(NEW);depart(f,[f.corpse]);
- const raw=JSON.parse(serializeWorld(f.w)) as {schemaVersion:number};raw.schemaVersion=OLD;
+ const raw=JSON.parse(serializeWorld(f.w)) as {schemaVersion:number;battleLog653?:unknown};raw.schemaVersion=OLD;delete raw.battleLog653;
  expect(validatePrevious(raw)).toContain('Invalid away group possessions.');
+},300_000);
+
+test('a carried corpse may be left on the road for good (schema 658)',()=>{
+ const f=camp(NEW),w=f.w;let rt=depart(f,[f.corpse]);const g=away(w)!;
+ expect(applyCommand(w,{type:'caravan-abandon658',groupId:g.id,thingId:f.corpse.id,quantity:1}).ok).toBe(true);
+ expect(away(w)!.items.some(p=>p.item==='human-corpse')).toBe(false);valid(w,'abandoned');roundTrip(w);
+ rt=runtime(w);for(let i=0;i<600;i++)stepWorld(w,1,undefined,rt);valid(w,'later');roundTrip(w);
 },300_000);

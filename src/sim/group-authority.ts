@@ -1,3 +1,4 @@
+import {unloadingState658,unloadsEverything658} from './unload-everything-658.ts';
 import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
 import {humanCorpseSourceReason595} from './caravan-human-corpses-595.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -72,7 +73,7 @@ export function groupLog(w:World,message:string):void {w.events.push({tick:w.tic
 export function groupMemberReason(w:World,p:Pawn,preparing=false):string|undefined {
   const admission=w.schemaVersion>=257&&(!w.group||groupHasAdmission257(w.group));
   if(!admission&&(!w.pawns.includes(p)||!isColonist(p)||p.prisoner||p.visitor))return 'Choisissez un colon libre et présent.';
-  const engaged=pawnWorldGroup(w,p.id);if(engaged&&engaged!==boundWorldGroup(w)&&(!preparing||engaged.state.id!==w.group?.id))return 'Ce colon appartient déjà à un autre groupe.';
+  const engaged=pawnWorldGroup(w,p.id);if(engaged&&engaged!==boundWorldGroup(w)&&!(engaged.state.phase==='unloading'&&unloadsEverything658(w.schemaVersion))&&(!preparing||engaged.state.id!==w.group?.id))return 'Ce colon appartient déjà à un autre groupe.';
   if(w.scout||w.commercialTrip)return 'Terminez le voyage individuel en cours.';
   // Absence of travelPreparation is the old engaged formation contract, even
   // after a neutral schema migration. Only a real new256 start owns this flag.
@@ -294,6 +295,8 @@ export function cancelGroupPreparation(w:World):void {
   }
   if('manifest'in g)releaseGroupAnimals256(w,g);
   delete w.group;
+  // Schema 658 (StopFormingCaravan): everybody lays down what was loaded.
+  if('manifest'in g&&!boundWorldGroup(w)?.retreat261){const back=unloadingState658(w,g,g.memberIds,g.animalPreparation?.lines.map(l=>l.animalId)??[]);if(back)w.group=back;}
 }
 export function applyGroupCommand(w:World,c:GroupCommand):CommandResult {
   if(w.schemaVersion<255&&!secondaryLocalGroupAllowed(w,c.type))return fail('Sur le second site, formez une caravane vers le foyer ou terminez le chargement en cours.');

@@ -143,7 +143,8 @@ import { targetBuildingPlayerUse263 } from '../sim/world-target-building-263';
 import { healthCapacityTooltip, healthPartTooltip, healthSurgeryView } from '../ui/health-inspection';
 import { backgroundInspectionRows, backgroundRestrictionRows } from '../ui/background-inspection';
 import type { TooltipContent } from '../ui/tooltip';
-import { confirmPrisonBeds660, nativeSpecialRows, nativeClinicalConditionRows } from './native-special-inspection';
+import { formingPawnControls658, type FormingUi658 } from './native-forming-658';
+import { confirmForming658, confirmPrisonBeds660, nativeSpecialRows, nativeClinicalConditionRows } from './native-special-inspection';
 import { itemInformation } from '../ui/item-information';
 import {knownPosition256} from '../ui/exploration-readers-256';
 import { learningFactor, XP_SCALE, xpRequired, constructionSpeed } from '../sim/skills';
@@ -734,6 +735,8 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
   const group = selectionGroup(world, pawn), draft = selectionDraftCommand(group), stop = selectionStopCommand(group), fire = selectionFireAtWillCommand(group);
   if (colonist && alive) actions.push({ ...command('draft-pawn', draft && draft.type === 'draft' && !draft.enabled ? 'Démobiliser' : 'Mobiliser', draft ?? { type: 'draft', pawnIds: [pawn.id], enabled: !pawn.draft }, !draft), icon: 'mobilize' },
     { ...command('clear-orders', 'Effacer les ordres', { type: 'clear-orders', pawnId: pawn.id }), icon: 'clear-orders' }, { ...control('manage-work', 'Travail', () => owner.panel('work')), icon: 'manage-work' });
+  // Schema 658: CaravanFormingUtility.GetGizmos.
+  if (alive) actions.push(...formingPawnControls658(world, pawn.id, formingUi658()));
   // Schema 633: Core's "drop carried pawn" gizmo of a drafted carrier.
   const held633 = colonist && alive ? heldPatient633(world, pawn) : undefined;
   if (held633) actions.push({ ...command('drop-carried', `Poser ${held633.name}`, { type: 'order-drop-carried633', pawnId: pawn.id }), icon: 'clear-orders' });
@@ -1403,6 +1406,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
   return { id: `inspect-${selected.kind}-${selected.id}`, title: objectLabel(world, selected), subtitle: objectDescription(world, selected), rows, actions, layout: 'inspector' };
 }
 
+const formingUi658 = (): FormingUi658 => ({ send, confirm: (_id, title, lines, apply) => confirmForming658(latest, owner, title, lines, apply) });
 function animalPage(world: World, animalId: number): NativePage | null {
   const animal = world.wildlife?.animals.find(animal => animal.id === animalId); if (!animal) return null;
   const species = animalSpecies(animal.species), body = animalBody(animal), model = animalBodyModel(animal.species, animal.ageTicks, animal.growthTracker?.value), dead = animal.state === 'dead';
@@ -1454,6 +1458,7 @@ function animalPage(world: World, animalId: number): NativePage | null {
   const actions: NativeControl[] = animal.domestic ? [command('animal-slaughter', animal.domestic.slaughter ? 'Annuler l’abattage' : 'Abattre', { type: 'slaughter', animalId, enabled: !animal.domestic.slaughter }, dead || !!slaughter, !!animal.domestic.slaughter, slaughter),
     ...(isExecuteRelease364(world.schemaVersion) ? [command('animal-release-wild', animal.domestic.release364 ? 'Annuler la remise en liberté' : 'Relâcher dans la nature', { type: 'release-wild', animalId, enabled: !animal.domestic.release364 }, dead, !!animal.domestic.release364, 'Un soigneur emmène l’animal dehors puis le relâche : il redevient sauvage et quitte la colonie.')] : []),
     ...(Number(world.schemaVersion) >= NAMES_SCHEMA_657 && !dead ? [control('animal-rename', 'Renommer', () => openRename657('animal-rename-dialog', 'Renommer l’animal', animal.startingPet?.numerical ? '' : actualAnimalName256(animal) ?? '', 16, name => ({ type: 'rename-657', target: 'animal', id: animalId, name }), '1 à 16 lettres ou chiffres, espaces, apostrophes, points ou tirets.'), false, false, 'Donner un nom à cet animal.')] : [])] : [command('animal-hunt', hunted ? 'Annuler la chasse' : 'Chasser', { type: 'hunt', animalId, enabled: !hunted }, dead, hunted), command('animal-tame', animal.taming?.designated ? 'Annuler l’apprivoisement' : 'Apprivoiser', { type: 'tame', animalId, enabled: !animal.taming?.designated }, dead || !animal.taming?.designated && !!tame, !!animal.taming?.designated, tame ?? `Animaux ${handlingSkill(animal.species)} minimum`)];
+  if (animal.domestic && !dead) actions.push(...formingPawnControls658(world, animalId, formingUi658()));
   paneSpec = animalPane(world, animal, rows, dead);
   return { id: `inspect-animal-${animalId}`, title: actualAnimalName256(animal) ?? `${animalTitle(animal.species, species.label)} ${animalId}`, subtitle: animalDescription(animal.species), rows, actions, layout: 'inspector' };
 }

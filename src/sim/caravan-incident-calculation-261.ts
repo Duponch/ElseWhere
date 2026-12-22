@@ -13,19 +13,24 @@ export const CARAVAN_BIOME_MTB_261:Readonly<Record<WorldLandBiome,Readonly<Recor
  'cold-bog':{ambush:35,'manhunter-ambush':35,meeting:25,demand:35},'extreme-desert':{ambush:35,'manhunter-ambush':35,meeting:25,demand:35},
  'ice-sheet':{ambush:40,'manhunter-ambush':40,meeting:35,demand:40},'sea-ice':{ambush:60,'manhunter-ambush':60,meeting:80,demand:60},
 });
+/** CaravanVisibilityCalculator.NotMovingFactor. */
+export const CARAVAN_NOT_MOVING_FACTOR_658=.3;
 /** Native SimpleCurve clamps outside its endpoints; MovingNow includes real stops. */
 export function caravanVisibility261(bodySizeSum:number,movingNow:boolean):number {
  if(!Number.isFinite(bodySizeSum)||bodySizeSum<0)throw Error('Missing actual body-size capture');
  const n=f(bodySizeSum);
  const visibility=n<=1?f(n*f(.2)):n<=6?f(f(.2)+f(f(f(n-1)/5)*f(.8))):n<=12?f(1+f(f(f(n-6)/6)*f(.12))):f(1.12);
- return movingNow?visibility:f(visibility*f(.3));
+ return movingNow?visibility:f(visibility*f(CARAVAN_NOT_MOVING_FACTOR_658));
 }
 /** The currently admitted human producers are adult BodySize1; animals use their
  * existing life-stage/growth owner. A future human body-size model must bind here. */
-export function groupVisibility261(g:AwayGroup):number {
+export function groupBodySize658(g:AwayGroup):number {
  let sum=f(g.members.length);for(const animal of g.animalOwners?.members??[])sum=f(sum+f(animalBodySize(animal)));
- return caravanVisibility261(sum,g.phase==='travelling'&&!g.paused&&g.stop===null);
+ return sum;
 }
+/** Caravan_PathFollower.MovingNow. */
+export const groupMovingNow658=(g:AwayGroup):boolean=>g.phase==='travelling'&&!g.paused&&g.stop===null;
+export const groupVisibility261=(g:AwayGroup):number=>caravanVisibility261(groupBodySize658(g),groupMovingNow658(g));
 /** Exact bounded MTB arithmetic from the acquired Rand.MTBEventOccurs; the PRNG
  * is the existing deterministic campaign stream, not native Unity draw parity.
  * Operates on a speculative RNG copy until the caller commits the actual pass. */

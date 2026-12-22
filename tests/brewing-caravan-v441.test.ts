@@ -161,12 +161,12 @@ test('265 selects and physically loads all three brewing goods, then cancellatio
   const loaded=w.worldGroups!.groups.find(r=>r.state.id===id)!.state;
   expect('members'in loaded).toBe(false);expect(validateWorld(w)).toEqual([]);
   const loadedSave=serializeCampaign(w);expect(serializeCampaign(deserializeCampaign(loadedSave))).toBe(loadedSave);
-  f.command({type:'group-cancel',groupId:id});expect(w.worldGroups!.groups.some(r=>r.state.id===id)).toBe(false);
+  f.command({type:'group-cancel',groupId:id});
+  // Schema 658 (UnloadEverything): the cancellation itself asks for the unloading.
+  expect(w.worldGroups!.groups.find(r=>r.state.id===id)!.state).toMatchObject({phase:'unloading'});
   for(const row of original){expect(map.piles.find(p=>p.id===row.id)).toBe(row.pile);expect(row.pile.quantity).toBe(row.quantity);}
-  f.until(()=>members.every(p=>p.state==='idle'&&p.moveCooldown===0&&(p.motion?.end??0)<=w.tick),40);
-  // Cancellation keeps actual carried inventory. A real unload command owns
-  // the subsequent floor restitution; no test relocates a carrier or pile.
-  f.command({type:'group-unload',originMapId:origin,memberIds});
+  // Cancellation keeps actual carried inventory; the members put it down
+  // themselves. No test relocates a carrier or pile.
   f.until(()=>stocks.every(p=>p.owner.type==='ground'),600);
   for(const row of original){
     expect(map.piles.find(p=>p.id===row.id)).toBe(row.pile);expect(row.pile.quantity).toBe(row.quantity);expect(row.pile.owner.type).toBe('ground');

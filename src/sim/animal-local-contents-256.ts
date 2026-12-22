@@ -1,3 +1,4 @@
+import {loseFormingMember658} from './forming-caravan-658.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {groupPackedMassGrams258} from './group-freight-mass-258.ts';
 import {captureDuckFlyerOwners256,heldDuckAnimal256} from './duck-owner-capture-256.ts';
@@ -55,7 +56,7 @@ export function animalContentsMassGrams256(w:World,id:number):number|undefined {
 /** Retire only the local intention whose actual referenced animal died.
  * cancelGroupPreparation preserves committed human/animal motion and goods. */
 export function cancelAnimalLocalGroupIntents256(w:World,id:number):void {
- if(w.schemaVersion<256)return;const ids=localWorldGroups(w).filter(r=>{const g=r.state;return 'manifest'in g?g.animalPreparation?.lines.some(l=>l.animalId===id):g.phase==='unloading'&&g.animalIds?.includes(id);}).map(r=>r.state.id);
+ if(w.schemaVersion<256||loseFormingMember658(w,id))return;const ids=localWorldGroups(w).filter(r=>{const g=r.state;return 'manifest'in g?g.animalPreparation?.lines.some(l=>l.animalId===id):g.phase==='unloading'&&g.animalIds?.includes(id);}).map(r=>r.state.id);
  for(const groupId of ids)withWorldGroup(registeredCampaign(w),groupId,actual=>cancelGroupPreparation(actual));
  if(!w.worldGroups&&w.group&&('manifest'in w.group?w.group.animalPreparation?.lines.some(l=>l.animalId===id):w.group.phase==='unloading'&&w.group.animalIds?.includes(id)))cancelGroupPreparation(w);
 }

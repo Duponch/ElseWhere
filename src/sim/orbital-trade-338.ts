@@ -72,6 +72,8 @@ export function orbitalWillTrade338(kind:OrbitalKind,item:ItemId,side:'buy'|'sel
  if(kind==='bulk'&&(BULK_338.has(item)||clothing338(item))||kind==='exotic'&&EXOTIC_338.has(item))return true;
  return side==='sell'&&EXPENSIVE_SIMPLE_338.has(item);
 }
+/** Schema 658, Dialog_SellableItems: this ship buys this kind of thing. */
+export const orbitalBuysItem658=(kind:OrbitalKind,item:ItemId,version:number):boolean=>(!!tradeCatalogueEntry(item,version)?.playerCanSell||OPENED_338.has(item))&&orbitalWillTrade338(kind,item,'sell',version);
 /** A pile a ship of this kind may hold: its stock or what it bought. */
 export const orbitalMayHold338=(kind:OrbitalKind,item:ItemId,version=Number.MAX_SAFE_INTEGER):boolean=>orbitalWillTrade338(kind,item,'sell',version);
 /** Orbital_BulkGoods StockGenerator_MarketValue BasicClothing (7~15) then

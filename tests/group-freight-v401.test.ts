@@ -89,7 +89,7 @@ test('contact split/whole receipts preserve identity, damage and exact prospecti
   expect(wr.carriedPileId).not.toBe(f.wood.id);expect(wr.carriedPileId).toBe(initialId);expect(f.wood.quantity).toBe(18);
   expect(sr.carriedPileId).toBe(f.steel.id);expect(steel).toBe(f.steel);expect(wood).toMatchObject({quantity:12,damage:7,owner:{type:'inventory',pawnId:wr.carrierId}});expect(steel.damage).toBeUndefined();
   expect(g.freight).toEqual({revision:1,woodLoaded:12,steelLoaded:20});checkpoint(w);
-  accept(w,{type:'group-cancel'});expect(group(w)).toBeUndefined();expect(w.piles).toContain(wood);expect(w.piles).toContain(steel);expect(amount(w,'wood')).toBe(30);expect(amount(w,'steel')).toBe(20);
+  accept(w,{type:'group-cancel'});/* Schema 658 (StopFormingCaravan): what was loaded is laid down. */expect(group(w)).toMatchObject({phase:'unloading'});expect(w.piles).toContain(wood);expect(w.piles).toContain(steel);expect(amount(w,'wood')).toBe(30);expect(amount(w,'steel')).toBe(20);
   accept(w,{type:'group-unload',memberIds:f.memberIds});until(w,()=>!group(w));expect(w.piles.filter(i=>i.item==='wood'||i.item==='steel').every(i=>i.owner.type==='ground')).toBe(true);expect(amount(w,'wood')).toBe(30);expect(amount(w,'steel')).toBe(20);checkpoint(w);
 });
 

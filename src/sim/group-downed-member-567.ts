@@ -22,17 +22,29 @@ function engaged(w:World,id:number):PreparingGroup|undefined {
  return g&&'manifest'in g&&g.travelPreparation===true&&g.memberIds.includes(id)?g:undefined;
 }
 /** Least busy first, then the lowest id: deterministic and spread out. */
-function pick(handlers:readonly Pawn[],load:(q:Pawn)=>number):Pawn {
+export function leastBusy567(handlers:readonly Pawn[],load:(q:Pawn)=>number):Pawn {
  return handlers.slice().sort((a,b)=>load(a)-load(b)||a.id-b.id)[0]!;
 }
 /** Undoes the contact ledger of a loaded line put back in the queue (the
  * exact reverse of prepareGroupPickup's increments). */
-function unloadLedger(g:PreparingGroup,line:GroupSource):void {
+export function unloadLedger567(g:PreparingGroup,line:GroupSource):void {
  if(line.item==='pemmican'&&g.provisions)g.provisions.pemmicanLoadedUnits-=line.quantity;
  else if(line.item==='survival-meal')g.ledger.foodLoaded-=line.quantity;
  else if(line.item==='silver')g.ledger.silverLoaded-=line.quantity;
  else if((line.item==='wood'||line.item==='steel')&&g.freight)g.freight[line.item==='wood'?'woodLoaded':'steelLoaded']-=line.quantity;
  else if(line.item==='cloth'||line.item==='muffalo-wool')g.ledger.cargoLoaded[line.item]-=line.quantity;
+}
+/** Goods a member carried towards a pack animal (loaded line `i`) go back to
+ * the ground next to it and to the queue, as the first future line. */
+export function dropHeldLine567(w:World,g:PreparingGroup,i:number,p:Pawn):boolean {
+ const lines=g.manifest,line=lines[i]!,pile=w.piles.find(x=>x.id===line.carriedPileId);
+ if(!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id)return false;
+ const cell=nearbyGround(w,p).find(c=>groundCapacity(w,c,pile,p.id)>=pile.quantity);if(!cell)return false;
+ if(!transferPile(w,pile,{type:'ground',...cell}))return false;
+ const ground=w.piles.find(x=>x.owner.type==='ground'&&x.owner.x===cell.x&&x.owner.z===cell.z&&x.item===line.item&&x.quantity>=line.quantity);if(!ground)return false;
+ line.pileId=ground.id;delete line.carriedPileId;unloadLedger567(g,line);
+ g.cursor--;lines.splice(i,1);lines.splice(g.cursor,0,line);
+ return true;
 }
 /** Turns the downed member into a carried passenger and hands its pending
  * duties to the other members. False leaves the caller's cancellation. */
@@ -57,26 +69,20 @@ export function keepDownedMember567(w:World,p:Pawn):boolean {
  // queue, as the last loaded line, so that another member hauls them.
  for(let i=g.cursor-1;i>=0;i--){
   const line=lines[i]!;if(line.carrierId!==p.id||line.animalCarrierId===undefined||line.deliveredToAnimal)continue;
-  const pile=w.piles.find(x=>x.id===line.carriedPileId);
-  if(!pile||pile.owner.type!=='inventory'||pile.owner.pawnId!==p.id)return false;
-  const cell=nearbyGround(w,p).find(c=>groundCapacity(w,c,pile,p.id)>=pile.quantity);if(!cell)return false;
-  if(!transferPile(w,pile,{type:'ground',...cell}))return false;
-  const ground=w.piles.find(x=>x.owner.type==='ground'&&x.owner.x===cell.x&&x.owner.z===cell.z&&x.item===line.item&&x.quantity>=line.quantity);if(!ground)return false;
-  line.pileId=ground.id;delete line.carriedPileId;unloadLedger(g,line);
-  g.cursor--;lines.splice(i,1);lines.splice(g.cursor,0,line);
+  if(!dropHeldLine567(w,g,i,p))return false;
  }
  const remaining=(q:Pawn)=>lines.slice(g.cursor).filter(l=>l.carrierId===q.id).length;
- for(const line of lines.slice(g.cursor))if(line.carrierId===p.id)line.carrierId=pick(handlers,remaining).id;
- for(const row of g.bedrollLoading?.manifest??[])if(row.carrierId===p.id&&!row.loaded)row.carrierId=pick(handlers,q=>(g.bedrollLoading?.manifest??[]).filter(r=>r.carrierId===q.id&&!r.loaded).length).id;
+ for(const line of lines.slice(g.cursor))if(line.carrierId===p.id)line.carrierId=leastBusy567(handlers,remaining).id;
+ for(const row of g.bedrollLoading?.manifest??[])if(row.carrierId===p.id&&!row.loaded)row.carrierId=leastBusy567(handlers,q=>(g.bedrollLoading?.manifest??[]).filter(r=>r.carrierId===q.id&&!r.loaded).length).id;
  for(const line of g.animalPreparation?.lines??[])if(line.handlerId===p.id){
   if(v584&&line.mode==='carry'){
    // The animal it held is put down where it is; a free member fetches it.
    const taken=new Set(animalLines.filter(l=>l.mode==='carry'&&l!==line).map(l=>l.handlerId));
-   const carrier=pick(free584.filter(q=>!taken.has(q.id)),q=>animalLines.filter(l=>l.handlerId===q.id).length);
+   const carrier=leastBusy567(free584.filter(q=>!taken.has(q.id)),q=>animalLines.filter(l=>l.handlerId===q.id).length);
    const a=w.wildlife?.animals.find(x=>x.id===line.animalId);if(a&&line.gathered)a.path=[];
    line.gathered=false;line.handlerId=carrier.id;continue;
   }
-  line.handlerId=pick(handlers,q=>(g.animalPreparation?.lines??[]).filter(l=>l.handlerId===q.id).length).id;
+  line.handlerId=leastBusy567(handlers,q=>(g.animalPreparation?.lines??[]).filter(l=>l.handlerId===q.id).length).id;
  }
  const carrying=(q:Pawn)=>prep.passengers.filter(r=>r.carrierId===q.id).length;
  // Schema 584: a person is carried only by a member who carries no animal.
@@ -85,9 +91,9 @@ export function keepDownedMember567(w:World,p:Pawn):boolean {
   const patient=w.pawns.find(q=>q.id===row.pawnId);
   if(row.phase==='carry'&&patient){patient.path=[];patient.motion=null;patient.moveCooldown=0;patient.x=p.x;patient.z=p.z;}
   if(row.phase==='carry')row.phase='approach';
-  row.carrierId=pick(personCarriers,carrying).id;
+  row.carrierId=leastBusy567(personCarriers,carrying).id;
  }
- prep.passengers.push({pawnId:p.id,carrierId:pick(personCarriers,carrying).id,phase:'approach'});
+ prep.passengers.push({pawnId:p.id,carrierId:leastBusy567(personCarriers,carrying).id,phase:'approach'});
  if(g.phase==='leaving'&&lines.slice(0,g.cursor).some(l=>l.animalCarrierId!==undefined&&!l.deliveredToAnimal))g.phase='loading';
  p.path=[];
  return true;

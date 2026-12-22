@@ -49,7 +49,7 @@ export function pawnBanishRefusal378(w:World,p:Pawn|undefined):string|undefined 
 }
 /** Native normal naming permits nickname and custom backstory title only.
  * A historical single name stays single; a native triple keeps First/Last. */
-export function applyPawnIdentityCommand378(w:World,c:PawnIdentityCommand378):CommandResult {
+export function applyPawnIdentityCommand378(w:World,c:Extract<PawnIdentityCommand378,{type:'pawn-rename'|'pawn-banish'}>):CommandResult {
  const p=w.pawns.find(p=>p.id===c.pawnId),reason=c.type==='pawn-rename'?pawnRenameRefusal378(w,p):pawnBanishRefusal378(w,p);if(reason)return fail(reason);
  if(c.type==='pawn-rename'){
   if(!validPawnNameInput378(c.nick)||!validPawnNameInput378(c.title)||!p!.nativeHuman&&!c.nick.trim())return fail('Le nom doit contenir de 1 à 16 lettres ou chiffres, espaces, apostrophes, points ou tirets ; le titre peut rester vide.');

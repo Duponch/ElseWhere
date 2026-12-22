@@ -13,7 +13,14 @@ export type PawnIdentityCommand378=
  // Schema 616: the guilty colonist's execution mark.
  |import('./guilty-execution-616.ts').GuiltyExecutionCommand616
  // Schema 616: banishing a member of a caravan (routed with the campaign).
- |import('./caravan-banish-616.ts').CaravanBanishCommand616;
+ |import('./caravan-banish-616.ts').CaravanBanishCommand616
+ // Schema 658: correcting a caravan while it forms.
+ |import('./forming-caravan-658.ts').FormingCaravanCommand658
+ // Schema 658: goods a travelling caravan leaves behind.
+ |import('./caravan-abandon-658.ts').CaravanAbandonCommand658
+ // Schema 658: weapons and clothes that change hands on the road.
+ |import('./caravan-gear-658.ts').CaravanGearCommand658
+ |import('./caravan-gear-658.ts').CaravanDrugPolicyCommand658;
 export const validPawnNameInput378=(v:unknown,max=16):v is string=>typeof v==='string'&&v.length<=max&&/^[\p{L}0-9 '\-.]*$/u.test(v);
 const data=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&Object.getOwnPropertyDescriptor(v,k)?.enumerable===true&&Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)!,'value'));
 /** Raw field gate shared by EVERY actual owner; own-undefined is not absence. */

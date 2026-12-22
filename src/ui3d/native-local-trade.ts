@@ -22,6 +22,8 @@ import { weaponLabel,QUALITY_LABELS } from '../sim/equipment-rules';
 import { apparelHitPointsMaximum525, apparelLabel } from '../sim/apparel-rules';
 import { isSculptureMaterial, sculptureMaxHitPoints } from '../sim/furniture-stats';
 import {NATIVE_MESSAGE,NATIVE_TRADE} from './native-dialog-metrics';
+import {sellableRows658} from './native-caravan-road-658';
+import {visitorSellable658,type SellableTrader658} from '../sim/sellable-items-658';
 
 export interface NativeLocalTradeOptions {
   readState: () => NativeUiState;
@@ -71,7 +73,7 @@ function pileLabel(pile: MaterialPile): string {
 export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   let mode: 'visitors' | 'orbital' = 'visitors', active = false, disposed = false, pending = false;
   let scope: Scope | undefined, generation = 0, pawnId: number | undefined, peerId: number | undefined, consoleId: number | undefined;
-  let error = '', acceptShortfall = false, confirmation: Confirmation | undefined, gift = false;
+  let error = '', acceptShortfall = false, confirmation: Confirmation | undefined, gift = false, sellable658 = false;
   let search='',sort:TradeSort='catalogue',filter:TradeFilter='all',observedStamp:string|undefined;
   const quantities = new Map<string, number>();
   const ownsPage = (id: string | undefined) => !!id?.startsWith(prefix);
@@ -100,6 +102,10 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
     else if (!choices.some(peer => peer.id === peerId)) peerId = choices[0]?.id;
     if (mode === 'orbital' && !world.structures.some(structure => structure.kind === 'comms-console' && structure.id === consoleId)) consoleId = world.structures.find(structure => structure.kind === 'comms-console')?.id;
     if (before !== `${pawnId}:${peerId}:${consoleId}`) resetBasket();
+  }
+  function sellableTrader658(world: World): SellableTrader658 | undefined {
+    if (mode === 'visitors') { const trader = world.pawns.find(pawn => pawn.id === peerId); return trader && visitorSellable658(world, trader); }
+    const ship = world.orbital?.ships.find(ship => ship.id === peerId); return ship && { kind: 'ship', ship: ship.kind };
   }
   function ready(world: World): boolean {
     const pawn = selectedPawn(world); if (!pawn) return false;
@@ -340,6 +346,14 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       options.show({ id: `${prefix}confirm`, title: q.gift ? 'Confirmer les cadeaux' : 'Confirmer l’échange', modal: true, forcePause:true, closable: !pending, layout:'message',width:NATIVE_MESSAGE.width,height:NATIVE_MESSAGE.height,rows,
         actions: [button('confirm-back', 'Revoir le panier', () => { confirmation = undefined; }),accept], onAccept:()=>accept.onActivate(),onClose: () => { if (token===generation&&confirmation===q&&!pending) { confirmation = undefined; paint(); } },closeOwnsNavigation:true }); return;
     }
+    // Schema 658: Dialog_Trade's button that opens Dialog_SellableItems.
+    const seller=sellableTrader658(world);
+    if(sellable658&&atContact&&seller){
+      const back=()=>{sellable658=false;};
+      options.show({id:`${prefix}sellable`,title:mode==='visitors'?'Ce que ce marchand achète':'Ce que ce vaisseau achète',modal:true,forcePause:true,width:8.2,rows:sellableRows658(seller,world.schemaVersion),
+        actions:[button('sellable-back','Retour',back)],onClose:()=>{back();paint();},closeOwnsNavigation:true});return;
+    }
+    sellable658=false;
     const closePage=()=>{if(token===generation&&!confirmation)return finishClose();},close:NativeControl={id:`${prefix}close`,label:'Fermer',disabled:pending||options.readState().busy,onActivate:closePage};
     const contactActions=[...locked?[button('cancel-contact',mode==='visitors'?'Annuler le contact':'Annuler l’appel',cancelTask)]:[],...pawn?[button('focus-negotiator','Repérer le négociateur',()=>options.focusPawn(pawn.id))]:[]];
     if(!atContact){
@@ -370,7 +384,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
       rows.push({id:`${prefix}total`,label:gift?'Cadeaux':'Panier',region:'details',value:checked.ok?gift?`Bonne volonté : ${(checked.gain??0)>=0?'+':''}${checked.gain??0}`:`${checked.net>=0?'À payer':'À recevoir'} : ${money(checked.net>=0?checked.net:-checked.paid)} argent`:checked.reason,detail:`${basket.length} lot(s) dans le panier · ${visible.length} / ${stock.goods.length} affichés${hidden?` · ${hidden} lot(s) du panier masqués par les filtres`:''}.`});
       if (checked.ok && checked.forgone) rows.push({ id: `${prefix}shortfall`, label: `${money(checked.forgone)} argent sans contrepartie`,region:'details', value: acceptShortfall ? 'Perte acceptée explicitement' : 'Acceptation requise', controls: [button('accept-shortfall', acceptShortfall ? 'Refuser cette perte' : 'Accepter cette perte', () => { acceptShortfall = !acceptShortfall; }, false, acceptShortfall)] });
       options.show({id:`${prefix}${mode}`,title,modal:true,forcePause:true,closable:!pending,width:NATIVE_TRADE.width,layout:'trade',contentKey:`${search}:${sort}:${filter}`,rows,
-        actions:[...target?[button('gift-mode',gift?'Revenir au commerce':'Offrir des cadeaux',toggleGift,false,gift,gift?'Revenir aux achats et aux ventes.':`Offrir des biens à ${target.name} pour gagner sa bonne volonté. Rien n’est payé en retour.`)]:[],button('clear-basket','Vider le panier',resetBasket,!basket.length&&!giftSilver()),button('check-quote',gift?'Vérifier les cadeaux':'Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
+        actions:[...target?[button('gift-mode',gift?'Revenir au commerce':'Offrir des cadeaux',toggleGift,false,gift,gift?'Revenir aux achats et aux ventes.':`Offrir des biens à ${target.name} pour gagner sa bonne volonté. Rien n’est payé en retour.`)]:[],...seller?[button('sellable','Montrer ce qu’il achète',()=>{sellable658=true;},false,false,mode==='visitors'?'Tout ce que ce marchand accepte d’acheter, que vous en ayez ou non.':'Tout ce que ce vaisseau accepte d’acheter, que vous en ayez ou non.')]:[],button('clear-basket','Vider le panier',resetBasket,!basket.length&&!giftSilver()),button('check-quote',gift?'Vérifier les cadeaux':'Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
     }
   }
   /** Core JobDriver_TradeWithPawn opens Dialog_Trade at contact, whoever gave

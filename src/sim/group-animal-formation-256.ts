@@ -174,7 +174,7 @@ export const pendingGroupAnimalDeliveries256=(g:PreparingGroup):boolean=>g.manif
 
 export function groupAnimalChoices256(w:World):readonly {animal:WildAnimal;ok:boolean;reason?:string}[] {return (w.wildlife?.animals??[]).filter(a=>!!a.domestic&&a.state!=='dead').map(animal=>{const reason=w.group?'Un groupe est déjà engagé.':groupAnimalFormationReason259(w,animal);return {animal,ok:!reason,...reason?{reason}:{}};});}
 export function groupAnimalClaimed256(w:World,id:number,exceptPawn?:number):boolean {
- for(const row of localWorldGroups(w)){const g=row.state;if('manifest'in g){const l=g.animalPreparation?.lines.find(l=>l.animalId===id);if(l&&l.handlerId!==exceptPawn)return true;}else if(g.phase==='unloading'&&g.animalIds?.includes(id)&&!(exceptPawn!==undefined&&g.memberIds.includes(exceptPawn)))return true;}return false;
+ for(const row of localWorldGroups(w)){const g=row.state;if('manifest'in g){const l=g.animalPreparation?.lines.find(l=>l.animalId===id);if(l&&l.handlerId!==exceptPawn)return true;}else if(g.phase==='unloading'&&Number(w.schemaVersion)<658&&g.animalIds?.includes(id)&&!(exceptPawn!==undefined&&g.memberIds.includes(exceptPawn)))return true;}return false;
 }
 /** Schema 584: the formation ends the animal's own job (meal, rest, walk);
  * a motion edge in progress finishes in place, nothing is healed or moved. */

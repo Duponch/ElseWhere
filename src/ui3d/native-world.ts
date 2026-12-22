@@ -27,6 +27,9 @@ import {groupAnimalChoices256} from '../sim/group-animal-formation-256';
 import {groupBedrollChoices256} from '../sim/group-bedroll-loading-256';
 import {groupFreightUnitMass258,groupPackedMassGrams258} from '../sim/group-freight-contract-258';
 import {groupSplitCommand256,groupMergeCommand256} from '../ui/group-reorganization-panel-256';
+import {formingRows658} from './native-forming-658';
+import {abandonControls658,drugPolicyControls658,gearControls658,restockLines658,sellableRows658,visibilityRow658,type AbandonUi658} from './native-caravan-road-658';
+import {settlementSellable658} from '../sim/sellable-items-658';
 import {travelActorLabel256,travelAnimalNeeds256,travelPackLabel256,travelAnimals256,travelPacks256} from '../ui/group-travel-readers-256';
 import {quoteGroupGift274} from '../sim/group-gift-274';
 import {quoteTradeRequestFulfill284} from '../sim/trade-request-fulfill-284';
@@ -288,13 +291,28 @@ function deliveryIdentity(openedScope:string,record:CampaignGroupSummary,request
  const g=record.state;
  return JSON.stringify([openedScope,record.id,record.originMapId,record.localMapId,g.startedAt,'departedAt'in g?g.departedAt:null,'tile'in g?g.tile:null,request.id,request.settlementId,request.factionId,request.homeMapId,request.offeredAtCore,request.acceptedAtCore,request.selectedOptionId]);
 }
+/** Schema 658: what a caravan on the road leaves behind. */
+function abandonUi658(id:number):AbandonUi658 {
+ const back=()=>{if(campaignUIFacts(source())?.groups.some(group=>group.id===id))groupDetail(id);else rootPage();};
+ return {send:async command=>{const result=await send(command);back();return result;},confirm:(key,title,lines,apply)=>confirm(key,title,lines.map((line,i)=>r(`${key}-line-${i}`,line)),apply,back),
+  count:(key,title,question,max,apply)=>{
+   let n=max;const accept=b(`${key}-confirm`,'Abandonner',async()=>{await apply(n);back();});
+   const make=():NativePage=>({...page(key,title,[r(`${key}-question`,question),numberRow(`${key}-count`,'Quantité',n,value=>{n=value;show(make());},1,max)],[accept],back),forcePause:true,onAccept:()=>accept.onActivate()});
+   show(make());
+  }};
+}
+/** Settlement.GetGizmos « Montrer ce qu'il achète », for a foreign settlement. */
+function sellableControl658(world:Parameters<typeof settlementSellable658>[0]&{schemaVersion:number}|undefined,settlementId:number,back:()=>void):NativeControl[] {
+ const found=world&&settlementSellable658(world,settlementId),name=world?.worldFactions?.settlements.find(s=>s.id===settlementId)?.name;if(!world||!found)return [];
+ return [b(`settlement-${settlementId}-sellable`,'Montrer ce qu’il achète',()=>show({...page(`sellable-${settlementId}`,`${name??'Comptoir'} : ce qu’il achète`,sellableRows658(found.trader,world.schemaVersion,restockLines658(found.restock)),[],back),forcePause:true}),{hint:'Tout ce que ce comptoir accepte d’acheter, que vous en ayez ou non.'})];
+}
 function groupDetail(id:number):void {const page=groupDetailPage(id);if(page)show(page);}
 function groupDetailPage(id:number):NativePage|null {
  if(!campaignUIFacts(source())?.groups.some(group=>group.id===id))return null;
  const s=snapshot(id),g=s.group;if(!g)throw Error('Cette caravane n’existe plus.');const f=facts(s),row=groupRow(id),people=groupPeople(s),animals=travelAnimals256(s),owners=new Set([...people.map(p=>p.id),...animals.map(a=>a.id)]);
  const parentScope=JSON.stringify([state?.epoch,scope]);let parent:NativePage;
  const goods='items'in g?g.items:s.world.piles.filter(p=>'pawnId'in p.owner&&owners.has(p.owner.pawnId)),packs=travelPacks256(s,owners);
- const rows:NativeRow[]=[r('group-phase',groupDisplayLabel(row),`Destination ${tileLabel(g.destination)}`,`Origine ${tileLabel(f.originTile)}${'tile'in g?` · position ${tileLabel(g.tile)}`:''}${'stop'in g&&g.stop?` · arrêt ${g.stop.kind}`:''}`),...f.mass?massRows(f.mass):[]];
+ const rows:NativeRow[]=[r('group-phase',groupDisplayLabel(row),`Destination ${tileLabel(g.destination)}`,`Origine ${tileLabel(f.originTile)}${'tile'in g?` · position ${tileLabel(g.tile)}`:''}${'stop'in g&&g.stop?` · arrêt ${g.stop.kind}`:''}`),...f.mass?massRows(f.mass):[],...'members'in g?[visibilityRow658(g)]:[]];
  for(const request of activeDeliveryRequests(s,row)){
   const q=quoteTradeRequestFulfill284(s.world,request.id,id),family=tradeRequestContent284(request.family)?.label??request.family,identity=deliveryIdentity(parentScope,row,request);
   const reason=q.ok?(state?.fault??(state?.busy||pending?'Attendez la fin de l’opération courante.':undefined)):q.reason;
@@ -302,16 +320,20 @@ function groupDetailPage(id:number):NativePage|null {
  }
  if(row.arrival261)rows.push(r('group-arrival-confirmed','Action d’arrivée confirmée',arrivalLabel(row.arrival261.action),tileLabel(row.arrival261.tile)));
  else rows.push(r('group-arrival-confirmed','Action d’arrivée confirmée','S’arrêter sur la tuile'));
+ // Schema 658: ITab_Pawn_FormingCaravan and the buttons that correct a caravan while it forms.
+ const forming=formingRows658(s.world,id,{send:async command=>{await send(command);if(campaignUIFacts(source())?.groups.some(group=>group.id===id))groupDetail(id);else rootPage();},confirm:(key,title,lines,apply)=>confirm(key,title,lines.map((line,i)=>r(`${key}-line-${i}`,line)),apply,()=>groupDetail(id))});rows.push(...forming.rows);
+ const abandonUi=abandonUi658(id);
  for(const p of people)rows.push(r(`group-person-${p.id}`,p.name,actorNeeds(p),p.caravanCarrySick===false?'Portage en cas de maladie désactivé':'Portage en cas de maladie autorisé',[
   ...s.world.pawns.includes(p)?[b(`group-person-${p.id}-inspect`,'Dossier',()=>actions?.selectPawn(p.id))]:[],
-  ...banishButton616(s,id,p.id,p.name),
+  ...banishButton616(s,id,p.id,p.name),...forming.removals.has(p.id)?[forming.removals.get(p.id)!]:[],
+  ...'members'in g?drugPolicyControls658(id,s.world,p,abandonUi):[],
   ...'members'in g&&s.world.schemaVersion>=256?[b(`group-person-${p.id}-carry`,p.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:p.id,enabled:groupPeople(snapshot(id)).find(q=>q.id===p.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1})]:[],
  ]));
- for(const a of animals)rows.push(r(`group-animal-${a.id}`,travelActorLabel256(a),travelAnimalNeeds256(a),undefined,'members'in g?[b(`group-animal-${a.id}-carry`,a.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:a.id,enabled:travelAnimals256(snapshot(id)).find(q=>q.id===a.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1&&!g.animalOwners?.interval}),...banishButton616(s,id,a.id,travelActorLabel256(a))]:undefined));
- for(const pile of goods){const holderId='pawnId'in pile.owner?pile.owner.pawnId:undefined,holder=[...people,...animals].find(p=>p.id===holderId),unit=groupFreightUnitMass258(pile,s.world.schemaVersion),quality=pile.apparel?.quality??pile.weapon?.quality??pile.book?.quality;rows.push(r(`group-good-${pile.id}`,`${pile.quantity} ${pile.book?.title??ITEM_DEFINITIONS[pile.item].label}`,holder?travelActorLabel256(holder):pile.owner.type,`Pile ${pile.id} · ${pile.owner.type}${unit===undefined?'':` · ${kg(unit*pile.quantity)}`}${quality?` · ${QUALITY_LABELS[quality]}`:''}`));}
- for(const pack of packs){const mass=groupPackedMassGrams258(pack,s.world.schemaVersion);rows.push(r(`group-pack-${pack.building.id}`,travelPackLabel256(pack),mass===undefined?'Masse indisponible':kg(mass),pack.owner.type==='ground'?`Au sol ${pack.owner.x}, ${pack.owner.z}`:`Détenu par #${pack.owner.pawnId}`));}
+ for(const a of animals)rows.push(r(`group-animal-${a.id}`,travelActorLabel256(a),travelAnimalNeeds256(a),undefined,'members'in g?[b(`group-animal-${a.id}-carry`,a.caravanCarrySick===false?'Autoriser le portage':'Désactiver le portage',()=>send({type:'group-carry-sick',groupId:id,pawnId:a.id,enabled:travelAnimals256(snapshot(id)).find(q=>q.id===a.id)?.caravanCarrySick===false}),{disabled:g.travel?.revision!==1&&!g.animalOwners?.interval}),...banishButton616(s,id,a.id,travelActorLabel256(a))]:forming.removals.has(a.id)?[forming.removals.get(a.id)!]:undefined));
+ for(const pile of goods){const holderId='pawnId'in pile.owner?pile.owner.pawnId:undefined,holder=[...people,...animals].find(p=>p.id===holderId),unit=groupFreightUnitMass258(pile,s.world.schemaVersion),quality=pile.apparel?.quality??pile.weapon?.quality??pile.book?.quality;rows.push(r(`group-good-${pile.id}`,`${pile.quantity} ${pile.book?.title??ITEM_DEFINITIONS[pile.item].label}`,holder?travelActorLabel256(holder):pile.owner.type,`Pile ${pile.id} · ${pile.owner.type}${unit===undefined?'':` · ${kg(unit*pile.quantity)}`}${quality?` · ${QUALITY_LABELS[quality]}`:''}`,'members'in g?[...gearControls658(id,g,pile,abandonUi),...abandonControls658(id,pile,pile.book?.title??ITEM_DEFINITIONS[pile.item].label,abandonUi)]:undefined));}
+ for(const pack of packs){const mass=groupPackedMassGrams258(pack,s.world.schemaVersion);rows.push(r(`group-pack-${pack.building.id}`,travelPackLabel256(pack),mass===undefined?'Masse indisponible':kg(mass),pack.owner.type==='ground'?`Au sol ${pack.owner.x}, ${pack.owner.z}`:`Détenu par #${pack.owner.pawnId}`,'members'in g?abandonControls658(id,pack,travelPackLabel256(pack),abandonUi):undefined));}
  if('manifest'in g)for(const [index,line]of g.manifest.entries())rows.push(r(`manifest-${index}`,`${line.quantity} ${ITEM_DEFINITIONS[line.item].label}`,`Porteur #${line.carrierId}`,line.carriedPileId===undefined?'Prise physique en attente':line.animalCarrierId!==undefined?line.deliveredToAnimal?'Remis à l’animal':'Pris ; remise à l’animal attendue':'Pris au contact'));
- const controls:NativeControl[]=[];
+ const controls:NativeControl[]=[...forming.controls];
  for(const [action,label,command]of [
   ['cancel','Annuler la formation',():Command=>({type:'group-cancel',groupId:id})],
   ['pause','members'in g&&g.paused?'Reprendre la marche':'Suspendre la marche',():Command=>{const current=snapshot(id).group;if(!current||!('members'in current))throw Error('Cette caravane n’est plus hors carte.');return {type:'group-pause',groupId:id,paused:!current.paused};}],
@@ -321,6 +343,7 @@ function groupDetailPage(id:number):NativePage|null {
  if('members'in g){
   controls.push(b('group-route','Destination et arrivée',()=>routeEditor(id),{disabled:!f.actions.route.ok,hint:f.actions.route.reason}),b('group-split','Séparer',()=>splitEditor(id)),b('group-merge','Regrouper',()=>mergeEditor(id)),b('group-itinerary','Planifier des étapes',()=>itinerary(id)));
   if(f.trade)controls.push(b('group-buy','Acheter',()=>tradeEditor(id,'buy'),{disabled:!f.actions.buy.ok,hint:f.actions.buy.reason}),b('group-sell','Vendre',()=>tradeEditor(id,'sell'),{disabled:!f.actions.sell.ok,hint:f.actions.sell.reason}));
+  const visited=g.phase==='at-site'?s.world.worldFactions?.settlements.find(settlement=>settlement.tile===g.tile):undefined;if(visited)controls.push(...sellableControl658(s.world,visited.id,()=>groupDetail(id)));
   const gift=quoteGroupGift274(s.world,[]);if(gift.ok)controls.push(b('group-gift','Faire un cadeau',()=>tradeEditor(id,'gift')));
   for(const mode of ['visit','camp','settle'] as const){const permission=s.entryActions?.[mode];if(permission?.ok)controls.push(b(`group-enter-${mode}`,{visit:'Entrer sur la carte',camp:'Former un camp temporaire',settle:'S’installer'}[mode],()=>enterGroup(id,mode)));}
   if(['at-site','stationary','awaiting-entry'].includes(g.phase))for(const choice of worldTargetChoices263(s.world,g.tile))controls.push(b(`target-${choice.key}`,choice.label,()=>targetOrder(id,g.tile,choice.key),{disabled:!choice.ok,hint:choice.reason}));
@@ -655,7 +678,7 @@ function mapRows(inspected=selectedTile):NativeRow[]{
  const tile=inspected??planet.homeTile,value=planetTile(planet,tile);if(value)rows.push(r('world-selected-tile',tileLabel(tile),'meanTemperature'in value?`${value.meanTemperature.toFixed(1)} °C`:'',`Voisines : ${value.neighbours.join(', ')}`,[b('world-plan-generic','Estimer un trajet',()=>itinerary()),...campaignUIFacts(input)?.groups.filter(g=>'members'in g.state).map(g=>b(`world-route-group-${g.id}`,`Destination caravane ${g.id}`,()=>routeEditor(g.id,tile)))??[]]));
  for(const settlement of input.worldFactions?.settlements??[]){
   const faction=input.worldFactions?.factions.find(f=>f.id===settlement.factionId)?.name,tile=tileLabel(settlement.tile);
-  rows.push({...r(`world-settlement-${settlement.id}`,settlement.name,faction,tile,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>nativeWorldChooseTile(settlement.tile))]),
+  rows.push({...r(`world-settlement-${settlement.id}`,settlement.name,faction,tile,[b(`world-settlement-${settlement.id}-inspect`,'Inspecter la case',()=>nativeWorldChooseTile(settlement.tile)),...sellableControl658(input,settlement.id,rootPage)]),
    hint:[settlement.name,tile,faction].filter(Boolean).join('\n')});
  }
  for(const site of input.worldSites263?.entries??[])rows.push(r(`world-site-${site.id}`,nativeWorldSiteLabel263(site,effectiveCore297(input)),tileLabel(site.tile),'closed'in site&&site.closed?'Site clos':undefined,[b(`world-site-${site.id}-inspect`,'Inspecter la case',()=>nativeWorldChooseTile(site.tile))]));
@@ -760,7 +783,7 @@ function buildNativeWorldPage(next:NativeUiState,callbacks:NativeUiActions):Nati
   if(selection.length!==selectedObjects.length)selectedObjects=selection;
   const picked=markers.filter(marker=>selection.includes(marker.key));
   for(const marker of picked){
-   const dossier=marker.kind==='caravan'?[b(`world-picked-${marker.key}-open`,'Dossier et actions',()=>groupDetail(marker.id))]:undefined;
+   const dossier=marker.kind==='caravan'?[b(`world-picked-${marker.key}-open`,'Dossier et actions',()=>groupDetail(marker.id))]:marker.kind==='settlement'?sellableControl658(input,marker.id,rootPage):undefined;
    rows.push(r(`world-picked-${marker.key}`,marker.label,tileLabel(marker.tile),undefined,dossier));
    marker.color=0xe5bc72;
   }
@@ -847,7 +870,7 @@ function factionDossierPage(next:NativeUiState,callbacks:NativeUiActions,id:numb
    const current=(fresh.world??fresh.campaign)?.worldFactions,owner=current?.factions.find(value=>value.id===id&&!value.hidden),actual=current?.settlements.find(value=>value.id===target.id);
    if(!owner||!actual||actual.factionId!==target.factionId||actual.tile!==target.tile)return;
    tab='maps';nativeWorldChooseTile(actual.tile);
-  }))]),presentation:'record',compact:true});
+  })),...sellableControl658(next.world??next.campaign,target.id,()=>factionDossier(state??next,callbacks,id))]),presentation:'record',compact:true});
  }
  if(!settlements.length)rows.push({id:'faction-detail-no-settlements',label:'Aucun établissement enregistré.',presentation:'plain',compact:true});
  return liveWorldPage({id:'faction-detail-'+id,title:faction.name,layout:'dialog',modal:true,width:820,rows,actions:[...id===registry.playerFactionId&&canRename657()?[b('faction-detail-rename','Renommer',()=>renameColony657('faction',faction.name,back),{hint:'Donner un autre nom à votre faction.'})]:[],b('faction-detail-back','Retour aux factions',back)],onClose:back},next,callbacks,(fresh,host)=>factionDossierPage(fresh,host,id));

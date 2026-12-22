@@ -2,6 +2,8 @@ import {caravanLeaves659} from './expedition-notices-659.ts';
 import {travellerBreaks659} from './expedition-notices-659.ts';
 import {infectionNotice659} from './health-notices-659.ts';
 import {caravanContaminationRefused589,groupProvisionFresh589} from './caravan-contaminated-food-589.ts';
+import {helperTakes658,reconcileUnloading658,unloadsEverything658,unloadsItself658} from './unload-everything-658.ts';
+import {trimMissingGoods658} from './forming-caravan-658.ts';
 import type {PreparingGroup} from './group-capture.ts';
 import {approachSurgicalDoseTouch476} from './surgery-touch-476.ts';
 import {GROUP_TOUCH_SCHEMA_565,groupTouch565} from './group-touch-565.ts';
@@ -70,6 +72,7 @@ import { healthRandom } from './health.ts';
 import { colonistMoodOffset } from './game-profile.ts';
 import { colonyExpectation } from './colony-economy.ts';
 import { pawnBody } from './health-rules.ts';
+import { scoutActiveTask } from './caravan-trip.ts';
 import { hasMentalBreak } from './mental-state.ts';
 import { notifyPawnDeath } from './bereavement.ts';
 import { captureCivilianReturnFinder } from './civilian-return.ts';
@@ -92,12 +95,14 @@ export function processGroupOnMap(w:World,p:Pawn,ctx:NeedContext):boolean {
     const busy565=(q:Pawn)=>w.schemaVersion>=565&&(!!q.draft||q.orders.active!==null||q.orders.queue.length>0);
     if(busy565(p))return false;
     if(g.admission&&!groupHumanHandler257(p))return true;
-    if(['dead','downed'].includes(p.state)||hasMentalBreak(p)||p.flee||p.melee||p.shooting){cancelGroupPreparation(w);return false;}
+    if(['dead','downed'].includes(p.state)||hasMentalBreak(p)||p.flee||p.melee||p.shooting){if(!unloadsEverything658(w.schemaVersion))cancelGroupPreparation(w);return false;}
+    // Schema 658: the mark stays (UnloadEverything); a job in hand ends first.
+    if(unloadsEverything658(w.schemaVersion)&&(p.burning||p.bombRefuge||p.heatRefuge||scoutActiveTask(p)))return false;
     g.pendingPileIds=g.pendingPileIds.filter(id=>w.piles.some(i=>i.id===id&&i.owner.type==='inventory'&&[...g.memberIds,...g.animalIds??[]].includes(i.owner.pawnId)));
     g.pendingPackedIds=g.pendingPackedIds?.filter(id=>w.packed.some(i=>i.building.id===id&&i.owner.type==='inventory'&&[...g.memberIds,...g.animalIds??[]].includes(i.owner.pawnId)));if(!g.pendingPackedIds?.length)delete g.pendingPackedIds;
     if(!g.pendingPileIds.length&&!g.pendingPackedIds?.length){cancelGroupPreparation(w);return false;}
     if(!g.pendingPileIds.length){const pack=w.packed.find(i=>g.pendingPackedIds?.includes(i.building.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)));if(pack?.owner.type==='inventory'&&g.admission&&pack.owner.pawnId!==p.id){const owner=w.pawns.find(q=>q.id===(pack.owner as {pawnId:number}).pawnId)??w.wildlife?.animals.find(q=>q.id===(pack.owner as {pawnId:number}).pawnId);if(!owner){cancelGroupPreparation(w);return true;}if((owner.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,owner)){ctx.move(owner,false);return true;}}if(pack?.owner.type==='inventory'&&g.animalIds?.includes(pack.owner.pawnId)){const animal=w.wildlife?.animals.find(a=>a.id===(pack.owner as {pawnId:number}).pawnId);if(!animal){cancelGroupPreparation(w);return true;}if((animal.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,animal)){ctx.move(animal,false);return true;}}if(!pack){p.path=[];p.state='idle';return true;}const cell=furnitureDropCell(w,p,p.id);if(!cell){p.path=[];p.state='idle';return true;}if(g.admission&&pack.owner.type==='inventory'&&pack.owner.pawnId!==p.id&&!contact(p,cell)){p.path=[];p.state='idle';return true;}if(contact(p,cell)&&(p.motion?.end??0)<=w.tick&&p.moveCooldown===0){assignPileOwner(pack,{type:'ground',...cell});g.pendingPackedIds=g.pendingPackedIds!.filter(id=>id!==pack.building.id);if(!g.pendingPackedIds.length){delete g.pendingPackedIds;cancelGroupPreparation(w);}p.path=[];p.state='idle';}else ctx.move(cell,false);return true;}
-    const pile=w.piles.find(i=>g.pendingPileIds.includes(i.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)&&!busy565(w.pawns.find(q=>q.id===(i.owner as {pawnId:number}).pawnId)!)));
+    const pile=w.piles.find(i=>g.pendingPileIds.includes(i.id)&&i.owner.type==='inventory'&&(i.owner.pawnId===p.id||g.animalIds?.includes(i.owner.pawnId)||!!g.admission&&g.memberIds.includes(i.owner.pawnId)&&!busy565(w.pawns.find(q=>q.id===(i.owner as {pawnId:number}).pawnId)!)&&!(unloadsEverything658(w.schemaVersion)&&unloadsItself658(w,i.owner.pawnId)))&&!helperTakes658(w,i.id));
     if(pile?.owner.type==='inventory'&&g.admission&&pile.owner.pawnId!==p.id){const owner=w.pawns.find(q=>q.id===(pile.owner as {pawnId:number}).pawnId)??w.wildlife?.animals.find(q=>q.id===(pile.owner as {pawnId:number}).pawnId);if(!owner){cancelGroupPreparation(w);return true;}if((owner.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,owner)){ctx.move(owner,false);return true;}}
     if(pile?.owner.type==='inventory'&&g.animalIds?.includes(pile.owner.pawnId)){const animal=w.wildlife?.animals.find(a=>a.id===(pile.owner as {pawnId:number}).pawnId);if(!animal){cancelGroupPreparation(w);return false;}if((animal.motion?.end??0)>w.tick||(p.motion?.end??0)>w.tick||p.moveCooldown>0)return true;if(!contact(p,animal)){ctx.move(animal,false);return true;}}
     // Schema 565: a member with nothing left to unload is free, as in Core.
@@ -258,6 +263,7 @@ export function reconcileGroupAdmission257(w:World):void {
  * reconciled: contact receipts and actual inventories remain historical. */
 export function reconcileGroupPreparation(w:World):void {
   if(w.worldMaps&&!boundWorldGroup(w)){for(const g of localWorldGroups(w).slice().sort((a,b)=>a.state.id-b.state.id))withWorldGroup(w,g.state.id,reconcileGroupPreparation);return;}
+  if(reconcileUnloading658(w))return;
   const g=w.group;if(!g||!('manifest' in g))return;
   groupPreparationPaused566(w,g);
   reconcileGroupAdmission257(w);if(w.group!==g)return;
@@ -276,6 +282,8 @@ export function reconcileGroupPreparation(w:World):void {
   }
   if(!future.size)return;
   const piles=currentPiles();
+  // Schema 658: what disappeared is no longer loaded, the caravan forms on.
+  if(trimMissingGoods658(w,g,(id,item)=>{const s=piles.get(id);return s&&s.owner.type==='ground'&&s.item===item&&!caravanContaminationRefused589(s,w.schemaVersion)?s.quantity:0;}))return;
   for(const [id,promised] of future){
     const source=piles.get(id);
     if(!source||source.owner.type!=='ground'||source.item!==promised.item||caravanContaminationRefused589(source,w.schemaVersion)||w.schemaVersion>=258&&Number(w.schemaVersion)<298&&!materialAllowedForPlayer256(source)||source.quantity<promised.quantity){

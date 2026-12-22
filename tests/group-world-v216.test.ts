@@ -95,10 +95,10 @@ test('cancelling after a real pickup retains its original inventory and a later 
   until(w,()=>{const g=group(w);return !!g&&'cursor' in g&&g.cursor>0;},2000);
   const carried=w.piles.filter(p=>p.owner.type==='inventory'&&memberIds.includes(p.owner.pawnId));
   expect(carried.length).toBeGreaterThan(0);const ids=carried.map(p=>p.id),quantities=carried.map(p=>p.quantity);
-  expect(applyCommand(w,{type:'group-cancel',groupId:group(w)!.id}).ok).toBe(true);expect(group(w)).toBeUndefined();
+  expect(applyCommand(w,{type:'group-cancel',groupId:group(w)!.id}).ok).toBe(true);
+  // Schema 658 (UnloadEverything): the cancellation itself asks for the unloading.
+  expect(group(w)).toMatchObject({phase:'unloading',pendingPileIds:ids});
   for(let i=0;i<ids.length;i++)expect(w.piles.find(p=>p.id===ids[i])).toMatchObject({quantity:quantities[i],owner:{type:'inventory'}});
-  until(w,()=>memberIds.every(id=>{const p=w.pawns.find(p=>p.id===id)!;return p.state==='idle'&&p.path.length===0&&p.moveCooldown===0&&(p.motion?.end??0)<=w.tick;}),200);
-  expect(applyCommand(w,{type:'group-unload',originMapId:w.worldMaps!.rootMapId!,memberIds}).ok).toBe(true);
   until(w,()=>!group(w),1000);expect(validateWorld(w)).toEqual([]);
   for(const id of ids)expect(w.piles.find(p=>p.id===id)?.owner.type).toBe('ground');
 });

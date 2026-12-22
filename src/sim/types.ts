@@ -53,6 +53,8 @@ export interface HaulTask {
   pickupCell?: Cell;
   /** Schema 374: local ticks spent extracting an egg box's content before it is dropped (EmptyEggBox). */
   eggBox374?: number;
+  /** Schema 658: local ticks spent beside a carrier before taking out what it holds (JobDriver_UnloadInventory). */
+  unload658?: number;
 }
 export interface DiningPlace { target: Cell; seatId: number | null; tableId: number | null }
 export interface Memory { suspendedTicks?:number; sourceMemoryOrdinal383?:number; kind: 'ate-without-table' | 'ate-raw-food' | 'ate-fine-meal' | 'ate-lavish-meal' | 'ate-nutrient-paste' | 'ate-kibble'; expiresAt: number }

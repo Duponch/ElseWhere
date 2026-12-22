@@ -1,3 +1,4 @@
+import { processUnloadCarrier658 } from './unload-everything-658.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {expandHomeAroundFrame578} from './auto-home-578.ts';
 import {commitPodFreight410,passengerLoads658} from './transport-freight-410.ts';
@@ -40,6 +41,8 @@ export function processHaul(world: World, pawn: Pawn, move: (target: Cell, allow
   if(task.haulOpportunity379){processHaulOpportunity379(world,pawn,move);return;}
   if(task.destination.type==='turret'&&turretReloadPawnReason(pawn)){releaseWork(world,pawn);return;}
   if(task.whole){processFurnitureHaul(world,pawn,move,wake);return;}
+  // Schema 658: UnloadCarriers takes the thing out before the ordinary pickup.
+  if(task.unload658!==undefined&&task.phase==='pickup'){processUnloadCarrier658(world,pawn,task,move);return;}
   if (!destinationValid(world, pawn)) { releaseWork(world, pawn); return; }
   if (task.phase === 'pickup') {
     // Schema 374: EmptyEggBox extracts the held eggs before the ordinary pickup.

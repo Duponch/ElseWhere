@@ -41,7 +41,8 @@ test('global preflight refusal preserves the actual task, carried object, orders
  expect(JSON.stringify(f.w)).toBe(before);expect(f.p.haul).toBe(task);expect(f.cargo).toBe(cargo);expect(f.p.motion).toEqual(edge);expect(f.w.worldGroups!.groups).toHaveLength(0);exact(f.w,'02-refused-no-interruption');
  const delayed=carryingWork(),promised=delayed.map.piles.find(p=>p.item==='survival-meal'&&p.owner.type==='ground')!,delayedTask=delayed.p.haul,delayedOrders=structuredClone(delayed.p.orders),delayedId=delayed.start([delayed.p]);
  expect(delayed.p.motion!.end).toBeGreaterThan(delayed.w.tick+1);expect(damagePile(delayed.map,promised,10000,'bomb')).toBe(true);expect(delayed.map.piles).not.toContain(promised);flushRegisteredMap(delayed.map);delayed.step();
- expect(delayed.w.worldGroups!.groups.some(r=>r.state.id===delayedId)).toBe(false);expect(delayed.p.haul).toBe(delayedTask);expect(delayed.p.orders).toEqual(delayedOrders);expect(delayed.cargo.owner).toEqual({type:'pawn',pawnId:delayed.p.id});exact(delayed.w,'02-delayed-refusal-keeps-ordinary-work');
+ // Schema 658: the vanished meals are no longer loaded, the formation goes on.
+ expect(preparing(delayed,delayedId).manifest).toEqual([]);expect(delayed.p.haul).toBe(delayedTask);expect(delayed.p.orders).toEqual(delayedOrders);expect(delayed.cargo.owner).toEqual({type:'pawn',pawnId:delayed.p.id});exact(delayed.w,'02-delayed-refusal-keeps-ordinary-work');
  const c=harness(),p=c.map.pawns[1]!;p.faction='outlaws';p.prisoner=createPrisonerState(c.map,p);flushRegisteredMap(c.map);
  const unchanged=JSON.stringify(c.w);expect(groupMemberReason(c.map,p)).toContain('hôte réel');expect(applyCommand(c.w,{type:'group-start',originMapId:0,memberIds:[c.map.pawns[0]!.id,p.id],sources:[],destination:52},c.runtime).ok).toBe(false);expect(JSON.stringify(c.w)).toBe(unchanged);
 });
@@ -75,7 +76,7 @@ test('save/reload and cancellation during a real carry edge keep both bodies, se
  const f=harness(),{patient,carrier,silver}=downed(f),id=f.start([carrier,patient]);
  reachCarry(f,id,patient,carrier);
  const copy=resumed(f.w);exact(copy.w,'04-carried-reloaded');
- for(const a of [f,copy]){const g=preparing(a,id),row=g.humanPreparation!.passengers[0]!,p=a.map.pawns.find(p=>p.id===row.pawnId)!,q=a.map.pawns.find(p=>p.id===row.carrierId)!,position={x:p.x,z:p.z},motion=structuredClone(p.motion),carrierMotion=structuredClone(q.motion),owner=structuredClone(a.map.piles.find(i=>i.id===silver.id)!.owner);a.command({type:'group-cancel',groupId:id});expect(a.w.worldGroups!.groups).toHaveLength(0);expect({x:p.x,z:p.z}).toEqual(position);expect(p.motion).toEqual(motion);expect(q.motion).toEqual(carrierMotion);expect(a.map.piles.find(i=>i.id===silver.id)!.owner).toEqual(owner);expect(p.state).toBe('downed');}
+ for(const a of [f,copy]){const g=preparing(a,id),row=g.humanPreparation!.passengers[0]!,p=a.map.pawns.find(p=>p.id===row.pawnId)!,q=a.map.pawns.find(p=>p.id===row.carrierId)!,position={x:p.x,z:p.z},motion=structuredClone(p.motion),carrierMotion=structuredClone(q.motion),owner=structuredClone(a.map.piles.find(i=>i.id===silver.id)!.owner);a.command({type:'group-cancel',groupId:id});/* Schema 658 (StopFormingCaravan): what the patient carries will be unloaded. */expect(a.w.worldGroups!.groups).toMatchObject([{state:{phase:'unloading',pendingPileIds:expect.arrayContaining([silver.id])}}]);expect({x:p.x,z:p.z}).toEqual(position);expect(p.motion).toEqual(motion);expect(q.motion).toEqual(carrierMotion);expect(a.map.piles.find(i=>i.id===silver.id)!.owner).toEqual(owner);expect(p.state).toBe('downed');}
  f.step();copy.step();expect(serializeCampaign(copy.w)).toBe(serializeCampaign(f.w));exact(f.w,'04-cancelled-edge-preserved');
 });
 

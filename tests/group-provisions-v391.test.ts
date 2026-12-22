@@ -90,9 +90,10 @@ test('formation refuses unavailable food atomically; already loaded expiry cance
  // Prepared: the members have just eaten. Since schema 567 a hungry colonist
  // eats a meal about to spoil in its own inventory (FoodUtility.BestFoodInInventory).
  for(const m of w.pawns)m.hunger=100;
- stepWorld(w);expect(group(w)).toBeUndefined();
+ // Schema 658: the members of the cancelled formation unload what they carry.
+ stepWorld(w);expect(group(w)).toMatchObject({phase:'unloading'});
  while(w.tick<due){
-  expect(w.piles.find(v=>v.id===loaded.id)).toMatchObject({quantity:count,owner});
+  expect(w.piles.find(v=>v.id===loaded.id)).toMatchObject({quantity:count});
   expect(w.spoiled.pemmican??0).toBe(0);expect(all(w,'survival-meal')).toBe(4);
   stepWorld(w);
  }

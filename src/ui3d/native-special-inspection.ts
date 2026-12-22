@@ -127,6 +127,11 @@ export function confirmPrisonBeds660(state: NativeUiState, nativeActions: Native
   if (!names.length) return apply();
   confirm(enabled ? 'Lits de prison' : 'Lits de colons', `${enabled ? 'Tous les lits de la pièce seront réservés aux prisonniers.' : 'Tous les lits de la pièce redeviendront des lits de colons.'} Ces personnes perdront leur lit : ${names.join(', ')}.`, apply);
 }
+/** Schema 658: GetForceDepartWarningMessage, asked from a selected member. */
+export function confirmForming658(state: NativeUiState, nativeActions: NativeUiActions, title: string, lines: readonly string[], apply: () => Promise<unknown>): void {
+  lastState = state; actions = nativeActions;
+  confirm(title, lines[0]!, apply, lines.slice(1).map((line, i) => row(`forming-warning-${i}`, line)));
+}
 /** ITab_PenAnimals: every species that lives in a pen, in label order. */
 function penSpeciesPage(scope: Scope, markerId: number): void {
   const world=assertScope(scope),pen=world.structures.find(s=>s.id===markerId)?.pen;if(!pen)throw Error('Ce marqueur d’enclos n’est plus là.');

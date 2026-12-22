@@ -120,7 +120,7 @@ export function captureAnimalTrainingSave282(w:World,actualHuman?:AnimalTraining
   if(!captured){
    const claims=new Set<number>();for(const p of w.pawns)for(const id of animalServiceIds(p))claims.add(id);
    const groups=new Set([...localWorldGroups(w).map(row=>row.state),...(w.group?[w.group]:[])]);
-   for(const g of groups){if('manifest'in g)for(const line of g.animalPreparation?.lines??[])claims.add(line.animalId);else if(g.phase==='unloading')for(const id of g.animalIds??[])claims.add(id);}
+   for(const g of groups){if('manifest'in g)for(const line of g.animalPreparation?.lines??[])claims.add(line.animalId);else if(g.phase==='unloading'&&Number(w.schemaVersion)<658)for(const id of g.animalIds??[])claims.add(id);}
    captured={piles:new Map(w.piles.map(p=>[p.id,p])),storage:new Map(storageCells(w).map(c=>[c.id,c])),claims,sourceReservations:reservedSourcesByPile(w)};
   }
   return captured;
