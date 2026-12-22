@@ -772,7 +772,10 @@ function equalPileValue(a:unknown,b:unknown):boolean {
   if(left.length!==right.length)return false;
   for(let index=0;index<left.length;index++){
     const key=left[index]!;
-    if(key!==right[index]||!Object.hasOwn(b,key)||!equalPileValue((a as Record<string,unknown>)[key],(b as Record<string,unknown>)[key]))return false;
+    // `key` is one of b's own keys once it equals right[index]; most values are primitive.
+    if(key!==right[index])return false;
+    const x=(a as Record<string,unknown>)[key],y=(b as Record<string,unknown>)[key];
+    if(!Object.is(x,y)&&(typeof x!=='object'||!equalPileValue(x,y)))return false;
   }
   return true;
 }
@@ -789,7 +792,9 @@ function equalCapturedStructure(a:unknown,b:unknown):boolean {
   if(left.length!==right.length)return false;
   for(let index=0;index<left.length;index++){
     const key=left[index]!;
-    if(key!==right[index]||!Object.hasOwn(b,key)||!equalCapturedStructure((a as Record<string,unknown>)[key],(b as Record<string,unknown>)[key]))return false;
+    if(key!==right[index])return false;
+    const x=(a as Record<string,unknown>)[key],y=(b as Record<string,unknown>)[key];
+    if(!Object.is(x,y)&&(typeof x!=='object'||!equalCapturedStructure(x,y)))return false;
   }
   return true;
 }

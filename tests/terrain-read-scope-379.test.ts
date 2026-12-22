@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {blockedCells,withTerrainBlockedReadScope} from '../src/sim/pathfinding';
+import {duckTerrainOverride256} from '../src/sim/duck-water-256.ts';
 import {terrainReadScope,withJournalTerrainReadScope} from '../src/sim/terrain-read-scope';
 import {navigationCosts} from '../src/sim/furniture-travel';
 import {captureTerrainJournal,captureTerrainReadCursor,invalidateTerrainJournal,markTerrainCellChanged,peekTerrainJournalCursor,readTerrainJournal,setTerrainWriteCacheVerification,TERRAIN_JOURNAL_CAPACITY,verifyTerrainWriteCaches} from '../src/sim/terrain-mutation-journal';
@@ -87,4 +88,25 @@ test('exclusive Worker terrain witness follows marks across clock tasks, not ext
   expect(()=>withJournalTerrainReadScope(owner,()=>blockedCells(w))).toThrow('Unmarked terrain replacement');
   expect(blockedCells(w)[7]).toBe(1);
  }finally{setTerrainWriteCacheVerification(old);}
+});
+
+test('land, duck and flying duck layers asked in turn keep the cells written while another one was read',()=>{
+ const w=fixture(),before=verifyTerrainWriteCaches,duck={species:'duck'} as never;
+ const land=undefined,walking=duckTerrainOverride256(w,duck)!,flying={...walking,layerKey:'duck-flying',coreCost:()=>0,perceivedCore:()=>0};
+ const costs=(override?:typeof walking)=>{const c=navigationCosts(w,undefined,override);return w.tiles.map((_,i)=>c.costs?.get(i));};
+ try{
+  // The verification compares every kept layer with a complete capture.
+  setTerrainWriteCacheVerification(true);
+  withTerrainBlockedReadScope(()=>{
+   for(const o of [land,walking,flying])costs(o);
+   w.tiles[3]={terrain:'marsh'};markTerrainCellChanged(w.tiles,3);costs(land);
+   w.tiles[5]={terrain:'marsh'};markTerrainCellChanged(w.tiles,5);costs(land);
+   w.tiles[3]={terrain:'marsh',bridge:true};markTerrainCellChanged(w.tiles,3);costs(flying);
+   const seen=costs(walking);
+   // A write that changes no cost keeps the layer.
+   w.tiles[5]={terrain:'marsh'};markTerrainCellChanged(w.tiles,5);expect(costs(walking)).toEqual(seen);
+   invalidateTerrainJournal(w.tiles);expect(costs(walking)).toEqual(seen);
+  });
+  expect(costs(walking)).toEqual(withTerrainBlockedReadScope(()=>costs(walking)));
+ }finally{setTerrainWriteCacheVerification(before);}
 });

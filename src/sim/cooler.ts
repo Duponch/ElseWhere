@@ -1,5 +1,6 @@
 import {structureFamily379} from './structure-family-379.ts';
-import { footprintCells,footprintContains,STRUCTURE_DEFINITIONS } from './definitions.ts';
+import { captureStructureNavigation } from './structure-navigation.ts';
+import { footprintContains,STRUCTURE_DEFINITIONS } from './definitions.ts';
 import { isPowerActive } from './power-rules.ts';
 import type { ThermalLayout } from './thermal-topology.ts';
 import type { Cell,CommandResult,Orientation,Structure,World } from './types.ts';
@@ -33,20 +34,13 @@ export function adjustCoolerTarget(w:World,id:number,offset:unknown):CommandResu
  * No region => outdoor reservoir. A closed door is not an impassable face. */
 export function advanceCoolers(w:World,layout:ThermalLayout,outside:number):void {
   const regions=w.thermal?.regions??[];
-  // One synchronous thermal step only changes cooler mode and room air. Its
-  // structure footprints stay fixed, so all powered coolers can share this
-  // short-lived capture without retaining geometry across world mutations.
-  let solids:Set<number>|undefined;
+  // The shared structure index is renewed when a building appears or goes:
+  // two cell reads per powered cooler, no footprint of the whole colony.
   const faceBlocked=(c:Cell):boolean=>{
     if(!Number.isInteger(c.x)||!Number.isInteger(c.z)||c.x<0||c.z<0||c.x>=w.width||c.z>=w.height)return true;
     const index=c.z*w.width+c.x;
     if(w.tiles[index]!.terrain==='rock')return true;
-    if(!solids){
-      solids=new Set<number>();
-      for(const structure of w.structures)if(STRUCTURE_DEFINITIONS[structure.kind].blocksMovement)
-        for(const cell of footprintCells(structure))solids.add(cell.z*w.width+cell.x);
-    }
-    return solids.has(index);
+    return captureStructureNavigation(w).at(c).some(s=>STRUCTURE_DEFINITIONS[s.kind].blocksMovement);
   };
   for(const s of structureFamily379(w,'coolers',kind=>kind==='cooler')){
     if(s.kind!=='cooler'||!s.cooler)continue;

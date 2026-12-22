@@ -271,8 +271,19 @@ interface TerrainCostLayer {terrain:Uint8Array|Uint16Array;maximum:number;marsh:
  * then follows marked writes. A new immutable layer copies the prior one and
  * refreshes precisely those cells when the bounded history is complete;
  * flooring between actors is observed too. Consumers only read the layer.
+ * A layer nobody asked for since the last writes keeps its pending cells, so
+ * alternating searches (land, duck, flying duck) each refresh only those.
  * Public reads and history/configuration gaps use a complete capture. */
-interface TerrainLayers {writes:number;version:number;site:boolean;snow:boolean;layers:Map<string,TerrainCostLayer>;cursor:TerrainJournalCursor;refs:World['tiles'][number][];scope:number;owner?:object;previous?:Map<string,TerrainCostLayer>;changed?:readonly number[]}
+interface TerrainLayers {writes:number;version:number;site:boolean;snow:boolean;layers:Map<string,TerrainCostLayer>;cursor:TerrainJournalCursor;refs:World['tiles'][number][];scope:number;owner?:object;previous?:Map<string,PendingTerrainLayer>}
+interface PendingTerrainLayer {layer:TerrainCostLayer;changed:readonly number[]}
+/** Past this many pending cells a complete capture costs about the same. */
+const PENDING_TERRAIN_CELLS=8192;
+function pendingTerrainLayers(entry:TerrainLayers,changed:readonly number[]):Map<string,PendingTerrainLayer> {
+  const pending=new Map<string,PendingTerrainLayer>();
+  for(const [slot,layer] of entry.layers)pending.set(slot,{layer,changed});
+  for(const [slot,old] of entry.previous??[])if(!pending.has(slot)&&old.changed.length+changed.length<=PENDING_TERRAIN_CELLS)pending.set(slot,{layer:old.layer,changed:[...old.changed,...changed]});
+  return pending;
+}
 const terrainLayers=new WeakMap<readonly World['tiles'][number][],TerrainLayers>();
 function terrainCostLayer(world:World,version:number,drafted:boolean,snow:boolean,terrainOverride?:DuckTerrainOverride256):TerrainCostLayer {
   const tiles=world.tiles,hasSite=!!world.site,scope=terrainReadScope(),owner=terrainJournalReadOwner();
@@ -294,9 +305,9 @@ function terrainCostLayer(world:World,version:number,drafted:boolean,snow:boolea
       if(unexpected){if(sameObservation&&verifyTerrainWriteCaches)throw Error('Unmarked terrain replacement within navigation-cost simulation scope');complete=false;}
     }
     if(entry.writes!==writes||!complete){
-      const previous=complete?entry.layers:undefined,refs=entry.refs;
+      const previous=complete?pendingTerrainLayers(entry,changed??[]):undefined,refs=entry.refs;
       if(complete){for(const i of changed??[])refs[i]=tiles[i]!;}else for(let i=0;i<tiles.length;i++)refs[i]=tiles[i]!;
-      entry={writes,version,site:hasSite,snow,layers:new Map(),cursor:captureTerrainReadCursor(tiles),refs,scope,owner,previous,changed};terrainLayers.set(tiles,entry);
+      entry={writes,version,site:hasSite,snow,layers:new Map(),cursor:captureTerrainReadCursor(tiles),refs,scope,owner,previous};terrainLayers.set(tiles,entry);
     }else {entry.scope=scope;entry.owner=owner;}
   }
   const slot=`${drafted?1:0}${terrainOverride?.layerKey??''}`,cached=entry.layers.get(slot);
@@ -305,15 +316,18 @@ function terrainCostLayer(world:World,version:number,drafted:boolean,snow:boolea
       if(fresh.maximum!==cached.maximum||fresh.terrain.length!==cached.terrain.length||fresh.terrain.some((v,i)=>v!==cached.terrain[i])||fresh.marsh.size!==cached.marsh.size||[...fresh.marsh].some(([k,v])=>cached.marsh.get(k)!==v))throw Error('Unmarked terrain write under an unchanged Tile[] count');}
     return cached;
   }
-  // No override: all built-in terrain costs fit the stored integer layer.
-  // A custom override retains its complete evaluation and maximum contract.
-  const previous=!terrainOverride?entry.previous?.get(slot):undefined;
-  const layer=computeTerrainCostLayer(world,version,drafted,snow,hasSite,terrainOverride,previous,previous?entry.changed:undefined);entry.layers.set(slot,layer);
+  // Built-in costs, and those of a keyed override (a pure function of the
+  // tile), fit the stored integer layer: only the pending cells are read again.
+  const pending=entry.previous?.get(slot),previous=pending&&pending.layer.maximum<=0xffff?pending:undefined;
+  const layer=computeTerrainCostLayer(world,version,drafted,snow,hasSite,terrainOverride,previous?.layer,previous?.changed);entry.layers.set(slot,layer);
   if(verifyTerrainWriteCaches){const fresh=computeTerrainCostLayer(world,version,drafted,snow,hasSite,terrainOverride);if(fresh.maximum!==layer.maximum||fresh.terrain.some((v,i)=>v!==layer.terrain[i])||fresh.marsh.size!==layer.marsh.size||[...fresh.marsh].some(([i,v])=>layer.marsh.get(i)!==v))throw Error('Incremental terrain navigation costs differ from a complete capture');}
   return layer;
 }
 function computeTerrainCostLayer(world:World,version:number,drafted:boolean,snow:boolean,hasSite:boolean,terrainOverride?:DuckTerrainOverride256,previous?:TerrainCostLayer,changed?:readonly number[]):TerrainCostLayer {
-  let terrain:Uint8Array|Uint16Array=previous?previous.terrain.slice():new Uint8Array(world.tiles.length);let terrainMaximum=previous?.maximum??0,maximumRemoved=false;const marshPerceptionCosts=new Map<number,number>(previous?.marsh);
+  let terrain:Uint8Array|Uint16Array=previous?previous.terrain:new Uint8Array(world.tiles.length);let terrainMaximum=previous?.maximum??0,maximumRemoved=false;
+  // Both columns of the previous layer are shared until a cell really differs.
+  let marsh:ReadonlyMap<number,number>=previous?.marsh??new Map(),ownMarsh=!previous;
+  const marshCosts=():Map<number,number>=>{if(!ownMarsh){marsh=new Map(marsh);ownMarsh=true;}return marsh as Map<number,number>;};
   // Capture terrain on every decision: flooring can mutate between actors
   // within a tick. Read floor definitions when a floor is present, like the
   // scalar travel rule, without scanning the whole map through that helper.
@@ -338,13 +352,18 @@ function computeTerrainCostLayer(world:World,version:number,drafted:boolean,snow
     const override=terrainOverride?.coreCost(tile);if(override!==undefined)cost=Math.round(override/30*1000);
     if(snow)cost=Math.max(cost,snowSearchCost(tile.snowDepth??0));
     const perceivedOverride=terrainOverride?.perceivedCore(tile),perception=perceivedOverride??(natural?natural.perceivedCore:isWetTerrain(kind)?marshPerception:0);
-    if(perception&&!tile.bridge&&!tile.floor)marshPerceptionCosts.set(i,perceivedOverride==null&&natural?natural.perceivedCost:Math.round(perception/30*1000));else if(previous)marshPerceptionCosts.delete(i);
+    if(perception&&!tile.bridge&&!tile.floor){
+      const perceived=perceivedOverride==null&&natural?natural.perceivedCost:Math.round(perception/30*1000);
+      if(!previous||marsh.get(i)!==perceived)marshCosts().set(i,perceived);
+    }else if(previous&&marsh.has(i))marshCosts().delete(i);
+    if(previous){if(terrain[i]===cost)continue;if(terrain===previous.terrain)terrain=previous.terrain.slice();}
     if(cost>255&&terrain instanceof Uint8Array){const wide:Uint16Array=new Uint16Array(terrain.length);wide.set(terrain);terrain=wide;}
     if(previous&&terrain[i]===previous.maximum&&cost<previous.maximum)maximumRemoved=true;
     terrain[i]=cost;if(cost>terrainMaximum)terrainMaximum=cost;
   }
   if(maximumRemoved){terrainMaximum=0;for(let i=0;i<terrain.length;i++)if(terrain[i]!>terrainMaximum)terrainMaximum=terrain[i]!;}
-  return {terrain,maximum:terrainMaximum,marsh:marshPerceptionCosts};
+  if(previous&&terrain===previous.terrain&&marsh===previous.marsh)return previous;
+  return {terrain,maximum:terrainMaximum,marsh};
 }
 /* Structure part of the navigation costs, per (immutable) shared geometry.
  * Kinds and footprint cells never change for a geometry, so this is exactly
