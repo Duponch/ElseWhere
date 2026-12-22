@@ -62,6 +62,12 @@ const STATUS_PRIORITY:Readonly<Record<string,CoreAlertPriority>>=Object.freeze({
   // Alert_AwaitingMedicalOperation, Alert_NeedResearchBench, Alert_CaravanIdle (Medium).
   'immobile-caravan':'critical','need-doctor':'high','need-miner':'high','paste-dispenser-hopper':'high',
   'awaiting-operation':'medium','need-research-bench':'medium','caravan-idle':'medium',
+  // Alerts lot D: Alert_Heatstroke (High), the rest Medium: Alert_UnhappyNudity,
+  // Alert_BrawlerHasRangedWeapon, Alert_ShieldUserHasRangedWeapon, Alert_Hunter
+  // HasShieldAndRangedWeapon, Alert_BilliardsTableOnWall, Alert_ChessTableNo
+  // Chairs, Alert_PokerTableNoChairs, Alert_CannotBeUsedRoofed.
+  heatstroke:'high','unhappy-nudity':'medium','brawler-ranged':'medium','shield-ranged':'medium','hunter-shield':'medium',
+  'billiards-space':'medium','chess-chairs':'medium','poker-chairs':'medium','unusable-roofed':'medium',
 });
 const DANGEROUS_INCIDENTS=new Set(['raid','mechanoid','manhunter','downed']);
 

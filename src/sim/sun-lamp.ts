@@ -3,6 +3,8 @@ import { TICKS_PER_DAY, type Structure, type World } from './types.ts';
 
 export const SUN_LAMP_DEMAND=2900;
 export const SUN_LAMP_RADIUS=14;
+/** SunLamp.specialDisplayRadius: the ground bright enough to grow on. */
+export const SUN_LAMP_DISPLAY_RADIUS=5.8;
 export const SUN_LAMP_OVERLIGHT_RADIUS=7;
 export const SUN_LAMP_HEAT_PER_SECOND=3;
 

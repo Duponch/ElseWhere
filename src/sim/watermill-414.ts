@@ -11,13 +11,13 @@ function tileAt(w:World,c:Cell){
 function movingWater(tile:World['tiles'][number]):boolean {
   return !tile.bridge&&tile.floor===undefined&&(tile.terrain==='river-shallow'||tile.terrain==='river-chest-deep');
 }
+/** PlaceWorker_WatermillGenerator.WaterCellsPresent. */
+export const watermillOnWater414=(w:World,mill:MillPosition):boolean=>watermillWaterCells414(mill).every(c=>{const tile=tileAt(w,c);return !!tile&&movingWater(tile);});
 export function watermillPlacementReason414(w:World,mill:MillPosition):string|undefined {
   if(!watermillGroundCells414(mill).every(c=>{
     const tile=tileAt(w,c);return !!tile&&terrainSupportsAffordance256(tile,'Heavy',w);
   }))return 'Les six cases du socle doivent porter une construction lourde.';
-  if(!watermillWaterCells414(mill).every(c=>{
-    const tile=tileAt(w,c);return !!tile&&movingWater(tile);
-  }))return 'Placez les cinq cases de la roue sur de l’eau courante.';
+  if(!watermillOnWater414(w,mill))return 'Placez les cinq cases de la roue sur de l’eau courante.';
 }
 
 interface MillCache {tiles:World['tiles'];writes:number;mills:readonly Structure[];output:Map<number,number>}

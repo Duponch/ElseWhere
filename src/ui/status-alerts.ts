@@ -10,6 +10,7 @@ import {AlertCensus} from './alert-census';
 import {readBoredom,readExhaustion,readLifeThreatening,readLowMedicine,readNeedBatteries,readNeedWarmClothes,readTatteredApparel} from './core-needs-alerts';
 import {readAnimalFilthAlert383,readAnimalPenAlerts,readStarvationAnimals} from './core-animal-alerts';
 import {readAwaitingMedicalOperation,readCaravanIdle,readImmobileCaravan,readNeedDoctor,readNeedMiner,readNeedResearchBench,readPasteDispenserNeedsHopper} from './core-occasional-alerts';
+import {readEquipmentAlerts,readFurnitureUseAlerts,readHeatstroke} from './core-equipment-alerts';
 import type {CoreAlertPriority} from './alert-priority';
 import { constructionRecipe } from '../sim/construction-materials';
 import { firePosition } from '../sim/fire-rules';
@@ -176,6 +177,9 @@ export function readStatusAlerts(world:World,food:FoodReadability=captureFoodRea
   core(readAwaitingMedicalOperation(world));
   core(readNeedResearchBench(world));
   core(readCaravanIdle(world));
+  // Alerts lot D: what colonists carry, unusable furniture, heatstroke.
+  core(readHeatstroke(world));
+  rows.push(...readEquipmentAlerts(world,free),...readFurnitureUseAlerts(world));
   return rows;
 }
 

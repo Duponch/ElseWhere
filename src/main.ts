@@ -218,6 +218,7 @@ import { nutrientPasteInspection,pasteTaskLabel } from './ui/nutrient-paste-insp
 import { televisionInspection } from './ui/television-inspection';
 import { updatePowerControls } from './ui/power-controls';
 import { buildingLabels } from './ui/building-labels';
+import {workPlacementWarning} from './ui/work-placement-warning';
 import { outdoorTemperature } from './sim/temperature';
 import { SnapshotHud } from './ui/snapshot-hud';
 import { isRoofArea } from './sim/roof-rules';
@@ -2304,7 +2305,8 @@ function pickCell(x: number, z: number, preferred?: MapObjectSelection, shift=fa
       const objects = tool==='deconstruct'||tool==='uninstall' ? snapshot?.structures.filter(s=>footprintCells(s).some(c=>c.x===x&&c.z===z))??[] : [];
       const target = objects.find(s=>!isConduitKind(s.kind))??objects[0];
       const material=isShipComputerSensorsKind298(tool)?'steel':nativeUi?selectedConstructionMaterial(tool):constructionUI.material(tool);
-      return client.command(tool === 'cancel' ? { type: 'cancel', x, z } : { type: 'designate', kind: tool as JobKind, ...(target?{targetId:target.id}:{}), orientation: tool==='animal-sleeping-box'||tool==='animal-bed'||isShipComputerSensorsKind298(tool)||tool==='geothermal-generator'||tool==='mini-turret'||tool==='foam-turret'||tool==='autocannon-turret'||tool==='mortar'||tool==='sandbags'||tool==='barricade'||tool==='solar-generator'||tool==='power-conduit'||tool==='waterproof-conduit'||tool==='hidden-conduit'||tool==='power-switch'||tool==='wood-generator'||tool==='chemfuel-generator'||tool==='sun-lamp'||tool==='flood-light'||tool==='standing-lamp'||tool==='table-large'||tool==='door'||tool==='autodoor'||tool==='passive-cooler'||!rotatableTools.has(tool)?0:placementOrientation, x, z, ...(material ? {material} : {}) });
+      const world=snapshot;
+      return client.command(tool === 'cancel' ? { type: 'cancel', x, z } : { type: 'designate', kind: tool as JobKind, ...(target?{targetId:target.id}:{}), orientation: tool==='animal-sleeping-box'||tool==='animal-bed'||isShipComputerSensorsKind298(tool)||tool==='geothermal-generator'||tool==='mini-turret'||tool==='foam-turret'||tool==='autocannon-turret'||tool==='mortar'||tool==='sandbags'||tool==='barricade'||tool==='solar-generator'||tool==='power-conduit'||tool==='waterproof-conduit'||tool==='hidden-conduit'||tool==='power-switch'||tool==='wood-generator'||tool==='chemfuel-generator'||tool==='sun-lamp'||tool==='flood-light'||tool==='standing-lamp'||tool==='table-large'||tool==='door'||tool==='autodoor'||tool==='passive-cooler'||!rotatableTools.has(tool)?0:placementOrientation, x, z, ...(material ? {material} : {}) }).then(()=>{const slow=world&&tool in STRUCTURE_DEFINITIONS?workPlacementWarning(world,tool as import('./sim/types').StructureKind,{x,z}):undefined;if(slow)notify(slow);});
     });
     return;
   }

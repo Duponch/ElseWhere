@@ -28,22 +28,27 @@ import { isTraderPacks654,orbitalPackSellable654,traderPackPrice654 } from './tr
 
 export function orbitalConsoleSpot(s:Structure):Cell {return s.orientation===0?{x:s.x,z:s.z+2}:s.orientation===1?{x:s.x+2,z:s.z}:s.orientation===2?{x:s.x,z:s.z-2}:{x:s.x-2,z:s.z};}
 export function orbitalPoweredBeacon(w:World):boolean {return w.structures.some(s=>s.kind==='orbital-beacon'&&isPowerActive(s));}
-/** Local connected topology replaces Core regions. Doors are barriers even open;
- * roofing and storage designations do not affect launchable ground things. */
-export function orbitalCoverage(w:World):Set<number> {
-  const result=new Set<number>(),blocked=blockedCells(w,true);
+function beaconBarriers(w:World):ReturnType<typeof blockedCells> {
+  const blocked=blockedCells(w,true);
   for(const s of w.structures)if(isPassageDoor(s.kind))for(const c of footprintCells(s))blocked[c.z*w.width+c.x]=1;
-  for(const beacon of w.structures){
-    if(beacon.kind!=='orbital-beacon'||!isPowerActive(beacon))continue;
-    const origin=beacon.z*w.width+beacon.x;if(blocked[origin])continue;
-    const queue=[origin],seen=new Set(queue);
-    for(let i=0;i<queue.length;i++){
-      const key=queue[i]!,x=key%w.width,z=Math.floor(key/w.width);
-      if((x-beacon.x)**2+(z-beacon.z)**2<=7.9**2)result.add(key);
-      for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){const nx=x+dx!,nz=z+dz!,next=nz*w.width+nx;
-        if(inBounds(w,nx,nz)&&(nx-beacon.x)**2+(nz-beacon.z)**2<=7.9**2&&!blocked[next]&&!seen.has(next)){seen.add(next);queue.push(next);}}
-    }
+  return blocked;
+}
+/** Building_OrbitalTradeBeacon.TradeableCellsAround, powered or not. Local
+ * connected topology replaces Core regions. Doors are barriers even open;
+ * roofing and storage designations do not affect launchable ground things. */
+export function orbitalBeaconCells(w:World,beacon:Cell,blocked=beaconBarriers(w)):Set<number> {
+  const origin=beacon.z*w.width+beacon.x,seen=new Set<number>();if(!inBounds(w,beacon.x,beacon.z)||blocked[origin])return seen;
+  const queue=[origin];seen.add(origin);
+  for(let i=0;i<queue.length;i++){
+    const key=queue[i]!,x=key%w.width,z=Math.floor(key/w.width);
+    for(const [dx,dz] of [[0,-1],[1,0],[0,1],[-1,0]]){const nx=x+dx!,nz=z+dz!,next=nz*w.width+nx;
+      if(inBounds(w,nx,nz)&&(nx-beacon.x)**2+(nz-beacon.z)**2<=7.9**2&&!blocked[next]&&!seen.has(next)){seen.add(next);queue.push(next);}}
   }
+  return seen;
+}
+export function orbitalCoverage(w:World):Set<number> {
+  const result=new Set<number>();let blocked:ReturnType<typeof blockedCells>|undefined;
+  for(const beacon of w.structures)if(beacon.kind==='orbital-beacon'&&isPowerActive(beacon))for(const key of orbitalBeaconCells(w,beacon,blocked??=beaconBarriers(w)))result.add(key);
   return result;
 }
 export function orbitalTradeReason(w:World,p:Pawn,ship:OrbitalShip,console?:Structure):string|undefined {

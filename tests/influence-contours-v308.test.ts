@@ -3,6 +3,7 @@ import type {BufferAttribute} from 'three/webgpu';
 import {createWorld} from '../src/sim';
 import {BoxBatches} from '../src/render/BoxBatches';
 import {RecreationHints} from '../src/render/RecreationHints';
+import {FacilityLinkLayer} from '../src/render/FacilityLinkLayer';
 import {RangeOutlineLayer} from '../src/render/RangeOutlineLayer';
 import {zoneBoundaryVertices} from '../src/render/zone-surface-presentation';
 import {SceneRenderCore} from '../src/render/SceneRenderCore';
@@ -40,9 +41,9 @@ test('inspection contours retain hot/cold edge colors and placement fills throug
 });
 
 test('selecting a turret changes its contour without borrowing or clearing the order rectangle',()=>{
-  const world=miniTurretCamp(),turret=campTurret(world),range=new RangeOutlineLayer(),order=Symbol('Order rectangle');
-  const core=Object.assign(Object.create(SceneRenderCore.prototype),{world,tool:'select',selectedObject:{kind:'structure',id:turret.id},turretRange:range,areaPreview:order,refreshGroundOverlays(){}}) as SceneRenderCore;
-  const run=()=>Reflect.get(SceneRenderCore.prototype,'updateTurretPreview').call(core);
+  const world=miniTurretCamp(),turret=campTurret(world),range=new RangeOutlineLayer(),links=new FacilityLinkLayer(),order=Symbol('Order rectangle');
+  const core=Object.assign(Object.create(SceneRenderCore.prototype),{world,tool:'select',selectedObject:{kind:'structure',id:turret.id},turretRange:range,facilityLinks:links,areaPreview:order,refreshGroundOverlays(){}}) as SceneRenderCore;
+  const run=()=>Reflect.get(SceneRenderCore.prototype,'updateBuildingGuides').call(core);
   try{
     run();const full=range.mesh.geometry.drawRange.count;expect(full).toBeGreaterThan(0);expect(Reflect.get(core,'areaPreview')).toBe(order);
     const attribute=range.mesh.geometry.getAttribute('position') as BufferAttribute,version=attribute.version;run();expect(attribute.version).toBe(version);

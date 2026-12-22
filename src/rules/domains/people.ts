@@ -1,4 +1,5 @@
 import type { RuleDomain } from '../rules-types.ts';
+import {tailoringTemperatureFactor} from '../../sim/crafting-quality';
 import { at, code, DAY, days, formatNumber, pinned, rule, sim, table } from '../rules-helpers.ts';
 import { TICKS_PER_DAY, TICKS_PER_SECOND } from '../../sim/types.ts';
 import { CORE_TICKS_PER_SECOND } from '../../bridge/clock-rate.ts';
@@ -836,6 +837,17 @@ export const WORK_DOMAIN: RuleDomain = {
       sources: [sim('special-filters-660.ts', 'specialFiltersAccept660'), sim('storage-filters.ts', 'storageAccepts')],
       fidelity: 'core', fidelityNote: 'ThingFilter, SpecialThingFilterDef et StorageSettingsPreset du jeu de base, depuis le schéma 660. Trémies, tombes et mortiers n’ont pas encore d’onglet de stockage.',
       notes: ['docs/development/reserves-filtres-20261222.md'], related: ['fusion-piles', 'reserve-facture'],
+    }),
+    rule(W, {
+      id: 'vitesse-atelier', title: 'Où un atelier travaille le mieux',
+      text: 'Un atelier garde toute sa vitesse dans une pièce fermée, à une température douce et dans la pièce de son rôle : cuisine pour les cuisinières, laboratoire pour la table à drogues, atelier pour les autres. Sous {cold} °C ou au-dessus de {hot} °C, il travaille à {thermal} % ; dehors, à {outdoors} % ; dans une pièce d’un autre rôle, à {role} %. Ces parts se multiplient. Feu de camp, coin d’artisanat et table de couture manuelle partent de {basic} %. Un message prévient quand on pose un atelier au mauvais endroit.',
+      values: [pinned('cold', 'Température minimale', 9, sim('crafting-quality.ts', 'tailoringTemperatureFactor'), 'temperature<9', '°C'), pinned('hot', 'Température maximale', 35, sim('crafting-quality.ts', 'tailoringTemperatureFactor'), 'temperature>35', '°C'),
+        code('thermal', 'Vitesse au froid ou au chaud', Math.round(tailoringTemperatureFactor(0) * 100), sim('crafting-quality.ts', 'tailoringTemperatureFactor'), '%'),
+        pinned('outdoors', 'Vitesse à l’extérieur', 80, sim('work-environment.ts', 'WorkEnvironment'), 'room?.psychologicallyOutdoors ? .8 : 1', '%'), pinned('role', 'Vitesse dans une autre pièce', 80, sim('work-environment.ts', 'WorkEnvironment'), 'room.role!==requiredRole ? .8 : 1', '%'),
+        pinned('basic', 'Vitesse des postes rudimentaires', 50, sim('work-environment.ts', 'WorkEnvironment'), "station.kind==='electric-tailor-bench'&&!station.power?.on ? .5 : 1", '%')],
+      sources: [sim('work-environment.ts', 'WorkEnvironment'), sim('crafting-quality.ts', 'tailoringTemperatureFactor')],
+      fidelity: 'core', fidelityNote: 'StatPart_WorkTableTemperature, StatPart_WorkTableOutdoors, StatPart_WorkTableRoomRole et PlaceWorker_ReportWorkSpeedPenalties du jeu de base. La taille de pierre, l’atelier de fabrication et le feu de camp échappaient à la température avant le 22 décembre 2026.',
+      notes: ['docs/development/alertes-reperes-20261222.md'], related: ['fonte'],
     }),
     rule(W, {
       id: 'fonte', title: 'Fondre, brûler, détruire',

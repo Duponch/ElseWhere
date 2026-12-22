@@ -7,6 +7,11 @@ export function strokeBounds({from,to}:DesignationStroke) {
   return {minX:Math.min(from.x,to.x),maxX:Math.max(from.x,to.x),minZ:Math.min(from.z,to.z),maxZ:Math.max(from.z,to.z)};
 }
 
+/** A stroke that covers exactly these cells, whatever their shape. */
+export function strokeOfCells({width}:Pick<World,'width'>,cells:readonly number[]):{from:Cell;to:Cell;cells:number[]} {
+  const xs=cells.map(c=>c%width),zs=cells.map(c=>Math.floor(c/width));
+  return {from:{x:Math.min(...xs),z:Math.min(...zs)},to:{x:Math.max(...xs),z:Math.max(...zs)},cells:[...cells]};
+}
 /** Validate the entire payload before any designation can modify the map. */
 export function validStrokeCells(world:Pick<World,'width'|'height'>,stroke:DesignationStroke):boolean {
   const {cells}=stroke;

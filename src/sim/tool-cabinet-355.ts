@@ -77,6 +77,9 @@ function inSight(world:World,from:readonly Cell[],to:readonly Cell[]):boolean {
   }};
   return from.some(a=>to.some(b=>clearShotSegment(grid,a,b)));
 }
+export {inSight as footprintsInSight355};
+/** CanPotentiallyLinkTo for one bench and one cabinet, count left aside. */
+export const toolCabinetReaches355=(world:World,bench:Structure,cabinet:Structure):boolean=>toolCabinetDistance355(bench,cabinet)<=TOOL_CABINET_FACTS_355.maxDistance&&inSight(world,footprintCells(bench),footprintCells(cabinet));
 function computeLinks(world:World,bench:Structure,cabinets:readonly Structure[]):readonly Structure[] {
   const benchCells=footprintCells(bench),candidates:{cabinet:Structure;distance:number}[]=[];
   for(const cabinet of cabinets){
@@ -106,10 +109,4 @@ export function toolCabinetWorkSpeedOffset355(world:World,bench:Structure):numbe
 export function toolCabinetLinkedBenches355(world:World,cabinet:Structure):readonly Structure[] {
   if(cabinet.kind!=='tool-cabinet'||!isToolCabinetSchema355(world.schemaVersion))return NONE;
   return world.structures.filter(s=>isToolCabinetBench355(s.kind)&&linkedToolCabinets355(world,s).includes(cabinet));
-}
-/** Footprint centers of every link to draw for a selected cabinet or bench. */
-export function toolCabinetLinkSegments355(world:World,selected:Structure):readonly (readonly [Cell,Cell])[] {
-  const pairs=selected.kind==='tool-cabinet'?toolCabinetLinkedBenches355(world,selected).map(bench=>[bench,selected] as const)
-    :linkedToolCabinets355(world,selected).map(cabinet=>[selected,cabinet] as const);
-  return pairs.map(([a,b])=>[center(footprintCells(a)),center(footprintCells(b))] as const);
 }

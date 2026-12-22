@@ -13,7 +13,7 @@ export const CATEGORY_ORDERS:Readonly<Record<BuildCategory,readonly Tool[]>>=(()
 /** Buildings by `designationCategory`, sorted by `uiOrder`; equal orders keep
  * the order of the Defs. Floors keep the catalogue order. */
 const BUILDINGS:Readonly<Record<Exclude<BuildCategory,'floors'>,readonly Tool[]>>={
-  structure:['wall','door','autodoor','ornate-door','fence','fence-gate','animal-flap','build-bridge'],
+  structure:['wall','door','autodoor','ornate-door','fence','fence-gate','column','animal-flap','build-bridge'],
   production:['crafting-spot','butcher-spot','butcher-table','fueled-stove','electric-stove','nutrient-paste-dispenser','hopper','stonecutter','brewery','electric-smelter',
     'tailor-bench','electric-tailor-bench','fueled-smithy','electric-smithy','machining-table','fabrication-bench','research-bench','hi-tech-research-bench','fermenting-barrel',
     'art-bench','drug-lab','biofuel-refinery','electric-crematorium','hydroponics-basin','deep-drill'],
@@ -23,8 +23,8 @@ const BUILDINGS:Readonly<Record<Exclude<BuildCategory,'floors'>,readonly Tool[]>
   power:['power-conduit','hidden-conduit','waterproof-conduit','power-switch','battery','wood-generator','chemfuel-generator','wind-turbine','solar-generator','watermill-generator','geothermal-generator'],
   security:['sandbags','barricade','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain','mini-turret','autocannon-turret',
     'uranium-slug-turret','mortar','foam-turret','rocket-swarm-turret'],
-  misc:['marriage-spot','party-spot','caravan-packing-spot','grave','cryptosleep-casket','egg-box','pen-marker','firefoam-popper','orbital-beacon','comms-console','pod-launcher',
-    'transport-pod','moisture-pump','ground-scanner','long-range-scanner','multi-analyzer','vitals-monitor','tool-cabinet'],
+  misc:['marriage-spot','party-spot','caravan-packing-spot','grave','sarcophagus','cryptosleep-casket','egg-box','pen-marker','firefoam-popper','orbital-beacon','comms-console','pod-launcher',
+    'transport-pod','moisture-pump','ground-scanner','long-range-scanner','multi-analyzer','vitals-monitor','tool-cabinet','stele-large','stele-grand'],
   recreation:['horseshoes','hoopstone-ring','game-of-ur-board','chess-table','poker-table','billiards-table','tube-television','flatscreen-television'],
   ship:['ship-beam','ship-cryptosleep-casket','ship-computer','ship-reactor','ship-engine','ship-sensors'],
   temperature:['campfire','passive-cooler','heater','cooler','vent'],

@@ -29,6 +29,7 @@ const EXACT:Readonly<Record<string,CoreCommandBinding>>=Object.freeze({
   // Building_TurretGun hold fire.
   'turret-hold-fire':'Misc6','mortar-hold-fire':'Misc6','mortar-target':'Misc4','mortar-cancel':'Misc5',
   // CompPower.TryManualReconnect.
+  'beacon-stockpile':'Misc1','sun-lamp-growing':'Misc2',
   'power-reconnect':'Misc2','gather-spot':'Command_TogglePower','refuel':'Command_ItemForbid',
   // Zone.GetGizmos delete (Deconstruct key), Zone_Growing allow sowing (Forbid key), PlantToGrowSettableUtility (Misc12).
   'delete-stockpile':'Designator_Deconstruct','delete-growing':'Designator_Deconstruct','allow-sow':'Command_ItemForbid','special-crop-allowSow':'Command_ItemForbid','special-crop-select':'Misc12',

@@ -21,6 +21,7 @@ const roomRules301=schemaAtLeast(301);
 export type WorkRoomRole=RoomRole;
 export interface WorkRoom {
   readonly space:RoomSpace;readonly covered:number;readonly psychologicallyOutdoors:boolean;readonly role:WorkRoomRole;
+  roleIfPlaced(kind:Structure['kind']):RoomRole;
   /** Whose room it is (Room.Owners). */
   readonly owners:readonly Pawn[];
 }
@@ -41,8 +42,19 @@ class ReadRoom implements WorkRoom {
   get psychologicallyOutdoors():boolean {return this.record.psychologicallyOutdoors;}
   private get beds():readonly Structure[] {return this.bedList??=this.record.beds.map(i=>this.world.structures[i]!);}
   get role():RoomRole {return this.known??=this.record.proper?roomRoleOf({counts:this.record.counts,beds:this.beds},this.bedOwners()):'none';}
+  /** Room.GetRoomRoleIfBuildingPlaced, for a building that is not a bed. */
+  roleIfPlaced(kind:Structure['kind']):RoomRole {
+    if(!this.record.proper)return 'none';
+    const own=furnitureRoomRole(kind,this.world.schemaVersion),counts=own?{...this.record.counts,[own]:(this.record.counts[own]??0)+1}:this.record.counts;
+    return roomRoleOf({counts,beds:this.beds},this.bedOwners());
+  }
   get owners():readonly Pawn[] {return this.record.beds.length?roomOwners(this.role,this.beds,this.bedOwners()):[];}
 }
+
+const WORKSHOP_TABLES:ReadonlySet<Structure['kind']>=new Set<Structure['kind']>(['fueled-smithy','electric-smithy','brewery','electric-smelter','biofuel-refinery','machining-table','fabrication-bench','art-bench','stonecutter','tailor-bench','electric-tailor-bench']);
+/** building.workTableRoomRole: the room where a work table keeps its full speed. */
+export const workTableRole=(kind:Structure['kind']):'laboratory'|'kitchen'|'workshop'|undefined=>
+  kind==='drug-lab'||kind==='research-bench'||kind==='hi-tech-research-bench'?'laboratory':isStove(kind)?'kitchen':WORKSHOP_TABLES.has(kind)?'workshop':undefined;
 
 /** Read-only decision snapshot. No temperature, beauty, comfort or mood implied. */
 export class WorkEnvironment extends LightEnvironment {
@@ -64,7 +76,7 @@ export class WorkEnvironment extends LightEnvironment {
   production(station:Structure,worker:Cell,glowIgnored=false,facilityOffset=0):ProductionFactors {
     const room=this.room(station.kind==='electric-crematorium'?cookingSpot(station):station),light=this.lightAt(worker),lighting=glowIgnored?1:lightWorkFactor(light);
     const outdoors=room?.psychologicallyOutdoors ? .8 : 1;
-    const requiredRole=station.kind==='drug-lab'?'laboratory':isStove(station.kind)?'kitchen':station.kind==='fueled-smithy'||station.kind==='electric-smithy'||station.kind==='brewery'||station.kind==='electric-crematorium'||station.kind==='electric-smelter'||station.kind==='biofuel-refinery'||station.kind==='machining-table'||station.kind==='fabrication-bench'||station.kind==='art-bench'||station.kind==='stonecutter'||station.kind==='tailor-bench'||station.kind==='electric-tailor-bench'?'workshop':undefined;
+    const requiredRole=station.kind==='electric-crematorium'?'workshop':workTableRole(station.kind);
     const roomRole=requiredRole&&!(this.rules301&&station.kind==='electric-crematorium')&&room&&!room.psychologicallyOutdoors&&room.role!==requiredRole ? .8 : 1;
     const base=station.kind==='campfire'||station.kind==='crafting-spot'||station.kind==='tailor-bench'||station.kind==='electric-tailor-bench'&&!station.power?.on ? .5 : 1;
     if(facilityOffset>0){

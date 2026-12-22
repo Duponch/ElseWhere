@@ -35,7 +35,9 @@ function playUntil(w:World,done:()=>boolean){for(let i=0;i<500&&!done();i++)step
 test('a configured butcher bill retires the real body and keeps the butcher and colony thoughts',()=>{
  const {w,cook,neighbour,deceased,station,bill}=camp();
  expect(bill.filters['human-corpse']).toBe(false);
- expect(applyCommand(w,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,filters:{...bill.filters,'human-corpse':true},destination:'drop'}}).ok).toBe(true);
+ // Core refuses colonist and stranger corpses until the player ticks the category.
+ const {refused660,...rest}=bill;expect(refused660).toEqual({'corpse-colonist':true,'corpse-stranger':true});
+ expect(applyCommand(w,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...rest,filters:{...bill.filters,'human-corpse':true},destination:'drop'}}).ok).toBe(true);
  playUntil(w,()=>cook.cooking?.phase==='work');
  const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
  playUntil(w,()=>!!w.butchery&&!cook.cooking);

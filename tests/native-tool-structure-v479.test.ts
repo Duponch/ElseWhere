@@ -96,7 +96,7 @@ describe('native Architect keeps the former three-part workbench',()=>{
   expect(shown('security')).toEqual(['cancel','deconstruct','sandbags','barricade','spike-trap','ied-high-explosive','ied-incendiary','ied-emp','ied-smoke','ied-firefoam','ied-antigrain',
    'mini-turret','autocannon-turret','uranium-slug-turret','mortar','foam-turret','rocket-swarm-turret']);
   expect(shown('misc').slice(0,6)).toEqual(['cancel','deconstruct','marriage-spot','party-spot','caravan-packing-spot','grave']);
-  expect(shown('structure')).toEqual(['cancel','deconstruct','smooth-wall','remove-bridge','wall','door','autodoor','ornate-door','fence','fence-gate','animal-flap','build-bridge']);
+  expect(shown('structure')).toEqual(['cancel','deconstruct','smooth-wall','remove-bridge','wall','door','autodoor','ornate-door','fence','fence-gate','column','animal-flap','build-bridge']);
   expect(shown('floors').slice(0,6)).toEqual(['cancel','remove-floor','remove-bridge','smooth-floor','paint-floor','remove-floor-paint']);
   // An order armed here leaves the category as it is.
   f.state.category='security';await f.control(f.page(),'tool-cancel-select').onActivate();

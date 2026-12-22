@@ -197,6 +197,11 @@ import { animalRescueReason } from '../sim/animal-rescue';
 import { eggSpeciesForItem256 } from '../sim/animal-egg-content-v256';
 import { eggAllowedForPlayer256 } from '../sim/animal-egg-permission-v256';
 import { LightEnvironmentCache } from '../sim/light-environment';
+import {strokeOfCells} from '../sim/designation-stroke';
+import {miniTurretRadiusCells} from '../sim/mini-turret-presentation';
+import {orbitalBeaconCells} from '../sim/orbital-rules';
+import {SUN_LAMP_DISPLAY_RADIUS} from '../sim/sun-lamp';
+import {storagePreset} from '../ui/storage-presets';
 import { isMoodBasics345, roomSizeAdmitted345, roomSizeLevel345 } from '../sim/room-size-need-345';
 import { chemicalDesireApplies392, chemicalDesireDegree392, chemicalDesireLevel392 } from '../sim/chemical-desire-392';
 import { isOutdoors359, outdoorsLevel359, outdoorsNeedApplies359 } from '../sim/outdoors-need-359';import { indoorsLevel362, indoorsNeedApplies362 } from '../sim/indoors-need-362';import { isTraitLinks362, painShockThreshold362 } from '../sim/trait-links-362';import { inspirationInspectLine360 } from '../sim/inspirations-360';
@@ -1208,6 +1213,9 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     const toggle=requestedPowerToggle(world,structure);
     if(toggle){const power=booleanRow('power',structure.kind==='vent'?'Ouverture demandée':'Interrupteur demandé',toggle.active,on=>send(toggle.command(on)));power.controls![0]!.hint=`${mainKeyLabel('Command_TogglePower')?`Raccourci ${mainKeyLabel('Command_TogglePower')} · un`:'Un'} colon effectuera le changement demandé.`;rows.push(power);}
     if(use&&isPowerConnector(structure.kind)&&structure.power&&structure.power.parentId!==null)actions.push(control('power-reconnect','Reconnecter',()=>reconnectPowerDevice660(structure.id),false,false,'Relier l’appareil à un autre réseau électrique proche. Un nouvel appui essaie le suivant.'));
+    // Building_OrbitalTradeBeacon and Building_SunLamp: a zone on the cells the building serves.
+    if(use&&structure.kind==='orbital-beacon')actions.push(control('beacon-stockpile','Créer une réserve ici',()=>send({type:'area',action:'stockpile',...strokeOfCells(world,[...orbitalBeaconCells(world,structure)]),...storagePreset('stockpile')}),false,false,'Crée une réserve sur toutes les cases que la balise peut vendre, sauf celles déjà prises.'));
+    if(use&&structure.kind==='sun-lamp')actions.push(control('sun-lamp-growing','Créer une zone de culture',()=>send({type:'area',action:'growing',...strokeOfCells(world,miniTurretRadiusCells(world,structure,SUN_LAMP_DISPLAY_RADIUS))}),false,false,'Crée une zone de culture sur toutes les cases assez éclairées par la lampe, sauf celles déjà prises.'));
     if (use && structure.fuel) rows.push(booleanRow('refuel', 'Autoriser le remplissage', structure.fuel.autoRefuel, enabled => send({ type: 'refuel-policy', structureId: structure.id, enabled })));
     if (use && ['table', 'table-square', 'table-long', 'table-large', 'campfire'].includes(structure.kind)) rows.push(booleanRow('gather-spot', 'Point de rencontre', structure.gatherSpot !== false, enabled => {
       const fresh = latest.world, current = fresh?.structures.find(current => current.id === structure.id);

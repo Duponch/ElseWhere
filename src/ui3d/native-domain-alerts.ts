@@ -148,8 +148,9 @@ export function readNativeDomainAlerts(world: World, speed?: number): NativeDoma
   }
 
   const suffering = world.pawns.filter(pawn => pawn.state !== 'dead' && heatStage(pawn.health?.heatstroke) > 0), heatwave = activeHeatwave(world);
-  if (heatwave?.active || suffering.length) {
-    const text = heatwave?.active ? `Canicule · +${heatwaveOffset(world.tick, heatwave).toFixed(1)} °C` : `Coup de chaleur : ${suffering.length} personne(s)`;
+  // Out of a heat wave, Alert_Heatstroke (status-alerts.ts) says who suffers.
+  if (heatwave?.active) {
+    const text = `Canicule · +${heatwaveOffset(world.tick, heatwave).toFixed(1)} °C`;
     add('heatwave', text, 'Canicule', 'La chaleur pénètre progressivement dans les pièces. Fermez et couvrez un refuge, construisez un refroidisseur passif et approvisionnez-le en bois. Une tenue tribale en tissu protège mieux de la chaleur qu’une chemise. Les coups de chaleur graves poussent les civils libres à chercher un lieu confortable ; un colon mobilisé reste sous vos ordres. Un patient à terre doit être porté dans un lit situé au frais. Les pansements ne remplacent pas le refroidissement.' + (suffering.length ? ` Exposition : ${suffering.map(pawn => `${pawn.name} ${(100 * pawn.health!.heatstroke! / HEAT_UNIT).toFixed(1)} %`).join(', ')}` : ''),
       {kind: 'site', condition: 'heatwave'}, 'warning', people(suffering.map(pawn => pawn.id)));
   }

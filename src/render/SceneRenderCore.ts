@@ -70,7 +70,7 @@ import { ProjectileLayer } from './ProjectileLayer';
 import { EnvironmentLighting } from './EnvironmentLighting';
 import { RangeOutlineLayer } from './RangeOutlineLayer';
 import { FacilityLinkLayer } from './FacilityLinkLayer';
-import { isToolCabinetBench355,toolCabinetLinkSegments355 } from '../sim/tool-cabinet-355';
+import {buildingGuides,hasBuildingGuides} from './building-guides';
 import { MapOutlineLayer,type MapOutlineRect } from './MapOutlineLayer';
 import { PresentationQueue } from './PresentationQueue';
 import { MOTION_HISTORY_TICKS } from '../bridge/motion-tracks';
@@ -84,7 +84,7 @@ import { prepareShadowPipelines } from './shadow-preparation';
 import { ReentrantRenderer } from './ReentrantRenderer';
 import { PausedShadowCache } from './PausedShadowCache';
 import { installCommand } from '../sim/furniture-commands';
-import type { Resource, Structure } from '../sim/types';
+import type { Resource, Structure, StructureKind } from '../sim/types';
 import { buildJobMarkers, ConfirmedJobMarkers,PhysicalJobSignature } from './JobLayer';
 import type { ClosedMainMapIntentReader } from './closed-main-map-intents';
 import {confirmedZoneSelectionCells,isIntentZoneSelection,type ConfirmedIntentFields} from './confirmed-intent-fields';
@@ -160,7 +160,6 @@ import { ActionFeedbackLayer } from './ActionFeedbackLayer';
 import { ActionParticleLayer } from './ActionParticleLayer';
 import { StructureVfxLayer } from './StructureVfxLayer';
 import { MiniTurretLayer,NEW_TURRET_HEADS } from './MiniTurretLayer';
-import { miniTurretRadiusCells, MINI_TURRET_DISPLAY_RANGE, MINI_TURRET_DISPLAY_BOMB_RADIUS } from '../sim/mini-turret-presentation';
 
 import { createStylizedSurfaceTexture } from './stylized-surfaces';
 import { GpuGroundGrassLayer } from './GpuGroundGrassLayer';
@@ -1497,7 +1496,7 @@ export class SceneRenderCore {
     this.clearOrderTargets();
     this.constructionPreview.hide();
     this.recreationHints.hide();
-    this.turretRange.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;
+    this.hideBuildingGuides();
     this.hover.visible = false;
     (this.hover.material as THREE.MeshBasicNodeMaterial).opacity = 0.55;
     this.onAreaPreview(null);
@@ -2037,7 +2036,7 @@ export class SceneRenderCore {
     if(this.confirmedIntents&&this.received)this.actionFeedback.adoptOrderRoutes(this.received.world,ids);
   }
   setSelectedObject(selected:MapObjectSelection|undefined):void {this.setSelectedObjects(selected?[selected]:[]);}
-  setSelectedObjects(selected:readonly MapObjectSelection[]):void {this.selectedObjects=selected.map(s=>({...s}));this.selectedObject=this.selectedObjects[0];this.updateSelectedObject();if(this.updateGrowingZones(false)){this.zonesTintDirty=true;this.refreshZonesTint();}this.updateTurretPreview();this.updateFacilityLinks();this.updateDeepResources();}
+  setSelectedObjects(selected:readonly MapObjectSelection[]):void {this.selectedObjects=selected.map(s=>({...s}));this.selectedObject=this.selectedObjects[0];this.updateSelectedObject();if(this.updateGrowingZones(false)){this.zonesTintDirty=true;this.refreshZonesTint();}this.updateBuildingGuides();this.updateDeepResources();}
   protected updateDeepResources():void {
     const world=this.world;
     if(world){
@@ -2067,24 +2066,25 @@ export class SceneRenderCore {
     this.surfaceTint.setOverlays(world.width,world.height,
       [...roof,...hints],[...turret,...deep,...placed,...this.constructionPreview.surfaces,...selection]);
   }
-  /** Schema 355: Core draws the facility links of a selected cabinet or bench. */
-  protected updateFacilityLinks():void {
-    const world=this.world,selected=this.selectedObject;
-    const structure=this.tool==='select'&&selected?.kind==='structure'&&world?world.structures.find(s=>s.id===selected.id&&(s.kind==='tool-cabinet'||isToolCabinetBench355(s.kind))):undefined;
-    if(this.areaDrag||!world||!structure){this.facilityLinks.hide();return;}
-    this.facilityLinks.update(toolCabinetLinkSegments355(world,structure));
+  protected hideBuildingGuides():void {
+    this.turretRange.hide();this.facilityLinks.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;
   }
-  protected updateTurretPreview():void {
-    const world=this.world,selected=this.selectedObject;
-    const structure=this.tool==='select'&&selected?.kind==='structure'?world?.structures.find(s=>s.id===selected.id&&(s.kind==='mini-turret'||s.kind==='uranium-slug-turret')):undefined;
-    if(this.areaDrag||!world||!structure){this.turretRange.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;this.refreshGroundOverlays();return;}
-    const danger=!!structure.turret?.wick,slug=structure.kind==='uranium-slug-turret';
-    const radius=slug?(danger?5.9:45.9):(danger?MINI_TURRET_DISPLAY_BOMB_RADIUS:MINI_TURRET_DISPLAY_RANGE);
-    const signature=`${structure.id}:${structure.x}:${structure.z}:${world.width}:${world.height}:${danger}`;
+  /** Core's outlines and links around the selected building, or around the one
+   * under the cursor while it is placed or reinstalled (building-guides.ts).
+   * Recomputed when the subject changes, and about once a second for rooms,
+   * pens and links that can change around it. */
+  protected updateBuildingGuides():void {
+    const world=this.world,selected=this.selectedObject,cell=this.hoverCell;
+    const structure=this.tool==='select'&&selected?.kind==='structure'?world?.structures.find(s=>s.id===selected.id):undefined;
+    const placed=this.tool==='install'?this.furniturePlacement?.kind:this.tool in STRUCTURE_DEFINITIONS?this.tool as StructureKind:undefined;
+    const subject=this.areaDrag||!world?undefined:structure?hasBuildingGuides(structure.kind,false)?{kind:structure.kind,x:structure.x,z:structure.z,orientation:structure.orientation??0,structure}:undefined
+      :placed&&cell&&hasBuildingGuides(placed,true)?{kind:placed,x:cell.x,z:cell.z,orientation:this.placementRotation}:undefined;
+    if(!world||!subject){this.hideBuildingGuides();this.refreshGroundOverlays();return;}
+    const signature=`${subject.kind}:${structure?.id}:${subject.x}:${subject.z}:${subject.orientation}:${world.width}:${world.height}:${!!structure?.turret?.wick}:${Math.floor(world.tick/60)}:${world.structures.length}:${world.jobs.length}`;
     if(signature===this.turretPreviewSignature)return;
     this.turretPreviewSignature=signature;this.turretPreviewVisible=true;
-    const cells=miniTurretRadiusCells(world,structure,radius),color=danger?0xe79c7c:0x9bbeb0;
-    this.turretRange.update(world.width,cells,color);
+    const guides=buildingGuides(world,subject);
+    this.turretRange.updateMany(world.width,guides.contours);this.facilityLinks.update(guides.links);
     this.turretTintSurfaces=this.turretRange.surfaces;
     this.refreshGroundOverlays();
   }
@@ -3010,7 +3010,7 @@ export class SceneRenderCore {
     const signature=geometry?`${geometry.style}:${geometry.end.x}:${geometry.end.z}`:'outside';
     if(signature===this.areaSignature)return;
     this.areaSignature=signature;
-    this.recreationHints.hide();this.turretRange.hide();this.turretPreviewVisible=false;this.turretPreviewSignature='';this.turretTintSurfaces=EMPTY_GROUND_OVERLAYS;
+    this.recreationHints.hide();this.hideBuildingGuides();
     try {
     if (!geometry||geometry.stroke.cells?.length===0) {
       this.hover.visible = false; this.areaPreview.hide();this.constructionPreview.hide();
@@ -3077,16 +3077,16 @@ export class SceneRenderCore {
     if (this.areaDrag) { this.updateAreaPreview(); return; }
     this.surfaceTint.clearPreview();
     if(this.tool==='lay-floor'&&isCarpetFloor355(this.selectedFloor)&&this.designationControlHeld){
-      this.recreationHints.hide();this.turretRange.hide();this.clearOrderTargets();this.constructionPreview.hide();
+      this.recreationHints.hide();this.hideBuildingGuides();this.clearOrderTargets();this.constructionPreview.hide();
       const cell=this.hoverCell,world=this.world,copy=cell&&world&&carpetEyedropper(world,this.selectedFloor,cell);
       this.hover.visible=!!copy;if(copy&&cell&&world){const mat=this.hover.material as THREE.MeshBasicNodeMaterial;this.hover.scale.set(1,1,1);this.hover.position.set(cell.x,(surfaceHeightAtCell(world,cell.x,cell.z)??0)+.055,cell.z);mat.color.setHex(0x9dd9ca);mat.opacity=.55;}
       this.hostPort.title(copy?'Pipette : prélever la couleur de ce tapis':'Pipette : choisir un tapis découvert');return;
     }
     if(this.world&&this.hoverCell&&!knownPosition256(this.world,this.hoverCell)){
-      this.recreationHints.hide();this.turretRange.hide();this.clearOrderTargets();this.constructionPreview.hide();this.hover.visible=false;
+      this.recreationHints.hide();this.hideBuildingGuides();this.clearOrderTargets();this.constructionPreview.hide();this.hover.visible=false;
       this.hostPort.title(this.tool==='mine'?'Miner cette zone':UNDISCOVERED_CELL_LABEL_256);return;
     }
-    this.updateTurretPreview();this.updateFacilityLinks();
+    this.updateBuildingGuides();
     const cell = this.hoverCell;
     // The select tool shows a hint for six kinds only: read them from their
     // short list (World order kept), not from six passes over every structure.

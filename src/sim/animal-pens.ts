@@ -44,6 +44,7 @@ const terrainPassable=(world:World,i:number):boolean=>{
 const penBarrier=(s:Structure):boolean=>
   isShipPartKind276(s.kind)||s.kind==='geothermal-generator'||s.kind==='watermill-generator'||s.kind==='wall'||s.kind==='cooler'||s.kind==='vent'||(s.kind==='fence'||s.kind==='barricade')
   ||isPassageDoor(s.kind)&&s.kind!=='animal-flap'&&!(s.door?.holdOpen&&s.door.open);
+export {penBarrier as isPenBarrier};
 const passage=(s:Structure):boolean=>isPassageDoor(s.kind)&&s.kind!=='animal-flap';
 
 /** Mutators call this when a barrier changes within a tick; idle ticks reuse

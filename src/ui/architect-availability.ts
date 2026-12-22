@@ -26,7 +26,7 @@ const BUILD_RESEARCH:Readonly<Partial<Record<Tool,ResearchProject>>>=Object.free
   'drug-lab':'drug-production','biofuel-refinery':'biofuel-refining',
   'machining-table':'machining','hi-tech-research-bench':'microelectronics',
   'multi-analyzer':'multi-analyzer','fabrication-bench':'fabrication',
-  'tool-cabinet':'complex-furniture',
+  'tool-cabinet':'complex-furniture',sarcophagus:'complex-furniture','stele-large':'complex-furniture','stele-grand':'complex-furniture',
   'ied-high-explosive':'ieds','ied-incendiary':'ieds','ied-emp':'ieds','ied-smoke':'ieds','ied-firefoam':'ieds','ied-antigrain':'ieds',
 });
 
@@ -52,6 +52,7 @@ const MIN_SCHEMA:Readonly<Partial<Record<Tool,number>>>=Object.freeze({
   'table-square':90,'table-long':90,'flower-pot':90,grave:89,'remove-floor':89,
   heater:87,'wind-turbine':87,'power-conduit':85,'hidden-conduit':382,'waterproof-conduit':472,'power-switch':85,
   battery:85,'solar-generator':85,'fueled-stove':84,'electric-stove':84,
+  column:256,sarcophagus:256,'stele-large':256,'stele-grand':256,
   'butcher-table':84,cooler:75,'research-bench':73,'tailor-bench':73,
   'wood-generator':42,'standing-lamp':42,'passive-cooler':40,
 });

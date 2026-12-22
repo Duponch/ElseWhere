@@ -15,7 +15,9 @@ export class RangeOutlineLayer {
     this.capacity=2**Math.ceil(Math.log2(Math.max(16,count)));
     for(const name of ['position','color'])this.mesh.geometry.setAttribute(name,new THREE.BufferAttribute(new Float32Array(this.capacity*3),3).setUsage(THREE.DynamicDrawUsage));
   }
-  update(width:number,cells:readonly number[],color:number,cellColors?:ReadonlyMap<number,number>):void {
+  update(width:number,cells:readonly number[],color:number,cellColors?:ReadonlyMap<number,number>):void {this.updateMany(width,[{cells,color,cellColors}]);}
+  /** Several outlines in one draw, each closed on its own cells: they may overlap. */
+  updateMany(width:number,contours:readonly {readonly cells:readonly number[];readonly color:number;readonly cellColors?:ReadonlyMap<number,number>|undefined}[]):void {
     this.revision++;
     const vertices:number[]=[],colors:number[]=[],surfaces:GroundOverlayRect[]=[],t=ZONE_SELECTION_WIDTH,rgb=new THREE.Color();
     const rect=(x0:number,z0:number,x1:number,z1:number)=>{
@@ -23,7 +25,7 @@ export class RangeOutlineLayer {
       for(let i=0;i<6;i++)colors.push(rgb.r,rgb.g,rgb.b);
       surfaces.push(groundOverlayRect(x0,z0,x1,z1,rgb,1));
     };
-    for(const [i,mask]of zoneBoundaryEdges(width,cells)){
+    for(const {cells,color,cellColors} of contours)for(const [i,mask]of zoneBoundaryEdges(width,cells)){
       rgb.setHex(cellColors?.get(i)??color);
       const x=i%width,z=Math.floor(i/width),w=x-.5,e=x+.5,n=z-.5,s=z+.5;
       if(mask&1)rect(w,n,w+t,s);if(mask&2)rect(e-t,n,e,s);

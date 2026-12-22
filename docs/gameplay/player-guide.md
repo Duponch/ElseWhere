@@ -99,6 +99,14 @@ Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Appriv
 - **Filtres étoilés** : dans les réglages d'une réserve ou d'une étagère, ouvrez une catégorie : les premières lignes, marquées d'une étoile, trient selon l'état des objets. Vêtements de mort à part, armes à fondre près de la fonderie, corps d'étrangers dans une autre zone que ceux de vos colons.
 - **Fonte** : **Fondre une arme** et **Fondre une armure** acceptent tout objet contenant du métal, gilets pare-balles, armures de marine et armes à charge comprises. **Attention** : comme dans RimWorld, une nouvelle facture de fonte ou « Brûler des vêtements » a tout coché au départ. Suspendez-la ou réglez ses filtres avant que quelqu'un s'en occupe. [Portée et limites](../development/reserves-filtres-20261222.md)
 
+## Bien placer un bâtiment
+
+- **Avant de cliquer**, le bâtiment tenu montre ce qu'il fera : portée d'une tourelle et zone trop proche, pièce qu'un chauffage va chauffer, cercle éclairé d'une lampe, terrain que fermera la clôture autour d'un marqueur d'enclos, cases vendables d'une balise orbitale, case où se tiendra la personne qui travaille.
+- **Lignes entre meubles** : une ligne claire relie un meuble à ceux qui en profitent (table de chevet et lit, armoire à outils et atelier). Une ligne rouge montre un lien qui sera perdu ou un appareil sans courant. Les mêmes repères reviennent quand vous choisissez un bâtiment déjà construit.
+- **Ateliers** : un message prévient si l'atelier posé sera plus lent, dehors, au froid sous 9 °C, au chaud au-dessus de 35 °C ou hors de la pièce de son rôle.
+- **Colonnes, sarcophage et stèles** : la colonne (Structure) porte le toit au milieu d'une grande salle. Le sarcophage et les deux stèles (Divers) demandent Mobilier complexe ; un proche enterré dans un sarcophage réconforte toute la colonie.
+- **Balise orbitale** et **lampe solaire** : un bouton crée d'un coup la réserve ou la zone de culture sur les cases qu'elles servent. [Portée et limites](../development/alertes-reperes-20261222.md).
+
 ## Nommer, lire le terrain et choisir un maître — schéma 657
 
 - **Noms** : après quelques jours calmes, un colon vous demande de nommer votre faction et votre colonie. **Renommer** existe aussi sur une zone de stockage ou de culture, dans la fenêtre d'une facture, sur la fiche d'un animal et, pour la colonie et la faction, dans l'onglet Monde.
