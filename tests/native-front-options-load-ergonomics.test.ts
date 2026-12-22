@@ -84,7 +84,7 @@ test('Interface options toggle and persist both camera preferences independently
   f.options.getCameraControls=()=>camera;
   f.options.onCameraControlsChange=value=>{camera=value;return f.writes('camera',value);};
   f.menu.showOptions!();
-  await f.click('option-section-interface');
+  await f.click('option-section-controls');
   expect(f.control('camera-edge-scroll').active).toBe(true);
   expect(f.control('camera-zoom-to-mouse').active).toBe(false);
   await f.click('camera-edge-scroll');

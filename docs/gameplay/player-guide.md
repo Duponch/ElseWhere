@@ -205,6 +205,8 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Sapeurs et butin des pillards (schéma 650).** Un raid important peut envoyer des sapeurs qui creusent la roche et ouvrent vos murs pour contourner vos tourelles : le message d’arrivée l’annonce, et tuer les sapeurs ramène le raid à un assaut ordinaire. Les pillards portent de l’argent, des médicaments, des drogues ou des matériaux selon leur faction ; ils les lâchent en tombant et les emportent s’ils fuient. [Règles et limites](../development/sapeurs-butin-650-20261222.md).
 
+**Changer les touches du clavier.** Menu → Options → **Commandes** → **Configuration du clavier** : chaque commande a deux touches. Cliquez une touche, puis appuyez sur la nouvelle ; Échap garde l’ancienne. Un clic droit rend la touche d’origine ou n’en garde aucune. Si la touche servait à une autre commande du même groupe, celle-ci la perd et la fenêtre vous le dit. Les outils, l’aide et les astuces affichent toujours vos touches. Le choix reste dans ce navigateur, pour toutes vos parties. [Détails et limites](../development/raccourcis-clavier-20261222.md).
+
 **Raids de mécanoïdes en capsules et en groupes.** Les mécanoïdes peuvent tomber en capsules près d’un ou de plusieurs bords, ou entrer à pied de plusieurs côtés à la fois. Comme les autres raids qui attendent avant d’attaquer, ils se rassemblent loin de la colonie pendant deux à six heures : c’est le moment de fermer les portes et de placer vos tireurs. [Règles et limites](../development/arrivee-mecanoides-657-20261222.md).
 
 **Maladies en voyage.** Une caravane peut tomber malade sur la route : grippe, peste, paludisme, parasites ou une autre maladie du biome traversé, et ses animaux ont les leurs. C’est quatre fois plus rare qu’à la colonie, mais il faut un médecin et des médicaments dans le convoi. Une lettre nomme les malades. [Règles et limites](../development/maladies-caravane-20261222.md).
@@ -709,8 +711,8 @@ Choisissez trois personnes, démarrez en pause, puis utilisez **Reprendre**
 pour faire arriver les capsules. La carte **Conseils**, qui s’ouvre en bas à
 gauche après l’ouverture des capsules, vous aide ensuite à préparer
 travail, réserves, trois **Couchages au sol** gratuits, abri et repas.
-Une marque de couchage ne crée ni toit ni température adaptée. Le bouton **Aide** à l’accueil, le bouton **Aide** en haut à droite en partie
-et la touche **H** ouvrent la même aide ; elle décrit les outils existants
+Une marque de couchage ne crée ni toit ni température adaptée. Le bouton **Aide** à l’accueil et le bouton **Aide** en haut à droite en partie
+ouvrent la même aide ; elle décrit les outils existants
 sans donner d’ordres ou de fournitures à votre place. Pendant les chargements
 et la création du monde, une astuce change toutes les 17,5 secondes.
 [Carte, bouton Aide et astuces](guidance-native-1.md). Pendant la partie,

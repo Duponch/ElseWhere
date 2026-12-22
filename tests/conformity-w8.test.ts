@@ -21,6 +21,7 @@ import {SCHEMA_VERSION,type Command,type Structure,type World} from '../src/sim/
 import {toolDefinitions} from '../src/ui/layout.ts';
 import {ORDERS_PALETTE_HOTKEYS,ZONES_PALETTE_HOTKEYS,paletteHotkeyTool} from '../src/ui/main-tab-hotkeys.ts';
 import {GAMEPLAY_TIPS} from '../src/ui3d/native-tips.ts';
+import {withKeyNames} from '../src/ui/key-bindings.ts';
 import {buildNativeHelp} from '../src/ui3d/native-help.ts';
 import {LOW_FOOD_NUTRITION_PER_COLONIST,LOW_FOOD_START_TICK,SERIOUS_HYPOTHERMIA,coreHumanEdibleItem,freeColonistsSpawned,readLowFood,readSeriousHypothermia,storedHumanNutrition} from '../src/ui/core-colony-alerts.ts';
 import {researchProjects} from '../src/ui/research-projects.ts';
@@ -162,7 +163,7 @@ describe('keys C and X are Core Designator_Cancel and Designator_Deconstruct',()
     expect(toolDefinitions.filter(t=>t.key==='C'||t.key==='X').map(t=>t.id).sort()).toEqual(['cancel','deconstruct']);
   });
   test('the help page and the loading tips name C Annuler and X Déconstruire',()=>{
-    const tip=GAMEPLAY_TIPS.find(t=>/\bC\b/.test(t)&&/\bX\b/.test(t))!;
+    const tip=GAMEPLAY_TIPS.map(withKeyNames).find(t=>/\bC\b/.test(t)&&/\bX\b/.test(t))!;
     expect(tip).toMatch(/C choisit Annuler et X Déconstruire/);expect(tip).not.toMatch(/Abattre/);
     const pages=buildNativeHelp({showPage:()=>{},panel:async()=>{},category:()=>{},tool:()=>{}} as never);
     const keys=pages.find(p=>p.id==='help-shortcuts')!.rows.find(r=>r.id==='key-tools')!;

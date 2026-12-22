@@ -9,6 +9,7 @@ import {readFirstDayGuide} from '../src/ui/first-day-guide';
 import {buildNativeHelp} from '../src/ui3d/native-help';
 import {buildNativeLaunchPage} from '../src/ui3d/native-launch';
 import {createTipRotator,GAMEPLAY_TIPS,TIP_INTERVAL_MS} from '../src/ui3d/native-tips';
+import {withKeyNames} from '../src/ui/key-bindings';
 import {createNativeFrontMenu} from '../src/ui3d/native-front';
 import {LaunchProgress} from '../src/ui/launch-progress';
 import type {FrontMenuOptions} from '../src/ui/front-menu';
@@ -203,8 +204,8 @@ describe('loading-screen tips · Aide en partie (interface)',()=>{
   it('offers about forty distinct French tips sized for the loading screen',()=>{
     expect(GAMEPLAY_TIPS.length).toBeGreaterThanOrEqual(40);
     expect(new Set(GAMEPLAY_TIPS).size).toBe(GAMEPLAY_TIPS.length);
-    for(const tip of GAMEPLAY_TIPS){expect(tip.length).toBeLessThanOrEqual(160);expect(tip).toMatch(/[.!]$/);expect(tip).not.toMatch(/RimWorld/i);}
-    expect(GAMEPLAY_TIPS.some(tip=>tip.startsWith('H ouvre le carnet de survie'))).toBe(true);
+    for(const tip of GAMEPLAY_TIPS.map(withKeyNames)){expect(tip.length).toBeLessThanOrEqual(160);expect(tip).toMatch(/[.!]$/);expect(tip).not.toMatch(/RimWorld/i);}
+    expect(GAMEPLAY_TIPS.some(tip=>tip.includes('ouvre le carnet de survie'))).toBe(true);
   });
 
   it('shows a tip below the progress of the colony loading screen',()=>{
@@ -235,10 +236,10 @@ describe('loading-screen tips · Aide en partie (interface)',()=>{
     await control('difficulty-adventure-story').onActivate();await control('reloadable').onActivate();await control('story-next').onActivate();
     expect(page?.id).toBe('front-world');expect(tip()).toBeUndefined();
     void control('generate-world').onActivate();
-    const first=tip();expect(GAMEPLAY_TIPS).toContain(first);
+    const first=tip();expect(GAMEPLAY_TIPS.map(withKeyNames)).toContain(first);
     expect(page!.rows.find(row=>row.id==='loading-tip')!.region).toBe('navigation');
     vi.advanceTimersByTime(TIP_INTERVAL_MS-1000);expect(tip()).toBe(first);
-    vi.advanceTimersByTime(2000);const second=tip();expect(GAMEPLAY_TIPS).toContain(second);expect(second).not.toBe(first);
+    vi.advanceTimersByTime(2000);const second=tip();expect(GAMEPLAY_TIPS.map(withKeyNames)).toContain(second);expect(second).not.toBe(first);
     await control('cancel-generation').onActivate();expect(tip()).toBeUndefined();
     pending?.reject(Error('cancelled'));expect(vi.getTimerCount()).toBe(0);
     expect(options.onStart).not.toHaveBeenCalled();expect(options.worldCreation!.confirmSite).not.toHaveBeenCalled();

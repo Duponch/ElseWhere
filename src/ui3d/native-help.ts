@@ -5,6 +5,7 @@ import {readFirstDayGuide, type FirstDayGuideAction} from '../ui/first-day-guide
 import {captureFoodReadability} from '../sim/food-readability';
 import {knownBuilding256, knownPile256} from '../ui/exploration-readers-256';
 import {GESTURE_ACTION_LABELS} from '../ui/guidance-card';
+import {withKeyNames} from '../ui/key-bindings';
 
 export interface NativeHelpActions extends Pick<NativeUiActions, 'showPage' | 'panel' | 'category' | 'tool'> {
   currentWorld?: () => World | undefined;
@@ -24,7 +25,7 @@ const firstDaySections: readonly HelpSection[] = [
   {id: 'work', title: 'Travail et Planning', text: 'Vérifier les capacités des colons et cocher construction, culture et transport. Avec Priorités manuelles, 1 est la plus forte priorité et une case vide désactive un métier. Planning règle les heures de repos, de loisirs et de travail.', action: {panel: 'work'}, actionLabel: 'Ouvrir Travail'},
   {id: 'stockpile', title: 'Zones → Réserve', text: 'Tracer des cases accessibles, puis inspecter la réserve pour choisir ses filtres et sa priorité. Les transporteurs y regroupent les objets physiques. Une étagère construite offre trois piles par case et ses propres filtres.', action: {panel: 'architect', mapTools: 'zones', tool: 'stockpile'}, actionLabel: 'Choisir Réserve'},
   {id: 'orders', title: 'Ordres et équipements', text: 'Récolter les plantes mûres et abattre les arbres. Les produits apparaissent au sol ; ils doivent être transportés. Pour les armes initiales, sélectionner un seul colon, faire un clic droit sur l’arme au sol et choisir Équiper. Les politiques d’Assignation ne choisissent pas une arme à sa place.', action: {panel: 'architect', mapTools: 'orders'}, actionLabel: 'Ouvrir Ordres'},
-  {id: 'furniture', title: 'Architecte → Mobilier / Structure', text: 'Un couchage au sol est immédiat et gratuit ; un lit, des murs et des portes demandent des matériaux livrés puis du travail de construction. Q / E tourne le meuble. Inspecter un chantier indique ce qui lui manque.', action: {panel: 'architect', category: 'furniture'}, actionLabel: 'Ouvrir Mobilier'},
+  {id: 'furniture', title: 'Architecte → Mobilier / Structure', text: 'Un couchage au sol est immédiat et gratuit ; un lit, des murs et des portes demandent des matériaux livrés puis du travail de construction. {touche:Designator_RotateLeft} / {touche:Designator_RotateRight} tourne le meuble. Inspecter un chantier indique ce qui lui manque.', action: {panel: 'architect', category: 'furniture'}, actionLabel: 'Ouvrir Mobilier'},
   {id: 'cultivation', title: 'Zones → Culture', text: 'Choisir une plante adaptée au sol et au climat. Le riz pousse vite ; une zone dessinée ne fournit pas de nourriture immédiatement. Le semis et la récolte demandent un colon affecté à Culture.', action: {panel: 'architect', mapTools: 'zones', tool: 'growing'}, actionLabel: 'Choisir Culture'},
   {id: 'production', title: 'Architecte → Production', text: 'Construire une cuisinière et ajouter une facture de repas dans son inspection. Il faut un cuisinier, des ingrédients accessibles et, selon le poste, du combustible ou de l’électricité.', action: {panel: 'architect', category: 'production'}, actionLabel: 'Ouvrir Production'},
   {id: 'shelter', title: 'Abri et santé', text: 'Contrôler le toit au-dessus des couchages et la température des pièces. Un couchage affecté aux soins, un médecin et des médicaments accessibles permettent les soins ; inspecter Santé pour comprendre une blessure. Les alertes conduisent aux personnes concernées.'},
@@ -34,21 +35,22 @@ const firstDaySections: readonly HelpSection[] = [
 ];
 
 const shortcutRows: readonly NativeRow[] = [
-  {id: 'key-space', label: 'Espace', detail: 'Mettre en pause ou reprendre à la dernière vitesse active.'},
-  {id: 'key-speed', label: '1 / 2 / 3', detail: 'Choisir respectivement les vitesses ×1 / ×3 / ×6.'},
-  {id: 'key-tab', label: 'Tab', detail: 'Ouvrir ou fermer Architecte.'},
-  {id: 'key-f1-f3', label: 'F1 / F2 / F3', detail: 'Ouvrir ou fermer Travail / Planning / Assignations.'},
-  {id: 'key-f4-f7', label: 'F4 / F5 / F6 / F7', detail: 'Ouvrir ou fermer Animaux / Faune / Recherche / Quêtes.'},
-  {id: 'key-f8', label: 'F8', detail: 'Ouvrir Monde sur les cartes.'},
-  {id: 'key-f9', label: 'F9', detail: 'Ouvrir ou fermer Historique.'},
+  {id: 'key-space', label: '{touche:TogglePause}', detail: 'Mettre en pause ou reprendre à la dernière vitesse active.'},
+  {id: 'key-speed', label: '{touche:TimeSpeed_Normal} / {touche:TimeSpeed_Fast} / {touche:TimeSpeed_Superfast}', detail: 'Choisir respectivement les vitesses ×1 / ×3 / ×6.'},
+  {id: 'key-tab', label: '{touche:MainTab_Architect}', detail: 'Ouvrir ou fermer Architecte.'},
+  {id: 'key-f1-f3', label: '{touche:MainTab_Work} / {touche:MainTab_Schedule} / {touche:MainTab_Assign}', detail: 'Ouvrir ou fermer Travail / Planning / Assignations.'},
+  {id: 'key-f4-f7', label: '{touche:MainTab_Animals} / {touche:MainTab_Wildlife} / {touche:MainTab_Research} / {touche:MainTab_Quests}', detail: 'Ouvrir ou fermer Animaux / Faune / Recherche / Quêtes.'},
+  {id: 'key-f8', label: '{touche:MainTab_World}', detail: 'Ouvrir Monde sur les cartes.'},
+  {id: 'key-f9', label: '{touche:MainTab_History}', detail: 'Ouvrir ou fermer Historique.'},
   {id: 'key-save', label: 'Ctrl+S / ⌘+S', detail: 'Sauvegarder la partie actuelle.'},
   {id: 'key-help', label: 'Aide', detail: 'Ouvrir ce carnet avec le bouton Aide, en haut à droite.'},
   {id: 'key-escape', label: 'Échap', detail: 'Fermer la fenêtre ouverte, quitter l’outil ou retirer la sélection. Une fois ces niveaux fermés, Échap ouvre le Menu.'},
-  {id: 'key-rotate', label: 'Q / E ou clic milieu bref', detail: 'Tourner le meuble ou le plan orientable en cours de placement.'},
-  {id: 'key-tools', label: 'Commandes de la sélection', detail: 'Chaque commande affiche son raccourci quand elle en possède un. Dans Ordres et Zones, C choisit Annuler et X choisit Déconstruire.'},
+  {id: 'key-rotate', label: '{touche:Designator_RotateLeft} / {touche:Designator_RotateRight} ou clic milieu bref', detail: 'Tourner le meuble ou le plan orientable en cours de placement.'},
+  {id: 'key-tools', label: 'Commandes de la sélection', detail: 'Chaque commande affiche son raccourci quand elle en possède un. Dans Ordres et Zones, {touche:Designator_Cancel} choisit Annuler et {touche:Designator_Deconstruct} choisit Déconstruire.'},
   {id: 'key-palette', label: 'Lettres d’une palette', detail: 'Palette Ordres ou Zones ouverte : la lettre affichée sur chaque outil le choisit.'},
-  {id: 'key-r', label: 'R', detail: 'Mobiliser ou démobiliser les colons sélectionnés lorsque la commande est disponible.'},
-  {id: 'key-screen', label: 'F10 / F11', detail: 'Enregistrer une image PNG de la carte / masquer ou réafficher l’interface.'},
+  {id: 'key-r', label: '{touche:Command_ColonistDraft}', detail: 'Mobiliser ou démobiliser les colons sélectionnés lorsque la commande est disponible.'},
+  {id: 'key-screen', label: '{touche:TakeScreenshot} / {touche:ToggleScreenshotMode}', detail: 'Enregistrer une image PNG de la carte / masquer ou réafficher l’interface.'},
+  {id: 'key-change', label: 'Changer une touche', detail: 'Options → Commandes → Configuration du clavier : deux touches par commande. Une touche déjà prise par une commande du même groupe lui est retirée.'},
   {id: 'map-designation', label: 'Tracer un rectangle', detail: 'Abattage, récolte, réserves et annulation : cliquer ou maintenir le bouton gauche pour tracer un rectangle. Les cases retenues sont surlignées. Relâcher applique ; Échap ou clic droit annule le tracé.'},
   {id: 'map-orders', label: 'Clic droit / Maj', detail: 'Avec un colon sélectionné, consulter les ordres réellement disponibles sur la case. Maj ajoute les travaux compatibles à leur file. Les déplacements tactiques admettent une file ; les attaques, la consommation et les autres ordres directs la refusent.'},
   {id: 'camera', label: 'Caméra', detail: 'La molette zoome. Glissez avec le bouton droit pour tourner, ou avec le bouton milieu pour déplacer la vue. Avec plusieurs colons mobilisés, le glissé droit trace leurs destinations et Alt garde la rotation.'},
@@ -77,10 +79,10 @@ export function buildNativeHelp(actions: NativeHelpActions): NativePage[] {
   });
   const page = (id: string, title: string, rows: NativeRow[], subtitle?: string, controls: NativeControl[] = []): NativePage => ({id, title, rows, subtitle, width: 7.8, modal: true, actions: [...controls, {id: `${id}-back`, label: 'Sommaire', onActivate: back}], onClose: back});
   const firstDay = page('help-first-day', 'Votre première journée', firstDaySections.map(section => ({
-    id: `help-${section.id}`, label: section.title, detail: section.text,
+    id: `help-${section.id}`, label: section.title, detail: withKeyNames(section.text),
     ...section.action ? {controls: [actionControl(`help-open-${section.id}`, section.actionLabel ?? 'Ouvrir', section.action)]} : {}
   })), 'Carnet de survie · conseils facultatifs, sans modification automatique de la colonie.');
-  const shortcuts = page('help-shortcuts', 'Commandes et raccourcis', shortcutRows.map(row => ({...row})), 'Les règles et les accès physiques restent vérifiés par la simulation.');
+  const shortcuts = page('help-shortcuts', 'Commandes et raccourcis', shortcutRows.map(row => ({...row, label: withKeyNames(row.label), ...row.detail === undefined ? {} : {detail: withKeyNames(row.detail)}})), 'Les règles et les accès physiques restent vérifiés par la simulation.');
 
   const learning = actions.learning, current = learning?.current;
   const learned: FirstGesturesLearningState['learned'] = learning?.state.learned ?? {};

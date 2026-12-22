@@ -24,6 +24,7 @@ import {foreignMortar644,mortarOperator404} from '../sim/mortar-404';
 import {allowedShells649,mannedBy649} from '../sim/mortar-man-649';
 import {MORTAR_SHELLS_404,isMortarShell404} from '../sim/mortar-shells-404';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
+import {mainKeyLabel} from '../ui/key-bindings';
 import {canFollowPawn} from '../render/pawn-camera-follow';
 import {personalJournalEvents} from '../ui/journal-events';
 import {composeThingPane, objectPaneParts, lineOfRow, type PaneGauge, type PaneSpec, type PaneTab} from './native-thing-pane';
@@ -313,7 +314,7 @@ async function send(command: Command): Promise<unknown> {
   owner.refresh(); return result;
 }
 function command(id: string, label: string, value: Command, disabled = false, active = false, hint?: string): NativeControl { return control(id, label, async gesture => {for(const next of latest.world?personalOrderCommands378(latest.world,value,!!gesture?.shift):[value])await send(next);}, disabled, active, hint); }
-function mapGizmoHint(id:string):string|undefined {const key=id==='material-permission'?'F':id==='power-toggle'?'V':id==='cancel'?'C':id==='deconstruct'?'X':undefined;return key?`Raccourci ${key} · agit sur la sélection.`:undefined;}
+function mapGizmoHint(id:string):string|undefined {const key=id==='material-permission'?mainKeyLabel('Command_ItemForbid'):id==='power-toggle'?mainKeyLabel('Command_TogglePower'):id==='cancel'?mainKeyLabel('Designator_Cancel'):id==='deconstruct'?mainKeyLabel('Designator_Deconstruct'):undefined;return key?`Raccourci ${key} · agit sur la sélection.`:undefined;}
 function choices<T extends string | number>(id: string, label: string, value: T, values: readonly T[], change: (value: T) => unknown, labelOf: (value: T) => string = String, disabled = false): NativeRow {
   const options = values.map((next, index) => control(`${id}-${index}`, labelOf(next), () => change(next), disabled, value === next));
   const select = control(id, labelOf(value), () => undefined, disabled);
@@ -1097,7 +1098,7 @@ function objectPage(world: World, objects: readonly MapObjectSelection[]): Nativ
     if (use && !structure.ancientBed409 && minifiable(structure.kind) && owner.placeFurniture) actions.push(control('reinstall', 'Réinstaller', () => owner.placeFurniture!(structure.id)));
     if (use && structure.door) rows.push(booleanRow('door-hold', 'Maintenir ouverte', !!structure.door.holdOpen, value => send({ type: 'door-policy', structureId: structure.id, setting: 'holdOpen', value })), booleanRow('door-forbidden', 'Interdire le passage', !!structure.door.forbidden, value => send({ type: 'door-policy', structureId: structure.id, setting: 'forbidden', value })));
     const toggle=requestedPowerToggle(world,structure);
-    if(toggle){const power=booleanRow('power',structure.kind==='vent'?'Ouverture demandée':'Interrupteur demandé',toggle.active,on=>send(toggle.command(on)));power.controls![0]!.hint='Raccourci V · un colon effectuera le changement demandé.';rows.push(power);}
+    if(toggle){const power=booleanRow('power',structure.kind==='vent'?'Ouverture demandée':'Interrupteur demandé',toggle.active,on=>send(toggle.command(on)));power.controls![0]!.hint=`${mainKeyLabel('Command_TogglePower')?`Raccourci ${mainKeyLabel('Command_TogglePower')} · un`:'Un'} colon effectuera le changement demandé.`;rows.push(power);}
     if (use && structure.fuel) rows.push(booleanRow('refuel', 'Autoriser le remplissage', structure.fuel.autoRefuel, enabled => send({ type: 'refuel-policy', structureId: structure.id, enabled })));
     if (use && ['table', 'table-square', 'table-long', 'table-large', 'campfire'].includes(structure.kind)) rows.push(booleanRow('gather-spot', 'Point de rencontre', structure.gatherSpot !== false, enabled => {
       const fresh = latest.world, current = fresh?.structures.find(current => current.id === structure.id);

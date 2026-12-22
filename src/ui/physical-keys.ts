@@ -5,13 +5,12 @@
  * no state, no World. */
 
 /** Core KeyBindings.xml `Misc1` … `Misc12` (defaultKeyCodeA). The command
- * gizmos name these bindings, never a letter, so the key follows the binding. */
+ * gizmos name these bindings, never a letter, so the key follows the player's
+ * choice (src/ui/key-bindings.ts). */
 export const CORE_MISC_KEYS={Misc1:'KeyB',Misc2:'KeyH',Misc3:'KeyY',Misc4:'KeyN',Misc5:'KeyJ',Misc6:'KeyU',Misc7:'KeyM',Misc8:'KeyK',Misc9:'KeyI',Misc10:'KeyL',Misc11:'KeyO',Misc12:'KeyP'} as const;
 /** Core command bindings that are not `Misc` keys. */
 export const CORE_COMMAND_KEYS={Command_TogglePower:'KeyV',Command_ItemForbid:'KeyF',Command_ColonistDraft:'KeyR',Designator_Cancel:'KeyC',Designator_Deconstruct:'KeyX'} as const;
 export type CoreCommandBinding=keyof typeof CORE_MISC_KEYS|keyof typeof CORE_COMMAND_KEYS;
-const BINDING_CODES:Readonly<Record<CoreCommandBinding,string>>=Object.freeze({...CORE_MISC_KEYS,...CORE_COMMAND_KEYS});
-export const bindingCode=(binding:CoreCommandBinding):string=>BINDING_CODES[binding];
 
 /** Lower-case QWERTY letter of a physical letter key (`KeyB` → `b`), else
  * undefined. Every letter shortcut table of Elsewhere is written in these. */
@@ -24,24 +23,28 @@ export function physicalDigit(event:{code?:string}):number|undefined {
   const match=/^Digit([0-9])$/.exec(event.code??'');return match?Number(match[1]):undefined;
 }
 
-/** Core MapDolly_Up/Down/Left/Right: W, S, A, D (and the arrows), by position. */
-export const CAMERA_DOLLY_CODES:Readonly<Record<string,'up'|'down'|'left'|'right'>>=Object.freeze({
-  KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+/** Names of the keys that print no letter, on a French keyboard. */
+const KEY_NAMES:Readonly<Record<string,string>>=Object.freeze({
+  Space:'Espace',Tab:'Tab',Enter:'Entrée',Escape:'Échap',Backspace:'Retour arrière',Delete:'Suppr',Insert:'Inser',Home:'Début',End:'Fin',PageUp:'Page préc.',PageDown:'Page suiv.',
+  ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',AltLeft:'Alt gauche',AltRight:'Alt droite',ShiftLeft:'Maj gauche',ShiftRight:'Maj droite',ControlLeft:'Ctrl gauche',ControlRight:'Ctrl droite',
+  MetaLeft:'Système gauche',MetaRight:'Système droite',CapsLock:'Verr. maj',NumLock:'Verr. num',ScrollLock:'Arrêt défil',PrintScreen:'Impr. écran',Pause:'Pause',ContextMenu:'Menu',
+  Comma:',',Period:'.',Semicolon:';',Quote:'\'',Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Slash:'/',IntlBackslash:'<',
+  NumpadMultiply:'Pavé *',NumpadAdd:'Pavé +',NumpadSubtract:'Pavé -',NumpadDivide:'Pavé /',NumpadDecimal:'Pavé .',NumpadEnter:'Pavé Entrée',
 });
-export const cameraDollyDirection=(code:string|undefined)=>code!==undefined&&Object.hasOwn(CAMERA_DOLLY_CODES,code)?CAMERA_DOLLY_CODES[code]:undefined;
 
 /** Characters printed on the player's keys, read once from the browser when it
  * offers them (Chrome's keyboard layout map). Without it, the QWERTY letter. */
 let layoutLabels:ReadonlyMap<string,string>|undefined;
 export function setKeyboardLayoutLabels(labels:ReadonlyMap<string,string>|undefined):void {layoutLabels=labels;}
 export function physicalKeyLabel(code:string):string {
+  // The digit row is named by its digits, printed on every layout.
+  if(/^Digit[0-9]$/.test(code))return code.slice(5);
+  if(/^Numpad[0-9]$/.test(code))return `Pavé ${code.slice(6)}`;
   const printed=layoutLabels?.get(code);
   if(printed&&printed.trim())return printed.toUpperCase();
   if(/^Key[A-Z]$/.test(code))return code.slice(3);
-  if(/^Digit[0-9]$/.test(code))return code.slice(5);
-  return code;
+  return Object.hasOwn(KEY_NAMES,code)?KEY_NAMES[code]!:code;
 }
-export const bindingLabel=(binding:CoreCommandBinding):string=>physicalKeyLabel(bindingCode(binding));
 /** Asks the browser once for the printed characters; no effect where the API
  * does not exist. Labels only: the bindings always read `event.code`. */
 export async function loadKeyboardLayoutLabels(keyboard:unknown=(globalThis.navigator as {keyboard?:unknown}|undefined)?.keyboard):Promise<boolean> {

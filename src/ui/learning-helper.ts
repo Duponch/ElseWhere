@@ -1,3 +1,4 @@
+import {withKeyNames} from './key-bindings';
 import {parseFirstGesturesLearning,type FirstGestureId} from './first-gestures-learning';
 
 /** Learning helper (Core LessonAutoActivator, LearningReadout and
@@ -190,7 +191,7 @@ export function createLearningHelper(options:LearningHelperOptions){
     get suspended(){return suspended;},
     get shown():ShownConcept[]{
       if(!record.enabled||suspended)return [];
-      return active.map(id=>{const concept=byId.get(id)!;return {id,title:concept.title,text:concept.text,knowledge:knowledge(id)};});
+      return active.map(id=>{const concept=byId.get(id)!;return {id,title:concept.title,text:withKeyNames(concept.text),knowledge:knowledge(id)};});
     },
     concept:(id:string)=>byId.get(id),
     knowledge,isComplete,opportunity,desire,

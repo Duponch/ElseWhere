@@ -1,21 +1,24 @@
+import {withKeyNames} from '../ui/key-bindings';
 import type {NativeRow} from './native-contract';
 
 /** Loading-screen tips written for Elsewhere's own controls and rules (no
  * text taken from the reference game). Each one describes something that the
- * current game does; update or remove a tip when its rule changes. */
+ * current game does; update or remove a tip when its rule changes. A command's
+ * key is written `{touche:…}` and shown with the player's own key. */
 export const GAMEPLAY_TIPS:readonly string[]=Object.freeze([
   // Interface et commandes
-  'Espace met la partie en pause, puis la relance à la dernière vitesse choisie.',
-  'Les touches 1, 2 et 3 règlent la vitesse sur ×1, ×3 et ×6.',
-  'Tab ouvre Architecte. F1, F2 et F3 ouvrent Travail, Planning et Assignations.',
-  'F8 ouvre Monde sur la liste des cartes de la campagne.',
-  'H ouvre le carnet de survie : premiers gestes, commandes et conseils pour la colonie actuelle.',
+  '{touche:TogglePause} met la partie en pause, puis la relance à la dernière vitesse choisie.',
+  'Les touches {touche:TimeSpeed_Normal}, {touche:TimeSpeed_Fast} et {touche:TimeSpeed_Superfast} règlent la vitesse sur ×1, ×3 et ×6.',
+  '{touche:MainTab_Architect} ouvre Architecte. {touche:MainTab_Work}, {touche:MainTab_Schedule} et {touche:MainTab_Assign} ouvrent Travail, Planning et Assignations.',
+  '{touche:MainTab_World} ouvre Monde sur la liste des cartes de la campagne.',
+  'Le bouton Aide ouvre le carnet de survie : premiers gestes, commandes et conseils pour la colonie actuelle.',
   'Ctrl+S (⌘+S sur Mac) sauvegarde la partie en cours.',
   'La molette règle le zoom, le bouton droit glissé fait tourner la caméra, le bouton central ou les flèches la déplacent.',
-  'Maintenez Alt au-dessus d’une case pour lire son terrain, sa fertilité, sa lumière, sa température et son toit.',
-  'Q et E tournent un meuble ou un plan orientable avant sa pose.',
-  'C choisit Annuler et X Déconstruire, comme dans le jeu de base ; M, B, L et S choisissent directement Miner, Mur, Lit et Réserve.',
-  'Avec des colons sélectionnés, R les mobilise ou les démobilise ; sans sélection, R choisit Récolter.',
+  'Maintenez {touche:ShowCellInspector} au-dessus d’une case pour lire son terrain, sa fertilité, sa lumière, sa température et son toit.',
+  '{touche:Designator_RotateLeft} et {touche:Designator_RotateRight} tournent un meuble ou un plan orientable avant sa pose.',
+  '{touche:Designator_Cancel} choisit Annuler et {touche:Designator_Deconstruct} Déconstruire quand Architecte, Ordres ou Zones est ouvert ; chaque outil affiche sa touche.',
+  'Options, puis Commandes, permet de changer les touches du clavier.',
+  'Avec des colons sélectionnés, {touche:Command_ColonistDraft} les mobilise ou les démobilise.',
   'Réserves, zones, abattage et récolte se tracent en rectangle : relâchez pour appliquer, Échap ou clic droit pour annuler le tracé.',
   'Avec un colon sélectionné, un clic droit sur une case liste les ordres réellement possibles à cet endroit.',
   'Maj ajoute un travail compatible à la file d’un colon au lieu de remplacer ce qu’il fait.',
@@ -82,7 +85,7 @@ export function createTipRotator(options:{tips?:readonly string[];random?:()=>nu
       }
       if(!order.length)return '';
       if(shownAt<0||now-shownAt>TIP_INTERVAL_MS){index=(index+1)%order.length;shownAt=now;}
-      return order[index]!;
+      return withKeyNames(order[index]!);
     },
     reset(){shownAt=-1;},
   };

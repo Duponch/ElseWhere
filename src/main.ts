@@ -30,8 +30,9 @@ import {nativeHelpPage} from './ui3d/native-help';
 import {createNativeGuidance,type NativeGuidanceCard} from './ui3d/native-guidance-card';
 import {loadingTips} from './ui3d/native-tips';
 import {createGuidanceCardSession,startingArrivalPending} from './ui/guidance-card';
-import {mainTabHotkey,paletteHotkeyTool} from './ui/main-tab-hotkeys';
-import {loadKeyboardLayoutLabels,physicalDigit,physicalLetter} from './ui/physical-keys';
+import {mainTabForKey,paletteToolForKey} from './ui/main-tab-hotkeys';
+import {KEY_PREFERENCES_STORAGE,boundAmong,keyBound,parseKeyPreferences,serializeKeyPreferences,setKeyPreferences,type KeyPreferences} from './ui/key-bindings';
+import {loadKeyboardLayoutLabels,physicalLetter} from './ui/physical-keys';
 import {gotoLineRoots} from './ui/multi-goto';
 import {CAMERA_CONTROLS_PREFERENCE_KEY,parseCameraControls,type CameraControlsPreference} from './ui/camera-controls-preference';
 import {createNativeSaveManager} from './ui3d/native-saves';
@@ -970,6 +971,11 @@ function setUiThemePreference(value:UiTheme):boolean{
  }
  try{localStorage.setItem(UI_THEME_PREFERENCE_KEY,JSON.stringify(uiTheme));return true;}catch{return false;}
 }
+setKeyPreferences(parseKeyPreferences(localStorage.getItem(KEY_PREFERENCES_STORAGE)));
+function saveKeyPreferences(value:KeyPreferences):boolean {
+ setKeyPreferences(value);
+ try{localStorage.setItem(KEY_PREFERENCES_STORAGE,serializeKeyPreferences(value));return true;}catch{return false;}
+}
 let cameraControls=parseCameraControls(localStorage.getItem(CAMERA_CONTROLS_PREFERENCE_KEY));
 function setCameraControlsPreference(value:CameraControlsPreference):boolean{
  cameraControls={edgeScroll:value.edgeScroll===true,zoomToMouse:value.zoomToMouse===true};renderer?.setCameraControls(cameraControls);
@@ -1428,7 +1434,7 @@ const frontOptions:FrontMenuOptions = {
   onUiFontChange:setUiFontPreference,
   getUiTheme:()=>({...uiTheme}),onUiThemeChange:setUiThemePreference,
   getJournalBubblesEnabled:()=>journalBubblesEnabled,onJournalBubblesEnabledChange:setJournalBubblesPreference,
-  getCameraControls:()=>({...cameraControls}),onCameraControlsChange:setCameraControlsPreference,
+  getCameraControls:()=>({...cameraControls}),onCameraControlsChange:setCameraControlsPreference,onKeyPreferencesChange:saveKeyPreferences,
   getDecorOcclusion:()=>decorOcclusionPreference,
   onDecorOcclusionChange:setDecorOcclusionPreference,
   getDesignationMinCellPixels:()=>designationIconThreshold,
@@ -3482,86 +3488,90 @@ el('camera-mode').onclick = () => {
 };
 el('rotate-building').onclick = () => rotatePlacement();
 syncStorageButtons(); setCategory(currentCategory); applyTool('select');
+/** Text is typed here: no key is a command, as with Core's focused text field. */
+const typingIn=(target:EventTarget|null):boolean=>target instanceof HTMLElement&&(target.matches('input, select, textarea')||target.isContentEditable);
 window.addEventListener('pointermove',event=>{
   mapPointerX=event.clientX;mapPointerY=event.clientY;
   if(altInspectorHeld)positionMapCellDetails();
 },{passive:true});
 window.addEventListener('keydown',event=>{
-  if(event.key!=='Alt'||frontMenu.isOpen()||!snapshot||replacingWorld||document.querySelector('dialog[open]'))return;
+  if(!keyBound('ShowCellInspector',event)||typingIn(event.target)||frontMenu.isOpen()||!snapshot||replacingWorld||document.querySelector('dialog[open]'))return;
   if(event.target instanceof Element&&event.target.closest('#world-panel'))return;
   altInspectorHeld=true;event.preventDefault();updateMapCellDetails(true);
 },true);
 window.addEventListener('keyup',event=>{
-  if(event.key==='Alt'){altInspectorHeld=false;updateMapCellDetails(true);}
+  if(altInspectorHeld&&keyBound('ShowCellInspector',event)){altInspectorHeld=false;updateMapCellDetails(true);}
 },true);
 window.addEventListener('blur',()=>{altInspectorHeld=false;updateMapCellDetails(true);});
 // Capture shortcuts also work with an open game page whose own input consumes keys.
 window.addEventListener('keydown',event=>{
   if(!snapshot||frontMenu.isOpen()||!renderer||event.ctrlKey||event.metaKey||event.altKey)return;
-  if(event.code!=='F10'&&event.code!=='F11')return;
+  const capture=boundAmong(['TakeScreenshot','ToggleScreenshotMode'],event);
+  if(!capture||typingIn(event.target)&&!/^F\d+$/.test(event.code))return;
   event.preventDefault();event.stopPropagation();
   if(event.repeat)return;
-  if(event.code==='F11')toggleScreenshotMode();
+  if(capture==='ToggleScreenshotMode')toggleScreenshotMode();
   else void attempt(takeCanvasCapture);
 },true);
 document.addEventListener('keydown', event => {
   if(event.defaultPrevented || frontMenu.isOpen() || !campaignState() || replacingWorld || graphicsFault || simulationStopped || waitingRequests.size>0)return;
-  // Core main-tab keys F1–F9: during a game they never reach the browser (F5 would reload the page).
-  if(event.key!=='Tab'&&mainTabHotkey(event.key))event.preventDefault();
+  // Core main-tab keys (F1–F9 by default): during a game these keys never reach the browser (F5 would reload the page).
+  const tab=mainTabForKey(event),functionKey=/^F[1-9]$/.test(event.code);
+  if(functionKey)event.preventDefault();
   if(document.getElementById('orbital-dialog') instanceof HTMLDialogElement&&(document.getElementById('orbital-dialog') as HTMLDialogElement).open&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();void attempt(save);return;}
   if (document.querySelector('dialog[open]')) return;
-  if(event.key==='F8'){event.preventDefault();worldTab='maps';setPanel(currentPanel==='world'?null:'world');return;}
+  if(tab==='world'&&(functionKey||!typingIn(event.target)&&!event.ctrlKey&&!event.metaKey&&!event.altKey)){event.preventDefault();worldTab='maps';setPanel(currentPanel==='world'?null:'world');return;}
   const worldControl=event.target instanceof Element&&!!event.target.closest('#world-panel');
   if(worldControl&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();void attempt(save);return;}
   if(worldControl&&event.key==='Escape'){event.preventDefault();void attempt(()=>switchPanel(null));return;}
   if(worldControl)return;
   if(introCinematicActive)return;
-  if (event.target instanceof HTMLElement && (event.target.matches('input, select, textarea') || event.target.isContentEditable)) return;
+  if (typingIn(event.target)) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void attempt(save); return; }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
-  // Core KeyCode bindings are physical keys (event.code): the letters below
-  // are QWERTY positions, so ZQSD on AZERTY is the camera's WASD.
-  const letter=physicalLetter(event);
+  // Core KeyBindingDef: every command reads its two physical keys, which the
+  // player can change (src/ui/key-bindings.ts).
   // Core designator keys of the open Orders or Zones palette come first (H is Harvest there).
-  const paletteTool=snapshot&&letter?paletteHotkeyTool(nativeToolPalette,letter):undefined;
+  const paletteTool=snapshot?paletteToolForKey(nativeToolPalette,event):undefined;
   if(paletteTool){event.preventDefault();setTool(paletteTool);return;}
-  if(snapshot&&currentPanel==='architect'&&(letter==='c'||letter==='x')){event.preventDefault();setTool(letter==='c'?'cancel':'deconstruct',true);return;}
-  if(nativeUi&&snapshot&&!nativeUi.hasOpenGamePage(true)&&(letter==='g'||letter==='t')){event.preventDefault();if(!event.repeat)applyNativeViewControl(letter==='g'?'room-stats':'beauty');return;}
-  // Core OpenMapSearch: the Z key by position (W on an AZERTY keyboard).
-  if(nativeUi&&snapshot&&letter==='z'){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}
-  if (event.code === 'Space') { event.preventDefault();const token=client.getThreatPauseToken(),speed=currentSpeed===0?lastSpeed:0;learningRuntime?.speed(speed,true);void attempt(() => changeSpeed(speed,token)); return; }
+  const designator=boundAmong(['Designator_Cancel','Designator_Deconstruct'],event);
+  if(snapshot&&currentPanel==='architect'&&designator){event.preventDefault();setTool(designator==='Designator_Cancel'?'cancel':'deconstruct',true);return;}
+  const display=boundAmong(['ToggleRoomStatsDisplay','ToggleBeautyDisplay'],event);
+  if(nativeUi&&snapshot&&!nativeUi.hasOpenGamePage(true)&&display){event.preventDefault();if(!event.repeat)applyNativeViewControl(display==='ToggleRoomStatsDisplay'?'room-stats':'beauty');return;}
+  if(nativeUi&&snapshot&&keyBound('OpenMapSearch',event)){event.preventDefault();if(!event.repeat)openNativeMapSearch();return;}
+  if (keyBound('TogglePause',event)) { event.preventDefault();const token=client.getThreatPauseToken(),speed=currentSpeed===0?lastSpeed:0;learningRuntime?.speed(speed,true);void attempt(() => changeSpeed(speed,token)); return; }
   if (event.key === 'Escape') { event.preventDefault(); if (orderMenu.close()) return; escapeOneLevel(null); return; }
-  if(event.key==='Tab'&&nativeUi){event.preventDefault();if(!event.repeat)void attempt(()=>switchPanel(currentPanel==='architect'?null:'architect',true));return;}
-  const tab = mainTabHotkey(event.key); if (tab) { event.preventDefault(); setPanel(currentPanel === tab ? null : tab); return; }
-  // Core TimeSpeed_Normal/Fast/Superfast: Alpha1/2/3, the digit row by position.
-  const speeds: Record<number, number> = { 1: 1, 2: 3, 3: 6 },digit=physicalDigit(event);
-  if (digit!==undefined&&digit in speeds) { const token=client.getThreatPauseToken(),speed=speeds[digit]!;learningRuntime?.speed(speed);void attempt(() => changeSpeed(speed,token)); return; }
-  if(event.key==='Home'||event.key==='End'){event.preventDefault();if(!event.repeat){const speed=stepGameSpeed(currentSpeed,event.key==='Home'?1:-1);if(speed!==currentSpeed){learningRuntime?.speed(speed);const token=client.getThreatPauseToken();void attempt(()=>changeSpeed(speed,token));}}return;}
+  if(tab==='architect'&&nativeUi){event.preventDefault();if(!event.repeat)void attempt(()=>switchPanel(currentPanel==='architect'?null:'architect',true));return;}
+  if (tab) { event.preventDefault(); setPanel(currentPanel === tab ? null : tab); return; }
+  const speedKey=boundAmong(['TimeSpeed_Normal','TimeSpeed_Fast','TimeSpeed_Superfast'],event);
+  if (speedKey) { event.preventDefault();const token=client.getThreatPauseToken(),speed={TimeSpeed_Normal:1,TimeSpeed_Fast:3,TimeSpeed_Superfast:6}[speedKey];learningRuntime?.speed(speed);void attempt(() => changeSpeed(speed,token)); return; }
+  const speedStep=boundAmong(['TimeSpeed_Faster','TimeSpeed_Slower'],event);
+  if(speedStep){event.preventDefault();if(!event.repeat){const speed=stepGameSpeed(currentSpeed,speedStep==='TimeSpeed_Faster'?1:-1);if(speed!==currentSpeed){learningRuntime?.speed(speed);const token=client.getThreatPauseToken();void attempt(()=>changeSpeed(speed,token));}}return;}
   // Core NextColonist (Period) / PreviousColonist (Comma):
   // ThingSelectionUtility.SelectNext/PreviousColonist, colonist bar order,
   // from the last (next) or first (previous) selected one, camera jump.
   // Core SelectNextInCell (KeypadMultiply): InspectPaneUtility selects the
   // next selectable object of the single selected thing's cell.
-  if(event.code==='NumpadMultiply'&&snapshot&&selectedObject&&selectedObjects.length<=1&&selectedCell){
+  if(keyBound('SelectNextInCell',event)&&snapshot&&selectedObject&&selectedObjects.length<=1&&selectedCell){
     event.preventDefault();const next=nextMapObject(snapshot,selectedCell,selectedObject);
     if(next)selectObjects([next]);return;
   }
-  if((event.code==='Comma'||event.code==='Period')&&snapshot&&!event.repeat){
+  const cycle=boundAmong(['NextColonist','PreviousColonist'],event);
+  if(cycle&&snapshot&&!event.repeat){
     const colonists=snapshot.pawns.filter(p=>isColonist(p)&&!p.prisoner&&p.state!=='dead'&&knownPosition256(snapshot!,p)).map(p=>p.id).sort((a,b)=>a-b);
-    const target=cycledColonist(colonists,selection.ids,event.code==='Period');
+    const target=cycledColonist(colonists,selection.ids,cycle==='NextColonist');
     if(target!==undefined){event.preventDefault();selectPawn(target);}
     return;
   }
-  if(!nativeUi&&letter==='r'&&selection.ids.size){event.preventDefault();if(!event.repeat)toggleDraft(snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)??[],c=>void attempt(async()=>{await client.command(c);renderState();}));return;}
+  if(!nativeUi&&keyBound('Command_ColonistDraft',event)&&selection.ids.size){event.preventDefault();if(!event.repeat)toggleDraft(snapshot?.pawns.filter(p=>selection.ids.has(p.id)&&isColonist(p)&&!p.prisoner)??[],c=>void attempt(async()=>{await client.command(c);renderState();}));return;}
   if(!snapshot)return;
-  if(letter==='q'||letter==='e'){
-    const direction=letter==='q'?-1:1;
-    if(rotatableTools.has(currentTool)){event.preventDefault();rotatePlacement(direction);return;}
-    if(toolDrawStyleCategory(currentTool)){event.preventDefault();if(!event.repeat)advanceDrawStyle(direction);return;}
-  }
-  if(!letter||currentPanel!==null||currentTool!=='select'||event.repeat)return;
+  const turn=boundAmong(['Designator_RotateLeft','Designator_RotateRight'],event);
+  if(turn&&rotatableTools.has(currentTool)){event.preventDefault();rotatePlacement(turn==='Designator_RotateLeft'?-1:1);return;}
+  const drawStyle=boundAmong(['Designator_PreviousDrawStyle','Designator_NextDrawStyle'],event);
+  if(drawStyle&&toolDrawStyleCategory(currentTool)&&!rotatableTools.has(currentTool)){event.preventDefault();if(!event.repeat)advanceDrawStyle(drawStyle==='Designator_PreviousDrawStyle'?-1:1);return;}
+  if(!event.code||currentPanel!==null||currentTool!=='select'||event.repeat)return;
   // A gizmo shortcut follows the same control as its click, including groups.
-  if(nativeUi?nativeUi.activateGizmoHotKey(event.code):activateMapGizmoShortcut(letter))event.preventDefault();
+  if(nativeUi?nativeUi.activateGizmoHotKey(event.code):activateMapGizmoShortcut(physicalLetter(event)??''))event.preventDefault();
 });
 client.onError = message => notify(message, true);
 client.onOperationProgress = progress => {

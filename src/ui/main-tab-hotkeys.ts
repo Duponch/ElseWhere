@@ -1,4 +1,5 @@
 import type {Panel,Tool} from './layout';
+import {boundAmong,keyBound,letterBinding,mainKeyLabel,type KeyBindingId} from './key-bindings';
 
 /** Keyboard map of the main tabs and of the designators (RimWorld 1.6 defaults).
  * Pure tables: main.ts reads them, no state, no World. */
@@ -9,6 +10,10 @@ import type {Panel,Tool} from './layout';
 export const MAIN_TAB_HOTKEYS:Readonly<Record<string,Exclude<Panel,null>>>=Object.freeze({
   Tab:'architect',F1:'work',F2:'schedule',F3:'assign',F4:'animals',F5:'wildlife',F6:'research',F7:'quests',F8:'world',F9:'history',
 });
+/** The same tabs by their command, whose keys the player can change. */
+const MAIN_TAB_BINDINGS={MainTab_Architect:'architect',MainTab_Work:'work',MainTab_Schedule:'schedule',MainTab_Assign:'assign',MainTab_Animals:'animals',MainTab_Wildlife:'wildlife',MainTab_Research:'research',MainTab_Quests:'quests',MainTab_World:'world',MainTab_History:'history'} as const satisfies Partial<Record<KeyBindingId,Exclude<Panel,null>>>;
+const MAIN_TAB_IDS=Object.keys(MAIN_TAB_BINDINGS) as (keyof typeof MAIN_TAB_BINDINGS)[];
+export const mainTabForKey=(event:{code?:string}):Exclude<Panel,null>|undefined=>{const id=boundAmong(MAIN_TAB_IDS,event);return id&&MAIN_TAB_BINDINGS[id];};
 export const mainTabHotkey=(key:string):Exclude<Panel,null>|undefined=>Object.hasOwn(MAIN_TAB_HOTKEYS,key)?MAIN_TAB_HOTKEYS[key]:undefined;
 
 /** Core designator hot keys of the Orders category, valid while that palette
@@ -36,6 +41,17 @@ export function paletteHotkeyTool(palette:'orders'|'zones'|undefined,key:string)
   if(!palette||key.length!==1)return undefined;
   const table=palette==='orders'?ORDERS_PALETTE_HOTKEYS:ZONES_PALETTE_HOTKEYS,letter=key.toLowerCase();
   return Object.hasOwn(table,letter)?table[letter]:undefined;
+}
+/** The tool of the open palette bound to this key, first in the table's order. */
+export function paletteToolForKey(palette:'orders'|'zones'|undefined,event:{code?:string}):Tool|undefined {
+  if(!palette)return undefined;
+  for(const [letter,tool] of Object.entries(palette==='orders'?ORDERS_PALETTE_HOTKEYS:ZONES_PALETTE_HOTKEYS)){const id=letterBinding(letter);if(id&&keyBound(id,event))return tool;}
+  return undefined;
+}
+/** The key printed on a palette tool; '' when it has none. */
+export function toolKeyLabel(palette:string,tool:Tool):string {
+  const table=palette==='orders'?ORDERS_PALETTE_HOTKEYS:palette==='zones'?ZONES_PALETTE_HOTKEYS:undefined;if(!table)return '';
+  const letter=Object.keys(table).find(key=>table[key]===tool),id=letter&&letterBinding(letter);return id?mainKeyLabel(id):'';
 }
 
 /** Core has no global tool shortcut: B, M, L, R and H only reach the

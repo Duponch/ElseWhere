@@ -24,7 +24,7 @@ import {installMapWheelZoom} from '../ui/map-wheel';
 import {DeferredMapHover} from './deferred-map-hover';
 import type {AreaAction,Cell} from '../sim/types';
 import {architectDismissPresses,isShortMapClick} from '../ui/map-interaction-shortcuts';
-import {cameraDollyDirection} from '../ui/physical-keys';
+import {boundAmong,cameraDollyDirection} from '../ui/key-bindings';
 import {EDGE_SCROLL,edgeScrollDirection,newEdgeScrollState} from './camera-edge-scroll';
 import {gotoLineRoots,multiGotoGesture} from '../ui/multi-goto';
 export class ColonyRenderer extends SceneRenderCore {
@@ -527,8 +527,8 @@ export class ColonyRenderer extends SceneRenderCore {
     if(event.key==='Control'&&!event.defaultPrevented&&!document.querySelector('dialog[open]')&&!(event.target instanceof HTMLElement&&(event.target.matches('input,textarea,select')||event.target.isContentEditable))){this.setDesignationControl(true);return;}
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
     if (event.target instanceof HTMLElement && (event.target.matches('input, textarea, select') || event.target.isContentEditable)) return;
-    const key = event.key.toLowerCase();
-    if(key==='pageup'||key==='pagedown'){event.preventDefault();if(this.world&&this.controls.enabled&&this.hostPort.canMoveCamera()){this.rig.pageZoom?.(key==='pageup'?'out':'in');this.invalidatePausedShadow();}return;}
+    const zoom=boundAmong(['MapZoom_Out','MapZoom_In'],event);
+    if(zoom){event.preventDefault();if(this.world&&this.controls.enabled&&this.hostPort.canMoveCamera()){this.rig.pageZoom?.(zoom==='MapZoom_Out'?'out':'in');this.invalidatePausedShadow();}return;}
     // Core MapDolly_* bindings (W A S D and the arrows) are physical keys: the
     // same four keys are ZQSD on AZERTY. Q/E stay the placement rotation keys.
     if (cameraDollyDirection(event.code)) {

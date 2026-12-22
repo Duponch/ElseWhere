@@ -1,4 +1,5 @@
 import type {Command,World} from '../sim/types';
+import {cameraDollyDirection} from './key-bindings';
 import {LEARNING_CONCEPTS} from './learning-concepts';
 import {createLearningHelper,LEARNING_HELPER_STORAGE_KEY,type LearningConcept,type LearningHelper} from './learning-helper';
 import {digestLearningWorld,learningFromCommand,learningFromObservation,learningOpportunities,type CommandLearning,type LearningObservation,type LearningWorldDigest} from './learning-triggers';
@@ -6,7 +7,6 @@ import {FIRST_GESTURES_STORAGE_KEY} from './first-gestures-learning';
 
 /** Real time between two helper checks; Core checks every 15 frames. */
 export const LEARNING_TICK_MS=250;
-const DOLLY_KEYS=new Set(['arrowleft','arrowright','arrowup','arrowdown','q','a','d','z','w','s']);
 
 export interface LearningRuntimeOptions {
   read:(key:string)=>string|null;
@@ -94,7 +94,7 @@ export function createLearningRuntime(options:LearningRuntimeOptions){
     /** The middle button moved the camera since the last step. */
     dragged():void {dragged=true;},
     /** Camera keys held, with the renderer's own filter applied by the caller. */
-    key(key:string,down:boolean):void {const name=key.toLowerCase();if(!DOLLY_KEYS.has(name))return;if(down)keys.add(name);else keys.delete(name);},
+    key(code:string,down:boolean):void {if(!cameraDollyDirection(code))return;if(down)keys.add(code);else keys.delete(code);},
     releaseKeys():void {keys.clear();},
     levelLoaded():void {helper.levelLoaded();},
     flush():void {helper.flush();},
@@ -107,9 +107,9 @@ export function installLearningCameraInput(runtime:LearningRuntime,viewport:HTML
   window.addEventListener('keydown',event=>{
     if(event.ctrlKey||event.metaKey||event.altKey||!canMove())return;
     if(event.target instanceof HTMLElement&&(event.target.matches('input, textarea, select')||event.target.isContentEditable))return;
-    runtime.key(event.key,true);
+    runtime.key(event.code,true);
   },{signal});
-  window.addEventListener('keyup',event=>runtime.key(event.key,false),{signal});
+  window.addEventListener('keyup',event=>runtime.key(event.code,false),{signal});
   window.addEventListener('blur',()=>{runtime.releaseKeys();middle=false;},{signal});
   viewport.addEventListener('pointerdown',event=>{if(event.button===1&&canMove())middle=true;},{signal,capture:true});
   window.addEventListener('pointerup',event=>{if(event.button===1)middle=false;},{signal});

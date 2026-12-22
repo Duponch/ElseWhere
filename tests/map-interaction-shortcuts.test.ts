@@ -4,7 +4,8 @@ import {edgeScrollDirection,newEdgeScrollState} from '../src/render/camera-edge-
 import {dragMeasures,dragShowsSideLengths} from '../src/render/drag-measurements';
 import {parseCameraControls} from '../src/ui/camera-controls-preference';
 import {gotoLineRoots,multiGotoGesture} from '../src/ui/multi-goto';
-import {bindingCode,physicalDigit,physicalLetter,physicalKeyLabel,setKeyboardLayoutLabels} from '../src/ui/physical-keys';
+import {physicalDigit,physicalLetter,physicalKeyLabel,setKeyboardLayoutLabels} from '../src/ui/physical-keys';
+import {mainKeyCode} from '../src/ui/key-bindings';
 import {withCoreGizmoHotKeys} from '../src/ui3d/native-gizmo-hotkeys';
 import {adjustmentMultiplier} from '../src/ui3d/native-quantity';
 import {describe,expect,it,vi} from 'vitest';
@@ -116,7 +117,7 @@ describe('map interaction polish',()=>{
    worldVisible:true,frontVisible:false,page:{layout:'inspector'},pageControls:shown,
    gesture:vi.fn(),activate,invalidate:vi.fn(),
   }) as NativeStage;
-  expect(shown.map(entry=>bindingCode(entry.control.hotKey!))).toEqual(['KeyB','KeyH','KeyF']);
+  expect(shown.map(entry=>mainKeyCode(entry.control.hotKey!))).toEqual(['KeyB','KeyH','KeyF']);
   expect(stage.activateGizmoHotKey('KeyB')).toBe(false);
   expect(stage.activateGizmoHotKey('KeyU')).toBe(false);
   expect(stage.activateGizmoHotKey('KeyH')).toBe(true);

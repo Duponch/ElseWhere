@@ -1,5 +1,6 @@
 import type {NativeControl} from './native-contract';
-import {bindingCode,type CoreCommandBinding} from '../ui/physical-keys';
+import {keyBound} from '../ui/key-bindings';
+import type {CoreCommandBinding} from '../ui/physical-keys';
 
 /** Core `Command.hotKey` of the inspector gizmos Elsewhere draws, by control
  * id. Each line names the Core class that sets the binding (1.6.4871). A
@@ -50,5 +51,5 @@ export function withCoreGizmoHotKeys(controls:readonly NativeControl[]):NativeCo
 
 /** The first shown, enabled gizmo bound to this physical key. */
 export function gizmoForKey<T extends {control?:NativeControl}>(entries:readonly T[],code:string):T|undefined {
-  return entries.find(entry=>!!entry.control?.hotKey&&!entry.control.disabled&&bindingCode(entry.control.hotKey)===code);
+  return entries.find(entry=>!!entry.control?.hotKey&&!entry.control.disabled&&keyBound(entry.control.hotKey,{code}));
 }

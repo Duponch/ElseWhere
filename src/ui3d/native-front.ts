@@ -55,6 +55,8 @@ import { nativeClinicalConditionRows } from './native-special-inspection';
 import { NATIVE_UI_SCALE_LIMITS,normalizeGraphicsStylePreferences,ORIGAMI_STYLE_CONTROLS,PASTEL_STYLE_CONTROL_KEYS,DEFAULT_PASTEL_STYLE_CONTROLS,activeStyleControls,origamiStyleDisplayScale,formatOrigamiStyleValue,type GraphicsStylePreferences,type OrigamiControlKey } from './native-preferences';
 import {presentNativeFront} from './native-front-presentation';
 import {NATIVE_MESSAGE,NATIVE_OPTIONS} from './native-dialog-metrics';
+import {createKeyBindingPages} from './native-key-bindings';
+import {keyPreferences} from '../ui/key-bindings';
 import {NATIVE_CREATION,NATIVE_FILE_LIST} from './native-front-metrics';
 import {tutorialBiomeTag349} from '../ui/tutorial-actions-349';
 import {rimWorldReportFileName,type RimWorldImportJob} from '../ui/rimworld-import';
@@ -100,7 +102,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
   let selectedTile: number | null = null, eligible: number[] = [], siteOffset = 0;
   let tests: TestColony[] | undefined;
   const testCatalogue={search:'',selected:undefined as string|undefined};
-  const optionSections=[{id:'game',label:'Jeu',icon:'people'},{id:'interface',label:'Interface',icon:'information'},{id:'graphics',label:'Graphismes',icon:'paint'},{id:'lighting',label:'Éclairage',icon:'lamp'},{id:'shadows',label:'Ombres',icon:'lamp'},{id:'audio',label:'Audio',icon:'speaker'},{id:'rimworld-texts',label:'Textes de RimWorld',icon:'history'},{id:'developer',label:'Développeur',icon:'settings'}] as const;
+  const optionSections=[{id:'game',label:'Jeu',icon:'people'},{id:'interface',label:'Interface',icon:'information'},{id:'controls',label:'Commandes',icon:'settings'},{id:'graphics',label:'Graphismes',icon:'paint'},{id:'lighting',label:'Éclairage',icon:'lamp'},{id:'shadows',label:'Ombres',icon:'lamp'},{id:'audio',label:'Audio',icon:'speaker'},{id:'rimworld-texts',label:'Textes de RimWorld',icon:'history'},{id:'developer',label:'Développeur',icon:'settings'}] as const;
   let optionSection:typeof optionSections[number]['id']='game';
   let graphicsPreferenceGeneration=0;
   let loadSearch='',selectedLoadKey:string|undefined;
@@ -150,6 +152,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       ], onClose: () => { notice = undefined; paint(); } },origin);
       return;
     }
+    if(page==='options'&&keyPages.isOpen()){show(keyPages.render(),origin);return;}
     const result = renderPage();
     if (error) result.rows.unshift({ id: 'front-error', label: error });
     if (status) result.rows.unshift({ id: 'front-status', label: status, ...statusMeter!==undefined?{meter:{value:statusMeter,max:1,label:`${Math.floor(statusMeter*100)} %`,color:'#63885d'}}:{} });
@@ -233,6 +236,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     else navigate(({ pawns: 'site', world: tutorial ? 'home' : 'story', story: 'scenario', tests: 'load', rimworld: 'load' } as Partial<Record<Page, Page>>)[page] ?? 'home');
   }
   const navigation = (next?: NativeControl): NativeControl[] => [control('front-back', 'Retour', back), ...(next ? [next] : [])];
+  /** Core Dialog_KeyBindings, opened from Options. */
+  const keyPages=createKeyBindingPages({control,paint,current:keyPreferences,save:value=>preference(options.onKeyPreferencesChange!(value))});
   function invalidateDraft(): void { generation++; flow?.cancel(); selectedTile = null; eligible = []; }
   function progress(p: WorldCreationProgress256): void {
     const planet=planetGenerationStep(p.phase,p.completed,p.total);
@@ -352,6 +357,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       if(uiContrast(theme.text,theme.background)<4.5)rows.push({id:'ui-theme-contrast',label:`Contraste ajusté pour la lisibilité : ${readableUiInk(theme.text,theme.background)}`,emphasis:'muted'});
     }
     if(options.getJournalBubblesEnabled&&options.onJournalBubblesEnabledChange)rows.push({...toggle('journal-bubbles','Bulles du journal des colons',options.getJournalBubblesEnabled(),enabled=>preference(options.onJournalBubblesEnabledChange!(enabled))),hint:'Affiche quelques secondes les nouvelles entrées au-dessus de leur auteur.'});
+    if(options.onKeyPreferencesChange)rows.push({id:'key-bindings',label:'Configuration du clavier',controls:[control('key-bindings','Modifier',()=>keyPages.open())]});
     if(options.getCameraControls&&options.onCameraControlsChange){
       const camera=options.getCameraControls();
       rows.push({...toggle('camera-edge-scroll','Défilement par les bords de l’écran',camera.edgeScroll,edgeScroll=>preference(options.onCameraControlsChange!({...options.getCameraControls!(),edgeScroll}))),
@@ -428,7 +434,8 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
       if(id.startsWith('rimworld-texts'))return 'rimworld-texts';
       if(id.startsWith('developer-'))return 'developer';
       if(['autosave','threat','settlements','learning-helper','learning-helper-reset'].includes(id))return 'game';
-      if(id.startsWith('ui-theme-')||['ui-scale','auto-hide-bottom','auto-hide-notifications','designation','item-label','font','journal-bubbles','camera-edge-scroll','camera-zoom-to-mouse'].includes(id))return 'interface';
+      if(['key-bindings','camera-edge-scroll','camera-zoom-to-mouse'].includes(id))return 'controls';
+      if(id.startsWith('ui-theme-')||['ui-scale','auto-hide-bottom','auto-hide-notifications','designation','item-label','font','journal-bubbles'].includes(id))return 'interface';
       if(id.startsWith('light-'))return 'lighting';
       if(id.startsWith('shadow-family-'))return 'shadows';
       if(['sound','sound-volume','test-sound','music','music-volume'].includes(id))return 'audio';
@@ -436,7 +443,7 @@ export function createNativeFrontMenu(options: FrontMenuOptions, show: (page: Na
     };
     const category=optionSections.find(section=>section.id===optionSection)!;
     // « Textes de RimWorld » only where the page has its controller, « Développeur » where pages are listed.
-    const catalogue:NativeRow[]=optionSections.filter(section=>(section.id!=='shadows'||options.onShadowSettingsChange)&&(section.id!=='rimworld-texts'||options.rimWorldTexts)&&(section.id!=='developer'||options.developerPages?.length||options.developerMode)).map(section=>({id:`option-section-${section.id}`,label:'',region:'catalogue',controls:[{...control(`option-section-${section.id}`,section.label,()=>{optionSection=section.id;},false,optionSection===section.id),icon:section.icon}]}));
+    const catalogue:NativeRow[]=optionSections.filter(section=>(section.id!=='shadows'||options.onShadowSettingsChange)&&(section.id!=='controls'||options.onKeyPreferencesChange||options.onCameraControlsChange)&&(section.id!=='rimworld-texts'||options.rimWorldTexts)&&(section.id!=='developer'||options.developerPages?.length||options.developerMode)).map(section=>({id:`option-section-${section.id}`,label:'',region:'catalogue',controls:[{...control(`option-section-${section.id}`,section.label,()=>{optionSection=section.id;},false,optionSection===section.id),icon:section.icon}]}));
     const details:NativeRow[]=[{id:'option-section-title',label:category.label,emphasis:'heading',region:'details'},
       ...rows.filter(row=>sectionOf(row.id)===optionSection).map(row=>({...row,region:'details' as const,column:undefined}))];
     return { id:'',title:'Options',rows:[...catalogue,...details],width:NATIVE_OPTIONS.width,height:NATIVE_OPTIONS.height,layout:'options',contentKey:`options-${optionSection}`,actions:[control('front-back','OK',back)] };

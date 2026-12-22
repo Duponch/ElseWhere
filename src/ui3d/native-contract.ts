@@ -180,6 +180,9 @@ export interface NativePage {
    * once the mouse is more than 95 px from it. Escape closes only it. */
   floatMenu?:{x:number;y:number};
   closable?:boolean;
+  /** Core Dialog_DefineBinding: while the page is open, the next key pressed
+   * (its `event.code`) goes here and nowhere else. */
+  captureKey?:(code:string)=>void;
   width?:number;
   height?:number;
   columnRatio?:number;

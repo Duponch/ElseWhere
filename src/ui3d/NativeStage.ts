@@ -1,6 +1,6 @@
 import {HUD_DISTANCE,nativeHudCamera,lightNativeHud,nativeManagementDock,placeBottomRight} from './native-hud-viewport';
 import * as THREE from 'three/webgpu';
-import {cameraDollyDirection} from '../ui/physical-keys';
+import {cameraDollyDirection,keyBound,mainKeyLabel} from '../ui/key-bindings';
 import {selectNativeWorldObjects,worldMarkersInRectangle,worldSelectionRectangle,type NativeWorldRoutePreview} from './native-world-selection';
 import {PAWN_TABLE,workLabelDown} from './native-pawn-table';
 import {PrototypeCardboardArt,MANAGEMENT_BUTTONS,PALETTE,cardboardTextureSize,drawHandRect,drawMarkerLine,customCardboardTheme,type CardboardPiece,type CardboardDraw,type CardboardPieceOptions} from './prototype-art';
@@ -20,7 +20,6 @@ import {NativeFrontBackdrop} from './NativeFrontBackdrop';
 import {normalizeNativeUiScale} from './native-preferences';
 import {NativeHitPose} from './NativeHitPose';
 import {gizmoForKey} from './native-gizmo-hotkeys';
-import {bindingLabel} from '../ui/physical-keys';
 import {PHOTO_PAPER,drawPhotoTape,drawTapedPhoto,photoPrintRect,photoSeed,photoTilt} from './native-photo';
 import {paintScrollLane,paintScrollPill,scrollThumb} from './native-scrollbar';
 import {NativeHoverPreview} from './native-hover-preview';
@@ -1885,6 +1884,8 @@ export class NativeStage {
   }
   private keyDown(event:KeyboardEvent):void{
     if(this.hudRoot?.visible===false&&!this.frontVisible)return;
+    // Core Dialog_DefineBinding: the page takes the next key, whatever it is.
+    if(this.surface.page?.captureKey){this.swallow(event);if(!event.repeat&&event.code){this.gesture();this.surface.page.captureKey(event.code);}return;}
     // A held key must not close a parent or menu restored by its first press.
     if(event.key==='Escape'&&event.repeat){this.swallow(event);return;}
     if(this.floatMenu){
@@ -1923,7 +1924,7 @@ export class NativeStage {
     }
     if(!this.frontVisible&&!this.floatMenu&&!this.dropdown&&!this.editor&&this.surface===this.topSurface&&this.surface.page?.visual?.world&&
       !event.ctrlKey&&!event.metaKey&&!event.altKey){
-      const direction=cameraDollyDirection(event.code),zoom=event.key==='PageUp'?-1:event.key==='PageDown'?1:0;
+      const direction=cameraDollyDirection(event.code),zoom=keyBound('MapZoom_Out',event)?-1:keyBound('MapZoom_In',event)?1:0;
       if(direction||zoom){
         this.swallow(event);this.clearGlobeRoute();this.stopGlobeEdge();
         if(zoom){this.surface.globe?.zoom(zoom*.23);this.sceneRevision++;this.invalidate();}
@@ -2862,7 +2863,7 @@ export class NativeStage {
         const iconTop=control.caption||control.hotKey?21:9;
         drawNativeActionIconInBox(ctx,control.icon??control.id,9,iconTop,cssW-18,bandY-iconTop-8,ink);
         // Core Command.GizmoOnGUIInt: the hot key, top left of the gizmo.
-        if(control.hotKey){ctx.save();ctx.font=this.font('tiny',true);ctx.textAlign='left';ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText(bindingLabel(control.hotKey),7,14,cssW/2-8);ctx.restore();}
+        if(control.hotKey){ctx.save();ctx.font=this.font('tiny',true);ctx.textAlign='left';ctx.fillStyle=NATIVE_INK.subtle;ctx.fillText(mainKeyLabel(control.hotKey),7,14,cssW/2-8);ctx.restore();}
         ctx.save();ctx.translate(cssW/2,bandY+bandHeight/2);ctx.rotate(this.seed(control.id)%2?.024:-.024);drawHandRect(ctx,-cssW*.46,-bandHeight/2,cssW*.92,bandHeight,PALETTE.creamPaper,ink,1.1,rng);ctx.font=this.font(labelRole,true);lines.forEach((line,index)=>ctx.fillText(line,0,4+(index-(lines.length-1)/2)*(labelRole==='tiny'?11:14),cssW-13));ctx.restore();
         if(control.caption){ctx.font=this.font('tiny',true);ctx.textAlign='right';ctx.fillText(control.caption,cssW-7,14,cssW-12);}
       }else if(style==='card'){
@@ -2939,7 +2940,7 @@ export class NativeStage {
       ctx.restore();
     };
     const piece=this.pagePiece(control.id,{w,h,depth:.046,bevel:.038,uvPadding:1,textureWidth:Math.max(32,Math.ceil(cssW*2)),textureHeight:Math.max(32,Math.ceil(cssH*2)),bgColor:background,surface:dark?'panel':undefined,seed:this.seed(control.id)%CONTROL_CUT_VARIANTS+1,sharedGeometry:true,interactive:true,drawFn:draw},
-      JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady,control.hotKey&&bindingLabel(control.hotKey)]),x,y,z,control);
+      JSON.stringify([control.label,control.caption,control.passion,control.description,control.icon,control.glyph,control.color,style,node,inset?.icon,!!inset?.disabled,!!control.active,!!control.disabled,!!control.select,this.textFontRevision,control.mark,control.portraitUrl,portraitReady,control.hotKey&&mainKeyLabel(control.hotKey)]),x,y,z,control);
     // The dark bevel separates controls from the sheet on its own. Removing
     // their blended shadows saves a draw even when compact rows show more controls.
     if(dark)piece.userData.shadowMesh.visible=false;

@@ -96,6 +96,8 @@ import {WORK_COLUMN_LABEL,nextPawnTableSort,type PawnTableSort} from './native-p
 import {isSchema344OrLater,simpleWorkTab344,shownWorkPriority344,nextCellPriority344,nextWorkSort344,sortWorkRows344,relevantSkills344,relevantSkillAverage344,relevantPassion344,veryBadSkill344,type WorkClick344,type WorkSort344} from '../sim/work-tab-344';
 import {offeredRelationshipText} from '../ui/relationship-inspection';
 import {copyWorkPriorities,hasWorkPriorityClipboard,pasteWorkPriorities,workPriorityPastePlan} from '../ui/work-priority-clipboard';
+import {withRotationKeys} from '../ui/key-bindings';
+import {toolKeyLabel} from '../ui/main-tab-hotkeys';
 import type {JoinerQuest} from '../sim/quest-state';
 import type {TradeRequest284} from '../sim/trade-request-state-284';
 import type {SourceQuest580} from '../sim/source-quest-580';
@@ -224,14 +226,14 @@ function bulkOrderMenu(tool:NativeBulkOrder,state:NativeUiState,actions:NativeUi
   }),{disabled:count===0,disabledReason:count===0?'Aucune cible correspondante sur la carte.':undefined})])]});
 }
 function nativeToolControl(tool:(typeof toolDefinitions)[number],state:NativeUiState,actions:NativeUiActions,keepCategory=false):NativeControl {
- const id=tool.id,selected=state.tool===id,entity=selected?constructionToolObject(id,state.constructionMaterial):undefined;
+ const id=tool.id,selected=state.tool===id,entity=selected?constructionToolObject(id,state.constructionMaterial):undefined,toolKey=toolKeyLabel(tool.category,id)||(tool.key==='Échap'?tool.key:'');
  return button(`tool-${tool.id}-select`,tool.title,architectGuard(state,actions,(current,gesture?:NativeGesture)=>{
   if((tool.id==='paint-building'||tool.id==='paint-floor')&&actions.paintColor438){const chosen=tool.id;const colors=Object.entries(PAINT_COLORS_438) as [PaintColor438,number][];const page=detailPage('paint-colors-438','Couleur de peinture',[{id:'paint-colors',label:'Une teinture par surface',compact:true,presentation:'plain',controls:colors.map(([color,rgb],i)=>button(`paint-color-${i}`,Object.values(CARPET_COLORS_355).find(c=>c.core===color)?.label??color,()=>actions.paintColor438!(color,chosen),{color:'#'+rgb.toString(16).padStart(6,'0'),caption:state.paintColor438===color?'Choisie':undefined,hint:'Choisir la couleur puis tracer les surfaces à peindre.'}))}],[],()=>open(buildNativeToolPalette(current,actions,'orders')));page.width=600;open(page);return;}
   if(tool.id==='plan'&&actions.planColor369)return planColorPage369(current,actions);
   if(CONSTRUCTION_STUFF_KINDS.has(tool.id))return constructionMaterialMenu(tool,current,actions,gesture);
   return keepCategory?actions.tool(tool.id,true):actions.tool(tool.id);
  }),{
-  icon:tool.id,caption:tool.key||undefined,hint:`${entity?constructionThingLabel(tool.title,entity):tool.title}${tool.key?` · ${tool.key}`:''}\n${[entity?constructionCostText(entity,true):'',tool.hint].filter(Boolean).join('\n')}`,active:selected,
+  icon:tool.id,caption:toolKey||undefined,hint:`${entity?constructionThingLabel(tool.title,entity):tool.title}${toolKey?` · ${toolKey}`:''}\n${[entity?constructionCostText(entity,true):'',withRotationKeys(tool.hint)].filter(Boolean).join('\n')}`,active:selected,
   ...hasBulkOrder(id)?{onSecondary:architectGuard(state,actions,(current,gesture?:NativeGesture)=>bulkOrderMenu(id,current,actions,gesture))}:{},
  });
 }
@@ -257,7 +259,7 @@ function architect(state:NativeUiState,actions:NativeUiActions,world:World):Nati
  if(query&&!tools.length)rows.push({...row('architect-no-results','Aucune construction disponible.'),region:'catalogue',emphasis:'muted'});
  if(selected){
   const entity=constructionToolObject(selected.id,state.constructionMaterial),material=entity.material;
-  rows.push({...row('architect-selected',constructionThingLabel(selected.title,entity),undefined,selected.hint,hasBuildingCard(entity.kind)?[infoControl('architect-selected',selected.title,actions,()=>buildingCard({kind:entity.kind as import('../sim/types').StructureKind,material:entity.material},world))]:undefined),region:'details',emphasis:'heading'});
+  rows.push({...row('architect-selected',constructionThingLabel(selected.title,entity),undefined,withRotationKeys(selected.hint),hasBuildingCard(entity.kind)?[infoControl('architect-selected',selected.title,actions,()=>buildingCard({kind:entity.kind as import('../sim/types').StructureKind,material:entity.material},world))]:undefined),region:'details',emphasis:'heading'});
   for(const line of constructionMaterialLines(entity,world,undefined,true).sort((a,b)=>b.required-a.required))rows.push({...row(`architect-cost-${line.item}`,line.label,String(line.required)),region:'details',compact:true});
   if(materials.length>1&&material)rows.push({...row('architect-material','Matériau',undefined,undefined,[button(`tool-${selected.id}-material`,constructionMaterialLabel(material),()=>{}, {hint:'Matériau de la construction sélectionnée',select:{value:material,options:materials.map(material=>({value:material,label:constructionMaterialLabel(material)})),onChange:value=>{const material=materials.find(item=>item===value);if(material)actions.material(material);}}})]),region:'details',compact:true});
   if(isCarpetFloor355(selected.id))rows.push({...row('architect-carpet-color','Couleur',undefined,undefined,[button(`tool-${selected.id}-color`,carpetColor355(selected.id).label,()=>{},{hint:'Couleur du tapis : les 63 teintes du jeu de base',select:{value:selected.id,options:CARPET_FLOORS_355.map(id=>({value:id,label:carpetColor355(id).label})),onChange:value=>{if(isCarpetFloor355(value))actions.tool(value);}}})]),region:'details',compact:true});

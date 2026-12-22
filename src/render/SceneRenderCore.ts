@@ -1,4 +1,4 @@
-import {cameraDollyDirection} from '../ui/physical-keys';
+import {cameraDollyDirection} from '../ui/key-bindings';
 import {EDGE_SCROLL} from './camera-edge-scroll';
 import {canFollowPawn} from './pawn-camera-follow';
 import {registeredMapId} from '../sim/world-map-context';
