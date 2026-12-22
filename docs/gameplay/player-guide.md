@@ -213,6 +213,12 @@ Dans l'onglet **Prisonnier**, le mode **Exécuter** charge un geôlier de tuer l
 
 **Attaquer une colonie étrangère (schéma 651).** Une caravane qui attaque la colonie d’une autre faction trouve une vraie base : rues, dortoirs, réserves, champs, tourelles et mortiers selon son niveau technologique. Ses habitants la défendent, puis passent à l’attaque si vous attendez trop ou faites trop de dégâts. Sa réserve s’emporte en reformant la caravane. [Règles et limites](../development/colonies-etrangeres-651-20261222.md).
 
+**Journal des combats et des conversations (schéma 653).** L’onglet **Journal** d’une personne, d’un animal ou d’un mécanoïde raconte ses combats, regroupés par affrontement : tirs, coups, esquives, brûlures, pièges, chutes et morts, avec l’arme et la partie du corps touchée. Trois cases choisissent ce qui s’affiche, un bouton copie le texte, et un clic sur une ligne mène à l’autre personne. L’onglet **Social** garde les douze dernières conversations et leur résultat. [Détails](../development/journaux-interactions-653-20261222.md).
+
+**Meubles en voyage et comptoirs (schéma 654).** Un meuble désinstallé se charge dans une capsule de transport comme dans une caravane. En quittant un camp ou un site, **Reformer une caravane** propose aussi les bâtiments démontables qui s’y trouvent. La petite tourelle, la tourelle à mousse et le mortier se désinstallent et se réinstallent. Les comptoirs vendent et rachètent meubles, œuvres d’art, télévisions, livres, esclaves et animaux ; un esclave acheté rejoint la caravane, libre. [Détails](../development/caravanes-meubles-comptoirs-654-20261222.md).
+
+**Scénarios (schéma 655).** À la création d’une partie, choisissez l’un des quatre scénarios du jeu ou l’un des vôtres. **Éditeur de scénario** en modifie une copie : personnes et objets de départ, traits ou maladies possibles, conditions permanentes, interdictions, incidents ajoutés ou supprimés. Un scénario s’enregistre dans le navigateur, s’exporte et s’importe en fichier, ou se tire au hasard. [Détails](../development/editeur-scenario-655-20261222.md).
+
 **Fiche d’information et bilans (schéma 652).** Le bouton « i » ouvre toutes les statistiques d’une personne, d’un animal, d’un objet, d’un bâtiment, d’une plante ou d’un sol. Cliquez une ligne pour lire son calcul : base, compétence, santé, lumière, traits, matière, qualité. L’onglet **Bilans** d’une personne compte ce qu’elle a fait depuis le début de la partie. [Règles et limites](../development/fiche-statistiques-652-20261222.md).
 
 Sur la fiche d'un animal de la colonie, **Relâcher dans la nature** le rend à la vie sauvage. Un colon avec **Dressage** activé le rejoint, le porte dehors s'il est enfermé, attend un instant avec lui puis le laisse partir : l'animal quitte la colonie et ne sert plus. L'humain qui lui était lié en souffre (−5 pendant 15 jours). Cet ordre remplace un ordre d'abattage, et l'inverse. [Règles et limites](execute-release-v364.md).
@@ -401,7 +407,7 @@ Les filtres et la priorité d’un membre lié valent pour le groupe, y compris 
 
 ### Vendre et racheter des vêtements
 
-Ouvrez **Visiteurs · Commerce**, choisissez un négociateur disponible et rejoignez le marchand ordinaire. Les vêtements accessibles au sol dans le foyer ou une réserve peuvent être vendus ; les habits portés ne sont pas directement prélevés. La ligne indique matière, qualité et PV, qui influencent le prix.
+Sélectionnez un colon et faites un **clic droit** sur le marchand, puis **Commercer avec…** : la fenêtre d’échange s’ouvre quand le colon arrive près de lui. **Congédier la caravane commerciale**, au même endroit, la fait repartir tout de suite. Vous pouvez aussi ouvrir **Visiteurs · Commerce**, choisir un négociateur disponible et rejoindre le marchand ordinaire. Les vêtements accessibles au sol dans le foyer ou une réserve peuvent être vendus ; les habits portés ne sont pas directement prélevés. La ligne indique matière, qualité et PV, qui influencent le prix.
 
 Le marchand paie avec l’argent qu’il possède réellement. S’il manque d’argent, la perte doit être acceptée explicitement avant de conclure. Une pièce vendue reste dans son inventaire et peut être rachetée avec sa qualité et son état, sauf les **tenues tribales, seulement vendables**. Les achats sont déposés au contact. Cette extension ne donne pas automatiquement de nouveaux acheteurs aux comptoirs, rencontres de caravane, marchands exotiques ou vaisseaux orbitaux. [Règles et contrôles](apparel-trade-v456.md).
 
@@ -700,7 +706,7 @@ Le colon prend sa portion et mange avant de recevoir la nutrition. Un civil cher
 
 ## Soins de terrain par un colon mobilisé — V343
 
-Sélectionnez un seul colon **mobilisé**, faites un clic droit sur un autre humain à terre ou couché dans un lit, puis choisissez **Soigner · nom (sans médicament)**. Le colon doit pouvoir exercer Médecin ; une priorité Médecin0 n’interdit pas cet ordre explicite. Il rejoint une place libre au contact et utilise les règles ordinaires de soin, sans consommer de médicament au sol ou dans son inventaire. Le patient conserve sa posture ; ses saignements continuent pendant l’approche et le travail.
+Sélectionnez un seul colon **mobilisé**, faites un clic droit sur un autre humain à terre ou couché dans un lit, puis choisissez **Soigner nom**, qui utilise les médicaments que le colon porte, ou **Soigner nom (sans médicament)**. Le colon doit pouvoir exercer Médecin ; une priorité Médecin0 n’interdit pas cet ordre explicite. Il rejoint une place libre au contact et utilise les règles ordinaires de soin, sans jamais prendre de médicament au sol. Le patient conserve sa posture ; ses saignements continuent pendant l’approche et le travail.
 
 Le patient doit être un humain local pris en charge et autoriser les soins. Posez d’abord une personne portée. Une réservation clinique concurrente, un trajet impossible ou un patient debout empêche cette action. Annuler l’ordre ou démobiliser le soignant l’interrompt. Le secours vers un couchage et les soins automatiques gardent leurs conditions habituelles ; ce premier mode tactique ne garantit pas la sécurité ni la guérison. [Portée et contrôles](drafted-tending-v343.md).
 
@@ -748,8 +754,7 @@ La projection d’une cible peut se trouver derrière un panneau : déplacez la
 caméra ou dégagez la vue avant de cliquer. Une création ou une recharge de grande
 carte peut demander du temps ; attendez son résultat visible. Si elle est
 refusée, lisez le message et conservez un export valide pour reprendre.
-Les choix grisés, les autres scénarios et la victoire restent
-indisponibles dans le périmètre actuel. **Tutoriel** lance une partie
+Les choix grisés restent indisponibles. **Tutoriel** lance une partie
 d’apprentissage sans incident ([V347](tutorial-profile-v347.md)) ; ses leçons
 pas à pas ne sont pas encore livrées. Les limites de campagne sont dans
 les [critères de préparation](early-access-readiness.md).
@@ -799,8 +804,8 @@ La carte est facultative et ne donne aucun ordre à votre place. **–** la repl
 ## Préparer sa colonie — V333
 
 Dans **Nouvelle partie**, avancez de Scénario à Narrateur, puis Créer un monde.
-Atterrissage forcé, Cassandra Classique, Récit d'aventure et le mode Rechargeable
-sont les choix actuellement disponibles. Entrez une graine ou choisissez
+Les quatre scénarios du jeu, vos propres scénarios, les trois conteurs, toutes les
+difficultés et le mode Engagement sont disponibles. Entrez une graine ou choisissez
 Aléatoire, puis **Générer**. Le globe présente les trois biomes existants.
 Les paramètres grisés restent à développer.
 
@@ -821,7 +826,7 @@ de continuer. Il n'y a pas de page récapitulative supplémentaire.
 
 Le climat local et les profils choisis restent dans la sauvegarde. Le départ
 commence en pause avec trois capsules : **Reprendre** fait avancer leur arrivée
-et leur ouverture réelle. Les autres scénarios restent indisponibles. Le
+et leur ouverture réelle. Le
 tutoriel ([V347](tutorial-profile-v347.md), leçons [V349](tutorial-lessons-v349.md))
 ne propose que des colons capables de se battre et démarre en vitesse normale,
 comme dans le jeu de base. La [note V333](new-game-preparation-v333.md) précise les adaptations
@@ -1649,7 +1654,7 @@ La colonie de validation conserve quatre habitants de J76,283 à J136,073, par d
 
 ## Choisir son départ
 
-L'accueil propose **Nouvelle partie** et **Charger**. Tutoriel, Options, Mods et Crédits sont grisés. Une colonie déjà ouverte peut être reprise. L'accueil et le site ont été validés en V82/V83 ; la dotation matérielle introduite en V88 est conservée depuis la révision 4 V89, qui ajoute une connaissance initiale. Le scénario, le narrateur et le catalogue restent partiels. La [référence Core vérifiée](../research/core-reference-baseline.md) distingue les règles adoptées et les écarts persistants.
+L'accueil propose **Nouvelle partie**, **Tutoriel**, **Charger** et **Options**. Une colonie déjà ouverte peut être reprise. L'accueil et le site ont été validés en V82/V83 ; la dotation matérielle introduite en V88 est conservée depuis la révision 4 V89, qui ajoute une connaissance initiale. La [référence Core vérifiée](../research/core-reference-baseline.md) distingue les règles adoptées et les écarts persistants.
 
 Choisissez **Atterrissage forcé**, puis confirmez **Récit d'aventure** et **Rechargeable à tout moment**. Cassandra Classique est présélectionnée ; difficulté et mode exigent un clic. Les autres possibilités sont visibles mais indisponibles. La fiche annonce une adaptation partielle : trois milieux sans rivière, trois personnes en chemise, 300 bois, 450 acier, 30 composants, 50 repas emballés, 30 médicaments, 800 argent, un fusil à verrou, un revolver, un couteau en plastacier et un gilet (Atterrissage forcé révision 6, V91). Les réserves sont de vraies piles près de l'arrivée. **Vêtements complexes**, **Climatisation** et **Mobilier complexe** sont déjà connus. **Taille de pierre** reste connue depuis la révision 4 ; aucune recherche n’est accordée rétroactivement.
 
@@ -2119,7 +2124,9 @@ Ouvrez **Affectations (F3)** et choisissez un régime pour chaque colon. « Gér
 
 « Sans restriction » autorise tout le catalogue actuel ; « Repas uniquement » autorise les repas préparés, rations et portions historiques dans une nouvelle partie ; « Sans rations » exclut les repas de survie ; « Rien » interdit de choisir toute nouvelle portion. Ces préréglages locaux couvrent uniquement les aliments présents. Un colon ne contourne pas automatiquement un régime qui l’empêche de manger, même à faim zéro. Le tableau signale ce blocage ; réautorisez un aliment ou approvisionnez un aliment permis.
 
-Un repas déjà engagé peut être terminé après le changement. Transport et ingrédients des factures restent indépendants : le cuisinier peut préparer un repas qu’il n’est pas autorisé à manger. Aucun inventaire personnel de nourriture ni filtre de provenance des ingrédients n’est encore disponible.
+Un repas déjà engagé peut être terminé après le changement. Transport et ingrédients des factures restent indépendants : le cuisinier peut préparer un repas qu’il n’est pas autorisé à manger. Aucun filtre de provenance des ingrédients n’est encore disponible.
+
+**Ce qu’un colon garde sur lui.** Un colon bien nourri emporte de lui-même un repas préparé quand les réserves sont suffisantes, et le mange où il se trouve. Dans **Affectations (F3)**, la colonne **Réserve** lui fait garder un à trois médicaments du type choisi : il s’en servira d’abord pour soigner. Dans une politique de drogues, **Quantité dans l’inventaire** fait garder une drogue. **Clic droit → Ramasser** prend un objet, tout, ou une quantité choisie ; sur la carte de la colonie, seuls médicaments et drogues se ramassent. L’onglet **Équipement** permet de poser ou de consommer un objet porté. [Détails](../development/inventaire-personnel-657-20261222.md).
 
 ## Conserver la nourriture
 
