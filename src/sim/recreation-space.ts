@@ -1,4 +1,5 @@
 import { isBedKind } from './bed-kinds.ts';
+import { bedSlotCell } from './bed-slots.ts';
 import {isJoyTableActivity354,isJoyTableKind354,isJoyTablesSchema354} from './joy-tables-354.ts';
 import {joyTableSiteValid354} from './joy-table-recreation-354.ts';
 import {viewArtSiteValid366} from './view-art-366.ts';
@@ -88,7 +89,7 @@ export const adjacentToTable = (table:Structure,cell:Cell):boolean => footprintC
 export const visitablePatient = (world:World,p:Pawn,requireLowJoy=true):boolean => {
   const need=p.need,anyBed=world.schemaVersion>=325;
   return need?.kind==='sleep'&&!!need.medical&&need.phase==='sleep'&&need.bedId!==null
-    &&p.x===need.target.x&&p.z===need.target.z&&world.structures.some(s=>s.id===need.bedId&&isBedKind(s.kind)&&(anyBed||s.medical===true)&&s.x===p.x&&s.z===p.z)
+    &&p.x===need.target.x&&p.z===need.target.z&&world.structures.some(s=>s.id===need.bedId&&isBedKind(s.kind)&&(anyBed||s.medical===true)&&([0,1] as const).some(slot=>{const head=bedSlotCell(s,slot);return head?.x===p.x&&head.z===p.z;}))
     &&p.state==='resting'&&(!requireLowJoy||(world.schemaVersion>=319?p.recreation.level<30:p.recreation.level<=35))&&p.hunger>0&&p.rest>=33&&canSocialize(world,p,false)
     &&!(anyBed&&aboutToRecover325(p));
 };

@@ -1,4 +1,5 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
+import {bedSlotsCount,bedSlotCell,doubleBedRoles660} from './bed-slots.ts';
 import {noteExecutionMode364} from './execute-release-364.ts';
 import {assignPileOwner} from './pile-index.ts';
 import {captureActorBeds256,forgetLocalActorBed256,forgetLocalBedOwners256} from './actor-bed-local-256.ts';
@@ -41,11 +42,12 @@ function planBedInterruptions(world:World,actors:readonly Pawn[]):DropPlan|null 
 export function applyPrisonBed(world:World,command:{bedId:number;enabled:boolean}):CommandResult {
   const bed=world.structures.find(s=>isBedKind(s.kind)&&s.id===command.bedId);
   if(!bed||typeof command.enabled!=='boolean')return fail('Lit ou rôle de prison invalide.');
-  if(isDoubleBedKind(bed.kind))return fail('Le lit double est réservé au couchage civil.');
+  const roles=doubleBedRoles660(world.schemaVersion);
+  if(!roles&&isDoubleBedKind(bed.kind))return fail('Le lit double est réservé au couchage civil.');
   const map=topology(world),room=map.at(bed.x,bed.z);
   if(command.enabled&&(room?.kind!=='space'||room.touchesMapEdge))return fail('Un lit de prison exige une pièce fermée ne touchant pas le bord de carte.');
   const beds=room?.kind==='space'&&!room.touchesMapEdge?world.structures.filter(s=>isBedKind(s.kind)&&map.at(s.x,s.z)===room):[bed];
-  if(command.enabled&&beds.some(b=>isDoubleBedKind(b.kind)))return fail('Cette pièce contient un lit double civil : retirez-le avant de la convertir en prison.');
+  if(!roles&&command.enabled&&beds.some(b=>isDoubleBedKind(b.kind)))return fail('Cette pièce contient un lit double civil : retirez-le avant de la convertir en prison.');
   const changed=beds.filter(b=>!!b.prisoner!==command.enabled);if(!changed.length)return {ok:true};
   const actors=affectedByBeds(world,changed),drops=planBedInterruptions(world,actors);if(!drops)return fail('Pas de place pour conserver les cargaisons interrompues par le changement de prison.');
   const bedOwners=world.schemaVersion>=256?captureActorBeds256(registeredCampaign(world)):undefined;
@@ -71,23 +73,23 @@ export function applyPrisonerMode(world:World,command:{patientId:number;mode:Pri
   if(command.mode==='execute')noteExecutionMode364(world,p);
   return {ok:true};
 }
-/** Joining air spaces propagates the role to supported prison beds. Civil
- * doubles keep their role and owners when a wall merges two existing rooms.
+/** Joining air spaces propagates the role to every bed of the room (Room.Notify_RoomShapeChanged).
+ * Before schema 660 the doubles kept their role and owners.
  * No new role is introduced when no prisoner bed exists. */
 export function reconcilePrisoners(world:World):void {
   // Every tick: only the beds are read, not every structure of the colony.
   const beds=filteredStructures(world,'bed-kinds',s=>isBedKind(s.kind)),marked=beds.filter(s=>s.prisoner);
   let captured:RoomTopology|undefined;
-  if(marked.length){const map=topology(world);captured=map;const prisons=new Set<number>();
+  if(marked.length){const map=topology(world),roles=doubleBedRoles660(world.schemaVersion);captured=map;const prisons=new Set<number>();
     for(const bed of marked){const room=map.at(bed.x,bed.z);if(room?.kind==='space'&&!room.touchesMapEdge)prisons.add(room.id);}
-    const added=beds.filter(s=>{if(s.prisoner||isDoubleBedKind(s.kind))return false;const room=map.at(s.x,s.z);return room?.kind==='space'&&prisons.has(room.id);});
+    const added=beds.filter(s=>{if(s.prisoner||!roles&&isDoubleBedKind(s.kind))return false;const room=map.at(s.x,s.z);return room?.kind==='space'&&prisons.has(room.id);});
     const bedOwners=added.length&&world.schemaVersion>=256?captureActorBeds256(registeredCampaign(world)):undefined;
     for(const b of added){b.prisoner=true;if(bedOwners)forgetLocalBedOwners256(world,b.id,bedOwners);}
     for(const p of affectedByBeds(world,added)){p.bedId=null;delete p.bedSlot;interruptWork(world,p);p.needCooldown=0;}
   }
   for(const p of world.pawns)if(p.prisoner){
     const day=prisonDay(world);if(p.prisoner.chatDay!==day){p.prisoner.chatDay=day;p.prisoner.chatCount=0;}
-    if(p.bedId!==null&&!world.structures.some(b=>b.id===p.bedId&&!isDoubleBedKind(b.kind)&&prisonBedValid(world,b,captured??=capturePrisonTopology(world))))forgetLocalActorBed256(world,p);
+    if(p.bedId!==null&&!world.structures.some(b=>b.id===p.bedId&&prisonBedValid(world,b,captured??=capturePrisonTopology(world))))forgetLocalActorBed256(world,p);
     if(p.state==='dead')delete p.prisoner.escape;
   }
 }
@@ -150,7 +152,8 @@ export function processPrisoner(world:World,p:Pawn,context:NeedContext):boolean 
   }
   if(p.prisoner.escape){p.state='idle';return true;}
   if(p.planCooldown===0&&!p.need&&(medicalRestNeeded(p)||treatmentTarget(p)||captiveSurgeryRest280(p,world.schemaVersion))){
-    const goals=new Set(world.structures.filter(b=>isBedKind(b.kind)&&b.prisoner&&prisonerAllowedCell(world,p,b,enclosure())).map(b=>b.z*world.width+b.x));
+    const goals=new Set(world.structures.filter(b=>isBedKind(b.kind)&&b.prisoner&&prisonerAllowedCell(world,p,b,enclosure()))
+      .flatMap(b=>([0,1] as const).slice(0,bedSlotsCount(b)).map(slot=>bedSlotCell(b,slot)!)).map(c=>c.z*world.width+c.x));
     if(goals.size){const reach=context.search(goals);if(!reach)return true;const proposal=patientProposal(world,p,reach);if(proposal)startPatientRest(world,p,proposal);}
   }
   if(processNeeds(world,p,context))return true;

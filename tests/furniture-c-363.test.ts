@@ -164,8 +164,8 @@ describe('schema 363: Core table (3×3), double sleeping spot, double bedroll an
   expect(validateWorld(w)).toEqual([]);
   expect(saved).toBeDefined();const c=deserializeWorld(saved!);expect(validateWorld(c)).toEqual([]);
   reload(w);
-  // A prisoner or medical role is refused (two civil places), removal is immediate.
-  expect(applyCommand(w,{type:'medical-bed',bedId:spot.id,enabled:true}).ok).toBe(false);
+  // Schema 660: the medical role is available too; removal is immediate.
+  expect(applyCommand(w,{type:'medical-bed',bedId:spot.id,enabled:true}).ok).toBe(true);reload(w);
   expect(applyCommand(w,{type:'designate',kind:'deconstruct',x:11,z:11}).ok).toBe(true);
   expect(w.structures.some(s=>s.kind==='double-sleeping-spot')).toBe(false);
   expect(validateWorld(w)).toEqual([]);

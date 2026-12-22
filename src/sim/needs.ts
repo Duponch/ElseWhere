@@ -9,7 +9,7 @@ import {isSchema300OrLater} from './schema-compatibility-257.ts';
 import {isSchema299OrLater} from './schema-compatibility-257.ts';
 import {foodBingeDue299,selfFoodPermission299} from './human-ingestion-clock299.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedAssignmentReason,bedSlotCell,bedSlotClaimed,pawnBedSlot } from './bed-slots.ts';
+import { bedSlotCell,doubleBedUseRefused660,pawnBedSlot } from './bed-slots.ts';
 import { colonyExpectation } from './colony-economy.ts';
 import { depletedHumanHunger } from './human-need-rates.ts';
 import { advanceRoomRest } from './room-experience.ts';
@@ -296,7 +296,7 @@ export function collapseFromExhaustion(world:World,pawn:Pawn,context:Pick<NeedCo
       if(b.id!==pawn.bedId||!isBedKind(b.kind))return false;
       if(isDoubleBedKind(b.kind)){
         const slot=pawnBedSlot(pawn,b),head=slot!==undefined?bedSlotCell(b,slot):undefined;
-        return !!head&&head.x===pawn.x&&head.z===pawn.z&&bedAssignmentReason(world,b,pawn,slot!)===undefined&&!bedSlotClaimed(world,b,slot!,pawn.id);
+        return !!head&&head.x===pawn.x&&head.z===pawn.z&&!doubleBedUseRefused660(world,b,pawn,slot!);
       }
       return b.x===pawn.x&&b.z===pawn.z&&!!b.prisoner===!!pawn.prisoner&&!world.pawns.some(p=>p!==pawn&&(p.need?.kind==='sleep'&&p.need.bedId===b.id||p.rescue?.bedId===b.id));
     });

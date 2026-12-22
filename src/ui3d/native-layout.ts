@@ -756,10 +756,11 @@ function inspectorPage(page:NativePage,viewport:{width:number;height:number},mea
   const inner={x:I.paneInner,y:summary.y+I.paneTop,width:paneWidth-I.paneInner*2,height:I.paneHeight-I.paneInner*2+10};
   const name:NativeRect={x:inner.x,y:inner.y,width:inner.width-(NATIVE_WINDOW.close+NATIVE_WINDOW.closeMargin)*(infoControl?2:1),height:NATIVE_LINE.medium};
   const gauges:NonNullable<NativeInspectorParts['gauges']>=[],lines:NonNullable<NativeInspectorParts['lines']>=[];
-  let lineTop=inner.y+26;
+  // A fifth gauge (the charge of a shield belt) goes under the first four.
+  let lineTop=inner.y+26;const perLine=Math.max(1,Math.floor((inner.width+I.gaugeGap)/(I.gaugeWidth+I.gaugeGap)));
   for(const row of page.rows){
     if(!row.inspectPane)continue;
-    if(row.gauges){lineTop=inner.y+26+3;row.gauges.forEach((gauge,index)=>gauges.push({rowId:row.id,gauge,rect:{x:inner.x+index*(I.gaugeWidth+I.gaugeGap),y:lineTop,width:I.gaugeWidth,height:I.gaugeHeight}}));lineTop+=18;continue;}
+    if(row.gauges){lineTop=inner.y+26+3;row.gauges.forEach((gauge,index)=>gauges.push({rowId:row.id,gauge,rect:{x:inner.x+index%perLine*(I.gaugeWidth+I.gaugeGap),y:lineTop+Math.floor(index/perLine)*18,width:I.gaugeWidth,height:I.gaugeHeight}}));lineTop+=18*Math.max(1,Math.ceil(row.gauges.length/perLine));continue;}
     const text=row.label&&row.value?`${row.label} : ${row.value}`:row.value??row.label;
     const activity=row.id==='pawn-action',inset=4,lineHeight=activity?NATIVE_INSPECT_ACTIVITY.line:NATIVE_LINE.small,textSize=activity?NATIVE_INSPECT_ACTIVITY.size:NATIVE_TEXT.small,textWidth=inner.width-inset*2;
     if(activity)lineTop+=NATIVE_INSPECT_ACTIVITY.before;

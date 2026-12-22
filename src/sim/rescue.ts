@@ -96,7 +96,7 @@ export function rescueProposal(world:World,actor:Pawn,patient:Pawn,reach:Reachab
 }
 export function startRescue(world:World,actor:Pawn,proposal:RescueProposal,forced=false,capture=false):void {
   const bed=structureById(world,proposal.bedId)!,patient=world.pawns.find(p=>p.id===proposal.patientId)!;
-  if(isDoubleBedKind(bed.kind)&&(capture||proposal.bedSlot===undefined||!rescueBedAvailable(world,bed,patient,actor.id,false,proposal.bedSlot)))return;
+  if(isDoubleBedKind(bed.kind)&&(proposal.bedSlot===undefined||!rescueBedAvailable(world,bed,patient,actor.id,capture,proposal.bedSlot)))return;
   // The accepted rescue itself reserves a new visitor's destination. Do not
   // leave an ordinary bed owner behind if the order is cancelled before pickup.
   if(!bed.medical&&!capture&&(!isRescuableVisitor(patient)||isAdmittedVisitorGuest(patient)))claimLocalActorBed256(world,patient,bed,isDoubleBedKind(bed.kind)?proposal.bedSlot:undefined);
@@ -135,7 +135,7 @@ export function reconcileRescues(world:World):void {
     if(actor.rescue.escort633){if(!escortValid633(world,actor))releaseWork(world,actor);continue;}
     const task=actor.rescue,patient=world.pawns.find(p=>p.id===task.patientId),bed=structureById(world,task.bedId);
     if(!patient||!task.capture&&actor.orders.active!=='rescue'&&backgroundWorkRefusal(actor,patient.prisoner?'warden':'doctor')||(task.capture?!!captureReason(world,actor,patient,true):!wantsRescue(patient,actor.orders.active==='rescue')||!!visitorRescueRefusal(world,patient,actor.orders.active==='rescue'))||!bed
-      ||isDoubleBedKind(bed.kind)&&(task.bedSlot===undefined||patient.bedId!==bed.id||patient.bedSlot!==task.bedSlot)
+      ||isDoubleBedKind(bed.kind)&&(task.bedSlot===undefined||!bed.medical&&!task.capture&&(patient.bedId!==bed.id||patient.bedSlot!==task.bedSlot))
       ||!rescueBedAvailable(world,bed,patient,actor.id,!!task.capture,task.bedSlot)||medicalWorkRefusal(actor))releaseWork(world,actor);
   }
 }
@@ -152,7 +152,7 @@ export function processRescue(world:World,actor:Pawn,context:NeedContext):void {
   // regardless of which actor was processed first in this tick.
   if(patient&&patient.health&&!patient.health.death&&patient.health.tick<world.tick)updatePawnHealth(world,patient);
   if(!patient||!task.capture&&actor.orders.active!=='rescue'&&backgroundWorkRefusal(actor,patient.prisoner?'warden':'doctor')||(task.capture?!!captureReason(world,actor,patient,true):!wantsRescue(patient,actor.orders.active==='rescue')||!!visitorRescueRefusal(world,patient,actor.orders.active==='rescue'))||!bed
-    ||isDoubleBedKind(bed.kind)&&(task.bedSlot===undefined||patient.bedId!==bed.id||patient.bedSlot!==task.bedSlot)
+    ||isDoubleBedKind(bed.kind)&&(task.bedSlot===undefined||!bed.medical&&!task.capture&&(patient.bedId!==bed.id||patient.bedSlot!==task.bedSlot))
     ||!rescueBedAvailable(world,bed,patient,actor.id,!!task.capture,task.bedSlot)){releaseWork(world,actor);return;}
   const target=isDoubleBedKind(bed.kind)&&task.bedSlot!==undefined?bedSlotCell(bed,task.bedSlot):bed;
   if(!target){releaseWork(world,actor);return;}

@@ -10,6 +10,11 @@ import {deserializeWorld,serializeWorld,validateWorld} from '../src/sim/serializ
 import {newCookingBill} from '../src/sim/cooking-bills.ts';
 import type {Command,Structure,StructureKind,World} from '../src/sim/types.ts';
 import {groupChoices660,groupGizmos660,prisonBedOwners660} from '../src/ui/group-gizmos-660.ts';
+import {addMaterial} from '../src/sim/materials.ts';
+import {wornShield396} from '../src/sim/shield-belt-396.ts';
+import {maxShieldEnergy396} from '../src/sim/shield-belt-content-396.ts';
+import {shieldGauge660} from '../src/ui/shield-gauge-660.ts';
+import {layoutNativePage} from '../src/ui3d/native-layout.ts';
 import {deconstructionCamp,fixtureBuilding} from './scenarios/deconstruction.ts';
 
 const select=(...list:Structure[])=>list.map(s=>({kind:'structure' as const,id:s.id}));
@@ -106,4 +111,19 @@ test('the prison bed question names the owners who lose a bed of the room, never
  expect(prisonBedOwners660(w,[a.id],true,()=>7)).toEqual([]);
  w.pawns[1]!.bedId=b.id;expect(prisonBedOwners660(w,[a.id],true,()=>7)).toEqual(w.pawns.map(p=>p.name));
  expect(prisonBedOwners660(w,[a.id],true,bed=>bed.id)).toEqual([]);
+});
+
+test('the charge of a worn shield belt is shown to the selected colonist, on a line of its own',()=>{
+ // Gizmo_EnergyShieldStatus: energy and maximum, both times one hundred.
+ const w=deconstructionCamp(),p=w.pawns[0]!;expect(shieldGauge660(w,p)).toBeUndefined();
+ addMaterial(w,'apparel',1,{type:'apparel',pawnId:p.id},'shield-belt');
+ const belt=wornShield396(w,p)!,max=Math.round(maxShieldEnergy396(belt.apparel!.quality)*100);
+ expect(shieldGauge660(w,p)).toMatchObject({id:'shield',label:`Bouclier 0 / ${max}`,fill:0});
+ belt.apparel!.shield396={energy:.55,resetTicks:0,atCore:w.tick*10};
+ expect(shieldGauge660(w,p)).toMatchObject({label:`Bouclier 55 / ${max}`,fill:.55/Math.max(1,maxShieldEnergy396(belt.apparel!.quality))});
+ belt.apparel!.shield396={energy:0,resetTicks:3200,atCore:w.tick*10};expect(shieldGauge660(w,p)!.hint).toContain('dans 54 s');
+ const gauges=[0,1,2,3,4].map(n=>({id:String(n),label:String(n),fill:1,color:'#fff',hint:''}));
+ const box=layoutNativePage({id:'inspector',title:'Témoin',layout:'inspector',rows:[{id:'pawn-tabs',label:'',region:'navigation',compact:true,controls:[]},{id:'pawn-gauges',label:'',inspectPane:true,gauges}]},{width:1600,height:900},false,(text,size)=>text.length*size*.5);
+ const rects=box.inspectorParts!.gauges!.map(g=>g.rect);
+ expect(rects.slice(0,4).every(r=>r.y===rects[0]!.y)).toBe(true);expect(rects[4]).toMatchObject({x:rects[0]!.x,y:rects[0]!.y+18});
 });

@@ -4,7 +4,7 @@ import {humanRestGain} from './human-need-rates.ts';
 import {isSchema285OrLater} from './schema-compatibility-257.ts';
 import {groupHumanPendingPassenger259} from './group-human-admission-257.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
+import { doubleBedRestCell660 } from './bed-slots.ts';
 import { fallingAsleepBlocked } from './disturbance-state.ts';
 import { carrierOf } from './rescue-state.ts';
 import { TICKS_PER_DAY, type Pawn, type World } from './types.ts';
@@ -46,8 +46,8 @@ export function updateRest(world: World, pawn: Pawn,elapsedLocal=1): void {
     const need=pawn.need,bed=pawn.moveCooldown===0&&need?.kind==='sleep'&&need.phase==='sleep'&&need.bedId!==null?world.structures.find(s=>{
       if(s.id!==need.bedId||!isBedKind(s.kind))return false;
       if(isDoubleBedKind(s.kind)){
-        const slot=pawnBedSlot(pawn,s),cell=slot===undefined?undefined:bedSlotCell(s,slot);
-        return !!cell&&!s.medical&&!s.prisoner&&(pawn.motion?.end??0)<=world.tick&&cell.x===pawn.x&&cell.z===pawn.z&&need.target.x===cell.x&&need.target.z===cell.z;
+        const cell=doubleBedRestCell660(world.schemaVersion,pawn,s);
+        return !!cell&&(pawn.motion?.end??0)<=world.tick&&cell.x===pawn.x&&cell.z===pawn.z&&need.target.x===cell.x&&need.target.z===cell.z;
       }
       if(s.kind==='sleeping-spot')return (pawn.motion?.end??0)<=world.tick&&s.x===pawn.x&&s.z===pawn.z&&need.target.x===s.x&&need.target.z===s.z;
       return s.kind!=='hospital-bed'||s.x===pawn.x&&s.z===pawn.z&&need.target.x===s.x&&need.target.z===s.z;

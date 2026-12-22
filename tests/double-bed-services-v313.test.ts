@@ -30,10 +30,10 @@ import { SnapshotEncoder,SnapshotDecoder } from '../src/bridge/snapshots.ts';
 import { releaseWork } from '../src/sim/work-release.ts';
 import { COMPLEX_FURNITURE_RESEARCH_COST } from '../src/sim/research.ts';
 import type { NeedContext } from '../src/sim/needs.ts';
-import type { BedSlot,Cell,Pawn,World } from '../src/sim/types.ts';
+import type { BedSlot,Cell,Pawn,Structure,World } from '../src/sim/types.ts';
 
 function camp(count=4){
-  const world=medicalCamp(count),bed=fixtureBuilding(world,'double-bed',14,14);
+  const world=medicalCamp(count),bed:Structure=fixtureBuilding(world,'double-bed',14,14);
   Object.assign(bed,{material:'wood',quality:'normal'});
   world.research={points:0,project:null,complexFurniture:{points:COMPLEX_FURNITURE_RESEARCH_COST,completedAt:world.tick}};
   for(const p of world.pawns){delete p.background;Object.assign(p,{x:3+p.id%4,z:4,hunger:100,rest:80});}
@@ -164,31 +164,41 @@ test('the second head earns the existing bedroom observation without an extra ca
   expect(p.roomMemories?.some(m=>m.kind==='bedroom')).toBe(true);expect(w.rng).toBe(rng);
 });
 
-test.each([false,true])('medical and prison roles refuse the civil double before mutation (%s)',enabled=>{
-  const {world:w,bed}=camp(1),p=w.pawns[0]!;own(w,p,bed.id,1,true);const before=structuredClone(w);
-  expect(applyMedicalBed(w,{type:'medical-bed',bedId:bed.id,enabled}).ok).toBe(false);
-  expect(applyPrisonBed(w,{bedId:bed.id,enabled}).ok).toBe(false);expect(w).toEqual(before);
+test('below schema 660 medical and prison roles refuse the civil double before mutation; since then the medical role clears its owner',()=>{
+  const {world:w,bed}=camp(1),p=w.pawns[0]!;own(w,p,bed.id,1,true);w.schemaVersion=659 as typeof w.schemaVersion;const before=structuredClone(w);
+  for(const enabled of [false,true]){
+    expect(applyMedicalBed(w,{type:'medical-bed',bedId:bed.id,enabled}).ok).toBe(false);
+    expect(applyPrisonBed(w,{bedId:bed.id,enabled}).ok).toBe(false);expect(w).toEqual(before);
+  }
+  w.schemaVersion=660 as typeof w.schemaVersion;
+  expect(applyMedicalBed(w,{type:'medical-bed',bedId:bed.id,enabled:true})).toEqual({ok:true});expect(bed.medical).toBe(true);
+  expect(p.bedId).toBeNull();expect(p).not.toHaveProperty('bedSlot');expect(p.need).toBeNull();
+  // Outside a closed room a prison bed is refused, as for a single one.
+  expect(applyPrisonBed(w,{bedId:bed.id,enabled:true}).ok).toBe(false);
 });
 
-test('a pending implant request survives but chooses a simple bed and cannot operate on either double head',()=>{
+test('below schema 660 a pending implant request survives but chooses a simple bed and cannot operate on either double head',()=>{
   const {world:w,bed}=camp(2),[doctor,patient]=w.pawns as [Pawn,Pawn];
   doctor.priorities.doctor=1;doctor.skills.medicine.level=8;controlledInjury(w,patient,'left-hand',30000);
   own(w,patient,bed.id,1,true);patient.priorities.patient=1;
   patient.surgeryRequest={part:'left-hand',implant:'wooden-hand',requestedAt:w.tick};
+  // Schema 660: an operation is possible in the second place of a double bed (Core).
+  expect(String(implantSurgeryReason(w,doctor,patient)??'')).not.toContain('lit simple');expect(String(surgeryReason(w,doctor,patient)??'')).not.toContain('lit simple');
+  w.schemaVersion=659 as typeof w.schemaVersion;
   expect(implantSurgeryReason(w,doctor,patient)).toContain('lit simple');expect(surgeryReason(w,doctor,patient)).toContain('lit simple');
   const simple=fixtureBuilding(w,'bed',18,14),rng=w.rng,request=structuredClone(patient.surgeryRequest);
   const proposal=patientProposal(w,patient,reach(w,patient))!;expect(proposal.bedId).toBe(simple.id);expect(proposal).not.toHaveProperty('bedSlot');
   startPatientRest(w,patient,proposal);expect(patient.bedSlot).toBeUndefined();expect(patient.surgeryRequest).toEqual(request);expect(w.rng).toBe(rng);
 });
 
-test('merging a prison room leaves the double civil and the ordinary world remains valid',()=>{
+test('merging a prison room gives the double the prisoner role and frees its owner (Room.Notify_RoomShapeChanged, schema 660)',()=>{
   const {world:w,bed}=camp(1),p=w.pawns[0]!;Object.assign(bed,{x:14,z:10});
   for(let x=7;x<=17;x++){fixtureBuilding(w,'wall',x,7);fixtureBuilding(w,'wall',x,17);}
   for(let z=8;z<17;z++){fixtureBuilding(w,'wall',7,z);fixtureBuilding(w,'wall',17,z);fixtureBuilding(w,'wall',11,z);}
   const prison=fixtureBuilding(w,'bed',9,10);Object.assign(prison,{prisoner:true});own(w,p,bed.id,1,true);
   const opening=w.structures.find(s=>s.kind==='wall'&&s.x===11&&s.z===10)!;
   w.structures=w.structures.filter(s=>s!==opening);reconcilePrisoners(w);
-  expect(bed).not.toHaveProperty('prisoner');expect(p.bedId).toBe(bed.id);expect(p.bedSlot).toBe(1);expect(prisonBedValid(w,bed)).toBe(false);roundTrip(w);
+  expect(bed.prisoner).toBe(true);expect(p.bedId).toBeNull();expect(p).not.toHaveProperty('bedSlot');expect(prisonBedValid(w,bed)).toBe(true);roundTrip(w);
 });
 
 test('a historical simple rescue has no slot metadata and keeps its original target',()=>{

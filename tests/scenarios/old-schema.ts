@@ -530,6 +530,8 @@ function strip(value:unknown,version:number):void {
   }
   // Schema 613 (guilt-613, guilt-thoughts-613): the guilt, the justified executions and the innocent prisoner's death.
   // Schema 657: the medicine to carry (personal-stock-657); tasks taking a count of a pile end.
+  // Schema 660: double beds were civil only.
+  if(version<660&&Array.isArray(o.structures)&&Array.isArray(o.pawns))withoutDoubleBedRoles660(o);
   // Schema 660: the mark of a task ordered from the work menu, and such orders in the queue.
   if(version<660&&Object.hasOwn(o,'priorities')){
     delete o.workOrder660;if(o.draftedWork660){delete o.draftedWork660;o.path=[];o.state='idle';}
@@ -1606,6 +1608,20 @@ export function withoutSmartRaid477(json:string):string {
 }
 
 /** Retire only a prepared operating job whose source stack is larger than one dose. */
+/** Schema 660: a medical or prison double bed becomes a civil one again, and
+ * whoever used it or was carried there stops. */
+function withoutDoubleBedRoles660(world:Record<string,unknown>):void {
+ type Row=Record<string,unknown>;
+ const rows=[...world.structures as Row[],...((world.packed as {building:Row}[]|undefined)??[]).map(p=>p.building)],ids=new Set<unknown>();
+ for(const bed of rows)if(/^(double-|royal-bed)/.test(String(bed?.kind))&&(bed.medical||bed.prisoner)){delete bed.medical;delete bed.prisoner;ids.add(bed.id);}
+ if(!ids.size)return;
+ for(const p of world.pawns as Row[]){
+  if(ids.has(p.bedId)){p.bedId=null;delete p.bedSlot;}
+  if(ids.has((p.mapBed as Row|undefined)?.bedId))delete p.mapBed;
+  if(ids.has((p.rescue as Row|undefined)?.bedId)){delete p.rescue;p.path=[];p.state='idle';(p.orders as Row).active=null;}
+  if(ids.has((p.need as Row|undefined)?.bedId)){p.need=null;p.path=[];delete p.medicalSleep;if(p.state!=='downed')p.state='idle';}
+ }
+}
 export function withoutSurgerySourceStack478(json:string):string {
  const raw=JSON.parse(json) as unknown;
  const visit=(value:unknown):void=>{

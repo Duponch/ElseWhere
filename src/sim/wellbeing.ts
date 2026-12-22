@@ -1,6 +1,6 @@
 import {isDoubleBedKind,isBedrollKind,isGroundSleepingSpotKind} from './bed-kinds.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
+import { doubleBedRestCell660 } from './bed-slots.ts';
 import {coupleBed285} from './couple-bed-285.ts';
 import { updateMood,expireMealMemories } from './mood.ts';
 import {foodTasteThought,humanMeatIngestionThought} from './food-ingestion-thoughts.ts';
@@ -63,8 +63,8 @@ export function updateWellbeing(world: World, pawn: Pawn,body?:BodyAssessment,re
     const bed=world.structures.find(item=>{
       if(item.id!==need.bedId||!isBedKind(item.kind))return false;
       if(isDoubleBedKind(item.kind)){
-        const slot=pawnBedSlot(pawn,item),cell=slot===undefined?undefined:bedSlotCell(item,slot);
-        return !!cell&&!item.medical&&!item.prisoner&&need.phase==='sleep'&&pawn.moveCooldown===0&&(pawn.motion?.end??0)<=world.tick
+        const cell=doubleBedRestCell660(world.schemaVersion,pawn,item);
+        return !!cell&&need.phase==='sleep'&&pawn.moveCooldown===0&&(pawn.motion?.end??0)<=world.tick
           &&cell.x===pawn.x&&cell.z===pawn.z&&need.target.x===cell.x&&need.target.z===cell.z;
       }
       if(item.kind==='sleeping-spot')return need.phase==='sleep'&&pawn.moveCooldown===0&&(pawn.motion?.end??0)<=world.tick&&item.x===pawn.x&&item.z===pawn.z&&need.target.x===item.x&&need.target.z===item.z;

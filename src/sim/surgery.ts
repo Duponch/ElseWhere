@@ -8,6 +8,7 @@ import {createMedicalRecord} from './injury-state.ts';
 import {finishMentalBreak} from './mental-state.ts';
 import {planImplantIngredients,gatherImplantIngredient,implantIngredientsReady,consumeImplantAnestheticDose273,consumeImplantIngredients,exciseCarcinomaPotency460,placedSingleSurgicalMedicine485} from './surgery-ingredients.ts';
 import {isDoubleBedKind} from './bed-kinds.ts';
+import { doubleBedRoles660 } from './bed-slots.ts';
 import {isSchema273OrLater} from './schema-compatibility-257.ts';
 import {artificialPartAvailable273} from './artificial-parts-rules.ts';
 import {notifyOrganViolation405} from './visitor-hostility-384.ts';
@@ -99,10 +100,10 @@ export function surgeryReason(world:World,doctor:Pawn,patient:Pawn|undefined,acc
   if(task?.consumedMedicine&&!medicineAllowed(patient,task.consumedMedicine))return 'Le plafond médical du patient interdit ce médicament.';
   if(!lyingPatient(patient)||carrierOf(world,patient.id))return 'Le patient doit être installé dans un lit.';
   const bed=currentMedicalBed(world,patient,false);
-  if(isDoubleBedKind(bed?.kind))return 'L’opération exige un lit simple : le lit double reste un couchage civil.';
-  if(!bed||!rescueBedAvailable(world,bed,patient,doctor.id)||patient.x!==bed.x||patient.z!==bed.z||task&&isLocatedSurgery475(task)&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
+  if(isDoubleBedKind(bed?.kind)&&!doubleBedRoles660(world.schemaVersion))return 'L’opération exige un lit simple : le lit double reste un couchage civil.';
+  if(!bed||!rescueBedAvailable(world,bed,patient,doctor.id)||!isDoubleBedKind(bed.kind)&&(patient.x!==bed.x||patient.z!==bed.z)||task&&isLocatedSurgery475(task)&&task.bedId!==bed.id)return 'Le lit du patient n’est plus disponible.';
   if(patientClaimed(world,patient.id,doctor))return 'Le patient est déjà pris en charge.';
-  if(task&&isLocatedSurgery475(task)&&(!(bedServicePlace339(world,patient,task.spot)||(Math.abs(task.spot.x-bed.x)+Math.abs(task.spot.z-bed.z)===1&&canStandAt(world,task.spot)))||reservedServiceCells(world,doctor.id).has(task.spot.z*world.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
+  if(task&&isLocatedSurgery475(task)&&(!(bedServicePlace339(world,patient,task.spot)||(Math.abs(task.spot.x-patient.x)+Math.abs(task.spot.z-patient.z)===1&&canStandAt(world,task.spot)))||reservedServiceCells(world,doctor.id).has(task.spot.z*world.width+task.spot.x)))return 'Le chevet n’est plus disponible.';
   return undefined;
 }
 export function surgeryProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reachability):{task:SurgeryTask;path:Cell[]}|undefined {

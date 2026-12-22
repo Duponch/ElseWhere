@@ -96,7 +96,7 @@ import {createFlowerPotState} from '../../sim/flower-pot.ts';
 import {newVentState} from '../../sim/vent.ts';
 import {initialSpikeTrapState} from '../../sim/spike-trap-state.ts';
 import {newMiniTurretState} from '../../sim/mini-turret-state.ts';
-import {isBedKind,isDoubleBedKind} from '../../sim/bed-kinds.ts';
+import {isBedKind} from '../../sim/bed-kinds.ts';
 import {newFermentationState265} from '../../sim/fermentation-state-265.ts';
 import {initializeHydroponicBasin,hydroponicBasinAt} from '../../sim/hydroponics.ts';
 import {hydroponicPlantAllowed} from '../../sim/farming-save.ts';
@@ -525,11 +525,9 @@ export function buildStructure(ctx:ImportContext,t:RwsThing,kind:StructureKind,p
  if(isBedKind(kind)||isAnimalBedKind440(kind)){
   const prisoner=!isAnimalBedKind440(kind)&&text(t.node,'forOwnerType')==='Prisoner',medical=text(t.node,'medical')==='True';
   if(prisoner||medical){
-   const supported=!isDoubleBedKind(kind);
-   if(supported&&prisoner)s.prisoner=true;
-   if(supported&&medical)s.medical=true;
-   ctx.notes.def('buildings',`${t.def} (lit de prisonnier ou médical)`,supported?'exact':'adapted',kind,
-    supported?undefined:'Le choix d’usage n’est pas disponible pour ce couchage double.');
+   if(prisoner)s.prisoner=true;
+   if(medical)s.medical=true;
+   ctx.notes.def('buildings',`${t.def} (lit de prisonnier ou médical)`,'exact',kind);
   }
  }
  importBuildingSnapshot(ctx,t,s);

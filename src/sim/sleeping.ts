@@ -5,7 +5,7 @@ import {claimLocalActorBed256,captureActorBeds256,actualBedOwners256,localBedCla
 import { allowedAreaServicesAllowed } from './allowed-area-services.ts';
 import { captureAllowedArea } from './allowed-area-state.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedAssignmentReason,bedSlotCell,bedSlotClaimed,civilBedShareAllowed,pawnBedSlot,occupiedMedicalBed401,type BedSlot } from './bed-slots.ts';
+import { bedSlotCell,bedSlotClaimed,civilBedShareAllowed,doubleBedRoles660,doubleBedUseRefused660,pawnBedPlace660,pawnBedSlot,occupiedMedicalBed401,type BedSlot } from './bed-slots.ts';
 import { patientWork,patientProposal,startPatientRest,processPatientRest } from './patient-rest.ts';
 import { advanceRoomRest,finishRoomRest } from './room-experience.ts';
 import { capturePrisonTopology,prisonBedValid,prisonerAllowedCell } from './prison-space.ts';
@@ -19,7 +19,7 @@ import { BED_REST_PER_TICK, GROUND_REST_PER_TICK,SIMPLE_BED_QUALITY_REST_SCHEMA_
 import { scheduleWakes, wantsSleep } from './schedule.ts';
 import { reservedServiceCells } from './service-reservations.ts';
 import type { NeedContext } from './needs.ts';
-import type { Cell, Pawn, World } from './types.ts';
+import type { Cell, Pawn, Structure, World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {offerBedTelevision447} from './bed-joy-447.ts';
 import {mapNeedLocalTicks467} from './map-need-cadence-467.ts';
@@ -42,13 +42,16 @@ function offerSleepingAfterServices300(world:World,pawn:Pawn,context:NeedContext
     const allows=(cell:Cell)=>!policy||policy.has(cell.z*world.width+cell.x);
     const services = reservedServiceCells(world,pawn.id);
     const doublePlaces:{id:number;slot:BedSlot;target:Cell;rank:number}[]=[];
-    for(const bed of world.structures)if(isDoubleBedKind(bed.kind)&&civilBedShareAllowed(world,bed,pawn)&&globalCivilBedShare256(world,bed,pawn,bedOwners)&&!deconstructionReserved(world,bed.id,pawn.id)){
+    // Schema 660: a prisoner takes any free place of a double prison bed.
+    const cellMap=pawn.prisoner?capturePrisonTopology(world):undefined;
+    const custody=(bed:Structure)=>!!cellMap&&!!bed.prisoner&&!bed.medical&&doubleBedRoles660(world.schemaVersion)&&prisonBedValid(world,bed,cellMap);
+    for(const bed of world.structures)if(isDoubleBedKind(bed.kind)&&(civilBedShareAllowed(world,bed,pawn)||custody(bed))&&globalCivilBedShare256(world,bed,pawn,bedOwners)&&!deconstructionReserved(world,bed.id,pawn.id)){
       const owned=pawnBedSlot(pawn,bed);
       for(const slot of [0,1] as const){
         if(owned!==undefined&&owned!==slot)continue;
         const target=bedSlotCell(bed,slot);
-        if(!target||!allows(target)||services.has(target.z*world.width+target.x)||bedSlotClaimed(world,bed,slot,pawn.id)||!localBedClaimAvailable256(world,bed,pawn,slot,bedOwners))continue;
-        doublePlaces.push({id:bed.id,slot,target,rank:owned===slot?0:(bedOwners?actualBedOwners256(bedOwners,bed.id).some(p=>p.state!=='dead'):world.pawns.some(p=>p.bedId===bed.id&&p.state!=='dead'))?1:2});
+        if(!target||!allows(target)||cellMap&&!prisonerAllowedCell(world,pawn,target,cellMap)||services.has(target.z*world.width+target.x)||bedSlotClaimed(world,bed,slot,pawn.id)||!localBedClaimAvailable256(world,bed,pawn,slot,bedOwners))continue;
+        doublePlaces.push({id:bed.id,slot,target,rank:owned===slot?0:bed.prisoner?2:(bedOwners?actualBedOwners256(bedOwners,bed.id).some(p=>p.state!=='dead'):world.pawns.some(p=>p.bedId===bed.id&&p.state!=='dead'))?1:2});
       }
     }
     // Transit does not claim bed ownership; only a sleep reservation excludes another sleeper.
@@ -131,9 +134,9 @@ function continueSleepingAfterServices300(world:World,pawn:Pawn,context:NeedCont
       return false;
     }
     const retained=bed&&pawn.bedId!==bed.id&&pawn.state==='sleeping'&&task.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,pawn,bed);
-    const slot=bed?pawnBedSlot(pawn,bed):undefined;
+    const slot=bed?pawnBedPlace660(pawn,bed):undefined;
     const head=bed&&(retained||slot!==undefined)?bedSlotCell(bed,slot??0):undefined;
-    if (task.bedId !== null && (!bed || !targetBuildingPlayerUse263(world,bed)|| pawn.bedId !== bed.id&&!retained || !head || !same(head, task.target)||isDoubleBedKind(bed.kind)&&(bedAssignmentReason(world,bed,pawn,slot!)!==undefined||bedSlotClaimed(world,bed,slot!,pawn.id)))) { if (!context.release()) return true; return true; }
+    if (task.bedId !== null && (!bed || !targetBuildingPlayerUse263(world,bed)|| pawn.bedId !== bed.id&&!retained || !head || !same(head, task.target)||isDoubleBedKind(bed.kind)&&doubleBedUseRefused660(world,bed,pawn,slot!))) { if (!context.release()) return true; return true; }
     if (!same(pawn, task.target)) {
       if(task.groundReserved539&&!canStandAt(world,task.target)){context.release();return true;}
       context.move(task.target, true); return true;

@@ -23,7 +23,7 @@ import {ActorAnimationCache,sampleActorRoot} from './ActorAnimationCache';
 import {samplePawnRig} from './actor-animation-sampling';
 import {humanGesture,humanGestureCode,downedWigglePhase,HUMAN_GESTURE} from './actor-idle-gestures';
 import {TSL_GESTURE_OPS,gestureNode,tslNode,tslBool} from './actor-idle-gestures-tsl';
-import { bedSlotBodyCenter,pawnBedSlot } from '../sim/bed-slots';
+import { bedSlotBodyCenter,pawnBedPlace660 } from '../sim/bed-slots';
 import {coupleBed285} from '../sim/couple-bed-285';
 import {televisionBedRest446} from '../sim/television-bed-state-446';
 import {structureById} from '../sim/structure-navigation';
@@ -1560,7 +1560,7 @@ export class PawnLayer {
       if(retainedOffset){px+=retainedOffset.x;pz+=retainedOffset.z;py+=retainedOffset.y;}
       if(hiddenBody)py=-1000;
       if (bed&&!body&&!hiddenBody) {
-        const slot=pawnBedSlot(pawn,bed),center=isDoubleBedKind(bed.kind)&&slot!==undefined?bedSlotBodyCenter(bed,slot):undefined;
+        const slot=pawnBedPlace660(pawn,bed),center=isDoubleBedKind(bed.kind)&&slot!==undefined?bedSlotBodyCenter(bed,slot):undefined;
         if(center){px=center.x;pz=center.z;}
         else {const cells = footprintCells(bed), last = cells[cells.length - 1]!;px = (bed.x + last.x) / 2;pz = (bed.z + last.z) / 2;}
         py = bed.kind==='sleeping-spot'||bed.kind==='double-sleeping-spot'?0:bed.kind==='bedroll'||bed.kind==='double-bedroll'?BEDROLL_SURFACE_HEIGHT:WORLD_SCALE.bedSurfaceHeight;

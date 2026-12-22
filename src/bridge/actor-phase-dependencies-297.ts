@@ -22,7 +22,7 @@ import {captureCorpseAbsence} from '../sim/corpse-anatomy';
 import {corpseStage,CORPSE_ROT_TICKS,CORPSE_DESSICATION_TICKS} from '../sim/corpses';
 import {humanCorpseAge} from '../sim/human-corpses';
 import {coupleBed285} from '../sim/couple-bed-285';
-import {pawnBedSlot,bedSlotBodyCenter} from '../sim/bed-slots';
+import {pawnBedPlace660,bedSlotBodyCenter} from '../sim/bed-slots';
 import {adjacentTable} from '../sim/dining';
 import {groupHumanCarryPairs257} from '../sim/group-human-admission-257';
 import {autoSlaughterTargets} from '../sim/auto-slaughter';
@@ -206,7 +206,7 @@ function captureDependencies297(world:World,held?:ActorPhaseDependencies297,reso
  const human=keepRows(prior?.human,world.pawns,p=>{
   const contact=humanWorkContact297(world,p,pawnsById,jobs,0,pileJoin?.byId),couple=coupleBed285(world,p),viewing=televisionBedRest446(p),sleepId=p.need?.kind==='sleep'?p.need.bedId:viewing?.bedId??null;
   const bed=couple??((!!viewing||p.state==='sleeping'||p.state==='resting'||p.state==='downed')&&sleepId!==null?structureById(world,sleepId):undefined);
-  const slot=bed?pawnBedSlot(p,bed):undefined,seated=seatedOnFurniture(p),small=!!p.melee?.strike&&!!world.wildlife?.animals.some(a=>a.id===p.melee!.strike!.targetId&&a.species==='hare');
+  const slot=bed?pawnBedPlace660(p,bed):undefined,seated=seatedOnFurniture(p),small=!!p.melee?.strike&&!!world.wildlife?.animals.some(a=>a.id===p.melee!.strike!.targetId&&a.species==='hare');
   // The scene reads leisure only once the actor is actually recreating.
   // Selecting a book or walking to a future seat is ordinary World state.
   const recreation=p.state==='recreating'?p.recreation.task:null,paste=pasteCollectionSource(p),identity=appearanceOf(p,world.seed),body=bodies.get(p.id),visitor=world.visitors?.groups.find(g=>g.id===p.visitor?.group);

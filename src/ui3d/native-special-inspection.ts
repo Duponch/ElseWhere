@@ -280,13 +280,13 @@ function bedPolicyRows(world: World, bed: Structure, scope: Scope): NativeRow[] 
   }
   if (!isBedKind(bed.kind)) return [];
   const double = isDoubleBedKind(bed.kind), rows: NativeRow[] = [];
-  if (!double) rows.push(toggle('special-medical-bed', 'Usage médical', !!bed.medical, async enabled => { assertScope(scope); await send({ type: 'medical-bed', bedId: bed.id, enabled }); }), toggle('special-prison-bed', 'Réservé aux prisonniers', !!bed.prisoner, async enabled => { assertScope(scope); await confirmPrisonBeds660(now(), actions, [bed.id], enabled, () => send({ type: 'prison-bed', bedId: bed.id, enabled })); }));
-  else rows.push(row('double-bed-civil', 'Deux places civiles indépendantes', undefined, 'Usage médical et prisonniers indisponibles. Une attribution automatique dans le lit d’un autre colon est réservée à son partenaire.'));
+  rows.push(toggle('special-medical-bed', 'Usage médical', !!bed.medical, async enabled => { assertScope(scope); await send({ type: 'medical-bed', bedId: bed.id, enabled }); }), toggle('special-prison-bed', 'Réservé aux prisonniers', !!bed.prisoner, async enabled => { assertScope(scope); await confirmPrisonBeds660(now(), actions, [bed.id], enabled, () => send({ type: 'prison-bed', bedId: bed.id, enabled })); }));
+  if (double && !bed.medical && !bed.prisoner) rows.push(row('double-bed-civil', 'Deux places indépendantes', undefined, 'Une attribution automatique dans le lit d’un autre colon est réservée à son partenaire. En lit médical ou de prison, les deux places servent à n’importe quels patients ou prisonniers.'));
   const assigned=captureBedOwners(world).get(bed.id)??[];
   if(bed.medical){
     rows.push(row('special-bed-medical-owner','Propriétaire','Aucun — lit médical','Un lit médical accueille les patients sans attribution permanente.'));
-    const patient=world.pawns.find(pawn=>pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'&&pawn.need.bedId===bed.id&&(pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='downed'));
-    if(patient)rows.push(row('special-bed-patient','Patient',patient.name));
+    const patients=world.pawns.filter(pawn=>pawn.need?.kind==='sleep'&&pawn.need.phase==='sleep'&&pawn.need.bedId===bed.id&&(pawn.state==='sleeping'||pawn.state==='resting'||pawn.state==='downed'));
+    if(patients.length)rows.push(row('special-bed-patient',patients.length>1?'Patients':'Patient',patients.map(patient=>patient.name).join(', ')));
   }else if(bed.prisoner){
     rows.push(row('special-bed-prison-owner','Propriétaire',assigned.map(owner=>owner.pawn.name).join(', ')||'Non attribué','Les prisonniers prennent leur lit par les règles de détention ; ce réglage ne permet pas une attribution civile.'));
   }else for (const slot of double ? [0, 1] as const : [undefined]) {

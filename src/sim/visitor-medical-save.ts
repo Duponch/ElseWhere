@@ -1,4 +1,5 @@
 import {isDoubleBedKind} from './bed-kinds.ts';
+import { doubleBedRestCell660 } from './bed-slots.ts';
 import {medicalCivilTick271} from './suspended-human-clock-271.ts';
 import { hasVisitorMedicalGuestMarker,validVisitorMedicalDeparture,validVisitorShape } from './visitor-save.ts';
 import { validRescueShape,validateRescues } from './rescue-save.ts';
@@ -45,11 +46,13 @@ export function validVisitorMedicalTransport(w:World):boolean {
       const need=p.need;
       if(need?.kind==='sleep'&&need.bedId!==null){
         const bed=w.structures.find(b=>b.id===need.bedId&&isBedKind(b.kind));
-        if(!bed||bed.prisoner||isDoubleBedKind(bed.kind)||!bed.medical&&p.bedId!==bed.id
-          ||need.target.x!==bed.x||need.target.z!==bed.z
-          ||w.pawns.some(other=>other.id!==id&&other.need?.kind==='sleep'&&other.need.bedId===bed.id))return false;
+        // Schema 660: a guest is treated in a medical double bed as in a single one.
+        const double=isDoubleBedKind(bed?.kind),head=double?doubleBedRestCell660(w.schemaVersion,p,bed!):bed;
+        if(!bed||bed.prisoner||double&&!bed.medical||!bed.medical&&p.bedId!==bed.id
+          ||!head||need.target.x!==head.x||need.target.z!==head.z
+          ||w.pawns.some(other=>other.id!==id&&other.need?.kind==='sleep'&&other.need.bedId===bed.id&&(!double||other.need.target.x===head.x&&other.need.target.z===head.z)))return false;
         if(need.phase==='sleep'?(p.state!=='downed'&&p.state!=='sleeping'&&p.state!=='resting'
-          ||p.path.length||p.x!==bed.x||p.z!==bed.z||p.moveCooldown>0):p.state!=='moving')return false;
+          ||p.path.length||p.x!==head.x||p.z!==head.z||p.moveCooldown>0):p.state!=='moving')return false;
       }
       if(p.medicalSleep!==undefined&&(p.medicalSleep!==true||p.state!=='downed'&&p.state!=='resting'||p.moveCooldown>0))return false;
       const h=p.health;

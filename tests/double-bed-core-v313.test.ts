@@ -176,10 +176,10 @@ test('simple historical shape and an empty allowed area keep the same navigation
   a.bedId=null;a.bedSlot=1;processNeeds(w,a,context(w,a));expect(Object.hasOwn(a,'bedSlot')).toBe(false);
 });
 
-test('manual nonpartner admission is civil only and rejects unsupported roles',()=>{
+test('manual nonpartner assignment is civil only; a medical double takes any free patient, a prison one only a prisoner',()=>{
   const {w,bed,a,b}=camp();expect(bedAssignmentReason(w,bed,b,1)).toBeUndefined();
   b.prisoner={mode:'maintain'} as Pawn['prisoner'];expect(bedAssignmentReason(w,bed,b,1)).toContain('colon libre');delete b.prisoner;
-  bed.medical=true;expect(bedAssignmentReason(w,bed,a,0)).toContain('civile');expect(bedSlotForPatient(w,bed,a,a.id)).toBeUndefined();
-  delete bed.medical;bed.prisoner=true;expect(bedAssignmentReason(w,bed,a,0)).toContain('civile');
+  bed.medical=true;expect(bedAssignmentReason(w,bed,a,0)).toContain('civile');expect(bedSlotForPatient(w,bed,a,a.id)).toBe(0);
+  delete bed.medical;bed.prisoner=true;expect(bedAssignmentReason(w,bed,a,0)).toContain('civile');expect(bedSlotForPatient(w,bed,a,a.id)).toBeUndefined();
   expect(bedSlotCell({...bed,orientation:8} as unknown as Structure,0)).toBeUndefined();
 });

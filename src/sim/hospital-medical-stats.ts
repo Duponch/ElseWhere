@@ -1,6 +1,6 @@
 import {isDoubleBedKind,isGroundSleepingSpotKind,isBedrollKind} from './bed-kinds.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedSlotCell,pawnBedSlot } from './bed-slots.ts';
+import { doubleBedRestCell660 } from './bed-slots.ts';
 import { carrierOf } from './rescue-state.ts';
 import { activeVitalsMonitor } from './vitals-monitor.ts';
 import type { Pawn,Structure,World } from './types.ts';
@@ -16,8 +16,8 @@ export function currentMedicalBed(world:World,pawn:Pawn,carried=!!carrierOf(worl
   return world.structures.find(bed=>{
     if(bed.id!==need.bedId||!isBedKind(bed.kind))return false;
     if(isDoubleBedKind(bed.kind)){
-      const slot=pawnBedSlot(pawn,bed),cell=slot===undefined?undefined:bedSlotCell(bed,slot);
-      return world.schemaVersion>=224&&!bed.medical&&!bed.prisoner&&!pawn.prisoner&&!pawn.visitor&&!!cell
+      const cell=doubleBedRestCell660(world.schemaVersion,pawn,bed);
+      return world.schemaVersion>=224&&!!bed.prisoner===!!pawn.prisoner&&(!!bed.medical||!pawn.visitor)&&!!cell
         &&cell.x===pawn.x&&cell.z===pawn.z&&need.target.x===cell.x&&need.target.z===cell.z;
     }
     if(bed.kind==='sleeping-spot')return world.schemaVersion>=232&&bed.x===pawn.x&&bed.z===pawn.z&&need.target.x===bed.x&&need.target.z===bed.z;

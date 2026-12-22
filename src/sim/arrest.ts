@@ -12,7 +12,8 @@ import { groupOnMapMember } from './group-authority.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { healthRandom,updatePawnHealth } from './health.ts';
 import { biologicalYears,legacyHumanAge } from './human-age.ts';
-import { rescueBedAvailable,medicalBedPreference } from './medical-beds.ts';
+import { rescueBedAvailable,rescueBedPlaces,medicalBedPreference } from './medical-beds.ts';
+import { bedSlotCell } from './bed-slots.ts';
 import { startBerserk } from './mental-break.ts';
 import { resetMentalBreakForArrest } from './mental-state.ts';
 import { moodFrozen } from './mood.ts';
@@ -23,13 +24,15 @@ import { clearQueuedOrders } from './player-orders.ts';
 import { carrierOf,rescueClaim,syncPatient,markHumanCarrierCandidatesDirty } from './rescue-state.ts';
 import { planCommandDrops,releaseWork } from './work-release.ts';
 import type { NeedContext } from './needs.ts';
-import type { Cell,CommandResult,Pawn,World } from './types.ts';
+import type { BedSlot,Cell,CommandResult,Pawn,Structure,World } from './types.ts';
 import { structureById } from './structure-navigation.ts';
 import {releaseDraftForOrder346} from './drafted-orders-346.ts';
 import {notifyVisitorDetention384,visitorHostile384} from './visitor-hostility-384.ts';
 import {downedGuiltyCapture616} from './guilty-execution-616.ts';
 
-export interface ArrestProposal {patientId:number;bedId:number;path:Cell[]}
+export interface ArrestProposal {patientId:number;bedId:number;path:Cell[];bedSlot?:BedSlot}
+/** Where the detainee is laid: the bed, or its reserved place in a double one. */
+export const custodyCell660=(bed:Structure,slot:BedSlot|undefined):Cell=>slot===undefined?bed:bedSlotCell(bed,slot)??bed;
 const same=(a:Cell,b:Cell)=>a.x===b.x&&a.z===b.z;
 const travelling=(world:World,p:Pawn)=>scoutOnMapId(world)===p.id||commercialOnMapId(world)===p.id||groupOnMapMember(world,p.id);
 const settled=(world:World,p:Pawn)=>p.moveCooldown===0&&(p.motion?.end??0)<=world.tick
@@ -79,9 +82,10 @@ export function arrestProposal(world:World,actor:Pawn,patient:Pawn,reach:Reachab
   if(arrestReason(world,actor,patient))return;
   const path=routeToCell(world,patient,reach);if(!path)return;
   const bedOwners=world.schemaVersion>=256?captureActorBeds256(world):undefined;
-  const beds=world.structures.filter(b=>allowedAreaAllows(world,actor,b)&&rescueBedAvailable(world,b,patient,actor.id,true)&&localBedClaimAvailable256(world,b,patient,undefined,bedOwners)).sort((a,b)=>
-    medicalBedPreference(a)-medicalBedPreference(b)||(a.x-patient.x)**2+(a.z-patient.z)**2-(b.x-patient.x)**2-(b.z-patient.z)**2||a.id-b.id);
-  for(const bed of beds)if(routeToCell(world,bed,reach))return {patientId:patient.id,bedId:bed.id,path};
+  const beds=world.structures.flatMap(b=>rescueBedPlaces(world,b,patient,actor.id,true)
+    .filter(place=>allowedAreaAllows(world,actor,place.cell)&&localBedClaimAvailable256(world,b,patient,place.bedSlot,bedOwners)).map(place=>({bed:b,...place})))
+    .sort((a,b)=>medicalBedPreference(a.bed)-medicalBedPreference(b.bed)||(a.cell.x-patient.x)**2+(a.cell.z-patient.z)**2-(b.cell.x-patient.x)**2-(b.cell.z-patient.z)**2||a.bed.id-b.bed.id||(a.bedSlot??0)-(b.bedSlot??0));
+  for(const {bed,cell,bedSlot} of beds)if(routeToCell(world,cell,reach))return {patientId:patient.id,bedId:bed.id,path,...bedSlot!==undefined?{bedSlot}:{}};
 }
 
 export function applyArrest(world:World,command:{pawnId:number;patientId:number;queue:boolean}):CommandResult {
@@ -96,7 +100,7 @@ export function applyArrest(world:World,command:{pawnId:number;patientId:number;
   if(!drops||!releaseWork(world,actor,drops))return fail('Pas de place pour déposer la cargaison avant l’arrestation.');
   clearQueuedOrders(world,actor);delete actor.priorityWork;cancelMelee(actor);cancelShooting(actor);
   if(world.schemaVersion>=384)releaseDraftForOrder346(world,actor);
-  actor.rescue={patientId:patient.id,bedId:proposal.bedId,phase:'approach',arrest:true};
+  actor.rescue={patientId:patient.id,bedId:proposal.bedId,phase:'approach',arrest:true,...proposal.bedSlot!==undefined?{bedSlot:proposal.bedSlot}:{}};
   markHumanCarrierCandidatesDirty();
   actor.path=proposal.path;actor.state='moving';actor.planCooldown=0;actor.orders.active='rescue';
   return {ok:true};
@@ -106,7 +110,7 @@ export function reconcileArrest(world:World,actor:Pawn):boolean {
   const task=actor.rescue;if(!task?.arrest)return false;
   const patient=world.pawns.find(p=>p.id===task.patientId),bed=structureById(world,task.bedId);
   if(!task.capture&&!task.release&&actor.orders.active==='rescue'&&!arrestReason(world,actor,patient,true)
-    &&patient&&bed&&allowedAreaAllows(world,actor,bed)&&rescueBedAvailable(world,bed,patient,actor.id,true))return true;
+    &&patient&&bed&&allowedAreaAllows(world,actor,custodyCell660(bed,task.bedSlot))&&rescueBedAvailable(world,bed,patient,actor.id,true,task.bedSlot))return true;
   releaseWork(world,actor);return false;
 }
 
@@ -156,11 +160,12 @@ export function processArrest(world:World,actor:Pawn,context:NeedContext):void {
     incrementRecord652(world,actor,'PeopleCaptured');recordTale659(world,'Captured',[actor,patient]);
     context.event(`${actor.name} arrête ${patient.name} et le porte vers la prison.`);
   }
-  if(!same(actor,bed)){context.move(bed,true);syncPatient(world,actor);return;}
+  const target=custodyCell660(bed,task.bedSlot);
+  if(!same(actor,target)){context.move(target,true);syncPatient(world,actor);return;}
   if(world.schemaVersion>=384&&patient.visitor&&!completeCapture(world,patient))return;
   delete actor.rescue;actor.orders.active=null;actor.path=[];actor.state='idle';actor.planCooldown=0;
-  patient.motion=null;patient.moveCooldown=0;if(!bed.medical)claimLocalActorBed256(world,patient,bed);
-  if(patient.state==='downed')patient.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:bed.x,z:bed.z}};
+  patient.motion=null;patient.moveCooldown=0;if(!bed.medical)claimLocalActorBed256(world,patient,bed,task.bedSlot);
+  if(patient.state==='downed')patient.need={kind:'sleep',phase:'sleep',bedId:bed.id,target:{x:target.x,z:target.z}};
   else {patient.need=null;patient.state='idle';patient.planCooldown=0;patient.needCooldown=0;}
   context.event(`${actor.name} a installé ${patient.name} dans un lit de prison${bed.medical?' médical':''}.`);
 }

@@ -3,7 +3,7 @@ import { escortRefusal633 } from './escort-633.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { isColonist } from './affiliation.ts';
 import { captureReason } from './capture.ts';
-import { arrestReason } from './arrest.ts';
+import { arrestReason,custodyCell660 } from './arrest.ts';
 import { podCarryTarget658 } from './pod-carry-658.ts';
 import { rescueBedAvailable } from './medical-beds.ts';
 import { wantsRescue,rescueContinuationReason,isDraftedRescue } from './rescue.ts';
@@ -32,9 +32,9 @@ export function validRescueShape(value:unknown,version:number):boolean {
   if(Object.hasOwn(t,'hold633'))return version>=633&&t.hold633===true&&id(t.patientId)&&t.bedId===0&&(t.phase==='approach'||t.phase==='carry')
     &&(Object.hasOwn(t,'pod643')?version>=643&&t.phase==='carry'&&id(t.pod643)&&Object.keys(t).length===5:Object.keys(t).length===4);
   if(Object.hasOwn(t,'load658'))return version>=658&&Object.keys(t).length===4&&id(t.patientId)&&t.bedId===0&&id(t.load658)&&(t.phase==='approach'||t.phase==='carry');
-  if(Object.hasOwn(t,'escort633'))return version>=633&&t.escort633===true&&Object.keys(t).length===4&&id(t.patientId)&&id(t.bedId)&&(t.phase==='approach'||t.phase==='carry');
+  if(Object.hasOwn(t,'escort633'))return version>=633&&t.escort633===true&&(Object.hasOwn(t,'bedSlot')?version>=660&&(t.bedSlot===0||t.bedSlot===1)&&Object.keys(t).length===5:Object.keys(t).length===4)&&id(t.patientId)&&id(t.bedId)&&(t.phase==='approach'||t.phase==='carry');
   return Object.keys(t).every(k=>['patientId','bedId','phase',...(version>=86?['capture']:[]),...(version>=202?['release']:[]),...(version>=213?['arrest']:[]),...(version>=224?['bedSlot']:[])].includes(k))&&id(t.patientId)
-    &&(!Object.hasOwn(t,'bedSlot')||version>=224&&(t.bedSlot===0||t.bedSlot===1)&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest')&&!Object.hasOwn(t,'release'))
+    &&(!Object.hasOwn(t,'bedSlot')||version>=224&&(t.bedSlot===0||t.bedSlot===1)&&(version>=660||!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest'))&&!Object.hasOwn(t,'release'))
     &&(!Object.hasOwn(t,'arrest')||version>=213&&t.arrest===true&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'release'))
     &&(t.release===undefined?id(t.bedId):version>=202&&t.bedId===0&&!Object.hasOwn(t,'capture')&&!Object.hasOwn(t,'arrest')&&object(t.release)&&Object.keys(t.release).length===2&&cell(t.release.drop)&&cell(t.release.exit))
     &&(t.phase==='approach'||t.phase==='carry')&&(t.capture===undefined||version>=86&&t.capture===true);
@@ -89,10 +89,10 @@ export function validateRescues(world:World,onlyArrestDomain=false,onlyBedIds?:R
         ||!workPriority(actor,'basic')&&!workPriority(actor,'warden')||actor.orders.active!==null)errors.push('Invalid prisoner release authority.');
     }else if(t.arrest){
       if(world.schemaVersion<213||!patient||patient===actor||arrestReason(world,actor,patient,true)||patient.rescue||patients.has(t.patientId)||patientClaimed(world,t.patientId,actor))errors.push('Invalid or duplicate arrest patient.');
-      if(!bed||!patient||!rescueBedAvailable(world,bed,patient,actor.id,true)||beds.has(bedKey))errors.push('Invalid or duplicate arrest bed.');
+      if(!bed||!patient||!rescueBedAvailable(world,bed,patient,actor.id,true,t.bedSlot)||beds.has(bedKey))errors.push('Invalid or duplicate arrest bed.');
       beds.add(bedKey);
       if(actor.orders.active!=='rescue'||actor.orders.queue.length||actor.priorityWork||actor.surgery||actor.animalCare||actor.animalHandling||actor.hunting||actor.research||actor.equipmentTask||actor.burial||actor.cleaning||actor.firefighting||actor.trade||actor.melee?.order||actor.shooting?.order||actor.tactics)errors.push('Invalid arrest authority.');
-      if(t.phase==='carry'&&bed&&actor.path.length&&!same(actor.path.at(-1)!,bed))errors.push('Invalid arrest carry route.');
+      if(t.phase==='carry'&&bed&&actor.path.length&&!same(actor.path.at(-1)!,custodyCell660(bed,t.bedSlot)))errors.push('Invalid arrest carry route.');
     }else{
       if(patient?.visitor&&!(world.schemaVersion>=384&&t.capture)&&(world.schemaVersion<237||t.capture||actor.orders.active!=='rescue'
         ||rescueContinuationReason(world,actor,patient)||t.phase==='carry'&&patient.visitor.medicalGuestAt===undefined))errors.push('Invalid visitor rescue admission or explicit authority.');

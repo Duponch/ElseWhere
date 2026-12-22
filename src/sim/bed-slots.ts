@@ -29,11 +29,29 @@ export function pawnBedSlot(pawn:Pick<Pawn,'bedId'|'bedSlot'>,bed:Structure):Bed
   if(!isDoubleBedKind(bed.kind))return pawn.bedSlot===undefined?0:undefined;
   return pawn.bedSlot===0||pawn.bedSlot===1?pawn.bedSlot:undefined;
 }
-/** Actual occupancy of a single medical bed can survive the end of the
+/** Schema 660: a double bed takes the medical and prison roles as a single one
+ * does (Building_Bed has the same SleepingSlots whatever its role). */
+export const doubleBedRoles660=(version:number):boolean=>Number(version)>=660;
+/** The place a person uses: its own, or, in a medical double bed (which has no
+ * owner), the one its rest or its television in bed is directed to. */
+export function pawnBedPlace660(pawn:Pick<Pawn,'bedId'|'bedSlot'>&Partial<Pick<Pawn,'need'|'recreation'>>,bed:Structure):BedSlot|undefined {
+  const own=pawnBedSlot(pawn,bed);
+  if(own!==undefined||!bed.medical||!isDoubleBedKind(bed.kind))return own;
+  const viewing=pawn.recreation?.task,target=pawn.need?.kind==='sleep'&&pawn.need.bedId===bed.id?pawn.need.target
+    :viewing?.activity==='watch-television'&&viewing.televisionBedId446===bed.id?viewing.target:undefined;
+  return target&&([0,1] as const).find(slot=>same(bedSlotCell(bed,slot)!,target));
+}
+/** Head of the place a person rests on in a double bed; undefined for a role
+ * that did not exist before schema 660. */
+export function doubleBedRestCell660(version:number,pawn:Parameters<typeof pawnBedPlace660>[0],bed:Structure):Cell|undefined {
+  if((bed.medical||bed.prisoner)&&!doubleBedRoles660(version))return;
+  const slot=pawnBedPlace660(pawn,bed);return slot===undefined?undefined:bedSlotCell(bed,slot);
+}
+/** Actual occupancy of a medical bed can survive the end of the
  * treatment intent. It grants neither a durable owner nor a travel claim. */
 export function occupiedMedicalBed401(version:number,pawn:Pick<Pawn,'x'|'z'|'prisoner'>,bed:Structure):boolean {
-  return version>=401&&bed.medical===true&&bedKind(bed)&&!isDoubleBedKind(bed.kind)&&
-    !!pawn.prisoner===!!bed.prisoner&&same(pawn,bed);
+  return version>=401&&bed.medical===true&&bedKind(bed)&&!!pawn.prisoner===!!bed.prisoner&&
+    (isDoubleBedKind(bed.kind)?doubleBedRoles660(version)&&([0,1] as const).some(slot=>same(pawn,bedSlotCell(bed,slot)!)):same(pawn,bed));
 }
 /** The beneficiary, not the carrier, owns a rescue reservation. A person's
  * durable assignment, sleeping need and rescue are the same logical claim. */
@@ -86,14 +104,22 @@ export function bedSlotForPatient(world:World,bed:Structure,patient:Pawn,carrier
   if(!bedKind(bed))return;
   if(world.jobs.some(job=>(job.deconstruction?.structureId??job.furniture?.structureId)===bed.id&&job.reservedBy!==null&&job.reservedBy!==carrierId))return;
   if(isDoubleBedKind(bed.kind)){
-    if(!civilBedShareAllowed(world,bed,patient)||patient.surgeryRequest)return;
-    const owned=pawnBedSlot(patient,bed);
+    // Schema 660: RestUtility.CanUseBedNow reads the role of the bed, then its
+    // free places; an operation is possible in any of them.
+    const roles=doubleBedRoles660(world.schemaVersion);
+    if(bed.medical||bed.prisoner?!roles||!!bed.prisoner!==!!patient.prisoner:!civilBedShareAllowed(world,bed,patient)||!roles&&!!patient.surgeryRequest)return;
+    const owned=pawnBedPlace660(patient,bed);
     if(owned!==undefined)return bedSlotClaimed(world,bed,owned,patient.id)?undefined:owned;
     for(const slot of [0,1] as const)if(!bedSlotClaimed(world,bed,slot,patient.id))return slot;
     return;
   }
   if(!!bed.prisoner!==!!patient.prisoner)return;
   return bedSlotClaimed(world,bed,0,patient.id)?undefined:0;
+}
+/** Whether the person may go on using this place of a double bed. */
+export function doubleBedUseRefused660(world:World,bed:Structure,pawn:Pawn,slot:BedSlot):boolean {
+  return (bed.medical||bed.prisoner?!doubleBedRoles660(world.schemaVersion)||!!bed.prisoner!==!!pawn.prisoner:bedAssignmentReason(world,bed,pawn,slot)!==undefined)
+    ||bedSlotClaimed(world,bed,slot,pawn.id);
 }
 export function bedAssignmentReason(world:World,bed:Structure,pawn:Pawn|null,slot:BedSlot):string|undefined {
   if(!targetBuildingPlayerUse263(world,bed))return 'Ce lit appartient à une autre faction.';

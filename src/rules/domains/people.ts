@@ -6,6 +6,7 @@ import { CORE_TICKS_PER_SECOND } from '../../bridge/clock-rate.ts';
 import { TICKS_PER_YEAR } from '../../sim/site-climate.ts';
 import { INITIAL_CALENDAR_YEAR_256 } from '../../sim/initial-calendar-256.ts';
 import { SCHEDULE_ASSIGNMENTS, defaultSchedule } from '../../sim/schedule.ts';
+import { SUSTAINED_TICKS_660, WORK_ORDER_GIVERS_660 } from '../../sim/work-order-state-660.ts';
 import { BED_REST_PER_TICK, GROUND_REST_PER_TICK, HUNGER_PER_TICK, REST_PER_TICK, restFallFactor } from '../../sim/human-need-rates.ts';
 import { adultHungerFactor } from '../../sim/items.ts';
 
@@ -807,6 +808,31 @@ export const WORK_DOMAIN: RuleDomain = {
       values: [code('interval', 'Intervalle de recherche', PLAN_INTERVAL, sim('work-planner.ts', 'PLAN_INTERVAL'), 'tics')],
       sources: [sim('work-givers-rimworld.ts', 'compareRimWorkGivers')],
       fidelity: 'core', notes: ['docs/development/work-planner-rimworld.md'], related: ['types', 'priorites'],
+    }),
+    rule(W, {
+      id: 'ordres-directs', title: 'Ordres directs au clic droit',
+      text: 'Un clic droit avec un colon choisi propose « Prioriser » pour chaque travail à faire sur la case visée, dans l’ordre naturel des types de travail ; {givers} donneurs de travail passent par ce menu, en plus de la construction, des factures, du transport, des soins et de la chasse. Un ordre interrompt la tâche en cours et prend la cible à un autre colon qui la réservait. Il est refusé, avec sa raison, quand le colon est incapable de ce travail, quand le type est désactivé dans Travail, quand la cible est interdite, hors de sa zone ou sans chemin, ou quand il manque un objet. La recherche ne s’impose jamais sur un bureau. Un ordre de soin, d’opération, de dressage ou de conduite à l’enclos se poursuit tant qu’il reste à faire sur la même cible, {sustain} heures au plus. « Nettoyer cette pièce » vaut même si le nettoyage est désactivé dans Travail. Un colon mobilisé peut réparer un bâtiment et actionner un interrupteur ; il reste mobilisé.',
+      values: [
+        code('givers', 'Donneurs de travail proposés', WORK_ORDER_GIVERS_660.length, sim('work-order-state-660.ts', 'WORK_ORDER_GIVERS_660')),
+        code('sustain', 'Durée d’un ordre qui se poursuit', SUSTAINED_TICKS_660 / (TICKS_PER_DAY / 24), sim('work-order-state-660.ts', 'SUSTAINED_TICKS_660'), 'heures'),
+      ],
+      sources: [sim('work-orders-660.ts', 'queryWorkOrders660'), sim('drafted-work-660.ts', 'processDraftedWork660')],
+      fidelity: 'core', fidelityNote: 'FloatMenuOptionProvider_WorkGivers, FloatMenuOptionProvider_CleanRoom, FloatMenuOptionProvider_DraftedRepair et PriorityWork du jeu de base, depuis le schéma 660. Charger une bête de somme et porter quelqu’un hors de la carte manquent encore.',
+      notes: ['docs/development/ordres-boutons-660-20261222.md'], related: ['priorites', 'planificateur', 'boutons-groupes'],
+    }),
+    rule(W, {
+      id: 'boutons-groupes', title: 'Boutons de plusieurs bâtiments',
+      text: 'Quand plusieurs bâtiments sont choisis, leurs boutons de même nom n’en font qu’un, et un clic agit sur tous. Si les états diffèrent, le bouton montre l’état inactif et le premier clic ne change que les inactifs. Un bâtiment qui ne peut pas obéir est passé, les autres obéissent. Tous les lits d’une même pièce fermée deviennent des lits de prison, ou cessent de l’être, ensemble.',
+      sources: [sim('gizmo-group-660.ts', 'applyGizmoGroup660')],
+      fidelity: 'core', fidelityNote: 'GizmoGridDrawer, Command_Toggle et Building_Bed.SetBedOwnerTypeByInterface du jeu de base.',
+      notes: ['docs/development/ordres-boutons-660-20261222.md'], related: ['ordres-directs', 'roles-des-lits'],
+    }),
+    rule(W, {
+      id: 'roles-des-lits', title: 'Lits médicaux et lits de prison',
+      text: 'Tout lit peut devenir médical ou réservé aux prisonniers, les lits à deux places compris. Le changement retire les propriétaires. Un lit médical n’a pas de propriétaire : chacune de ses places reçoit n’importe quel patient, et on y opère. Un lit de prison double reçoit deux prisonniers. Un lit rattaché à une pièce qui sert déjà de prison en prend le rôle.',
+      sources: [sim('medical-beds.ts', 'applyMedicalBed'), sim('prisoners.ts', 'applyPrisonBed'), sim('bed-slots.ts', 'pawnBedPlace660')],
+      fidelity: 'core', fidelityNote: 'Building_Bed.Medical, Building_Bed.ForOwnerType, Room.Notify_RoomShapeChanged et RestUtility.CanUseBedNow du jeu de base. Avant le schéma 660, un lit double restait civil.',
+      notes: ['docs/development/ordres-boutons-660-20261222.md'], related: ['boutons-groupes'],
     }),
     rule(W, {
       id: 'fusion-piles', title: 'Regrouper les piles entamées',

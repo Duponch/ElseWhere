@@ -5,7 +5,7 @@ import {commitCapturedGuest259} from './world-affiliation-259.ts';
 import { allowedAreaAllows,allowedAreaReason } from './allowed-area-state.ts';
 import { factionOf,isColonist } from './affiliation.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
-import { rescueBedAvailable,medicalBedPreference } from './medical-beds.ts';
+import { rescueBedPlaces,medicalBedPreference } from './medical-beds.ts';
 import { carrierOf,rescueClaim } from './rescue-state.ts';
 import { startRescue } from './rescue.ts';
 import { blockedCells,reachableCells,routeToCell,type Reachability } from './pathfinding.ts';
@@ -19,7 +19,7 @@ import {furnitureDropCell} from './furniture-transfer.ts';
 import {setMaterialForbidden256} from './material-permission-256.ts';
 import {detachCapturedVisitor384} from './visitors.ts';
 import {notifyVisitorDetention384} from './visitor-hostility-384.ts';
-import type { Cell,CommandResult,Pawn,World } from './types.ts';
+import type { BedSlot,Cell,CommandResult,Pawn,World } from './types.ts';
 
 /** Core Capture accepts a downed non-player human, including peaceful
  * visitors. The present Core visitor owner is supported from 384. */
@@ -35,12 +35,12 @@ export function captureReason(world:World,actor:Pawn,patient:Pawn|undefined,acce
     :!patient||patient===actor||!canCapturePatient(patient,world.schemaVersion)&&!(accepted&&actor.rescue?.capture&&actor.rescue.phase==='carry'&&actor.rescue.patientId===patient.id&&captureOutsider(patient,world.schemaVersion)&&!patient.prisoner&&patient.state!=='dead')?(world.schemaVersion>=384?'Choisissez une personne étrangère vivante à terre.':'Choisissez un assaillant vivant à terre.')
     :rescueClaim(world,patient.id,actor.id)?'Une autre personne a réservé ce transport.':undefined);
 }
-export function captureProposal(world:World,actor:Pawn,patient:Pawn,reach:Reachability):{patientId:number;bedId:number;path:Cell[]}|undefined {
+export function captureProposal(world:World,actor:Pawn,patient:Pawn,reach:Reachability):{patientId:number;bedId:number;path:Cell[];bedSlot?:BedSlot}|undefined {
   if(captureReason(world,actor,patient))return;
   const path=routeToCell(world,patient,reach);if(!path)return;
-  const beds=world.structures.filter(b=>allowedAreaAllows(world,actor,b)&&rescueBedAvailable(world,b,patient,actor.id,true)).sort((a,b)=>
-    medicalBedPreference(a)-medicalBedPreference(b)||(a.x-patient.x)**2+(a.z-patient.z)**2-(b.x-patient.x)**2-(b.z-patient.z)**2||a.id-b.id);
-  for(const bed of beds)if(routeToCell(world,bed,reach))return {patientId:patient.id,bedId:bed.id,path};
+  const beds=world.structures.flatMap(b=>rescueBedPlaces(world,b,patient,actor.id,true).filter(place=>allowedAreaAllows(world,actor,place.cell)).map(place=>({bed:b,...place})))
+    .sort((a,b)=>medicalBedPreference(a.bed)-medicalBedPreference(b.bed)||(a.cell.x-patient.x)**2+(a.cell.z-patient.z)**2-(b.cell.x-patient.x)**2-(b.cell.z-patient.z)**2||a.bed.id-b.bed.id||(a.bedSlot??0)-(b.bedSlot??0));
+  for(const {bed,cell,bedSlot} of beds)if(routeToCell(world,cell,reach))return {patientId:patient.id,bedId:bed.id,path,...bedSlot!==undefined?{bedSlot}:{}};
 }
 export function applyCapture(world:World,command:{pawnId:number;patientId:number;queue:boolean}):CommandResult {
   const actor=world.pawns.find(p=>p.id===command.pawnId),patient=world.pawns.find(p=>p.id===command.patientId);

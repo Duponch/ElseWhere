@@ -173,7 +173,9 @@ export function otherActorOwnsBed256(w:World,b:Structure,a:BedActor256,
  * predicate, not permission to add an unrelated second owner. */
 export function globalCivilBedShare256(w:World,b:Structure,p:Pawn,
  capture?:ActualActorBeds256):boolean {
- if(w.schemaVersion<256||!isDoubleBedKind(b.kind))return true;
+ // BedUtility.WillingToShareBed concerns free people: prisoners take any free
+ // place (RestUtility.BedOwnerWillShare), and a medical bed has no owner.
+ if(w.schemaVersion<256||!isDoubleBedKind(b.kind)||b.prisoner||b.medical)return true;
  if(p.bedId===b.id&&(p.bedSlot===0||p.bedSlot===1)&&w.pawns.includes(p))return true;
  const c=capture??captureActorBeds256(registeredCampaign(w)),owners=actualBedOwners256(c,b.id).filter(owner=>owner.state!=='dead'&&!owner.health?.death);
  if(owners.includes(p))return true;

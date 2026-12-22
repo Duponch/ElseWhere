@@ -1,4 +1,5 @@
 import { isBedKind } from './bed-kinds.ts';
+import { bedSlotCell,bedSlotsCount } from './bed-slots.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import { treatmentTarget,medicalRestNeeded } from './care-rules.ts';
 import { processNeeds,type NeedContext } from './needs.ts';
@@ -17,7 +18,7 @@ export function processMedicalGuestNeeds(w:World,p:Pawn,ctx:NeedContext,medicalO
   if(medical&&p.need?.kind==='sleep'&&p.need.phase==='sleep'&&p.need.bedId!==null&&!p.need.medical)
     p.need.medical=treatmentTarget(p)?'patient':'bedrest';
   if(medical&&!p.need&&p.planCooldown===0){
-    const goals=new Set(w.structures.filter(b=>isBedKind(b.kind)&&!b.prisoner).map(b=>b.z*w.width+b.x));
+    const goals=new Set(w.structures.filter(b=>isBedKind(b.kind)&&!b.prisoner).flatMap(b=>([0,1] as const).slice(0,bedSlotsCount(b)).map(slot=>bedSlotCell(b,slot)!)).map(c=>c.z*w.width+c.x));
     if(goals.size){
       const reach=ctx.search(goals);if(!reach)return true;
       const proposal=patientProposal(w,p,reach);if(proposal)startPatientRest(w,p,proposal);

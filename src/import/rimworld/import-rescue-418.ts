@@ -1,5 +1,5 @@
 import {isAnimalBedKind440} from '../../sim/animal-bed-kinds-440.ts';
-import {bedSlotCell,pawnBedSlot} from '../../sim/bed-slots.ts';
+import {bedSlotCell,pawnBedPlace660} from '../../sim/bed-slots.ts';
 import {isDoubleBedKind} from '../../sim/bed-kinds.ts';
 import {rescueBedAvailable} from '../../sim/medical-beds.ts';
 import {blockedCells,hasReachableCell,interactionGoals,reachableCells} from '../../sim/pathfinding.ts';
@@ -50,7 +50,7 @@ export function bindImportedRescue418(ctx:ImportContext,actor:Pawn,node:XmlNode,
   let bedSlot:BedSlot|undefined,dest:Cell=bed;
   if(human){
     if(isDoubleBedKind(bed.kind)){
-      const preferred=pawnBedSlot(human,bed);
+      const preferred=pawnBedPlace660(human,bed);
       bedSlot=([preferred,0,1] as const).find(slot=>slot!==undefined&&rescueBedAvailable(w,bed,human,actor.id,false,slot));
       if(bedSlot===undefined)return refused('Aucune place disponible dans le lit de sauvetage original.');
       const cell=bedSlotCell(bed,bedSlot);

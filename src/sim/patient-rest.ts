@@ -5,7 +5,7 @@ import { allowedAreaAllows } from './allowed-area-state.ts';
 import { workPriority } from './work-types.ts';
 import {isTherapeuticCaptiveSurgery280} from './prisoner-surgery-rules-280.ts';
 import { isBedKind } from './bed-kinds.ts';
-import { bedSlotCell,pawnBedSlot,occupiedMedicalBed401 } from './bed-slots.ts';
+import { bedSlotCell,doubleBedRoles660,pawnBedPlace660,occupiedMedicalBed401 } from './bed-slots.ts';
 import { fallingAsleepBlocked,lyingBlocked } from './disturbance-state.ts';
 import { isAdmittedGuest } from './affiliation.ts';
 import { advanceRoomRest } from './room-experience.ts';
@@ -57,7 +57,7 @@ export function patientProposal(world:World,pawn:Pawn,reach:Reachability):Patien
 }
 export function startPatientRest(world:World,pawn:Pawn,proposal:PatientRestProposal):void {
   const bed=structureById(world,proposal.bedId)!;
-  if(isDoubleBedKind(bed.kind)&&(proposal.bedSlot===undefined||!!pawn.surgeryRequest||!rescueBedAvailable(world,bed,pawn,pawn.id,false,proposal.bedSlot)))return;
+  if(isDoubleBedKind(bed.kind)&&(proposal.bedSlot===undefined||!!pawn.surgeryRequest&&!doubleBedRoles660(world.schemaVersion)||!rescueBedAvailable(world,bed,pawn,pawn.id,false,proposal.bedSlot)))return;
   const target=isDoubleBedKind(bed.kind)&&proposal.bedSlot!==undefined?bedSlotCell(bed,proposal.bedSlot):bed;
   if(!target)return;
   if(!bed.medical)claimLocalActorBed256(world,pawn,bed,isDoubleBedKind(bed.kind)?proposal.bedSlot:undefined);
@@ -77,9 +77,9 @@ export function processPatientRest(world:World,pawn:Pawn,context:NeedContext):bo
   const task=pawn.need;if(task?.kind!=='sleep'||!task.medical)return false;
   continueRecuperation(pawn);
   const bed=world.structures.find(b=>b.id===task.bedId&&isBedKind(b.kind));
-  const slot=isDoubleBedKind(bed?.kind)?pawnBedSlot(pawn,bed):undefined,cell=isDoubleBedKind(bed?.kind)&&slot!==undefined?bedSlotCell(bed,slot):undefined;
+  const slot=isDoubleBedKind(bed?.kind)?pawnBedPlace660(pawn,bed):undefined,cell=isDoubleBedKind(bed?.kind)&&slot!==undefined?bedSlotCell(bed,slot):undefined;
   const wanted=!!pawn.surgeryRequest||treatmentTarget(pawn)||(task.medical==='bedrest'&&medicalRestNeeded(pawn));
-  if(!bed||isDoubleBedKind(bed.kind)&&(!!pawn.surgeryRequest||!cell||task.target.x!==cell.x||task.target.z!==cell.z)
+  if(!bed||isDoubleBedKind(bed.kind)&&(!!pawn.surgeryRequest&&!doubleBedRoles660(world.schemaVersion)||!cell||task.target.x!==cell.x||task.target.z!==cell.z)
     ||!rescueBedAvailable(world,bed,pawn,pawn.id,false,slot)||!wanted||!pawn.prisoner&&!isAdmittedGuest(pawn)&&workPriority(pawn,task.medical)===0){context.release();return true;}
   if(pawn.x!==task.target.x||pawn.z!==task.target.z){context.move(task.target,true);return true;}
   if((isDoubleBedKind(bed.kind)||bed.kind==='sleeping-spot')&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick))return true;
@@ -101,7 +101,7 @@ export function reconcilePatientRest(world:World):void {
     continueRecuperation(p);
     const work=p.need.medical;
     const bed=world.structures.find(b=>b.id===(p.need?.kind==='sleep'?p.need.bedId:null));
-    if(!p.prisoner&&!isAdmittedGuest(p)&&workPriority(p,work)===0||!bed||isDoubleBedKind(bed.kind)&&!!p.surgeryRequest||(!p.surgeryRequest&&!treatmentTarget(p)&&!(work==='bedrest'&&medicalRestNeeded(p)))){
+    if(!p.prisoner&&!isAdmittedGuest(p)&&workPriority(p,work)===0||!bed||isDoubleBedKind(bed.kind)&&!!p.surgeryRequest&&!doubleBedRoles660(world.schemaVersion)||(!p.surgeryRequest&&!treatmentTarget(p)&&!(work==='bedrest'&&medicalRestNeeded(p)))){
       if(bed&&p.state==='resting'&&p.medicalSleep&&p.need?.kind==='sleep'&&p.need.phase==='sleep'&&occupiedMedicalBed401(world.schemaVersion,p,bed)){
         delete p.need.medical;delete p.medicalSleep;p.state='sleeping';
       }else releaseWork(world,p);

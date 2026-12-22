@@ -2,6 +2,7 @@ import { guiltInspectLine613 } from '../sim/guilt-613.ts';
 import { heldPatient633 } from '../sim/carry-state-633';
 import { awaitingExecution616,guiltyExecutionRefusal616 } from '../sim/guilty-execution-616.ts';
 import {effectiveCore297} from '../sim/core-phase-297';
+import {shieldGauge660} from '../ui/shield-gauge-660.ts';
 import {wildHumanInspection470} from '../ui/wild-human-inspection-470.ts';
 import {isWildHuman470} from '../sim/wild-man-state-470.ts';
 import {defoliatorAge462,defoliatorRadius462} from '../sim/crashed-ship-state-462';
@@ -519,6 +520,9 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
     const area = world.allowedAreas?.find(entry => entry.id === pawn.allowedAreaId), areaChoice = choices('pawn-area', 'Zone autorisée', area?.id ?? -1, [-1, ...(world.allowedAreas ?? []).map(entry => entry.id)], areaId => send({ type: 'assign-allowed-area', pawnId: pawn.id, areaId: areaId < 0 ? null : areaId }), areaId => areaId < 0 ? 'Sans restriction' : world.allowedAreas?.find(entry => entry.id === areaId)?.label ?? 'Zone', !alive);
     gauges.push({ id: 'area', label: areaChoice.value!, fill: 1, color: area ? `#${area.color.toString(16).padStart(6, '0')}` : '#b9ad96', hint: 'Zone autorisée : cliquer pour la changer. Les zones se gèrent dans Assignations.', select: areaChoice.controls![0]!.select });
   }
+  // Schema 660: Gizmo_EnergyShieldStatus, the charge of the shield belt a
+  // colonist wears, while that colonist alone is selected.
+  const shield660 = colonist && alive ? shieldGauge660(world, pawn) : undefined; if (shield660) gauges.push(shield660);
   rows.push({ id: 'pawn-gauges', label: '', inspectPane: true, gauges });
   if (!colonist) rows.push({ ...row('pawn-status', '', status), inspectPane: true });
   const activity=owner.pawnActivity?.(pawn.id) || coupleActivity285(world, pawn)?.label || specificWorkActivity(world, pawn) || queryPawnStatus(world, pawn).reason;
