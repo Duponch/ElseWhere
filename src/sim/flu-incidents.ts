@@ -15,6 +15,8 @@ import { acquireMechanite307,isMechanites307,MECHANITE_LABELS307,type MechaniteK
 import {animalBodySize} from './animal-life.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
 import {advanceAnimalHealth,reconcileAnimalHealth} from './wildlife-health.ts';
+import type {WorldLandBiome} from './world-biome-selection.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import type { AnimalImmuneDiseaseKind420,HumanImmuneDiseaseKind } from './immune-diseases-types.ts';
 import { createMedicalRecord } from './injury-state.ts';
 import { reconcilePawnHealth,updatePawnHealth } from './health.ts';
@@ -73,10 +75,20 @@ function coreRound(value:number):number {
   const whole=Math.floor(value);
   return value-whole===.5?whole+(whole%2):Math.round(value);
 }
+/** Schema-free: an incident may strike a caravan instead of a map (Core
+ * IIncidentTarget). Its view then names its own people and animals, whose
+ * clinical clock belongs to the caravan (caravan-diseases-657.ts). */
+export interface DiseaseTravellers657 {people:readonly Pawn[];animals:readonly WildAnimal[]}
+const travellers657=new WeakMap<World,DiseaseTravellers657>();
+export function strikeTravellers657(view:World,who:DiseaseTravellers657,strike:()=>void):void {travellers657.set(view,who);try{strike();}finally{travellers657.delete(view);}}
+const refresh=(world:World,pawn:Pawn):void=>{if(!travellers657.has(world)&&pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);};
+const settle=(world:World,pawn:Pawn):void=>{if(!travellers657.has(world))reconcilePawnHealth(world,pawn);};
+/** The letter of a caravan names its sick: they are on no map to look at. */
+const sick=(world:World,ids:readonly number[])=>travellers657.has(world)?[]:actors352(ids);
 function fluCandidates(world:World):Pawn[] {
   // Only spawned human owners participate. Starting pods, cryptosleep holders
   // and travellers keep their originals outside this active pawn collection.
-  return world.pawns.filter(p=>p.state!=='dead'&&isPlayerPatient(p)&&!p.visitor&&!p.health?.body);
+  return (travellers657.get(world)?.people??world.pawns).filter(p=>p.state!=='dead'&&isPlayerPatient(p)&&!p.visitor&&!p.health?.body);
 }
 function emit(world:World,message:string):void {
   world.events.push({tick:world.tick,type:'need',message});
@@ -118,18 +130,18 @@ export function resolveFluIncident(world:World,state:FluIncidentCalendar=world.f
     const immunity=flu?.immunity??0;
     const contractChance=flu?.severity?0:Math.max(0,1-immunity/600_000_000);
     if(random(state)>=contractChance)continue;
-    if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+    refresh(world,pawn);
     if(pawn.state==='dead')continue;
     const record=pawn.health??=createMedicalRecord(world.tick);
     const luck=800_000+Math.floor(random(state)*400_001);
     if(!acquireFlu(record,luck))continue;
-    reconcilePawnHealth(world,pawn);
+    settle(world,pawn);
     acquired++;names.push(pawn.name);ids352.push(pawn.id);
   }
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`Grippe : ${names.join(', ')} ${acquired===1?'est malade':'sont malades'}. Consultez Santé, organisez les soins et le repos au lit.`);
-    journalLetter352(world,'negative','Grippe',actors352(ids352));
+    journalLetter352(world,'negative','Grippe',sick(world,ids352));
   }
   return acquired;
 }
@@ -138,7 +150,8 @@ export function resolveFluIncident(world:World,state:FluIncidentCalendar=world.f
  * enter the victim pool. Immunity remains specific to the selected Def. */
 export function resolveAnimalImmuneDisease420(world:World,kind:AnimalImmuneDiseaseKind420,draw:()=>number):number {
   if(world.schemaVersion<420)return 0;
-  const domestic=(world.wildlife?.animals??[]).filter(a=>a.domestic&&!a.health?.death&&a.state!=='dead');
+  const travelling=travellers657.get(world);
+  const domestic=(travelling?.animals??world.wildlife?.animals??[]).filter(a=>(travelling||a.domestic)&&!a.health?.death&&a.state!=='dead');
   if(!domestic.length)return 0;
   // Core picks one race, weighted by the sum of its current body sizes.
   const races=new Map<typeof domestic[number]['species'],number>();
@@ -160,12 +173,13 @@ export function resolveAnimalImmuneDisease420(world:World,kind:AnimalImmuneDisea
     const j=i+Math.floor(draw()*(candidates.length-i));
     [candidates[i],candidates[j]]=[candidates[j]!,candidates[i]!];
     const animal=candidates[i]!;
-    if(animal.health&&animal.health.tick<world.tick)advanceAnimalHealth(world,animal);
+    if(!travelling&&animal.health&&animal.health.tick<world.tick)advanceAnimalHealth(world,animal);
     const previous=animal.health?.immuneDiseases?.[kind];
     if(animal.health?.death||previous?.severity||draw()>=Math.max(0,1-(previous?.immunity??0)/600_000_000))continue;
     const record=animal.health??=createAnimalMedicalRecord256(world,animal);
     if(acquireImmuneDisease(record,kind,1_000_000)){
-      reconcileAnimalHealth(world,animal);acquired++;
+      if(!travelling)reconcileAnimalHealth(world,animal);
+      acquired++;
     }
   }
   if(acquired){
@@ -188,7 +202,7 @@ export function resolveImmuneDiseaseIncident(world:World,kind:HumanImmuneDisease
     const offered=site?.revision===3
       ?BIOME_DISEASE_FACTS_256[site.biome].diseases.some(d=>d.id==='Disease_Malaria'&&d.weight>0)
       :(site?.biome??'temperate-forest')==='temperate-forest';
-    if(!offered&&!scenarioFiring655())return 0;
+    if(!offered&&!scenarioFiring655()&&!travellers657.has(world))return 0;
   }
   const candidates=fluCandidates(world);if(!candidates.length)return 0;
   const min=coreRound(candidates.length*.2),max=coreRound(candidates.length*.5);
@@ -204,16 +218,16 @@ export function resolveImmuneDiseaseIncident(world:World,kind:HumanImmuneDisease
     const protectedNow=isPenoxycyline337(world.schemaVersion)&&penoxycylineImmuneTo337(pawn.health,world.tick,kind);
     const contractChance=disease?.severity||protectedNow?0:Math.max(0,1-(disease?.immunity??0)/600_000_000);
     if(random(state)>=contractChance){if(protectedNow)blocked.push(pawn.name);continue;}
-    if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+    refresh(world,pawn);
     if(pawn.state==='dead')continue;
     const record=pawn.health??=createMedicalRecord(world.tick),luck=800_000+Math.floor(random(state)*400_001);
     if(!acquireImmuneDisease(record,kind,luck))continue;
-    reconcilePawnHealth(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
+    settle(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
   }
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil'} : ${names.join(', ')} ${acquired===1?'est malade':'sont malades'}. Consultez Santé, organisez les soins et le repos au lit.`);
-    journalLetter352(world,'negative',kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil',actors352(ids352));
+    journalLetter352(world,'negative',kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil',sick(world,ids352));
   }
   // Core adds the protected victims to the letter (LetterDisease_Blocked).
   if(blocked.length)emit(world,`${kind==='malaria'?'Paludisme':kind==='plague'?'Peste':'Maladie du sommeil'} bloqué par la pénoxycyline : ${blocked.join(', ')}.`);
@@ -238,16 +252,16 @@ export function resolveParasiteIncident306(world:World,kind:ParasiteKind306,
     const swap=index+Math.floor(random(state)*(candidates.length-index));
     [candidates[index],candidates[swap]]=[candidates[swap]!,candidates[index]!];
     const pawn=candidates[index]!;
-    if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+    refresh(world,pawn);
     if(pawn.state==='dead')continue;
     const record=pawn.health??=createMedicalRecord(world.tick);
     if(!acquireParasite306(record,kind))continue;
-    reconcilePawnHealth(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
+    settle(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
   }
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${PARASITE_LABELS306[kind]} : ${names.join(', ')} ${acquired===1?'est atteint':'sont atteints'}. Consultez Santé : des soins répétés en viennent à bout.`);
-    journalLetter352(world,'negative',PARASITE_LABELS306[kind],actors352(ids352));
+    journalLetter352(world,'negative',PARASITE_LABELS306[kind],sick(world,ids352));
   }
   return acquired;
 }
@@ -268,16 +282,16 @@ export function resolveMechaniteIncident307(world:World,kind:MechaniteKind307,
     const swap=index+Math.floor(random(state)*(candidates.length-index));
     [candidates[index],candidates[swap]]=[candidates[swap]!,candidates[index]!];
     const pawn=candidates[index]!;
-    if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+    refresh(world,pawn);
     if(pawn.state==='dead')continue;
     const record=pawn.health??=createMedicalRecord(world.tick);
     if(!acquireMechanite307(record,kind,random(state)))continue;
-    reconcilePawnHealth(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
+    settle(world,pawn);acquired++;names.push(pawn.name);ids352.push(pawn.id);
   }
   if(acquired){
     state.episodes++;state.cases+=acquired;
     emit(world,`${MECHANITE_LABELS307[kind]} : ${names.join(', ')} ${acquired===1?'est atteint':'sont atteints'}. Elles disparaissent seules en 15 à 30 jours ; des soins freinent leur progression.`);
-    journalLetter352(world,'negative',MECHANITE_LABELS307[kind],actors352(ids352));
+    journalLetter352(world,'negative',MECHANITE_LABELS307[kind],sick(world,ids352));
   }
   return acquired;
 }
@@ -290,13 +304,37 @@ export function resolveOrganDecayIncident457(world:World,state=world.fluIncident
   const candidates=fluCandidates(world).filter(p=>(!p.age||p.age.biologicalTicks>=3*HUMAN_YEAR_TICKS)&&eligibleOrganDecayParts457(p.health??createMedicalRecord(world.tick)).length);
   if(!candidates.length)return 0;
   const pawn=candidates[Math.floor(random(state)*candidates.length)]!;
-  if(pawn.health&&pawn.health.tick<world.tick)updatePawnHealth(world,pawn);
+  refresh(world,pawn);
   if(pawn.state==='dead')return 0;
   const record=pawn.health??=createMedicalRecord(world.tick);
   if(!acquireOrganDecay457(record,()=>random(state)))return 0;
-  reconcilePawnHealth(world,pawn);state.episodes++;state.cases++;
+  settle(world,pawn);state.episodes++;state.cases++;
   emit(world,`${pawn.name} souffre de dégénérescence d’un organe. Cette maladie ne se soigne pas : prévoyez un organe de remplacement.`);
-  journalLetter352(world,'negative',`Dégénérescence d’un organe : ${pawn.name}`,actors352([pawn.id]));return 1;
+  journalLetter352(world,'negative',`Dégénérescence d’un organe : ${pawn.name}`,sick(world,[pawn.id]));return 1;
+}
+
+/** Core DiseaseAnimal: flu or plague by the biome's commonality. */
+export function resolveAnimalDisease657(world:World,habitat:string,stream:{rng:number}):void {
+  const plagueWeight=habitat==='tundra'||habitat==='cold-bog'||habitat==='ice-sheet'||habitat==='sea-ice'||habitat==='desert'||habitat==='extreme-desert'?80:100;
+  const picked=random(stream)*(100+plagueWeight)<100?'animal-flu' as const:'animal-plague' as const,other=picked==='animal-flu'?'animal-plague' as const:'animal-flu' as const;
+  // Schema 655: a disease the scenario removed leaves its place to the other.
+  const kind=!rowDisabled655(world,picked)?picked:!rowDisabled655(world,other)?other:undefined;
+  if(kind)resolveAnimalImmuneDisease420(world,kind,()=>random(stream));
+}
+/** The disease a biome offers, minus those the scenario removed. */
+export function drawBiomeDisease657(world:World,biome:WorldLandBiome,roll:number):string|undefined {
+  const removed=scenarioRules655(world)?.incidents;
+  return removed?.size?biomeDiseaseChoice655(biome,roll,id=>removed.has(id as ScenarioIncident655)):biomeDiseaseChoice256(biome,roll);
+}
+/** One disease of the biome's table, drawn on the calendar's own stream. */
+export function resolveBiomeDisease657(world:World,selected:string|undefined,state:FluIncidentCalendar):void {
+  if(selected==='Disease_Flu'){state.fluDraws++;resolveFluIncident(world,state);}
+  else if(state.immuneDiseases&&(selected==='Disease_Plague'||selected==='Disease_Malaria')){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,selected==='Disease_Plague'?'plague':'malaria',state.immuneDiseases);}
+  else if(state.immuneDiseases&&Number(world.schemaVersion)>=309&&selected==='Disease_SleepingSickness'){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,'sleeping-sickness',state.immuneDiseases);}
+  else if(state.immuneDiseases&&isParasites306(Number(world.schemaVersion))&&(selected==='Disease_GutWorms'||selected==='Disease_MuscleParasites')){state.immuneDiseases.draws++;resolveParasiteIncident306(world,selected==='Disease_GutWorms'?'gut-worms':'muscle-parasites',state.immuneDiseases);}
+  else if(state.immuneDiseases&&isMechanites307(Number(world.schemaVersion))&&(selected==='Disease_FibrousMechanites'||selected==='Disease_SensoryMechanites')){state.immuneDiseases.draws++;resolveMechaniteIncident307(world,selected==='Disease_FibrousMechanites'?'fibrous-mechanites':'sensory-mechanites',state.immuneDiseases);}
+  else if(state.immuneDiseases&&Number(world.schemaVersion)>=457&&selected==='Disease_OrganDecay'){state.immuneDiseases.draws++;resolveOrganDecayIncident457(world,state.immuneDiseases);}
+  // Another selected disease consumes its opportunity, as in the existing bounded implementation.
 }
 
 export function advanceFluIncidents(world:World):void {
@@ -316,26 +354,13 @@ export function advanceFluIncidents(world:World):void {
   if(world.schemaVersion>=420&&world.wildlife?.animals.length){
     const animalStream={rng:state.animalRng420??((world.seed^0x420ad5ea)>>>0||1)};
     if(random(animalStream)<probability){
-      const habitat=site?.biome??'temperate-forest';
-      const plagueWeight=habitat==='tundra'||habitat==='cold-bog'||habitat==='ice-sheet'||habitat==='sea-ice'||habitat==='desert'||habitat==='extreme-desert'?80:100;
-      const picked=random(animalStream)*(100+plagueWeight)<100?'animal-flu' as const:'animal-plague' as const,other=picked==='animal-flu'?'animal-plague' as const:'animal-flu' as const;
-      // Schema 655: a disease the scenario removed leaves its place to the other.
-      const kind=!rowDisabled655(world,picked)?picked:!rowDisabled655(world,other)?other:undefined;
-      if(kind)resolveAnimalImmuneDisease420(world,kind,()=>random(animalStream));
+      resolveAnimalDisease657(world,site?.biome??'temperate-forest',animalStream);
     }
     state.animalRng420=animalStream.rng;
   }
   if(random(state)>=probability)return;
   if(site?.revision===3){
-    // Schema 655: minus those the scenario removed.
-    const removed=scenarioRules655(world)?.incidents,roll=random(state);
-    const selected=removed?.size?biomeDiseaseChoice655(site.biome,roll,id=>removed.has(id as ScenarioIncident655)):biomeDiseaseChoice256(site.biome,roll);
-    if(selected==='Disease_Flu'){state.fluDraws++;resolveFluIncident(world,state);}
-    else if(state.immuneDiseases&&(selected==='Disease_Plague'||selected==='Disease_Malaria')){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,selected==='Disease_Plague'?'plague':'malaria',state.immuneDiseases);}
-    else if(state.immuneDiseases&&Number(world.schemaVersion)>=309&&selected==='Disease_SleepingSickness'){state.immuneDiseases.draws++;resolveImmuneDiseaseIncident(world,'sleeping-sickness',state.immuneDiseases);}
-    else if(state.immuneDiseases&&isParasites306(Number(world.schemaVersion))&&(selected==='Disease_GutWorms'||selected==='Disease_MuscleParasites')){state.immuneDiseases.draws++;resolveParasiteIncident306(world,selected==='Disease_GutWorms'?'gut-worms':'muscle-parasites',state.immuneDiseases);}
-    else if(state.immuneDiseases&&isMechanites307(Number(world.schemaVersion))&&(selected==='Disease_FibrousMechanites'||selected==='Disease_SensoryMechanites')){state.immuneDiseases.draws++;resolveMechaniteIncident307(world,selected==='Disease_FibrousMechanites'?'fibrous-mechanites':'sensory-mechanites',state.immuneDiseases);}
-    else if(state.immuneDiseases&&Number(world.schemaVersion)>=457&&selected==='Disease_OrganDecay'){state.immuneDiseases.draws++;resolveOrganDecayIncident457(world,state.immuneDiseases);}
+    resolveBiomeDisease657(world,drawBiomeDisease657(world,site.biome,random(state)),state);
     // Other selected diseases consume their opportunity, as in the existing
     // bounded implementation. This does not claim a complete storyteller.
     return;
