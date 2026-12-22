@@ -16,8 +16,9 @@ test('infection inspection never labels rounded immunity as actually won',()=>{
 });
 
 test('real encounter, delayed infection, repeated physical care, immunity and convalescence',()=>{
-  // The encounter seed exercises both natural infection rolls after an actual rescue and wound care.
-  const version=process.env.VALIDATION_VERSION??'v81',seed=63;
+  // The encounter seed exercises both natural infection rolls after an actual rescue and wound care
+  // (about one seed in forty: 63 until schema 631, 1014 since schema 649).
+  const version=process.env.VALIDATION_VERSION??'v81',seed=1014;
   let w=infectionCamp(seed);const start=w.tick,patientId=w.pawns[0]!.id,enemyId=w.pawns[3]!.id;
   const initial=infectionSummary(w),milestones:Record<string,number>={},journal:{tick:number;reason:string;command:unknown}[]=[],
     observations:ReturnType<typeof infectionSummary>[]=[],care:{tick:number;id:number;quality:number;expiresAtCore:number}[]=[],

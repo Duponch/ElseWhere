@@ -14,7 +14,9 @@ import {withPileIndexScope} from '../src/sim/pile-index.ts';
 // Les Éclaircies: a real geographic colony with tame and wild animals.
 const PATH='public/test-saves/v419/les-eclaircies.json';
 let text:string|undefined;
-const load=():World=>deserializeWorld(text??=readFileSync(PATH,'utf8'));
+// The old save goes through the whole migration chain, every step validated, once
+// for the file (about six minutes); each test then loads the current save it gave.
+const load=():World=>deserializeWorld(text??=serializeWorld(deserializeWorld(readFileSync(PATH,'utf8'))));
 const LONG=600_000;
 
 test('a wander wait ends at the animal\'s first TickInterval tick inside the expiry hash window',()=>{

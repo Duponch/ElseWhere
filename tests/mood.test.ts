@@ -13,7 +13,8 @@ import { medicalCamp,controlledInjury } from './scenarios/health';
 import { SnapshotDecoder,SnapshotEncoder } from '../src/bridge/snapshots';
 
 function camp(){const w=medicalCamp(1),p=w.pawns[0]!;w.piles=[];Object.assign(p,{hunger:80,rest:80,comfort:50,mood:50});p.recreation.level=50;return w;}
-const view=(w:ReturnType<typeof camp>)=>moodThoughts(w,w.pawns[0]!);
+/** The camp pawn wears no trousers: its Naked thought (−6, schema 634) has its own test. */
+const view=(w:ReturnType<typeof camp>)=>moodThoughts(w,w.pawns[0]!).filter(t=>t.id!=='naked');
 const valid=(w:ReturnType<typeof camp>)=>expect(validateWorld(w)).toEqual([]);
 
 test('thought families: exact need boundaries, anatomical pain and weakest worn garment, never summed twice',()=>{
@@ -41,7 +42,8 @@ test('thought families: exact need boundaries, anatomical pain and weakest worn 
 });
 
 test('mood pursues a separate target with bounded rise/fall, freezes in sleep but not merely when downed',()=>{
-  const w=camp(),p=w.pawns[0]!;p.mood=0;
+  // Dressed: updateMood would count the Naked thought (−6, schema 634).
+  const w=camp(),p=w.pawns[0]!;for(const item of ['cloth-shirt','cloth-pants'] as const)addMaterial(w,'apparel',1,{type:'apparel',pawnId:p.id},item);p.mood=0;
   for(let i=0;i<250;i++)updateMood(w,p);expect(p.mood).toBeCloseTo(12,9);
   p.mood=100;for(let i=0;i<250;i++)updateMood(w,p);expect(p.mood).toBeCloseTo(92,9);
   p.mood=61.99;updateMood(w,p);expect(p.mood).toBe(62);p.mood=62.01;updateMood(w,p);expect(p.mood).toBe(62);

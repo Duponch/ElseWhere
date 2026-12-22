@@ -9,7 +9,7 @@ export function urgentSelfCamp(count=1,size=32):World {
   const w=selfTendingCamp(count,size);
   for(const p of w.pawns){
     delete p.health;controlledInjury(w,p,'neck',6000,'cut');controlledInjury(w,p,'right-arm',4000,'bruise');
-    p.selfTend=true;p.schedule.fill('anything');
+    p.selfTend=true;p.schedule.fill('anything');p.medicalCare='dry';
   }
   return w;
 }

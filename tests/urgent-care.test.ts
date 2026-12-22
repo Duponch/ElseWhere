@@ -46,7 +46,9 @@ test('bed review keeps patient priority on ties and can leave the bed for urgent
   const w=urgentBedCamp(),p=w.pawns[0]!;p.priorities.patient=1;
   until(w,()=>p.need?.kind==='sleep'&&p.need.medical==='patient');expect(p.tend).toBeUndefined();replay(w,30);expect(p.tend).toBeUndefined();
   applyCommand(w,{type:'priority',pawnId:p.id,work:'patient',value:2});
-  until(w,()=>!!p.tend);expect(p.tend?.urgent).toBe(true);expect(p.moveCooldown).toBeGreaterThan(0);expect(p.motion!.from).toMatchObject({x:w.structures[0]!.x,z:w.structures[0]!.z});expect(p.need).toBeNull();expect(p.skills.medicine.xp).toBe(0);replay(w,1);
+  until(w,()=>!!p.tend);expect(p.tend?.urgent).toBe(true);
+  // The walk off the bed starts on the next tick.
+  if(!p.motion)stepWorld(w);expect(p.moveCooldown).toBeGreaterThan(0);expect(p.motion!.from).toMatchObject({x:w.structures[0]!.x,z:w.structures[0]!.z});expect(p.need).toBeNull();expect(p.skills.medicine.xp).toBe(0);replay(w,1);
   until(w,()=>p.tend?.phase==='tend');expect(p.motion).toBeDefined();replay(w);
   const idle=urgentBedCamp(),q=idle.pawns[0]!;while(!medicalBedReview(idle,q))idle.tick++;
   const before=structuredClone(q);expect(planUrgentCare(idle,q,()=>null)).toBe(true);expect(q).toEqual(before);

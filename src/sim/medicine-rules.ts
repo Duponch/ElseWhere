@@ -10,8 +10,10 @@ export type MedicineItem=keyof typeof MEDICINES;
 export type MedicalCare='none'|'dry'|'herbal'|'industrial'|'best';
 export const MEDICAL_CARE:Readonly<Record<MedicalCare,string>>=Object.freeze({none:'Aucun soin',dry:'Soins sans médicament',herbal:'Remède à base de plantes ou inférieur',industrial:'Médicaments industriels ou inférieur',best:'Meilleurs médicaments disponibles'});
 export const isMedicine=(item:ItemId):item is MedicineItem=>typeof item==='string'&&Object.hasOwn(MEDICINES,item);
-/** Sparse absence preserves the historical permission and dry-care ceiling. */
-export const medicalCare=(pawn:Pawn):MedicalCare=>pawn.careDisabled?'none':pawn.medicalCare??'dry';
+/** Core Pawn_PlayerSettings.ResetMedicalCare with the PlaySettings defaults:
+ * a player colonist gets Best, a prisoner or anyone of another faction
+ * HerbalOrWorse. An explicit choice is stored; absence means the default. */
+export const medicalCare=(pawn:Pawn):MedicalCare=>pawn.careDisabled?'none':pawn.medicalCare??(pawn.prisoner||pawn.visitor||pawn.raid||pawn.faction!==undefined&&pawn.faction!=='colony'?'herbal':'best');
 export function medicineAllowed(pawn:Pawn,item:MedicineItem):boolean {
   const care=medicalCare(pawn);
   return care==='best'||care==='industrial'&&MEDICINES[item].potency<=1||care==='herbal'&&MEDICINES[item].potency<=.6;
