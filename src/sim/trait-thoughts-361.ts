@@ -1,4 +1,3 @@
-import {isGroundSleepingSpotKind} from './bed-kinds.ts';
 import { isColonist } from './affiliation.ts';
 import { APPAREL,type ApparelItem } from './apparel-rules.ts';
 import { isBedKind } from './bed-kinds.ts';
@@ -87,14 +86,14 @@ export function traitMapThoughts361(world:World,pawn:Pawn):TraitMapThoughts361 {
   const weapon=t.includes('brawler')||t.includes('pyromaniac')?equippedWeapon(world,pawn):undefined;
   return {thoughts,rangedWeapon:t.includes('brawler')&&!!weapon&&isRangedWeaponItem(weapon.item),...t.includes('pyromaniac')?{incendiaryWeapon:!!weapon&&incendiaryWeapon620(weapon.item)}:{}};
 }
-/** Pawn_Ownership.OwnedRoom: the room of the person's own (non-medical,
- * non-prison) bed, when that room is a bedroom (one bed) with statistics. */
+/** Pawn_Ownership.OwnedRoom: the room of the person's own bed when Room.Owners
+ * names them: a bedroom, or barracks where theirs is the only bed with an
+ * owner; never a hospital. */
 export function ownedRoom361(world:World,pawn:Pawn,capture:RoomQualityCapture=captureRoomQuality(world)):{id:number;stage:number;impressiveness:number}|undefined {
   if(pawn.bedId===null||pawn.bedId===undefined)return;
   const bed=world.structures.find(s=>s.id===pawn.bedId&&isBedKind(s.kind));
-  if(!bed||bed.medical||bed.prisoner||isGroundSleepingSpotKind(bed.kind))return;
-  const room=capture.room({x:bed.x,z:bed.z});
-  return room&&room.beds===1?room:undefined;
+  const room=bed&&capture.room({x:bed.x,z:bed.z});
+  return room&&capture.owners(room).some(p=>p.id===pawn.id)?room:undefined;
 }
 export interface TraitMoodContext361 {items:readonly MaterialPile[];map361?:TraitMapThoughts361;despawned?:boolean}
 /** Applied by personalMoodThoughts to a holder of a 361 trait: the trait

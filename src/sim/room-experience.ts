@@ -59,7 +59,8 @@ function applyBedroomMemory(w:World,p:Pawn):void {
     const target='target'in task?task.target:cell;
     if(!cell||!target||p.x!==cell.x||p.z!==cell.z||target.x!==cell.x||target.z!==cell.z||(p.motion?.end??0)>w.tick)return;
   }else if(p.x!==bed.x||p.z!==bed.z)return;
-  const room=captureRoomQuality(w).room(p);if(room?.beds)remember(w,p,room.beds===1?'bedroom':'barracks',room.stage);
+  // Neither a hospital nor a cell gives a memory of its own.
+  const room=captureRoomQuality(w).room(p);if(room?.role==='bedroom'||room?.role==='barracks')remember(w,p,room.role,room.stage);
 }
 /** The first observation is delayed 1–4 hours after lying down, then daily.
  * Store the deadline so loading never redraws or grants an earlier benefit. */

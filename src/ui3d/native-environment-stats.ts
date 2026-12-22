@@ -2,7 +2,8 @@ import {captureWorldBeauty,worldFog} from '../sim/beauty-need.ts';
 import {BEAUTY_BAND_LABEL,beautyBand,BeautyMapCache,RoomBeautyCapture,type BeautyMap} from '../sim/room-beauty.ts';
 import {IMPRESSION_LABELS,impressionStage} from '../sim/room-impressiveness.ts';
 import {RoomQualityCapture,type RoomQuality} from '../sim/room-quality.ts';
-import {ROOM_ROLE_LABEL,WorkEnvironmentCache,type WorkEnvironment,type WorkRoomRole} from '../sim/work-environment.ts';
+import {roomRoleTitle} from '../sim/room-role.ts';
+import {WorkEnvironmentCache,type WorkEnvironment,type WorkRoomRole} from '../sim/work-environment.ts';
 import type {Cell,World} from '../sim/types.ts';
 
 export interface NativeEnvironmentModes {room:boolean;beauty:boolean}
@@ -26,13 +27,14 @@ const rounded=(value:number):string=>{const lower=Math.floor(value);return Strin
 const decimal=(value:number):string=>(Math.abs(value)<.005?0:value).toFixed(2);
 
 function roomStats(q:RoomQuality,role:WorkRoomRole):NativeEnvironmentStat[] {
-  const all=role==='bedroom'||role==='barracks'||role==='dining'||role==='recreation';
-  const cleanliness=all||role==='laboratory'||role==='kitchen';
+  // RoomRoleDef.relatedStats.
+  const all=role==='bedroom'||role==='prison-cell'||role==='barracks'||role==='prison-barracks'||role==='dining'||role==='recreation',hospital=role==='hospital';
+  const cleanliness=all||hospital||role==='laboratory'||role==='kitchen';
   return [
     {id:'impressiveness',label:'Impression',value:rounded(q.impressiveness),stage:capital(IMPRESSION_LABELS[impressionStage(q.impressiveness)]!),related:all},
     {id:'wealth',label:'Richesse',value:rounded(q.wealth),stage:stage(q.wealth,wealthThresholds,wealthLabels),related:all},
-    {id:'space',label:'Espace',value:rounded(q.space),stage:stage(q.space,spaceThresholds,spaceLabels),related:all},
-    {id:'beauty',label:'Beauté',value:decimal(q.beauty),stage:capital(BEAUTY_BAND_LABEL[beautyBand(q.beauty)]),related:all},
+    {id:'space',label:'Espace',value:rounded(q.space),stage:stage(q.space,spaceThresholds,spaceLabels),related:all||hospital},
+    {id:'beauty',label:'Beauté',value:decimal(q.beauty),stage:capital(BEAUTY_BAND_LABEL[beautyBand(q.beauty)]),related:all||hospital},
     {id:'cleanliness',label:'Propreté',value:decimal(q.cleanliness),stage:stage(q.cleanliness,cleanThresholds,cleanLabels),related:cleanliness},
   ];
 }
@@ -97,7 +99,7 @@ export class NativeEnvironmentStatsReader {
         const room=capture.environment.room(cell);
         const q=room&&!room.psychologicallyOutdoors?capture.quality.room(cell):null;
         const known=q&&![...q.cells,...q.adjacent].some(i=>capture.fogged?.(i));
-        capture.rooms.set(space.id,known?{title:room!.role==='none'?'Pièce générique':ROOM_ROLE_LABEL[room!.role],stats:roomStats(q!,room!.role),cells:[...q!.cells]}:null);
+        capture.rooms.set(space.id,known?{title:roomRoleTitle(room!.role,room!.owners),stats:roomStats(q!,room!.role),cells:[...q!.cells]}:null);
       }
       result.room=capture.rooms.get(space.id)??undefined;
     }

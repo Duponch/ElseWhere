@@ -109,7 +109,7 @@ test('a caravan dog eats the torso of a carried human corpse from 605: the perso
  expect([...w.events,...w.worldGroups!.events].some(e=>e.message.includes(`Le corps de ${f.dead.name} a été dévoré par`))).toBe(true);
  valid(w,'eaten');roundTrip(w);
  // The 604 contract has no eaten corpse.
- const raw=JSON.parse(serializeWorld(w)) as {schemaVersion:number};raw.schemaVersion=SCHEMA_605-1;
+ const raw=JSON.parse(serializeWorld(w)) as {schemaVersion:number;battleLog653?:unknown};raw.schemaVersion=SCHEMA_605-1;delete raw.battleLog653;
  const old=validatePrevious(raw);expect(old).toContain('Invalid eaten corpse terminal person.');
  // The caravan keeps travelling and validating with the record.
  for(let i=0;i<600;i++){for(const p of g.members)p.hunger=100;stepWorld(w,1,undefined,rt);}

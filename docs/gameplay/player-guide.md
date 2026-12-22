@@ -2281,7 +2281,9 @@ Les fragments au sol peuvent être traversés, mais ne servent pas de place pour
 
 Sélectionnez un meuble pour lire **Pièce non couverte** et son nombre de cases dans l’inspection, en bas à gauche. Un colon sélectionné indique l’espace de sa cellule. Les murs achevés, roches et portes séparent les pièces ; une porte ouverte reste un seuil. Plans et cadres ne les ferment pas encore. Une brèche latérale peut ouvrir l’espace jusqu’au bord de la carte ; un coin diagonal manquant ne suffit pas.
 
-Le nombre compte le sol intérieur, y compris sous les meubles, sans les murs ni les portes. Ce n’est pas une statistique de confort. La toiture construite est disponible et son compte figure ici. La couverture permet de retenir un air distinct, que le feu peut chauffer. Lumière, extérieur et rôle de pièce influencent les ateliers. Les besoins psychologiques de logement restent à développer.
+Le nombre compte le sol intérieur, y compris sous les meubles, sans les murs ni les portes. Ce n’est pas une statistique de confort. La toiture construite est disponible et son compte figure ici. La couverture permet de retenir un air distinct, que le feu peut chauffer. Lumière, extérieur et rôle de pièce influencent les ateliers.
+
+**Rôle de la pièce.** Le contenu d’une pièce fermée lui donne son rôle : chambre, dortoir, hôpital, cellule, dortoir de prison, salle à manger, salle de loisirs, laboratoire, atelier, cuisine, réserve, tombeau, étable ou simple pièce. Les lits l’emportent sur tout le reste. Deux lits simples occupés par un couple restent une chambre ; un lit libre ou un inconnu en fait un dortoir. Un lit médical fait un hôpital, à condition de n’y laisser aucun lit ordinaire. Une chambre porte le nom de ses occupants. Un établi travaille 20 % moins vite dans une pièce qui a un autre rôle que le sien ; une boucherie compte pour une cuisine.
 
 ## Poser ou retirer un toit
 

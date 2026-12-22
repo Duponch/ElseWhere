@@ -1,4 +1,5 @@
-import { WorkEnvironmentCache, ROOM_ROLE_LABEL } from '../sim/work-environment';
+import { roomRoleTitle } from '../sim/room-role';
+import { WorkEnvironmentCache } from '../sim/work-environment';
 import { cookingSpot } from '../sim/cooking-bills';
 import { footprintCells } from '../sim/definitions';
 import { isRoofed, roofIndex,roofKindAt } from '../sim/roof-rules';
@@ -40,7 +41,7 @@ export class RoomInspection {
     if(isRoofed(world,i)){const roof=roofKindAt(world,i);text+=roof==='natural-thick'?' Toit naturel épais sur cette case.':roof==='natural-thin'?' Toit naturel mince sur cette case.':' Toit construit sur cette case.';}
     if(world.roofing?.remove.includes(i))text+=' Zone : retirer le toit.';
     else if(world.roofing?.build.includes(i))text+=' Zone : construire un toit.';
-    if(properties&&properties.role!=='none')text+=` ${ROOM_ROLE_LABEL[properties.role]}.`;
+    if(properties&&properties.role!=='none'&&properties.role!=='room')text+=` ${roomRoleTitle(properties.role,properties.owners)}.`;
     const cleanliness=roomCleanliness(world,cell,new CleanlinessCapture(world,environment.topology));
     text+=cleanliness===null?' Propreté : pas de score de pièce.':` Propreté : ${cleanliness.toFixed(2)}.`;
     const beauty=this.beauty.read(world,environment.topology,cell);

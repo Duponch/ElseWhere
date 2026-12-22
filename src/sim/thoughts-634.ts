@@ -12,10 +12,8 @@ import {factionOf,isColonist} from './affiliation.ts';
 import {ANIMAL_SPECIES} from './animal-species.ts';
 import {APPAREL} from './apparel-definitions.ts';
 import type {ApparelItem} from './apparel-rules.ts';
-import {isBedKind} from './bed-kinds.ts';
 import {BODY_PARTS} from './body-definition.ts';
 import {effectiveCore297} from './core-phase-297.ts';
-import {footprintCells} from './definitions.ts';
 import {emptyHistory407,HISTORIC_TALE_LIMIT_407,type Tale407,type TaleActor407} from './history-407.ts';
 import {partMissing} from './injury-state.ts';
 import type {MoodThought} from './mood.ts';
@@ -69,29 +67,15 @@ export const PRISON_BARRACKS_THOUGHTS_634:readonly (readonly [string,number]|nul
  ['Dortoir de prison affreux',-4],['Dortoir de prison terne',-2],null,null,['Dortoir de prison plutôt plaisant',1],['Dortoir de prison agréable',2],
  ['Dortoir de prison très impressionnant',3],['Dortoir de prison extrêmement impressionnant',4],['Dortoir de prison incroyablement impressionnant',5],['Dortoir de prison fabuleux',6],
 ]);
-/** RoomRoleWorker_PrisonCell and _PrisonBarracks over the beds of the room and
- * of its border: one bed that is not for prisoners cancels both. A cell has
- * one ordinary bed, or else one medical bed (170 000 / 100 000); barracks
- * have two beds or more (100 100 each, 50 001 per medical one). */
-export function prisonRoomRole634(ordinary:number,medical:number):'cell'|'barracks'|undefined {
- const cell=ordinary===1?170000:medical===1?100000:0,barracks=ordinary+medical>1?ordinary*100100+medical*50001:0;
- if(!cell&&!barracks)return;
- return cell>=barracks?'cell':'barracks';
-}
+/** The role of the room (room-role.ts) says which of the two thoughts applies:
+ * one bed that is not for prisoners cancels both. */
 export function prisonRoomThought634(world:World,pawn:Pawn):MoodThought|undefined {
  if(!pawn.prisoner||pawn.traits?.includes('ascetic'))return;
- const room=captureRoomQuality(world).room(pawn);if(!room)return;
- let ordinary=0,medical=0;
- const inside=(x:number,z:number)=>{const i=z*world.width+x;return room.cells.has(i)||room.adjacent.has(i);};
- for(const s of world.structures){
-  if(!isBedKind(s.kind)||!footprintCells(s).some(c=>inside(c.x,c.z)))continue;
-  if(!s.prisoner)return;
-  if(s.medical)medical++;else ordinary++;
- }
- const role=prisonRoomRole634(ordinary,medical);if(!role)return;
- const stage=(role==='cell'?PRISON_CELL_THOUGHTS_634:PRISON_BARRACKS_THOUGHTS_634)[room.stage];if(!stage)return;
- return {id:role==='cell'?'prison-cell':'prison-barracks',label:stage[0],offset:stage[1],kind:'situation',
-  description:role==='cell'?'Prisonnier seul dans sa cellule ; l’effet suit l’impression que donne la pièce.':'Prisonnier en dortoir carcéral ; l’effet suit l’impression que donne la pièce.'};
+ const room=captureRoomQuality(world).room(pawn),role=room?.role;
+ if(!room||role!=='prison-cell'&&role!=='prison-barracks')return;
+ const stage=(role==='prison-cell'?PRISON_CELL_THOUGHTS_634:PRISON_BARRACKS_THOUGHTS_634)[room.stage];if(!stage)return;
+ return {id:role,label:stage[0],offset:stage[1],kind:'situation',
+  description:role==='prison-cell'?'Prisonnier seul dans sa cellule ; l’effet suit l’impression que donne la pièce.':'Prisonnier en dortoir carcéral ; l’effet suit l’impression que donne la pièce.'};
 }
 
 /* ------------------------------------------------------- textbook passion */

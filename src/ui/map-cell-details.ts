@@ -5,7 +5,8 @@ import { captureRoomQuality } from '../sim/room-quality';
 import { roofKindAt } from '../sim/roof-rules';
 import { soilFertility } from '../sim/soil';
 import { temperatureAt } from '../sim/temperature';
-import { ROOM_ROLE_LABEL, WorkEnvironmentCache } from '../sim/work-environment';
+import { roomRoleTitle } from '../sim/room-role';
+import { WorkEnvironmentCache } from '../sim/work-environment';
 import type { Cell, World } from '../sim/types';
 import {terrainSurfaceLabel,terrainSurfaceSpeed} from './terrain-inspection';
 import { mapHoverThings } from './map-hover-readout';
@@ -35,7 +36,7 @@ export function mapCellDetails(world: World, cell: Cell, lightLevel: number): Ma
   const objects = mapHoverThings(world, cell);
   const temperature = temperatureAt(world, cell);
   const rows: MapCellDetails['rows'] = [];
-  if (room && !room.psychologicallyOutdoors && room.role !== 'none') rows.push({ label: 'Pièce', value: ROOM_ROLE_LABEL[room.role] });
+  if (room && !room.psychologicallyOutdoors && room.role !== 'none') rows.push({ label: 'Pièce', value: roomRoleTitle(room.role, room.owners) });
   const perceivedBeauty=beautyView.perceived(cell);
   rows.push({ label: 'Beauté', value: (Math.abs(perceivedBeauty)<.05?0:perceivedBeauty).toFixed(1) });
   if (quality) {

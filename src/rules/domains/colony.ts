@@ -52,6 +52,7 @@ import { cookFoodPoisonChance, rawFoodPoisonChance, roomFoodPoisonChance } from 
 import { INGEST_TICKS } from '../../sim/eating.ts';
 import { ROUGH_HEWN_STONE_FACTS_557 } from '../../sim/rough-hewn-stone-557.ts';
 import { BORDER as HOME_BORDER_578 } from '../../sim/auto-home-578.ts';
+import { BED_ROLE_SCORE, ROOM_ROLE_LABEL, ROOM_ROLE_SCORE } from '../../sim/room-role.ts';
 import { COLONY_NAME_LIMIT_657, LABEL_LIMIT_657, NAMING_AGE_657 } from '../../sim/names-657.ts';
 import { MAP_DATA_OPACITY_657, TEMPERATURE_COLORS_657 } from '../../ui/map-data-overlay-657.ts';
 import { degradationPeriodCore593, tamenessFades593 } from '../../sim/legacy-pets-593.ts';
@@ -208,6 +209,17 @@ export const CONSTRUCTION_DOMAIN: RuleDomain = {
         table('beaute-salete', 'Saletés', ['Saleté', 'Beauté'], Object.entries(FILTH_BEAUTY).map(([id, b]) => [id, b]), sim('room-beauty.ts', 'FILTH_BEAUTY')),
       ],
       fidelity: 'core', notes: ['docs/development/room-quality.md'], related: ['besoins.beaute', 'lissage'],
+    }),
+    rule(C, {
+      id: 'roles-pieces', title: 'Rôle d’une pièce',
+      text: 'Chaque pièce fermée prend le rôle qui a la meilleure note. Un lit l’emporte sur tous les meubles : un seul lit, ou plusieurs lits tous occupés par un même groupe d’amoureux, font une chambre ({bedroom}) ; sinon chaque lit ordinaire compte {barracks} pour un dortoir. Un lit médical fait un hôpital ({hospital}), sauf s’il partage la pièce avec un lit ordinaire. Les lits de prisonniers font une cellule ou, à deux ou plus, un dortoir de prison ; un lit de prisonnier mêlé à d’autres lits annule ces rôles. Sans rôle, c’est une simple pièce. Le rôle décide des souvenirs de sommeil, de la vitesse des établis et des œuvres que chacun peut contempler.',
+      values: [
+        code('bedroom', 'Chambre', BED_ROLE_SCORE.bedroom, sim('room-role.ts', 'BED_ROLE_SCORE')),
+        code('barracks', 'Dortoir, par lit ordinaire', BED_ROLE_SCORE.barracks, sim('room-role.ts', 'BED_ROLE_SCORE')),
+        code('hospital', 'Hôpital', BED_ROLE_SCORE.hospital, sim('room-role.ts', 'BED_ROLE_SCORE')),
+      ],
+      tables: [table('notes-roles', 'Note par meuble', ['Rôle', 'Note'], Object.entries(ROOM_ROLE_SCORE).map(([role, score]) => [ROOM_ROLE_LABEL[role as keyof typeof ROOM_ROLE_SCORE], score]), sim('room-role.ts', 'ROOM_ROLE_SCORE'))],
+      fidelity: 'core', notes: ['docs/development/roles-pieces-20261222.md'], related: ['beaute'],
     }),
     rule(C, {
       id: 'zone-domestique', title: 'Extension automatique de la zone domestique',

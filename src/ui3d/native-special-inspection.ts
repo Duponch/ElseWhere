@@ -40,7 +40,8 @@ import {storageFurnitureControlOptions} from '../ui/shelf-inspection';
 import { isColonist } from '../sim/affiliation';
 import { isBedKind } from '../sim/bed-kinds';
 import { footprintCells } from '../sim/definitions';
-import { WorkEnvironmentCache, ROOM_ROLE_LABEL } from '../sim/work-environment';
+import { roomRoleTitle } from '../sim/room-role';
+import { WorkEnvironmentCache } from '../sim/work-environment';
 import { RoomQualityCapture } from '../sim/room-quality';
 import { IMPRESSION_LABELS } from '../sim/room-impressiveness';
 import { roofKindAt } from '../sim/roof-rules';
@@ -225,7 +226,7 @@ function heldHumanRows(pawn: Pawn): NativeRow[] {
 function environmentRows(state: ExtendedState, cell: Cell): NativeRow[] {
   const world = state.world!; if (!knownPosition256(world, cell)) return [];
   const environment = environmentCache.read(world), room = environment.room(cell), topology = environment.topology.at(cell.x, cell.z), quality = new RoomQualityCapture(world, environment.topology).room(cell), roof = roofKindAt(world, cell.z * world.width + cell.x);
-  const rows: NativeRow[] = [row('room-status', topology?.kind === 'solid' ? 'Paroi' : topology?.kind === 'doorway' ? 'Seuil' : topology?.touchesMapEdge ? 'Extérieur ouvert vers le bord de la carte' : room ? 'Pièce' : 'Extérieur', room ? `${room.covered} / ${room.space.cellCount} cases couvertes` : undefined), row('room-role', 'Usage', room ? ROOM_ROLE_LABEL[room.role] : 'Extérieur'), row('room-temperature', 'Température', `${temperatureAt(world, cell).toFixed(1)} °C`), row('room-light', 'Lumière', percent(environment.lightAt(cell))), row('room-light-speed', 'Facteur de marche et de travail lié à la lumière', percent(environment.speedAt(cell))), row('room-roof', 'Toit de la case', roof === 'natural-thick' ? 'Naturel épais' : roof === 'natural-thin' ? 'Naturel mince' : roof ? 'Construit' : 'Aucun')];
+  const rows: NativeRow[] = [row('room-status', topology?.kind === 'solid' ? 'Paroi' : topology?.kind === 'doorway' ? 'Seuil' : topology?.touchesMapEdge ? 'Extérieur ouvert vers le bord de la carte' : room ? 'Pièce' : 'Extérieur', room ? `${room.covered} / ${room.space.cellCount} cases couvertes` : undefined), row('room-role', 'Usage', room ? roomRoleTitle(room.role, room.owners) : 'Extérieur'), row('room-temperature', 'Température', `${temperatureAt(world, cell).toFixed(1)} °C`), row('room-light', 'Lumière', percent(environment.lightAt(cell))), row('room-light-speed', 'Facteur de marche et de travail lié à la lumière', percent(environment.speedAt(cell))), row('room-roof', 'Toit de la case', roof === 'natural-thick' ? 'Naturel épais' : roof === 'natural-thin' ? 'Naturel mince' : roof ? 'Construit' : 'Aucun')];
   if (quality) rows.push(row('room-cleanliness', 'Propreté de la pièce', quality.cleanliness.toFixed(2)), row('room-beauty', 'Beauté de la pièce', quality.beauty.toFixed(2)), row('room-impression', 'Impression', `${quality.impressiveness.toFixed(1)} · ${IMPRESSION_LABELS[quality.stage]}`), row('room-wealth', 'Richesse', quality.wealth.toFixed(1)), row('room-space', 'Espace', quality.space.toFixed(1)));
   const station = world.structures.find(structure => stationRecipes(structure).length > 0 && footprintCells(structure).some(position => position.x === cell.x && position.z === cell.z));
   if (station) { const factors = environment.production(station, cookingSpot(station), false, toolCabinetWorkSpeedOffset355(world, station)); rows.push(row('production-total', 'Facteur de production', percent(factors.total)), row('production-factors', 'Contributions à la production', `Lumière ×${factors.lighting.toFixed(2)} · Extérieur ×${factors.outdoors.toFixed(2)} · Pièce ×${factors.roomRole.toFixed(2)} · Poste ×${factors.station.toFixed(2)}`)); }

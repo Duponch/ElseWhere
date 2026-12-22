@@ -53,7 +53,7 @@ test('the electric crematorium has no room role factor and does not make a works
     const env=new WorkEnvironmentCache().read(w),room=env.room(worker)!;
     expect(room.psychologicallyOutdoors).toBe(false);
     // Alone in a room: before 301 it made a workshop by itself.
-    expect(room.role).toBe(schema>=301?'none':'workshop');
+    expect(room.role).toBe(schema>=301?'room':'workshop');
     expect(env.production(crematorium,worker).roomRole).toBe(1);
     // With a dining table making the room a dining room, only the old rule penalizes it.
     building(w,'table',4,7);building(w,'table',6,7);building(w,'table',8,7);

@@ -15,7 +15,7 @@ import {wornPiles} from '../src/sim/pile-index.ts';
 import {coreSocialSituationIndex382,coreThoughtIndex382} from '../src/sim/core-thought-indices-382.ts';
 import {effectiveCore297} from '../src/sim/core-phase-297.ts';
 import {hasOwnTale634,latestTale634,taleOpinionFactor634,TALE_DAYS_634} from '../src/sim/tale-opinions-634.ts';
-import {noteRawHumanMeat634,prisonRoomRole634,PRISON_BARRACKS_THOUGHTS_634,PRISON_CELL_THOUGHTS_634,psychologicallyNude634} from '../src/sim/thoughts-634.ts';
+import {noteRawHumanMeat634,PRISON_BARRACKS_THOUGHTS_634,PRISON_CELL_THOUGHTS_634,psychologicallyNude634} from '../src/sim/thoughts-634.ts';
 import {readingActive295} from '../src/sim/reading-state-295.ts';
 import {purchaseNovelScenario482} from './scenarios/novel-v482.ts';
 import {recruitmentUiFixture} from './scenarios/prison-camp.ts';
@@ -90,12 +90,7 @@ describe('Naked (Pawn_ApparelTracker.PsychologicallyNude)',()=>{
 });
 
 describe('PrisonCell and PrisonBarracks',()=>{
- test('room role workers: one ordinary or one medical bed makes a cell, two beds barracks',()=>{
-  expect(prisonRoomRole634(0,0)).toBeUndefined();
-  expect(prisonRoomRole634(1,0)).toBe('cell');expect(prisonRoomRole634(0,1)).toBe('cell');
-  expect(prisonRoomRole634(1,1)).toBe('cell');   // 170 000 beats 150 101
-  expect(prisonRoomRole634(2,0)).toBe('barracks');expect(prisonRoomRole634(0,2)).toBe('barracks');
-  expect(prisonRoomRole634(1,2)).toBe('barracks'); // 200 102 beats 170 000
+ test('one mood per impressiveness stage (the roles themselves: room-roles.test.ts)',()=>{
   expect(PRISON_CELL_THOUGHTS_634.map(s=>s?.[1]??null)).toEqual([-2,null,1,2,3,4,5,6,7,8]);
   expect(PRISON_BARRACKS_THOUGHTS_634.map(s=>s?.[1]??null)).toEqual([-4,-2,null,null,1,2,3,4,5,6]);
   expect(coreThoughtIndex382('prison-cell')).toBe(216);expect(coreThoughtIndex382('prison-barracks')).toBe(217);

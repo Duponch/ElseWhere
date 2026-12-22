@@ -51,8 +51,9 @@ export function psychicDroneThought350(w:World,p:Pawn,worn?:readonly MaterialPil
 
 /* HospitalPatientRoomStats (Thoughts_Situation_RoomStats,
  * ThoughtWorker_HospitalPatientRoomStats): lying in a medical bed in a room
- * whose role is Hospital (RoomRoleWorker_Hospital: a medical humanlike bed in
- * or beside the room, no prisoner bed), by the room's impressiveness stage. */
+ * whose role is Hospital (room-role.ts: a medical bed, no prisoner bed, and no
+ * ordinary bed beside it, which makes barracks), by the room's
+ * impressiveness stage. */
 const HOSPITAL_OFFSETS_350=Object.freeze([-4,-2,null,null,1,2,3,4,5,6] as const);
 const HOSPITAL_LABELS_350=Object.freeze(['Hôpital affreux','Hôpital terne',null,null,'Hôpital légèrement impressionnant','Hôpital assez impressionnant','Hôpital très impressionnant','Hôpital extrêmement impressionnant','Hôpital incroyablement impressionnant','Hôpital merveilleux'] as const);
 export function lyingBed350(w:World,p:Pawn):Structure|undefined {
@@ -63,13 +64,8 @@ export function lyingBed350(w:World,p:Pawn):Structure|undefined {
 export function hospitalPatientThought350(w:World,p:Pawn):MoodThought|undefined {
  if(!isMoodPool350(w.schemaVersion))return;
  const bed=lyingBed350(w,p);if(!bed?.medical)return;
- const room=captureRoomQuality(w).room(p);if(!room)return;
- const index=(x:number,z:number)=>z*w.width+x;let medical=false;
- for(const s of w.structures){
-  if(!isBedKind(s.kind)||!footprintCells(s).some(c=>room.cells.has(index(c.x,c.z))||room.adjacent.has(index(c.x,c.z))))continue;
-  if(s.prisoner)return;if(s.medical)medical=true;
- }
- const offset=HOSPITAL_OFFSETS_350[room.stage];if(!medical||offset==null)return;
+ const room=captureRoomQuality(w).room(p);if(room?.role!=='hospital')return;
+ const offset=HOSPITAL_OFFSETS_350[room.stage];if(offset==null)return;
  return {id:'hospital-patient-room',label:HOSPITAL_LABELS_350[room.stage]!,offset,kind:'situation',description:'Patient dans un lit médical d’un hôpital ; l’effet suit l’impression que donne la pièce.'};
 }
 

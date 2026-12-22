@@ -93,7 +93,7 @@ test('kitchen role, powered idle heat, work heat, fractional last fuel, outage a
   bill.filters.corn=false;expect(()=>deserializeWorld(JSON.stringify(old))).toThrow(/version 83/i);
 },240_000);
 
-test('butcher table applies full anatomical yield without changing work or granting a kitchen role',()=>{
+test('butcher table applies full anatomical yield without changing work, and makes a kitchen (its kibble is food for people)',()=>{
   function butcher(kind:'butcher-table'|'butcher-spot') {
     const w=camp(),p=w.pawns[0]!;p.priorities.cook=1;p.x=10;p.z=9;
     const s:Structure=kind==='butcher-table'?station(w,kind):{id:w.nextId++,kind,x:10,z:10,orientation:0,footprint:'standard',bills:[]};if(kind==='butcher-spot')w.structures.push(s);
@@ -104,7 +104,7 @@ test('butcher table applies full anatomical yield without changing work or grant
     expect(finishButchery(w,p,bill,context)).toBe(true);refreshStock(w);expect(validateWorld(w)).toEqual([]);return w;
   }
   const table=butcher('butcher-table'),spot=butcher('butcher-spot');expect(table.butchery!.meat).toBeGreaterThan(spot.butchery!.meat);expect(table.butchery!.leather).toBeGreaterThan(spot.butchery!.leather);expect(table.pawns[0]!.skills.cooking).toEqual(spot.pawns[0]!.skills.cooking);
-  const room=workplaceCamp();room.structures=room.structures.filter(s=>s.kind==='wall'||s.kind==='door');const b=station(room,'butcher-table',4,4),env=new WorkEnvironmentCache().read(room);expect(env.room(b)?.role).toBe('none');expect(env.production(b,{x:4,z:3}).roomRole).toBe(1);
+  const room=workplaceCamp();room.structures=room.structures.filter(s=>s.kind==='wall'||s.kind==='door');const b=station(room,'butcher-table',4,4),env=new WorkEnvironmentCache().read(room);expect(env.room(b)?.role).toBe('kitchen');expect(env.production(b,{x:4,z:3}).roomRole).toBe(1);
 });
 
 test('electric cooking survives save replay and generator removal reconciles queued work without losing carried matter',()=>{

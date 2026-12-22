@@ -1,4 +1,3 @@
-import { isBedKind } from './bed-kinds.ts';
 import { deconstructionReserved } from './deconstruction-rules.ts';
 import { footprintCells, STRUCTURE_DEFINITIONS } from './definitions.ts';
 import { isRoomDoor } from './door-rules.ts';
@@ -11,6 +10,7 @@ import { naturalTerrainWalkable256 } from './natural-terrain-movement-256.ts';
 import { cellIndex, routeCost, routeToCell, type Reachability } from './pathfinding.ts';
 import { RECREATION_DURATION, type OrdinaryRecreationTask } from './recreation-rules.ts';
 import { isRoofed, roofIndex } from './roof-rules.ts';
+import { ROOM_ROLE_PRIVATE } from './room-role.ts';
 import { captureStructureNavigation, filteredStructures } from './structure-navigation.ts';
 import { outdoorTemperature } from './temperature.ts';
 import { toxicFalloutActive294 } from './toxic-fallout-state-294.ts';
@@ -57,25 +57,11 @@ export function enjoyableOutsideNow366(world:World,pawn:Pawn):boolean {
 
 /** RoomRoleDef.avoidViewingArtIfUnowned (Bedroom, Barracks, PrisonCell,
  * PrisonBarracks, Hospital): such a room's art is viewed only by the pawn
- * whose own room it is (Pawn_Ownership.OwnedRoom, Room.Owners). Elsewhere's
- * room roles count every bed, medical and prisoner ones included, as a
- * bedroom (one bed) or barracks (several): an unowned medical bed keeps a
- * hospital avoided, as in Core. A barracks has no owner as soon as more than
- * one of its beds has one. */
-function roomAllowsArt(world:World,env:WorkEnvironment,pawn:Pawn,s:Structure):boolean {
-  const space=env.topology.at(s.x,s.z);
-  if(space?.kind!=='space')return false;
-  const role=env.room(s)?.role;
-  if(role!=='bedroom'&&role!=='barracks')return true;
-  const inRoom=(b:Structure)=>footprintCells(b).some(c=>{const r=env.topology.at(c.x,c.z);return r?.kind==='space'&&r.id===space.id;});
-  const own=pawn.bedId===null||pawn.bedId===undefined?undefined:world.structures.find(b=>b.id===pawn.bedId&&isBedKind(b.kind));
-  if(!own||!inRoom(own))return false;
-  if(role==='barracks'){
-    const owned=new Set<number>();for(const p of world.pawns)if(p.bedId!==null&&p.bedId!==undefined)owned.add(p.bedId);
-    let beds=0;for(const b of world.structures)if(isBedKind(b.kind)&&owned.has(b.id)&&inRoom(b))beds++;
-    if(beds>1)return false;
-  }
-  return true;
+ * whose own room it is (Pawn_Ownership.OwnedRoom, Room.Owners). A hospital
+ * has no owner, nor barracks where more than one bed has one. */
+function roomAllowsArt(env:WorkEnvironment,pawn:Pawn,s:Structure):boolean {
+  const room=env.room(s);
+  return !!room&&(!ROOM_ROLE_PRIVATE.has(room.role)||room.owners.some(p=>p.id===pawn.id));
 }
 
 /** The sculptures one pawn may view (JoyGiver_ViewArt.TryGiveJob validator),
@@ -98,7 +84,7 @@ export function viewArtCandidates366(world:World,pawn:Pawn,allowed:(cell:Cell)=>
     if(world.tiles[s.z*world.width+s.x]?.fogged)continue;
     if(!isRoofed(world,roofIndex(world,s))&&!(outside??=enjoyableOutsideNow366(world,pawn)))continue;
     if(!footprintCells(s).every(allowed))continue;
-    if(!roomAllowsArt(world,env??=environment(world),pawn,s))continue;
+    if(!roomAllowsArt(env??=environment(world),pawn,s))continue;
     out.push(s);
   }
   return out;

@@ -2,6 +2,7 @@ import {decorativePlants455} from './decorative-plants-441.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import { roomWithoutStats303 } from './room-region-limit-303.ts';
 import { isBedKind } from './bed-kinds.ts';
+import { BedOwners,furnitureRoomRole,roomOwners,roomRoleOf,type RoomRole,type RoomRoleParts } from './room-role.ts';
 import { footprintCells } from './definitions.ts';
 import { daylilyBeauty } from './flower-pot.ts';
 import { floorBeauty,structureBeauty,filthBeauty,weightedBeautySize,beautyBand } from './room-beauty.ts';
@@ -14,13 +15,13 @@ import { roomImpressiveness,impressionStage } from './room-impressiveness.ts';
 import { structureRoomMarketValue,floorRoomMarketValue,structureRoomStandable } from './room-market-value.ts';
 import { smoothedWallBeauty367,smoothedWallMarketValue367 } from './smooth-wall-367.ts';
 import { isRockBeautySchema373,roughRockBeauty373 } from './rock-beauty-373.ts';
-import type { Cell,World } from './types.ts';
+import type { Cell,Pawn,Structure,World } from './types.ts';
 
 export interface RoomQuality {
   readonly id:number;readonly cells:ReadonlySet<number>;readonly adjacent:ReadonlySet<number>;
   readonly wealth:number;readonly space:number;readonly cleanliness:number;readonly beauty:number;
   readonly band:ReturnType<typeof beautyBand>;readonly total:number;readonly impressiveness:number;readonly stage:number;
-  readonly beds:number;
+  readonly beds:number;readonly role:RoomRole;readonly roleBeds:readonly Structure[];
 }
 const around=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]] as const;
 const cardinal=[[0,-1],[-1,0],[1,0],[0,1]] as const;
@@ -32,9 +33,11 @@ export const FOOTPRINT_REACH=12;
  * Only the requested enclosure is traversed; no four full-map beauty arrays.
  * Derived scores and geometry are never serialized. */
 export class RoomQualityCapture {
-  private readonly rooms=new Map<number,RoomQuality>();
+  private readonly rooms=new Map<number,RoomQuality>();private bedOwners:BedOwners|undefined;
   readonly world:World;readonly topology:RoomTopology;
   constructor(world:World,topology:RoomTopology){this.world=world;this.topology=topology;}
+  /** Room.Owners. */
+  owners(room:RoomQuality):readonly Pawn[] {return room.roleBeds.length?roomOwners(room.role,room.roleBeds,this.bedOwners??=new BedOwners(this.world)):[];}
   room(cell:Cell):RoomQuality|null {
     const w=this.world,space=this.topology.at(cell.x,cell.z);
     if(space?.kind!=='space'||space.touchesMapEdge||roomWithoutStats303(this.world.schemaVersion,this.topology,space.id))return null;
@@ -53,6 +56,7 @@ export class RoomQualityCapture {
     const cleanBoundary=new Set<number>();
     for(const i of cells)for(const [dx,dz] of cardinal){const x=i%w.width+dx,z=Math.floor(i/w.width)+dz;if(this.topology.at(x,z)?.kind==='doorway')cleanBoundary.add(z*w.width+x);}
     const containsClean=(i:number)=>cells.has(i)||cleanBoundary.has(i);
+    const roleBeds:Structure[]=[],counts:{-readonly [K in keyof RoomRoleParts['counts']]:number}={};
     const cannotStand=new Set<number>();let wealth=0,totalBeauty=0,totalClean=0,beds=0;
     for(const i of cells){const tile=w.tiles[i]!;wealth+=floorRoomMarketValue(tile);totalBeauty+=floorBeauty(tile);totalClean+=tile.floor?FLOOR_DEFINITIONS[tile.floor].cleanliness:isGrowingTerrain(tile.terrain)?-1:0;}
     for(const s of w.structures){
@@ -61,7 +65,7 @@ export class RoomQualityCapture {
       if(!inside&&!footprint.some(c=>adjacent.has(index(c))))continue;
       wealth+=structureRoomMarketValue(s);
       if(contains(index(s)))totalBeauty+=structureBeauty(s,w.schemaVersion)+(s.kind==='flower-pot'?daylilyBeauty(s.flower?.plant):0);
-      if(inside&&isBedKind(s.kind))beds++;
+      if(inside){if(isBedKind(s.kind)){beds++;roleBeds.push(s);}else{const counted=furnitureRoomRole(s.kind,w.schemaVersion);if(counted)counts[counted]=(counts[counted]??0)+1;}}
       if(!structureRoomStandable(s.kind))for(const c of footprint)cannotStand.add(index(c));
       const dirt=s.kind==='electric-crematorium'?-20:s.kind==='fueled-smithy'||s.kind==='electric-smithy'?-3:s.kind==='machining-table'?-2:s.kind==='butcher-table'?-15:s.kind==='stonecutter'||s.kind==='art-bench'?-5:0;
       if(dirt&&footprint.some(c=>containsClean(index(c))||s.kind==='electric-crematorium'&&cardinal.some(([dx,dz])=>cells.has(index({x:c.x+dx,z:c.z+dz})))))totalClean+=dirt;
@@ -82,7 +86,8 @@ export class RoomQualityCapture {
     let usable=0;for(const i of cells){if(w.tiles[i]!.terrain==='water'||w.tiles[i]!.terrain==='rock')continue;usable+=cannotStand.has(i)?.5:1.4;}
     let unroofed=0;for(const i of cells)if(!isRoofed(w,i))unroofed++;
     const stats={wealth,space:unroofed>=300?350:Math.min(350,usable),cleanliness:totalClean/cells.size,beauty:totalBeauty/weightedBeautySize(cells.size)};
-    const impressiveness=roomImpressiveness(stats),result={id:space.id,cells,adjacent,...stats,total:totalBeauty,band:beautyBand(stats.beauty),impressiveness,stage:impressionStage(impressiveness),beds};
+    const impressiveness=roomImpressiveness(stats),result={id:space.id,cells,adjacent,...stats,total:totalBeauty,band:beautyBand(stats.beauty),impressiveness,stage:impressionStage(impressiveness),beds,
+      roleBeds,role:roomRoleOf({counts,beds:roleBeds},this.bedOwners??=new BedOwners(w))};
     this.rooms.set(space.id,result);return result;
   }
 }

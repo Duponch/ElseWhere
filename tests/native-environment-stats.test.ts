@@ -23,7 +23,7 @@ describe('native environment reader',()=>{
   it('returns the real five room scores, generic role, and no world writes',()=>{
     const w=fixture(),before=JSON.stringify(w),q=new RoomQualityCapture(w,new RoomTopologyCache().read(w)).room(origin)!;
     const stats=read(w),rows=stats.room!.stats;
-    expect(stats.room!.title).toBe('Pièce générique');
+    expect(stats.room!.title).toBe('Pièce');
     expect(rows.map(r=>r.id)).toEqual(['impressiveness','wealth','space','beauty','cleanliness']);
     expect(rows.map(r=>r.label)).toEqual(['Impression','Richesse','Espace','Beauté','Propreté']);
     expect(rows.map(r=>r.value)).toEqual([String(Math.round(q.impressiveness)),String(Math.round(q.wealth)),String(Math.round(q.space)),q.beauty.toFixed(2),q.cleanliness.toFixed(2)]);
@@ -34,7 +34,7 @@ describe('native environment reader',()=>{
   });
 
   it.each([
-    ['bed','Chambre',5],['research-bench','Laboratoire',1],['electric-stove','Cuisine',1],['stonecutter','Atelier',0],['table','Salle à manger',5],['horseshoes','Salle de loisirs',5],
+    ['bed','Chambre',5],['research-bench','Laboratoire',1],['electric-stove','Cuisine',1],['stonecutter','Atelier',0],['table','Salle à manger',5],['horseshoes','Salle de loisirs',5],['shelf','Réserve',0],['sarcophagus','Tombeau',0],
   ] as const)('uses the implemented %s role and Core related stats', (kind,title,count)=>{
     const w=fixture();fixtureBuilding(w,kind,12,12);
     const room=read(w).room!;expect(room.title).toBe(title);expect(room.stats.filter(r=>r.related)).toHaveLength(count);
