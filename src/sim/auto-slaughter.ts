@@ -7,8 +7,28 @@ import type { WildAnimal } from './wildlife-state.ts';
 export interface AutoSlaughterCounts {total:number;males:number;malesYoung:number;females:number;femalesYoung:number;pregnant:number}
 const EMPTY_TARGETS:ReadonlySet<number>=new Set<number>();
 type Scalar=string|number|boolean|null|undefined;
-const cache=new WeakMap<World,{signature:readonly Scalar[];targets:ReadonlySet<number>}>();
-const same=(a:readonly Scalar[],b:readonly Scalar[]):boolean=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
+interface Selection {version:number;policies:readonly Scalar[];species:ReadonlyMap<string,AutoSlaughterConfig>;signature:readonly Scalar[];targets:ReadonlySet<number>}
+const cache=new WeakMap<World,Selection>();
+const POLICY_FIELDS=['species','maxTotal','maxMales','maxMalesYoung','maxFemales','maxFemalesYoung','allowPregnant','allowBonded382'] as const satisfies readonly (keyof AutoSlaughterConfig)[];
+const eligible=(a:WildAnimal,species:ReadonlyMap<string,AutoSlaughterConfig>,version:number):boolean=>{
+  if(!a.domestic)return false;
+  const config=species.get(a.species);
+  return !!config&&aliveOwned(a)&&(version<382||a.startingPet?.bondedPawnId===undefined||config.allowBonded382===true);
+};
+/** The last selection still describes this world: read in place, nothing is
+ * allocated on the several calls of each tick. */
+function unchanged(w:World,version:number,last:Selection):boolean {
+  if(last.version!==version||w.autoSlaughter!.length*POLICY_FIELDS.length!==last.policies.length)return false;
+  let i=0;
+  for(const c of w.autoSlaughter!)for(const field of POLICY_FIELDS)if(c[field]!==last.policies[i++])return false;
+  const seen=last.signature;i=0;
+  for(const a of w.wildlife?.animals??[]){
+    if(!eligible(a,last.species,version))continue;
+    if(i>=seen.length||seen[i]!==a.id||seen[i+1]!==a.species||seen[i+2]!==a.sex||seen[i+3]!==animalLifeStage(a)||seen[i+4]!==a.ageTicks-w.tick||seen[i+5]!==(a.pregnancy?.progress??null))return false;
+    i+=6;
+  }
+  return i===seen.length;
+}
 const limited=(c:AutoSlaughterConfig):boolean=>c.maxTotal!==-1||c.maxMales!==-1||c.maxMalesYoung!==-1||c.maxFemales!==-1||c.maxFemalesYoung!==-1;
 const aliveOwned=(a:WildAnimal):boolean=>!!a.domestic&&a.state!=='dead'&&!a.health?.death;
 const older=(a:WildAnimal,b:WildAnimal):number=>b.ageTicks-a.ageTicks||a.id-b.id;
@@ -18,16 +38,15 @@ const older=(a:WildAnimal,b:WildAnimal):number=>b.ageTicks-a.ageTicks||a.id-b.id
  * Batch callers capture this set once and pass it to slaughterIntent below. */
 export function autoSlaughterTargets(w:World,version:number=w.schemaVersion):ReadonlySet<number> {
   if(version<228||!w.autoSlaughter?.some(limited))return EMPTY_TARGETS;
+  const previous=cache.get(w);if(previous&&unchanged(w,version,previous))return previous.targets;
   const configs=w.autoSlaughter!.filter(c=>limited(c)&&(version>=382||isAutoSlaughterSpecies(c.species,version))).sort((a,b)=>autoSlaughterOrder(a.species,b.species));
   const species=new Map(configs.map(c=>[c.species,c]));
-  const animals=(w.wildlife?.animals??[]).filter(a=>aliveOwned(a)&&species.has(a.species)&&(version<382||a.startingPet?.bondedPawnId===undefined||species.get(a.species)?.allowBonded382===true));
+  const animals=(w.wildlife?.animals??[]).filter(a=>eligible(a,species,version));
   // Immutable scalar captures see mutations within the same tick. Age minus
   // tick remains stable under ordinary biological ageing; stage transitions
   // and relative ages still change the signature. No mutable witness escapes.
-  const signature:Scalar[]=[configs.length];
-  for(const c of configs)signature.push(c.species,c.maxTotal,c.maxMales,c.maxMalesYoung,c.maxFemales,c.maxFemalesYoung,c.allowPregnant);
+  const signature:Scalar[]=[],policies=w.autoSlaughter!.flatMap(c=>POLICY_FIELDS.map(field=>c[field]));
   for(const a of animals)signature.push(a.id,a.species,a.sex,animalLifeStage(a),a.ageTicks-w.tick,a.pregnancy?.progress??null);
-  const previous=cache.get(w);if(previous&&same(previous.signature,signature))return previous.targets;
   const targets=new Set<number>();
   for(const c of configs){
     const all:WildAnimal[]=[],males:WildAnimal[]=[],maleYoung:WildAnimal[]=[],females:WildAnimal[]=[],femaleYoung:WildAnimal[]=[],pregnant:WildAnimal[]=[];
@@ -50,7 +69,7 @@ export function autoSlaughterTargets(w:World,version:number=w.schemaVersion):Rea
     take(males,c.maxMales);take(maleYoung,c.maxMalesYoung);
     take(all.filter(a=>!targets.has(a.id)),c.maxTotal);
   }
-  cache.set(w,{signature,targets});return targets;
+  cache.set(w,{version,policies,species,signature,targets});return targets;
 }
 
 /** Manual intent survives protections and quota changes. Automatic intent

@@ -75,11 +75,12 @@ export function applyPrisonerMode(world:World,command:{patientId:number;mode:Pri
  * doubles keep their role and owners when a wall merges two existing rooms.
  * No new role is introduced when no prisoner bed exists. */
 export function reconcilePrisoners(world:World):void {
-  const marked=filteredStructures(world,'bed-kinds',s=>isBedKind(s.kind)).filter(s=>s.prisoner);
+  // Every tick: only the beds are read, not every structure of the colony.
+  const beds=filteredStructures(world,'bed-kinds',s=>isBedKind(s.kind)),marked=beds.filter(s=>s.prisoner);
   let captured:RoomTopology|undefined;
   if(marked.length){const map=topology(world);captured=map;const prisons=new Set<number>();
     for(const bed of marked){const room=map.at(bed.x,bed.z);if(room?.kind==='space'&&!room.touchesMapEdge)prisons.add(room.id);}
-    const added=world.structures.filter(s=>{const room=map.at(s.x,s.z);return isBedKind(s.kind)&&!isDoubleBedKind(s.kind)&&!s.prisoner&&room?.kind==='space'&&prisons.has(room.id);});
+    const added=beds.filter(s=>{if(s.prisoner||isDoubleBedKind(s.kind))return false;const room=map.at(s.x,s.z);return room?.kind==='space'&&prisons.has(room.id);});
     const bedOwners=added.length&&world.schemaVersion>=256?captureActorBeds256(registeredCampaign(world)):undefined;
     for(const b of added){b.prisoner=true;if(bedOwners)forgetLocalBedOwners256(world,b.id,bedOwners);}
     for(const p of affectedByBeds(world,added)){p.bedId=null;delete p.bedSlot;interruptWork(world,p);p.needCooldown=0;}

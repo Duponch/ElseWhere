@@ -142,29 +142,31 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
     const spot=telescopeSpot396(scope);
     return spot.x===task.target.x&&spot.z===task.target.z;
   }
+  // Checked every tick for each colonist at leisure: read by identity.
+  const known=(id:number|null|undefined,keep:(s:Structure)=>boolean=()=>true):Structure|undefined=>{const s=id===undefined||id===null?undefined:structureById(world,id);return s&&keep(s)?s:undefined;};
   if(task.activity==='watch-television') {
     const tv=television??(space?space.televisions?.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&isTelevision(s.kind)));
-    const seat=space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
+    const seat=space?space.seats.get(task.target.z*world.width+task.target.x):known(task.seatId,s=>isDiningSeat(s.kind));
     return world.schemaVersion>=190&&!!tv&&tvActive(tv)&&(task.seatId===undefined?(tv.kind==='flatscreen-television'||tv.kind==='megascreen-television'):!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id))
       &&isTelevisionCell(tv,task.target)&&!deconstructionReserved(world,tv.id)
       &&clearThrow(world,tv,task.target,space)&&televisionSameRoom(world,tv,task.target,space?.roomTopology??readTopology);
   }
   if(isJoyTableActivity354(task.activity)){
-    const table=space?space.joyTables354?.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId);
-    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
+    const table=space?space.joyTables354?.get(task.buildingId!):known(task.buildingId);
+    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):known(task.seatId,s=>isDiningSeat(s.kind));
     const objectAt=(cell:Cell)=>space?space.objects.has(cell.z*world.width+cell.x):world.structures.some(s=>footprintContains(s,cell))||world.jobs.some(j=>footprintContains(j,cell));
     return joyTableSiteValid354(world,task,table,seat,objectAt,(pin,cell)=>clearThrow(world,pin,cell,space),isHorseshoeCell);
   }
   if(task.activity==='chess') {
-    const table=space?space.games.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&s.kind==='chess-table');
-    const seat=space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&(s.kind==='stool'||s.kind==='dining-chair'||s.kind==='armchair'||s.kind==='couch'));
+    const table=space?space.games.get(task.buildingId!):known(task.buildingId,s=>s.kind==='chess-table');
+    const seat=space?space.seats.get(task.target.z*world.width+task.target.x):known(task.seatId,s=>(s.kind==='stool'||s.kind==='dining-chair'||s.kind==='armchair'||s.kind==='couch'));
     return !!table&&!!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&isChessCell(table,task.target)
       &&!deconstructionReserved(world,table.id)&&!deconstructionReserved(world,seat.id);
   }
   if(task.activity==='social-relax') {
-    const spot=space?space.gathers.get(task.buildingId!):world.structures.find(s=>s.id===task.buildingId&&isGatherSpot(s)&&gatherActive(s));
+    const spot=space?space.gathers.get(task.buildingId!):known(task.buildingId,s=>isGatherSpot(s)&&gatherActive(s));
     if(!spot||!isGatherSpot(spot)||!gatherActive(spot)||deconstructionReserved(world,spot.id))return false;
-    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
+    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):known(task.seatId,s=>isDiningSeat(s.kind));
     if(spot.kind!=='campfire')return !!seat&&seat.id===task.seatId&&seatAt(seat,task.target)&&adjacentToTable(spot,task.target)&&!deconstructionReserved(world,seat.id);
     if((spot.x-task.target.x)**2+(spot.z-task.target.z)**2>15||!clearThrow(world,spot,task.target,space))return false;
     return seat?seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id)
@@ -173,7 +175,7 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
   if(task.activity==='visit-sick') {
     const patient=space?.patients?space.patients.get(task.patientId!):visitPatient(world,task.patientId!,false);
     if(!patient||!nearVisitPatient(patient,task.target)||!clearThrow(world,patient,task.target,space))return false;
-    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):world.structures.find(s=>s.id===task.seatId&&isDiningSeat(s.kind));
+    const seat=task.seatId===undefined?undefined:space?space.seats.get(task.target.z*world.width+task.target.x):known(task.seatId,s=>isDiningSeat(s.kind));
     return seat?seat.id===task.seatId&&seatAt(seat,task.target)&&!deconstructionReserved(world,seat.id)
       :task.seatId===undefined&&!(space?space.objects.has(task.target.z*world.width+task.target.x):world.structures.some(s=>footprintContains(s,task.target))||world.jobs.some(j=>footprintContains(j,task.target)));
   }
@@ -181,7 +183,7 @@ export function recreationSiteValid(world: World, task: RecreationTask, space?: 
   if (task.activity === 'skygaze') return !world.structures.some(s=>footprintContains(s,task.target))
     && !world.jobs.some(s=>s.x===task.target.x&&s.z===task.target.z)
     && !world.resources.some(r=>r.x===task.target.x&&r.z===task.target.z);
-  const pin=space ? space.pins.get(task.buildingId!) : world.structures.find(s=>s.id===task.buildingId&&s.kind==='horseshoes');
+  const pin=space ? space.pins.get(task.buildingId!) : known(task.buildingId,s=>s.kind==='horseshoes');
   return !!pin && isHorseshoeCell(pin,task.target) && clearThrow(world,pin,task.target,space);
 }
 export function availablePins(world: World, pawnId: number): Structure[] {
