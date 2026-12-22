@@ -1,3 +1,4 @@
+import {sidedPart} from './part-side-label.ts';
 import {nativeAnimalAnatomy256} from './native-animal-anatomy-256.ts';
 import {trackedAnimalLifeStage256} from './animal-growth-runtime-256.ts';
 import {animalCore256,isAnimalSpecies256,animalHealthScale256,animalLifeStageData256,animalStageAgeTicks256} from './animal-core-v256.ts';
@@ -35,9 +36,9 @@ function quadruped(species:AnimalSpeciesId):readonly BodyPart[] {
   for(const side of ['left','right'] as const){add(`${side}-eye`,side==='left'?'Œil gauche':'Œil droit','head',10,.12);add(`${side}-ear`,side==='left'?'Oreille gauche':'Oreille droite','head',12,.08);}
   add('nose','Nez','head',10,.1);add('jaw','Mâchoire','head',10,.1);
   for(const side of ['left','right'] as const)for(const end of ['front','rear'] as const){
-    const name=`${end==='front'?'avant':'arrière'} ${side==='left'?'gauche':'droite'}`;
-    add(`${side}-${end}-leg`,`Patte ${name}`,'torso',30,hoofed?.065:.07);
-    add(`${side}-${end}-${hoofed?'hoof':'paw'}`,`${hoofed?'Sabot':'Pied'} ${name}`,`${side}-${end}-leg`,10,.15);
+    const place=end==='front'?'avant':'arrière';
+    add(`${side}-${end}-leg`,sidedPart(`Patte ${place}`,side),'torso',30,hoofed?.065:.07);
+    add(`${side}-${end}-${hoofed?'hoof':'paw'}`,sidedPart(`${hoofed?'Sabot':'Pied'} ${place}`,side),`${side}-${end}-leg`,10,.15);
   }
   animalBaseHp[species]=Object.freeze(baseHp);
   return Object.freeze(parts);

@@ -1,3 +1,4 @@
+import {noteBlast653} from './battle-log-653.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {carrierOf} from './rescue-state.ts';
 import {animalCarrier} from './animal-rest-state.ts';
@@ -47,6 +48,7 @@ export function applyFirefoamActor290(w:World,key:LivingTargetKey):boolean {
   const r=recipient(w,key);if(!r)return false;
   r.record.coveredInFirefoam290={remainingCore:Math.max(r.record.coveredInFirefoam290?.remainingCore??0,900)};
   if(r.fresh)r.actor.health=r.record;
+  noteBlast653(w,key,'extinguish');
   return true;
  }catch{return false;}
 }

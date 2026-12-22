@@ -1,3 +1,4 @@
+import {noteParts653} from './battle-log-653.ts';
 import {noteDamage652} from './pawn-records-652.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {planAnimalDeathExplosion256,isExplosiveAnimal256,requireAnimalDeathCapacity256} from './animal-death-explosion-v256.ts';
@@ -21,9 +22,10 @@ import type { Mechanoid } from './mechanoid-state.ts';
 
 function localizedBurn(record:MedicalRecord,amount:number,random:()=>number,protect?:ImpactProtection,tough=1,wounded?:(severity:number)=>void):boolean {
   const part=selectBulletPart(record,random,undefined,'outside');if(!part)return false;
-  const damage=protect?.(part,amount).amount??amount;if(!damage)return false;
+  const damage=protect?.(part,amount).amount??amount;if(!damage){noteParts653({layers:[],selected:part});return false;}
   const model=medicalModel(record),hp=remainingPartHealth(record,part);let severity=tough===1?damage*HP_UNIT:Math.round(damage*tough*HP_UNIT);
   if(part!=='torso'&&severity>=hp&&random()>=Math.min(1,(severity-hp)/(model.byId[part].hp*HP_UNIT*.7)))severity=Math.max(0,hp-HP_UNIT);
+  noteParts653({layers:severity?[{part,kind:'burn',severity}]:[],selected:part});
   if(severity){addResolvedInjury(record,part,'burn',severity,random);wounded?.(severity);}return true;
 }
 /** Shared anatomy and Heat armor. Fire owns draws, not the combat weapon stream. */

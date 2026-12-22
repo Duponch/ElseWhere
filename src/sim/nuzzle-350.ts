@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {isMoodPool350,gainMoodPoolMemory350} from './mood-pool-memories-350.ts';
 export {validAnimalNuzzle350,type AnimalNuzzle350} from './mood-pool-memories-350.ts';
 import {isAnimalSpecies256,animalCore256} from './animal-core-v256.ts';
@@ -62,7 +63,7 @@ export function processNuzzle350(w:World,a:ActualAnimalMind256,s:NuzzleServices3
   if(!t||!nuzzleRecipient350(w,t)||core-job.startCore!>=NUZZLE_EXPIRY_CORE||!inside(t)){mind.nuzzle350={tryCore:job.tryCore};return false;}
   if(touching(a,t)){
    mind.nuzzle350={tryCore:job.tryCore};a.path=[];a.state='idle';
-   gainMoodPoolMemory350(t,'nuzzled',w.tick);
+   gainMoodPoolMemory350(t,'nuzzled',w.tick);appendInteraction407(w,'Nuzzle',a,t);
    const name=actualAnimalName256(a)??animalSpecies(a.species).label;
    w.events.push({tick:w.tick,type:'need',message:`${name} vient se frotter contre ${t.name}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);
    return true;

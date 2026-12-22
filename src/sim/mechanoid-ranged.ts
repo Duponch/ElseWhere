@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {emitOrdnance402} from './emp-emission.ts';
 import {mechStagePoint657} from './mech-arrival-657.ts';
 import type {BulletEmissionInput} from './bullet-emission.ts';
@@ -186,6 +187,7 @@ export function advanceMechanoidRanged(w:World,m:Mechanoid,core:number,q:Mechano
   const plan=planMechanoidShot(w,m,stance.targetKey,q,'emission',core),profile=mechanoidRangedProfile(m.mechKind)!;
   if(!('reason' in plan)){
     emitMechanoidShot(w,m,plan.target,plan.line,core,q);
+    addBattleEntry653(w,{k:'fire',a:`mech:${m.id}`,b:combatTargetKey(plan.target),w:mechanoidGunId(m.mechKind)!,...(profile.burst?.shots??1)>1?{u:1}:{}});
     // Schema 612 Core Verb.WarmupComplete: a burst weapon keeps BurstShotCount-1
     // shots; the first gap is one tick shorter (as the human burst, schema 340).
     if(profile.burst&&profile.burst.shots>1){

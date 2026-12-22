@@ -2,6 +2,9 @@ import {QUEST_RECEIPT_LIMIT_408,validQuestReceipt408,type QuestReceipt408} from 
 import {campaignAuthority} from './secondary-site-context.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {CORE_RECORD_DEFS_407,isCoreInteraction407,isCoreTale407,isHistorySeriesKind407,type CoreInteraction407,type CoreTale407,type HistorySeriesKind407} from './history-core-defs-407.ts';
+import {appearanceOf} from './pawn-appearance.ts';
+import {actualAnimalName256} from './starting-pet-state-256.ts';
+import type {WildAnimal} from './wildlife-state.ts';
 import type {Pawn,World} from './types.ts';
 
 export const HISTORIC_TALE_LIMIT_407=8192;
@@ -39,8 +42,13 @@ export interface PlayLog407 {
   recipient:string;
   initiatorName?:string;
   recipientName?:string;
+  /** Core extraSentencePacks: outcomes told after the interaction itself. */
   extras:string[];
   faction?:string;
+  /** Schema 653: what the sentence needs of each party, as it was then: `m`
+   * or `f` for a person, `<species>:m` or `<species>:f` for an animal. */
+  initiator653?:string;
+  recipient653?:string;
 }
 export interface HistorySeries407 {def:HistorySeriesKind407;values:number[];firstCore408?:number}
 export interface History407 {
@@ -100,13 +108,18 @@ export function appendIncidentTale580(world:World,def:CoreTale407,actor:Pawn|und
   root.history407={...history,tales:[...history.tales.slice(1-HISTORIC_TALE_LIMIT_407),tale]};
 }
 
-export function appendInteraction407(world:World,def:CoreInteraction407,a:Pawn,b:Pawn):void {
+/** `extras`: the extra sentences of the outcome (Core extraSentencePacks). */
+export function appendInteraction407(world:World,def:CoreInteraction407,a:Pawn|WildAnimal,b:Pawn|WildAnimal,extras:readonly string[]=[]):void {
   if(world.schemaVersion<407)return;
   const root=campaignAuthority(world),history=root.history407??emptyHistory407(0),last=history.playLog.at(-1);
   const date=history.startAbsCore+effectiveCore297(root),id=(last?.id??0)+1;
   if(!Number.isSafeInteger(id)||!Number.isSafeInteger(date)||date<(last?.date??0))return;
-  const entry:PlayLog407={id,date,def,initiator:`Pawn_${a.id}`,recipient:`Pawn_${b.id}`,initiatorName:a.name,
-    recipientName:b.name,extras:[]};
+  const facts=Number(world.schemaVersion)>=653;
+  const name=(p:Pawn|WildAnimal)=>'species'in p?actualAnimalName256(p):p.name;
+  const party=(p:Pawn|WildAnimal)=>'species'in p?`${p.species}:${p.sex==='female'?'f':'m'}`:(p.appearance?.sex??appearanceOf(p,world.seed).sex)==='female'?'f':'m';
+  const nameA=name(a),nameB=name(b);
+  const entry:PlayLog407={id,date,def,initiator:`Pawn_${a.id}`,recipient:`Pawn_${b.id}`,...nameA?{initiatorName:nameA}:{},
+    ...nameB?{recipientName:nameB}:{},extras:facts?[...extras]:[],...facts?{initiator653:party(a),recipient653:party(b)}:{}};
   root.history407={...history,playLog:[...history.playLog.slice(1-PLAY_LOG_LIMIT_407),entry]};
 }
 
@@ -145,8 +158,10 @@ function validTale(v:unknown,version:number):v is Tale407 {
     &&(!Object.hasOwn(v,'subject')||subject(v.subject))&&(!Object.hasOwn(v,'thing')||thing(v.thing))
     &&(!Object.hasOwn(v,'uses')||dense(v.uses,256)&&v.uses.every(x=>txt(x)));
 }
-function validLog(v:unknown):v is PlayLog407 {
-  return plain(v)&&fields(v,['id','date','def','sourceId','initiator','recipient','initiatorName','recipientName','extras','faction'])
+const PARTY_653=/^(?:[a-zA-Z0-9-]{1,40}:)?[mf]$/;
+function validLog(v:unknown,version:number):v is PlayLog407 {
+  return plain(v)&&fields(v,['id','date','def','sourceId','initiator','recipient','initiatorName','recipientName','extras','faction',...(version>=653?['initiator653','recipient653']:[])])
+    &&['initiator653','recipient653'].every(k=>!Object.hasOwn(v,k)||typeof v[k]==='string'&&PARTY_653.test(v[k] as string))
     &&identity(v)&&isCoreInteraction407(v.def)&&txt(v.initiator)&&txt(v.recipient)
     &&['initiatorName','recipientName','faction'].every(k=>optionalText(v,k))
     &&dense(v.extras,32)&&v.extras.every(x=>txt(x));
@@ -171,6 +186,6 @@ export function validHistory407(input:object,version:number):boolean {
     &&integer(r.actorId,1)&&(i===0||r.actorId>(records[i-1] as {actorId:number}).actorId)
     &&dense(r.values,CORE_RECORD_DEFS_407.length)&&r.values.length===CORE_RECORD_DEFS_407.length
     &&r.values.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&Math.fround(n)===n))))return false;
-  return h.tales.every(tale=>validTale(tale,version))&&ordered(h.tales)&&h.playLog.every(validLog)&&ordered(h.playLog)&&h.series.every(series=>validSeries(series,version))
+  return h.tales.every(tale=>validTale(tale,version))&&ordered(h.tales)&&h.playLog.every(entry=>validLog(entry,version))&&ordered(h.playLog)&&h.series.every(series=>validSeries(series,version))
     &&new Set(h.series.map(s=>s.def)).size===h.series.length;
 }

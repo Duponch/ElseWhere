@@ -63,7 +63,10 @@ it('keeps a bounded native interaction log and forbids its fields in schema 406'
   expect(world.history407?.playLog).toHaveLength(150);
   expect(world.history407?.playLog[0]?.id).toBe(2);
   expect(world.history407?.tales[0]?.def).toBe('FinishedResearchProject');
-  expect(validHistory407(world,407)).toBe(true);
+  expect(validHistory407(world,SCHEMA_VERSION)).toBe(true);
+  // Schema 653: what the sentences need of each party did not exist before.
+  expect(validHistory407(world,407)).toBe(false);
+  expect(validHistory407(JSON.parse(asOldSchema(serializeWorld(world),407)),407)).toBe(true);
   expect(validHistory407(world,406)).toBe(false);
   expect(()=>deserializeWorld(serializeWorld(world).replace(`"schemaVersion":${SCHEMA_VERSION}`,'"schemaVersion":406'))).toThrow();
 });

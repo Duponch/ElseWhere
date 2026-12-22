@@ -65,10 +65,11 @@ const OPERATORS='==|=|!=|>=|<=|>|<|\\[less_than\\]|\\[greater_than\\]';
 const RULE_PATTERN=new RegExp(`^([a-zA-Z0-9_/]+)(\\(((?:[ ]*[a-zA-Z0-9_/]+(?:${OPERATORS})[^,)]*,?)*)\\))?[ ]*->(.*)$`,'s');
 const PARAMETER=new RegExp(`[ ]*([a-zA-Z0-9_/]+)(${OPERATORS})([^,)]*),?`,'y');
 const CONSTRAINT_TYPES:Readonly<Record<string,GrammarConstraintType>>={'==':'==','!=':'!=','>':'>','<':'<','>=':'>=','<=':'<=','[less_than]':'<','[greater_than]':'>'};
+const FLOAT_TEXT=/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 /** `float.Parse` with the invariant culture; throws like the game. */
 export function parseDotNetFloat(text:string):number {
  const t=dotNetTrim(text);
- if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t))throw Error(`Nombre illisible : « ${text} ».`);
+ if(!FLOAT_TEXT.test(t))throw Error(`Nombre illisible : « ${text} ».`);
  return f(Number(t));
 }
 function parseDotNetInt(text:string):number {
@@ -155,12 +156,19 @@ export class GrammarDatabase {
  }
  /** `RulePackDef.FirstRuleKeyword` / `FirstUntranslatedRuleKeyword`. */
  firstRuleKeyword(defName:string,untranslated:boolean):string {return this.rulesPlusIncludes(defName,untranslated)[0]?.keyword??'none';}
- /** The rules of one resolution, keyed by keyword (cached when the request
-  * brings no rules of its own: the collection draws nothing). */
+ /** The rules of one resolution, keyed by keyword. The collection of the packs
+  * draws nothing and is cached; the request's own rules come first in the list
+  * of their keyword, as in the game, whatever their place in `rules`. */
  compile(includes:readonly string[],requestRules:readonly GrammarRule[]|null,untranslated:boolean):CompiledRules {
-  const cacheable=!requestRules,key=`${untranslated?1:0}\u0000${includes.join('\u0000')}`;
-  const cached=cacheable?this.#compiled.get(key):undefined;if(cached)return cached;
-  const rules:GrammarRule[]=[...requestRules??[]];
+  if(requestRules){
+   const base=this.compile(includes,null,untranslated),rules=[...base.rules,...requestRules],byKeyword=new Map(base.byKeyword);
+   const own=new Map<string,number[]>();let nullKeyword=base.nullKeyword;
+   requestRules.forEach((rule,i)=>{if(rule.keyword===null){nullKeyword=true;return;}let list=own.get(rule.keyword);if(!list)own.set(rule.keyword,list=[]);list.push(base.rules.length+i);});
+   for(const [keyword,list] of own){const packs=base.byKeyword.get(keyword);byKeyword.set(keyword,packs?[...list,...packs]:list);}
+   return {rules,byKeyword,nullKeyword};
+  }
+  const key=`${untranslated?1:0}\u0000${includes.join('\u0000')}`,cached=this.#compiled.get(key);if(cached)return cached;
+  const rules:GrammarRule[]=[];
   const stack=[...includes],seen=new Set<string>();
   while(stack.length){
    const name=stack.pop()!;if(seen.has(name))continue;seen.add(name);
@@ -170,7 +178,7 @@ export class GrammarDatabase {
   if(this.#packs.has(GRAMMAR_GLOBAL_PACK))rules.push(...this.rulesPlusIncludes(GRAMMAR_GLOBAL_PACK,untranslated));
   const byKeyword=new Map<string,number[]>();let nullKeyword=false;
   rules.forEach((rule,i)=>{if(rule.keyword===null){nullKeyword=true;return;}let list=byKeyword.get(rule.keyword);if(!list)byKeyword.set(rule.keyword,list=[]);list.push(i);});
-  const result={rules,byKeyword,nullKeyword};if(cacheable)this.#compiled.set(key,result);return result;
+  const result={rules,byKeyword,nullKeyword};this.#compiled.set(key,result);return result;
  }
 }
 
@@ -185,7 +193,7 @@ export interface GrammarRequest {
  readonly constants?:ReadonlyMap<string,string>|null;
 }
 /** A feature this port does not reproduce (a person-name rule without the
- * game's name list, a `{lookup}` or `{replace}` function, a gendered symbol):
+ * game's name list, a `{lookup}` or `{replace}` function):
  * continuing would leave the game's draws, so the caller must stop. */
 export class GrammarUnsupportedError extends Error {}
 /** Where the game itself throws while resolving (a translated resolution is
@@ -203,15 +211,16 @@ const baseWeight=(rule:GrammarRule)=>rule.kind==='file'?rule.strings.length:rule
 /** `RuleEntry.SelectionWeight`: evaluated in double, returned as a float. */
 const selectionWeight=(rule:GrammarRule,uses:number)=>f(f(baseWeight(rule))*100000/f((uses+1)*1000));
 const priorityOf=(rule:GrammarRule)=>rule.kind==='string'?rule.priority:0;
-function parseLooseFloat(text:string):number|undefined {try{return text?parseDotNetFloat(text):undefined;}catch{return undefined;}}
-const equalsIgnoreCase=(a:string,b:string)=>a.localeCompare(b,'en',{sensitivity:'accent'})===0;
+const parseLooseFloat=(text:string):number|undefined=>FLOAT_TEXT.test(dotNetTrim(text))?parseDotNetFloat(text):undefined;
+const ignoringCase=new Intl.Collator('en',{sensitivity:'accent'});
+const equalsIgnoreCase=(a:string,b:string)=>a===b||ignoringCase.compare(a,b)===0;
 /** `Rule.ValidateConstraints`. */
 function constraintsHold(rule:GrammarRule,constants:ReadonlyMap<string,string>|null):boolean {
  for(const c of rule.constraints??[]){
-  const text=constants?.get(c.key)??'',a=parseLooseFloat(text),b=parseLooseFloat(c.value),numbers=a!==undefined&&b!==undefined;
-  const ok=c.type==='=='?equalsIgnoreCase(text,c.value):c.type==='!='?!equalsIgnoreCase(text,c.value)
-   :numbers&&(c.type==='<'?a<b:c.type==='>'?a>b:c.type==='<='?a<=b:a>=b);
-  if(!ok)return false;
+  const text=constants?.get(c.key)??'';
+  if(c.type==='=='||c.type==='!='){if(equalsIgnoreCase(text,c.value)!==(c.type==='=='))return false;continue;}
+  const a=parseLooseFloat(text),b=parseLooseFloat(c.value);
+  if(a===undefined||b===undefined||!(c.type==='<'?a<b:c.type==='>'?a>b:c.type==='<='?a<=b:a>=b))return false;
  }
  return true;
 }
@@ -282,11 +291,17 @@ const GENDER_CALL=new RegExp(`\\{[${SPACE_CLASS}]*([${DOTNET_WORD}]+)_gender[${S
 function resolveAllFunctions(input:string,constants:ReadonlyMap<string,string>|null):string {
  if(input.includes('%%'))return input;
  for(const m of input.matchAll(FUNCTION_CALL))if(m[1]==='lookup'||m[1]==='replace')throw new GrammarUnsupportedError(`Fonction de grammaire non reproduite : ${m[1]}.`);
- for(const m of input.matchAll(GENDER_CALL)){
+ // `ResolveGenderSymbol` (`GrammarResolverSimple`): from the last call to the
+ // first, « {X_gender ? masculine : feminine : neutral} » keeps one text.
+ let text=input;
+ for(const m of [...input.matchAll(GENDER_CALL)].reverse()){
   if(!constants)throw new GrammarRuntimeError('Symbole genré sans constantes.');
-  if(constants.has(`${m[1]}_gender`))throw new GrammarUnsupportedError('Symbole genré non reproduit.');
+  const gender=constants.get(`${m[1]}_gender`);if(gender===undefined)continue;
+  const forms=m[2]!.split(':').map(x=>dotNetTrim(x));if(forms.length!==2&&forms.length!==3)continue;
+  const kept=equalsIgnoreCase(gender,'Female')?forms[1]!:equalsIgnoreCase(gender,'Male')||forms.length===2?forms[0]!:forms[2]!;
+  text=text.slice(0,m.index)+kept+text.slice(m.index+m[0].length);
  }
- return input;
+ return text;
 }
 export interface GrammarResolveOptions {
  readonly untranslatedRootKeyword?:string|null;

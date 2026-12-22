@@ -1,7 +1,8 @@
 import type {History407,HistorySeries407,PlayLog407,Tale407} from '../sim/history-407.ts';
-import type {CoreInteraction407,CoreTale407} from '../sim/history-core-defs-407.ts';
+import type {CoreTale407} from '../sim/history-core-defs-407.ts';
 import {seriesTick408} from '../sim/native-history-408.ts';
 import type {NativeRow} from './native-contract.ts';
+import {INTERACTION_LABELS_653} from './native-pawn-log-653.ts';
 
 type Plot407=NonNullable<NonNullable<NativeRow['historyGraph']>['plot']>;
 const plots407=new WeakMap<HistorySeries407,Plot407>();
@@ -37,10 +38,6 @@ const tales:Partial<Record<CoreTale407,string>>={
   GainedMasterSkillWithPassion:'Compétence maîtrisée',TileSettled:'Colonie fondée',LandedInPod:'Atterrissage en capsule',
   CaravanFormed:'Caravane formée',Wounded:'Blessure',
 };
-const interactions:Partial<Record<CoreInteraction407,string>>={
-  Chitchat:'Bavardage',AnimalChat:'Parole à un animal',DeepTalk:'Conversation profonde',
-  TrainAttempt:'Tentative de dressage',Nuzzle:'Marque d’affection',Slight:'Remarque désobligeante',Insult:'Insulte',
-};
 const words=(s:string)=>s.replace(/([a-z])([A-Z])/g,'$1 $2');
 export interface Narrative407 {id:string;date:number;title:string;body:string}
 function renderTale(t:Tale407):Narrative407 {
@@ -49,7 +46,7 @@ function renderTale(t:Tale407):Narrative407 {
     body:[names.join(' · '),t.thing?.title??(t.thing?.def&&words(t.thing.def)),t.subject?.def&&words(t.subject.def)].filter(Boolean).join(' · ')};
 }
 function renderInteraction(l:PlayLog407):Narrative407 {
-  return {id:`playlog-${l.id}`,date:l.date,title:interactions[l.def]??words(l.def),
+  return {id:`playlog-${l.id}`,date:l.date,title:INTERACTION_LABELS_653[l.def],
     body:`${l.initiatorName??l.initiator} → ${l.recipientName??l.recipient}`};
 }
 const cache=new WeakMap<History407,readonly Narrative407[]>();

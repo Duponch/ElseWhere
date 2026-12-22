@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {BOND_CHANCES_606,tryDevelopBondRelation606} from './animal-bonds.ts';
 import {ANIMAL_TRAINING_LABELS_282,isAnimalTrainingSkill282,isNewAnimalTrainable414} from './animal-training-state-282.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
@@ -150,13 +151,16 @@ export function processAnimalTraining282(w:World,p:Pawn,task:AnimalTrainingTask2
    task.feedDuration=animalTrainingStepTicks282(task,a,food.item);
   }
  }
- if(task.progress===0&&(task.step===0||task.step===1||task.step===3)&&p.skills.animals)learnSkill(p.skills.animals,70_000,p);
+ if(task.progress===0&&(task.step===0||task.step===1||task.step===3)){
+  appendInteraction407(w,'AnimalChat',p,a);
+  if(p.skills.animals)learnSkill(p.skills.animals,70_000,p);
+ }
  if(task.step===5&&task.finalStartedCore===undefined){
   if(p.skills.animals)learnSkill(p.skills.animals,70_000,p);
   // The existing medical stream is this clone's declared attempt RNG.
   const success=healthRandom(w)<animalTrainingChance282(p,a,w.schemaVersion);
   if(!completeAnimalTraining282(w,a,task.trainable,success,p.id)){stop();return;}
-  task.finalStartedCore=w.tick*10;
+  task.finalStartedCore=w.tick*10;appendInteraction407(w,'TrainAttempt',p,a);
   ctx.event(`${p.name} ${success?'a réussi':'n’a pas réussi'} la leçon « ${ANIMAL_TRAINING_LABELS_282[task.trainable]} » de ${a.id}.`);
   // Toils_Interpersonal.TryTrain: a successful lesson may bond (0.007).
   if(success)tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.training,message=>ctx.event(message));

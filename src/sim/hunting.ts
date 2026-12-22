@@ -143,7 +143,7 @@ export function processHunting(w:World,p:Pawn,ctx:HuntContext):void {
     const damage=Math.min(1000,Math.max(0,Math.floor(remaining)-1000));
     if(damage>0)addResolvedInjury(record,part,'execution-cut',damage,()=>healthRandom(random));
     if(!record.death)record.death={tick:w.tick,cause:'execution'};
-    const death=planAnimalDeathExplosion256(w,a,record);death.commit();a.health=record;w.rng=random.rng;reconcileAnimalHealth(w,a);
+    const death=planAnimalDeathExplosion256(w,a,record);death.commit();a.health=record;w.rng=random.rng;reconcileAnimalHealth(w,a,`pawn:${p.id}`);
     // Schema 592: DoHuntingExecution keeps the hunter as the instigator.
     if((a.state as string)==='dead'){notifyAnimalKilledBy592(w,a,`pawn:${p.id}`);noteKill652(w,'animal',`pawn:${p.id}`);}
     incrementRecord652(w,p,'AnimalsSlaughtered');

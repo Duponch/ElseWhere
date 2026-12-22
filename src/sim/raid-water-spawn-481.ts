@@ -1,3 +1,4 @@
+import {noteStun653} from './battle-log-653.ts';
 import {effectiveCore297} from './core-phase-297.ts';
 import {captureStandability} from './furniture-travel.ts';
 import {mapHashInterval481,nextMapHashTick481} from './raid-water-plan-481.ts';
@@ -55,6 +56,7 @@ export function promoteWaterOriginal481(w:World,request:WaterSpawnRequest481,row
   else actor.temple={group:request.owner.lordId,madeAtCore:request.owner.madeAtCore,awakeAtCore:request.owner.awakeAtCore,goal:null};
   waterSpawnStun481(actor,row.stunCore,core);
   (w.mechanoids??=[]).push(actor);
+  if(row.stunCore>0&&actor.state!=='dead')noteStun653(w,actor);
   if(w.schemaVersion>=484)markWaterSpawnRecovery484(w,actor,core);
   emitWaterArrival511(w,{pawnId:actor.id,x:actor.x,z:actor.z,core,kind:'emerge',large:request.large});
 }

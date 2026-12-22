@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {isWildHuman470,WILD_MAN_COOLDOWN_CORE_470,WILD_MAN_MIN_HANDLING_470,type WildHuman470,type WildManTame470} from './wild-man-state-470.ts';
 import {isColonist} from './affiliation.ts';
@@ -130,7 +131,10 @@ export function processWildHumanTame470(w:World,p:WildHuman470,ctx:NeedContext):
   a.hunger=Math.min(100,a.hunger+units*ITEM_DEFINITIONS[consumed.item].nutrition);
   ingestFoodRisk(w,a,consumed,true);
   if(consumed.quantity===0){splicePileEntries(w.piles,w.piles.indexOf(consumed),1);t.carryPileId=null;}
- }else if(t.step<5&&p.skills.animals)learnSkill(p.skills.animals,70000,p);
+ }else if(t.step<5){
+  appendInteraction407(w,'AnimalChat',p,a);
+  if(p.skills.animals)learnSkill(p.skills.animals,70000,p);
+ }
  if(t.step<5){t.step=(t.step+1) as WildManTame470['step'];return;}
  if(p.skills.animals)learnSkill(p.skills.animals,90000,p);
  const chance=Math.fround(tameChance(p,w.schemaVersion)*.5);
@@ -139,9 +143,9 @@ export function processWildHumanTame470(w:World,p:WildHuman470,ctx:NeedContext):
   // health and item owners. No animal adoption or new persona is involved.
   commitJoinedPlayer259(w,a);a.faction='colony';delete a.wildMan470;incrementRecord652(w,p,'PrisonersRecruited');
   const social=a.social??={rng:socialSeed(w.seed,a.id),memories:[]};expireSocialMemories(a,w.tick);addSocialMemory(social,p.id,'recruited-me',w.tick,1,{pawn:a,world:w});
-  enableAndInitializeWork(a);notePopulationGain320(w);ctx.event(`${a.name} rejoint la colonie après son apprivoisement.`);
+  enableAndInitializeWork(a);notePopulationGain320(w);appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptAccepted']);ctx.event(`${a.name} rejoint la colonie après son apprivoisement.`);
  }else{
-  ctx.event(`${p.name} n’a pas réussi à apprivoiser ${a.name}.`);
+  appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptRejected']);ctx.event(`${p.name} n’a pas réussi à apprivoiser ${a.name}.`);
   if(healthRandom(w)<.1){
    releaseWork(w,a);mentalState(a).crisis={kind:'berserk',age:0,target:null,waitUntil:0,targetId:null,jobUntilCore:null,notMood362:true};incrementRecord652(w,a,'TimesInMentalState');
    markHumanMentalThreat379(w,a);

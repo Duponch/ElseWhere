@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {effectiveCore297} from './core-phase-297.ts';
@@ -182,6 +183,7 @@ export function advanceTurretOwner(w:World,s:Structure,core:number,queries:Turre
     const plan=t.targetKey&&turretShotPlan(w,s,t.targetKey,queries);
     if(t.ammoQ<4||!plan||'reason' in plan){t.targetKey=null;t.warmup=null;return {changed:true};}
     emittedId=emit(w,s,core,plan,queries);t.warmup=null;
+    addBattleEntry653(w,{k:'fire',a:`b:${s.kind}`,b:plan.key,w:slug?'uranium-slug-turret-gun':heavy?'autocannon-turret-gun':'mini-turret-gun',...slug?{}:{u:1}});
     if(slug){t.cooldownCore=URANIUM_TURRET_PROFILE_410.cooldownCoreTicks;return {changed:true,emittedId};}
     t.burst={targetKey:plan.key,shotsLeft:heavy?2:1,delayCore:heavy?AUTOCANNON_BURST_INTERVAL_406:MINI_TURRET_BURST_INTERVAL};return {changed:true,emittedId};
   }

@@ -115,6 +115,11 @@ const SOCIAL_LOG_DEFS_407:Partial<Record<SocialInteractionKind,CoreInteraction40
   chitchat:'Chitchat','deep-talk':'DeepTalk','kind-words':'KindWords',slight:'Slight',insult:'Insult',
   'romance-attempt':'RomanceAttempt',breakup:'Breakup','marriage-proposal':'MarriageProposal',
 };
+/** The outcome told after a romantic interaction (extraSentencePacks). */
+function romanceSentences653(outcome:NonNullable<ReturnType<typeof performRomanceExchange>>,together:boolean):string[] {
+  return outcome==='formed'?['Sentence_RomanceAttemptAccepted']:outcome==='rebuffed'?['Sentence_RomanceAttemptRejected']
+    :outcome==='engaged'?['Sentence_MarriageProposalAccepted']:outcome==='declined'?['Sentence_MarriageProposalRejected',...together?[]:['Sentence_MarriageProposalRejectedBrokeUp']]:[];
+}
 export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionKind,grid?:ShotGrid):boolean {
   if(kind==='fight-cathartic'||kind==='fight-angering')return false;
   if((kind==='kind-words'&&!a.traits?.includes('kind'))
@@ -122,17 +127,18 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
   if(!world.pawns.includes(a)||!world.pawns.includes(b)||!sameSocialCircle325(a,b,world.schemaVersion)||!socialMember(world,a,true)||!socialMember(world,b,false)||world.tick-(a.social?.last?.tick??-1000)<12||!goodSocialPosition(world,a,b,grid))return false;
   if(kind==='romance-attempt'||kind==='breakup'||kind==='marriage-proposal'){
     const outcome=performRomanceExchange(world,a,b,kind);if(!outcome)return false;
-    if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
+    if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b,romanceSentences653(outcome,!!world.relationships?.links.some(l=>l.kind==='lover'&&l.aId===Math.min(a.id,b.id)&&l.bId===Math.max(a.id,b.id))));}
     const sa=stateFor(world,a),sb=stateFor(world,b);
     sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
     world.events.push({tick:world.tick,type:'need',message:outcome==='engaged'?`${a.name} et ${b.name} se fiancent.`:outcome==='declined'?`${b.name} décline la demande en mariage.`:outcome==='formed'?`${a.name} et ${b.name} deviennent partenaires.`:outcome==='rebuffed'?`${b.name} repousse l’avance de ${a.name}.`:`${a.name} se sépare de ${b.name}.`});
     if(world.events.length>80)world.events.splice(0,world.events.length-80);return true;
   }
+  let fight=false;
   const sa=stateFor(world,a),sb=stateFor(world,b),impactA=socialImpact(a,wornSocialImpactOffset353(world,a.id)),impactB=socialImpact(b,wornSocialImpactOffset353(world,b.id));
   expireSocialMemories(a,world.tick);expireSocialMemories(b,world.tick);
   if(kind==='slight'||kind==='insult'){
     addSocialMemory(sb,a.id,kind,world.tick,impactA,{pawn:b,world});
-    if(canStartSocialFight(world,a,b)&&socialRandom(sb)<socialFightChance(world,b,a,kind))startSocialFight(world,a,b);
+    if(canStartSocialFight(world,a,b)&&socialRandom(sb)<socialFightChance(world,b,a,kind))fight=startSocialFight(world,a,b);
   }else if(world.schemaVersion>=383&&kind==='kind-words'){
     // The Core interaction definition grants KindWords to the recipient
     // only, and its thoughtToMake is a second independent moral occurrence.
@@ -148,7 +154,7 @@ export function exchangeSocial(world:World,a:Pawn,b:Pawn,kind:SocialInteractionK
     }
   }
   sa.last={otherId:b.id,kind,tick:world.tick,initiated:true};sb.last={otherId:a.id,kind,tick:world.tick,initiated:false};delete sa.wants;
-  if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b);}
+  if(world.schemaVersion>=407){const def=SOCIAL_LOG_DEFS_407[kind];if(def)appendInteraction407(world,def,a,b,fight?['Sentence_SocialFightStarted']:[]);}
   world.events.push({tick:world.tick,type:'need',message:kind==='slight'?`${a.name} a vexé ${b.name}.`:kind==='insult'?`${a.name} a insulté ${b.name}.`:`${SOCIAL_LABELS[kind]} entre ${a.name} et ${b.name}.`});if(world.events.length>80)world.events.splice(0,world.events.length-80);
   return true;
 }

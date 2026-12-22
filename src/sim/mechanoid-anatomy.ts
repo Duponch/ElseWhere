@@ -1,3 +1,4 @@
+import {sidedPart} from './part-side-label.ts';
 import {CENTIPEDE_BODY_428,CENTIPEDE_BURNER_428} from './centipede-burner-428.ts';
 import {TERMITE_BODY_612,TERMITE_612} from './mech-defenders-612.ts';
 import type { BodyPart,LancerPartId,PikemanPartId,ScytherPartId } from './body-definition.ts';
@@ -80,9 +81,9 @@ function pikemanBody():readonly BodyPart[] {
   }
   add('pikeman-smell-sensor','Capteur olfactif','pikeman-head',10,.06);
   for(const end of ['front','rear'] as const)for(const side of ['left','right'] as const){
-    const name=`${end==='front'?'avant':'arrière'} ${side==='left'?'gauche':'droit'}`;
-    add(`pikeman-${side}-${end}-leg`,`Jambe ${name}`,'pikeman-thorax',30,.18,{height:'bottom'});
-    add(`pikeman-${side}-${end}-foot`,`Pied ${name}`,`pikeman-${side}-${end}-leg`,20,.5,
+    const place=end==='front'?'avant':'arrière';
+    add(`pikeman-${side}-${end}-leg`,sidedPart(`Jambe ${place}`,side),'pikeman-thorax',30,.18,{height:'bottom'});
+    add(`pikeman-${side}-${end}-foot`,sidedPart(`Pied ${place}`,side),`pikeman-${side}-${end}-leg`,20,.5,
       {groups:Object.freeze(end==='front'?[side==='left'?'front-left-leg' as const:'front-right-leg' as const]:[])});
   }
   add('pikeman-reactor','Réacteur','pikeman-thorax',20,.06,{depth:'inside'});

@@ -67,13 +67,6 @@
 #inspector #equipment-details button.information-button{width:24px;height:24px;min-height:24px;padding:0;font-weight:700}
 #inspector #equipment-details [hidden]{display:none!important}
 #inspector #equipment-details #equipment-cargo p,#inspector #equipment-details #equipment-inventory p{margin:0;padding:4px 0;border:0}
-#inspector #pawn-journal .pawn-journal-filters{gap:12px;margin:0 0 10px;justify-content:space-between}
-#inspector #pawn-journal .pawn-journal-filters button{display:flex;align-items:center;gap:6px;min-width:0;min-height:26px;padding:2px 4px;border:0;background:none;color:var(--ink);font-size:12px}
-#inspector #pawn-journal .pawn-journal-filters button::after{content:' ';width:13px;height:13px;border:1px solid var(--line);border-radius:2px;background:#fff9ed}
-#inspector #pawn-journal .pawn-journal-filters button[aria-checked=true]::after{content:'✓';color:var(--forest);font-weight:700}
-#inspector #pawn-journal-rows>li{padding:5px 4px;grid-template-columns:18px minmax(0,1fr);gap:6px;font-size:13px;line-height:1.3}
-#inspector #pawn-journal-rows>li:hover{background:var(--paper-deep)}
-#inspector #pawn-journal .pawn-journal-limit{font-size:11px;padding-top:6px;margin-top:10px}
 #health-inspection.health-core-dossier .health-dossier{grid-template-columns:minmax(0,.375fr) minmax(0,.625fr)}
 #health-inspection.health-core-dossier .health-injury-row{grid-template-columns:minmax(0,.375fr) minmax(0,.625fr) 22px}
 #health-inspection.health-core-dossier button.health-condition-info{position:relative;width:22px;height:24px;min-height:24px;padding:0;border:0;box-shadow:none;background:transparent;color:var(--muted-ink);font-weight:700}

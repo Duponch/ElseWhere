@@ -1,3 +1,6 @@
+import type {WildAnimal} from './wildlife-state.ts';
+import {combatTargetKey} from './combat-target.ts';
+import {loggedDamage653,type BattleEntryDraft653} from './battle-log-653.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {BEAM_DURATION_CORE_421,BEAM_PULSES_PER_TICK_421,drawOrbitalBeamCell421} from './orbital-power-beam-421.ts';
 import {BOMBARDMENT_END_CORE_421,BOMBARDMENT_FIRES_421,BOMBARDMENT_IMPACT_CORE_421,BOMBARDMENT_IMPACTS_421,BOMBARDMENT_INTERVAL_CORE_421,BOMBARDMENT_WARMUP_CORE_421,bombardmentTargets421} from './orbital-bombardment-421.ts';
@@ -18,7 +21,7 @@ import { structureFlammability,structureMaxHp,resourceMaxHp,pileMaxHp } from './
 import { interruptWork } from './interrupted-cargo.ts';
 import { batteryWattDays,drainBatteryWattDays } from './power-battery.ts';
 import { attachFireChance,ensureFireState,fireRandom,fireRound,fireDamage,fireSpreadInterval,firePosition,groundFire,FIRE_COMPLEX_CORE,FIRE_MIN_SIZE,FIRE_MAX_SIZE,FIRE_PULSE_CORE,type FireRecord,type FireState } from './fire-rules.ts';
-import type { Cell,World } from './types.ts';
+import type { Cell,Pawn,World } from './types.ts';
 import type { ThermalLayout } from './thermal-topology.ts';
 import type {BombInstigatorKey} from './mini-turret-state.ts';
 import { burnFloor } from './flooring.ts';
@@ -136,8 +139,8 @@ export function flameBurst(w:World,center:Cell,radius:number,coreTick=w.tick*10)
     const oldStructures=w.structures,oldPiles=w.piles,oldResources=w.resources;
     const ownershipChanged=watchOwners(w,new Set(w.pawns.filter(p=>same(p,c)).map(p=>p.id)));
     for(const t of content.allTargets(c)){const key=t.kind+t.value.id;if(seen.has(key))continue;seen.add(key);applyDamage(w,t,10,coreTick);}
-    for(const p of w.pawns)if(same(p,c)&&!seen.has('pawn'+p.id)){seen.add('pawn'+p.id);const penetrated=burnPawn(w,p,10);if(penetrated&&p.state!=='dead'&&((Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||firefoamIgnitionFactor290(p.health)>0)&&fireRandom(state)<attachFireChance(.7,60))attachPawnFire(w,p.id,.15+fireRandom(state)*.1);}
-    for(const a of w.wildlife?.animals??[])if(same(a,c)&&!seen.has('animal'+a.id)){seen.add('animal'+a.id);burnAnimal(w,a,10);if(a.state!=='dead'&&((Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||firefoamIgnitionFactor290(a.health)>0)&&fireRandom(state)<attachFireChance(.7,60))attachAnimalFire(w,a.id,.15+fireRandom(state)*.1);}
+    for(const p of w.pawns)if(same(p,c)&&!seen.has('pawn'+p.id)){seen.add('pawn'+p.id);const penetrated=loggedDamage653(w,{k:'blast',x:'flame',b:`pawn:${p.id}`},()=>burnPawn(w,p,10));if(penetrated&&p.state!=='dead'&&((Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||firefoamIgnitionFactor290(p.health)>0)&&fireRandom(state)<attachFireChance(.7,60))attachPawnFire(w,p.id,.15+fireRandom(state)*.1);}
+    for(const a of w.wildlife?.animals??[])if(same(a,c)&&!seen.has('animal'+a.id)){seen.add('animal'+a.id);loggedDamage653(w,{k:'blast',x:'flame',b:`animal:${a.id}`},()=>burnAnimal(w,a,10));if(a.state!=='dead'&&((Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||firefoamIgnitionFactor290(a.health)>0)&&fireRandom(state)<attachFireChance(.7,60))attachAnimalFire(w,a.id,.15+fireRandom(state)*.1);}
     if(w.structures!==oldStructures||w.piles!==oldPiles||w.resources!==oldResources||ownershipChanged())content=new FireContent(w);
     if(w.structures!==oldStructures)layout=reconcileTemperature(w);heat(w,c,15,layout);
     if(fireRandom(state)<content.chance(c))createFire(w,c,.2+fireRandom(state)*.4,coreTick);
@@ -148,7 +151,7 @@ export const igniteLightning=(w:World,c:Cell,coreTick=w.tick*10):boolean=>flameB
 /** One already-captured cell of the V201 persisted Flame wave. The caller's
  * shielded snapshot fixes targets before damage; generated salvage is absent.
  * Unlike flameBurst, this has no radius cap or independent LOS recapture. */
-export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<string>,allowed:ReadonlySet<string>,instigatorKey?:BombInstigatorKey,amount=10):boolean {
+export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<string>,allowed:ReadonlySet<string>,instigatorKey?:BombInstigatorKey,amount=10,blast653:Partial<BattleEntryDraft653>={}):boolean {
   const state=ensureFireState(w),content=new FireContent(w,c);let changed=false;
   const alive=(entity:{state:string})=>entity.state!=='dead';
   for(const target of content.allTargets(c)) {
@@ -159,17 +162,17 @@ export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<strin
     applyDamage(w,target,corpse?amount*.5:amount,core,instigatorKey);changed=true;
   }
   for(const pawn of [...w.pawns])if(same(pawn,c)&&pawn.state!=='dead'&&allowed.has(`pawn:${pawn.id}`)&&!affected.has(`pawn:${pawn.id}`)) {
-    affected.add(`pawn:${pawn.id}`);const penetrated=burnPawn(w,pawn,amount);changed=true;
+    affected.add(`pawn:${pawn.id}`);const penetrated=loggedDamage653(w,{...blast653,k:'blast',x:'flame',b:`pawn:${pawn.id}`},()=>burnPawn(w,pawn,amount));changed=true;
     const chance=attachFireChance(.7,60)*((Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))?firefoamIgnitionFactor290(pawn.health):1);
     if(penetrated&&alive(pawn)&&(chance>=1||chance>0&&fireRandom(state)<chance))attachPawnFire(w,pawn.id,.15+fireRandom(state)*.1,core);
   }
   for(const animal of [...w.wildlife?.animals??[]])if(same(animal,c)&&animal.state!=='dead'&&allowed.has(`animal:${animal.id}`)&&!affected.has(`animal:${animal.id}`)) {
-    affected.add(`animal:${animal.id}`);burnAnimal(w,animal,amount);changed=true;
+    affected.add(`animal:${animal.id}`);loggedDamage653(w,{...blast653,k:'blast',x:'flame',b:`animal:${animal.id}`},()=>burnAnimal(w,animal,amount));changed=true;
     const chance=attachFireChance(.7,60)*((Number(w.schemaVersion)===290||(Number(w.schemaVersion)===291||(Number(w.schemaVersion)===292||(Number(w.schemaVersion)===293||(Number(w.schemaVersion)===294||(Number(w.schemaVersion)===295||(Number(w.schemaVersion)===296||isCorePhysicalSchema297(Number(w.schemaVersion)))))))))?firefoamIgnitionFactor290(animal.health):1);
     if(alive(animal)&&(chance>=1||chance>0&&fireRandom(state)<chance))attachAnimalFire(w,animal.id,.15+fireRandom(state)*.1,core);
   }
   for(const mech of [...w.mechanoids??[]])if(same(mech,c)&&mech.state!=='dead'&&allowed.has(`mech:${mech.id}`)&&!affected.has(`mech:${mech.id}`)) {
-    affected.add(`mech:${mech.id}`);burnMechanoid(w,mech,amount,core);changed=true;
+    affected.add(`mech:${mech.id}`);loggedDamage653(w,{...blast653,k:'blast',x:'flame',b:`mech:${mech.id}`},()=>burnMechanoid(w,mech,amount,core));changed=true;
   }
   // Item flammability0 prevents maintained ignition, not direct Flame damage.
   for(const pod of landedStartingPods256(w))if(same(pod.cell,c)&&allowed.has(`starting-pod:${pod.id}`)&&!affected.has(`starting-pod:${pod.id}`)){
@@ -181,6 +184,10 @@ export function applyFlameWaveCell(w:World,c:Cell,core:number,affected:Set<strin
   return changed;
 }
 
+/** Fire.DoFireDamage of a person or an animal (DamageEvent_Fire). */
+function burnedByFire653(w:World,actor:Pawn|WildAnimal,amount:number):void {
+  loggedDamage653(w,{k:'harm',x:'fire',b:combatTargetKey(actor)},()=>{if('species'in actor)burnAnimal(w,actor,amount);else burnPawn(w,actor,amount);});
+}
 export function startOrbitalPowerBeam421(w:World,center:Cell,pawnId:number,core:number):boolean {
   if(w.schemaVersion<421||!Number.isInteger(center.x)||!Number.isInteger(center.z)||
     center.x<0||center.z<0||center.x>=w.width||center.z>=w.height||
@@ -269,9 +276,11 @@ function advanceOrbitalBeams421(w:World,state:FireState,now:number):boolean {
         for(const a of actors.get(i)??[]){
           if(a.state==='dead')continue;
           const before=w.piles.length,amount=65+Math.floor(36*draw());
-          if('mechKind'in a)burnMechanoid(w,a,amount,core);
-          else if('species'in a)burnAnimal(w,a,amount);
-          else burnPawn(w,a,amount);
+          loggedDamage653(w,{k:'harm',x:'power-beam',a:beam.instigatorKey,b:combatTargetKey(a)},()=>{
+            if('mechKind'in a)burnMechanoid(w,a,amount,core);
+            else if('species'in a)burnAnimal(w,a,amount);
+            else burnPawn(w,a,amount);
+          });
           damagedOwner ||= w.piles.length!==before;
         }
         if(damagedOwner)content=new FireContent(w);
@@ -323,11 +332,11 @@ export function advanceFires(w:World,weather:{rainRate:number},initialLayout:The
     if(groundFire(f)&&f.size>.4)for(const a of animalsHere)if(((Number(w.schemaVersion)!==290&&(Number(w.schemaVersion)!==291&&(Number(w.schemaVersion)!==292&&(Number(w.schemaVersion)!==293&&(Number(w.schemaVersion)!==294&&(Number(w.schemaVersion)!==295&&(Number(w.schemaVersion)!==296&&!isCorePhysicalSchema297(Number(w.schemaVersion)))))))))||firefoamIgnitionFactor290(a.health)>0)&&fireRandom(state)<attachFireChance(.7))attachAnimalFire(w,a.id,f.size*.2);
     const oldStructures=w.structures,oldPiles=w.piles,oldResources=w.resources;
     const amount=fireDamage(f.size,()=>fireRandom(state));
-    if(f.attachedPawnId!==undefined){const p=w.pawns.find(p=>p.id===f.attachedPawnId);if(p)burnPawn(w,p,amount);}
-    else if(f.attachedAnimalId!==undefined){const a=w.wildlife?.animals.find(a=>a.id===f.attachedAnimalId);if(a)burnAnimal(w,a,amount);}
+    if(f.attachedPawnId!==undefined){const p=w.pawns.find(p=>p.id===f.attachedPawnId);if(p)burnedByFire653(w,p,amount);}
+    else if(f.attachedAnimalId!==undefined){const a=w.wildlife?.animals.find(a=>a.id===f.attachedAnimalId);if(a)burnedByFire653(w,a,amount);}
     else {
       const people=peopleHere,animals=animalsHere,count=targets.length+people.length+animals.length;
-      if(count){const roll=Math.floor(fireRandom(state)*count);if(roll<targets.length)applyDamage(w,targets[roll]!,amount,core);else if(f.size>=.4){if(roll<targets.length+people.length)burnPawn(w,people[roll-targets.length]!,amount);else {const a=animals[roll-targets.length-people.length]!;burnAnimal(w,a,amount);}}}
+      if(count){const roll=Math.floor(fireRandom(state)*count);if(roll<targets.length)applyDamage(w,targets[roll]!,amount,core);else if(f.size>=.4){if(roll<targets.length+people.length)burnedByFire653(w,people[roll-targets.length]!,amount);else {const a=animals[roll-targets.length-people.length]!;burnedByFire653(w,a,amount);}}}
     }
     // A target removal may change supports/regions in this very batch.
     if(w.structures!==oldStructures||w.piles!==oldPiles||w.resources!==oldResources||ownershipChanged())content=undefined;

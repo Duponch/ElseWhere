@@ -1,3 +1,4 @@
+import {sidedPart} from './part-side-label.ts';
 import {CORE_ANIMAL_BODIES_256,type AnimalBodyDef256} from './animal-anatomy-data-v256.ts';
 import type {BodyPart,BodyPartId,BodyGroup} from './body-definition.ts';
 export type AnimalPartId256=`a256-${AnimalBodyDef256}-${number}`;
@@ -17,7 +18,7 @@ export function animalAnatomyParts256(body:AnimalBodyDef256,healthScale:number):
  const ids=new Set<BodyPartId>();return Object.freeze(CORE_ANIMAL_BODIES_256[body].map(row=>{
   const id=animalPartId256(body,row.index);if(ids.has(id))throw Error('Duplicate animal anatomical identity.');ids.add(id);
   const label=labels[row.defId];if(!label)throw Error('Missing original animal part label.');
-  return Object.freeze({id,label:label+(row.side==='left'?' gauche':row.side==='right'?' droit':''),parent:row.parent===null?null:animalPartId256(body,row.parent),hp:Math.ceil(Math.fround(Math.fround(row.hp)*Math.fround(healthScale))),coverage:row.coverage,depth:row.depth,height:row.height,groups:Object.freeze([...row.groups]) as readonly BodyGroup[],destroyable:row.destroyable,conceptual:row.conceptual,nativeTags:Object.freeze([...row.tags]),nativeDefId:row.defId,nativeExecutionPriority:row.executionPriority,nativeInjuryRule:Object.freeze({skin:row.skin,solid:row.solid,bleed:row.bleed,delicate:row.delicate,scarFactor:row.scarFactor})});
+  return Object.freeze({id,label:sidedPart(label,row.side),parent:row.parent===null?null:animalPartId256(body,row.parent),hp:Math.ceil(Math.fround(Math.fround(row.hp)*Math.fround(healthScale))),coverage:row.coverage,depth:row.depth,height:row.height,groups:Object.freeze([...row.groups]) as readonly BodyGroup[],destroyable:row.destroyable,conceptual:row.conceptual,nativeTags:Object.freeze([...row.tags]),nativeDefId:row.defId,nativeExecutionPriority:row.executionPriority,nativeInjuryRule:Object.freeze({skin:row.skin,solid:row.solid,bleed:row.bleed,delicate:row.delicate,scarFactor:row.scarFactor})});
  }));
 }
 export function animalToolParts256(body:AnimalBodyDef256,group:string):readonly BodyPartId[] {

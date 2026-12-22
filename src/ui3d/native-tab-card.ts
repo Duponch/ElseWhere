@@ -1,6 +1,5 @@
 import type {NativeControl} from './native-contract';
-import type {JournalPictogram} from '../ui/journal-events';
-import {drawJournalPictogram} from '../ui/journal-pictograms';
+import {drawJournalPictogram,type LogPictogram} from '../ui/journal-pictograms';
 import {drawPictoInBox} from '../ui/picto-artwork';
 import {NATIVE_INK,NATIVE_LINE,NATIVE_TEXT,NATIVE_WINDOW,type NativeTextRole} from './native-ui-scale';
 import {paintScrollLane} from './native-scrollbar';
@@ -33,7 +32,7 @@ export interface CardBar extends CardBase {
   marker?:number;
 }
 export type CardGlyphKind='info'|'drop'|'ingest'|'bleed'|'tend'|'check'|'radio'|'copy'|'journal'|'item';
-export interface CardGlyph extends CardBase {k:'glyph';glyph:CardGlyphKind;x:number;y:number;w:number;h:number;on?:boolean;disabled?:boolean;journalIcon?:JournalPictogram;itemIcon?:string}
+export interface CardGlyph extends CardBase {k:'glyph';glyph:CardGlyphKind;x:number;y:number;w:number;h:number;on?:boolean;disabled?:boolean;journalIcon?:LogPictogram;itemIcon?:string}
 export interface CardButton extends CardBase {k:'button';x:number;y:number;w:number;h:number;label:string;disabled?:boolean;active?:boolean;dropdown?:boolean;ink?:string}
 export type CardItem=CardText|CardFill|CardLine|CardPanel|CardBar|CardGlyph|CardButton;
 export interface CardTarget {id:string;x:number;y:number;w:number;h:number;hint?:string;control?:NativeControl;region?:string;highlight?:boolean}
@@ -89,7 +88,7 @@ export class CardBuilder {
   line(x:number,y:number,w:number,color:string=NATIVE_INK.line,region?:string):void{this.items.push({k:'line',x,y,w,color,region});}
   panel(x:number,y:number,w:number,h:number,region?:string):void{this.items.push({k:'panel',x,y,w,h,region});}
   bar(item:Omit<CardBar,'k'>):void{this.items.push({k:'bar',...item});}
-  glyph(glyph:CardGlyphKind,x:number,y:number,w:number,h:number,options:{on?:boolean;disabled?:boolean;region?:string;journalIcon?:JournalPictogram;itemIcon?:string}={}):void{this.items.push({k:'glyph',glyph,x,y,w,h,on:options.on,disabled:options.disabled,region:options.region,journalIcon:options.journalIcon,itemIcon:options.itemIcon});}
+  glyph(glyph:CardGlyphKind,x:number,y:number,w:number,h:number,options:{on?:boolean;disabled?:boolean;region?:string;journalIcon?:LogPictogram;itemIcon?:string}={}):void{this.items.push({k:'glyph',glyph,x,y,w,h,on:options.on,disabled:options.disabled,region:options.region,journalIcon:options.journalIcon,itemIcon:options.itemIcon});}
   button(x:number,y:number,w:number,h:number,label:string,options:{disabled?:boolean;active?:boolean;dropdown?:boolean;ink?:string;region?:string}={}):void{this.items.push({k:'button',x,y,w,h,label,disabled:options.disabled,active:options.active,dropdown:options.dropdown,ink:options.ink,region:options.region});}
   target(target:CardTarget):void{this.targets.push(target);}
   region(id:string,x:number,y:number,w:number,h:number,contentHeight:number):void{this.regions.push({id,x,y,w,h,contentHeight});}

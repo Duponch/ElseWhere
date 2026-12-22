@@ -1,3 +1,4 @@
+import {noteParts653,noteTransition653} from './battle-log-653.ts';
 import {noteDowned652,noteImpact652,noteKill652} from './pawn-records-652.ts';
 import {noteAnimalHarmGuilt613} from './guilt-613.ts';
 import {notifyAnimalKilledBy592} from './killed-my-583.ts';
@@ -50,10 +51,11 @@ export const animalBody=(a:WildAnimal)=>{
   if(a.health)return assessMedical(a.health);
   const model=animalBodyModel(a.species,a.ageTicks,a.growthTracker?.value);let body=HEALTHY_ANIMALS.get(model);if(!body){body=assessBody(HEALTHY_BODY_INPUT,model);HEALTHY_ANIMALS.set(model,body);}return body;
 };
-export function reconcileAnimalHealth(w:World,a:WildAnimal):BodyAssessment|undefined {
+export function reconcileAnimalHealth(w:World,a:WildAnimal,instigator653?:string):BodyAssessment|undefined {
   if(!a.health)return;
   if(a.health.death&&isAnimalSpecies256(a.species))a.ageTicks=a.health.tick-a.health.animalBirthTick!;
   const body=assessMedical(a.health),status=medicalStatus(a.health,body);if(status==='dead'){commitToxicDeath256(a.health,()=>healthRandom(w));commitScariaDeath261(a.health,scariaRotChance347(w)??(w.schemaVersion>=421?0:undefined),()=>healthRandom(w));if(a.health.scaria261)a.corpseRot=scariaCorpseRot261(a.health,a.corpseRot??{progress:0,atTick:w.tick});}
+  if(a.state!==status&&status!=='mobile'&&!animalCarrier(w,a.id))noteTransition653(w,a,status==='downed'?'downed':isExplosiveAnimal256(a.species)?'exploded':'died',instigator653);
   if(w.schemaVersion>=256&&status==='dead'){if(a.state!=='dead'){detachHiveInsect256(w,a);const wasSpawned=!animalCarrier(w,a.id);dropAnimalContentsOnDeath256(w,a,wasSpawned);cancelAnimalLocalGroupIntents256(w,a.id);}delete a.mapBed;if(a.domestic)delete a.domestic.bedId;}
   if(status!=='mobile') {
     if(status==='dead'&&a.surgery466)delete a.surgery466;
@@ -127,6 +129,7 @@ export function damageAnimalWithBullet(w:World,a:WildAnimal,hit:UnarmoredBullet,
   if(!impact.selected)return;
   const preyId=a.predation?.targetId;
   if(instigatorId!==undefined)noteImpact652(w,impact.layers,combatTargetKeyForHive256(w,instigatorId),true);
+  noteParts653(impact);
   commitAnimalImpact(w,a,impact.record,random,core,instigatorId===undefined?undefined:combatTargetKeyForHive256(w,instigatorId));
   // Schema 348, Pawn_MindState.Notify_DamageTaken: the revenge draw precedes
   // the flight below, which an enraged animal no longer takes.
@@ -149,7 +152,7 @@ export function commitAnimalImpact(w:World,a:WildAnimal,record:import('./injury-
   // Death decisions belong to this same impact stream, including callers
   // which retain it after reconciliation (melee, explosions and Hive hooks).
   commitScariaDeath261(record,scariaRotChance347(w),()=>healthRandom(random));
-  w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a);
+  w.rng=random.rng;a.health=record;reconcileAnimalHealth(w,a,instigator);
   // Schema 592: the blow's instigator killed it (KilledMyBondedAnimal).
   if(wasAlive&&a.state==='dead'){notifyAnimalKilledBy592(w,a,instigator);noteKill652(w,'animal',instigator);}
   if(wasAlive&&!wasDowned652&&(a.state as string)==='downed')noteDowned652(w,'animal',instigator);

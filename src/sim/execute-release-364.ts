@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {executionThoughtKind613} from './guilt-thoughts-613.ts';
 import {guiltyExecutionProposal616,guiltyExecutionTaskTarget616,guiltyExecutionWanted616} from './guilty-execution-616.ts';
 import {schemaAtLeast} from './schema-range.ts';
@@ -297,6 +298,7 @@ export function doReleaseAnimal364(w:World,handler:Pawn,a:WildAnimal,ctx?:Pick<N
     const human=w.pawns.find(h=>h.id===bond);
     if(human&&human.state!=='dead'&&!human.health?.death&&!human.traits?.includes(BONDED_RELEASED_NULLIFIER))gainMoodPoolMemory350(human,'bonded-animal-released',w.tick,a.id);
   }
+  appendInteraction407(w,'ReleaseToWild',handler,a);
   if(a.haul)interruptAnimalHaul282(w,a);
   forgetLocalActorBed256(w,a);
   delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;delete a.domestic;delete a.taming;delete a.animalRest;

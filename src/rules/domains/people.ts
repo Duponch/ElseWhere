@@ -53,8 +53,12 @@ import { JOINER_COLONIST_FACTOR_637, REFUGEE_COLONIST_FACTOR_637, relationNobody
 import { coreTechKind574 } from '../../sim/raider-gear-574.ts';
 import { CORE_RECORD_DEFS_407 } from '../../sim/history-core-defs-407.ts';
 import { FIRST_TIME_RECORD_652 } from '../../sim/pawn-records-652.ts';
+import { CORE_INTERACTIONS_407 } from '../../sim/history-core-defs-407.ts';
+import { PLAY_LOG_LIMIT_407 } from '../../sim/history-407.ts';
+import { SOCIAL_LINES_653 } from '../../sim/pawn-log-653.ts';
 import { PERSON_STATS } from '../../ui/stats/person-stats.ts';
 import { RECORD_TEXTS } from '../../ui/stats/record-view.ts';
+import { INTERACTION_LABELS_653 } from '../../ui3d/native-pawn-log-653.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
 
 /** Skill names as the game shows them (ids come from BACKGROUND_SKILL_IDS). */
@@ -590,6 +594,19 @@ export const MOOD_DOMAIN: RuleDomain = {
         ROMANCE_KINDS_625.map(kind => { const r = ROMANCE_MEMORY_DEFINITIONS[kind]; return [r.label, signed(r.offset), r.days, r.limit]; }), sim('romance-memories.ts', 'ROMANCE_MEMORY_DEFINITIONS'))],
       fidelity: 'core', fidelityNote: 'Les poids, l’infidélité (le jeu de base la décourage par le précepte de l’idéologie classique, qui existe sans l’extension) et les deux souvenirs de secours suivent Core. Absents : les facteurs de grossesse et d’enfants communs de la demande en mariage (pas de grossesse humaine), la parenté de Core au-delà de parent, enfant et fratrie pour un réfugié, et l’âge minimal de 18 ans du couple qui s’aime au lit (toujours symétrique). Philanderer, Kind et Jealous n’existent pas dans la romance du jeu de base. Le message de Core devient une lettre.',
       notes: ['docs/development/romance-relations-625-20261215.md'], related: ['parente-derivee', 'pensees-audit-620'],
+    }),
+    rule(M, {
+      id: 'journal-interactions', title: 'Journal des interactions',
+      text: 'Chaque interaction laisse une entrée : qui a parlé à qui, de quoi, et ce qui en est sorti (une bagarre, une avance refusée, une recrue). La partie garde les {limit} dernières. La phrase n’est pas enregistrée : elle est composée à l’affichage par une grammaire, à partir du numéro de l’entrée, et reste donc toujours la même. L’onglet Social montre les {social} dernières de la personne, à demi effacées après {fade} tics de RimWorld ; l’onglet Journal les range parmi ses combats. Un clic mène à l’autre personne.',
+      values: [
+        code('limit', 'Interactions gardées', PLAY_LOG_LIMIT_407, sim('history-407.ts', 'PLAY_LOG_LIMIT_407')),
+        code('social', 'Interactions de l’onglet Social', SOCIAL_LINES_653, sim('pawn-log-653.ts', 'SOCIAL_LINES_653')),
+        pinned('fade', 'Âge d’une interaction effacée', 7500, { file: 'src/ui3d/native-inspector.ts', symbol: 'interactionSpecs' }, 'logAge(world, line.at) > 7500', 'tics'),
+      ],
+      tables: [table('interactions', 'Les interactions racontées', ['Interaction', 'Définition du jeu de base'], CORE_INTERACTIONS_407.map(def => [INTERACTION_LABELS_653[def], def]), { file: 'src/ui3d/native-pawn-log-653.ts', symbol: 'INTERACTION_LABELS_653' })],
+      sources: [sim('log-phrases-653.ts', 'interactionPhrase653'), sim('verse-grammar.ts', 'grammarResolve'), sim('history-407.ts', 'appendInteraction407')],
+      fidelity: 'core', fidelityNote: 'PlayLog, PlayLogEntry_Interaction, GrammarResolver et InteractionCardUtility.DrawInteractionsLog du jeu de base ; phrases écrites pour Elsewhere, depuis le schéma 653.',
+      notes: ['docs/development/journaux-interactions-653-20261222.md'], related: ['rancunes', 'combat.journal-combats'],
     }),
     rule(M, {
       id: 'parente-naissance-637', title: 'Parenté et implants à la naissance',

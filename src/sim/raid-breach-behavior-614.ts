@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {shiftActorPath297} from './actor-path-source-297.ts';
 import {startTravel} from './movement.ts';
 import {canStep,routeToCell} from './pathfinding.ts';
@@ -436,6 +437,7 @@ export function mechBreachStep614(w:World,m:Mechanoid,blocked:Uint8Array,budget:
     else if(core<shot.untilCore){m.path=[];return 'busy';}
     else{
      emitMechBreachShot614(w,m,s,line,grid);
+     if(!bursting)addBattleEntry653(w,{k:'fire',a:`mech:${m.id}`,b:isRock635(s)?'r:rock':`b:${s.kind}`,w:mechanoidGunId(m.mechKind)!,...(profile.burst?.shots??1)>1?{u:1}:{}});
      // Schema 638 Verb.WarmupComplete/TryCastNextBurstShot: a burst gun keeps
      // BurstShotCount - 1 shots, the first gap one tick shorter; the last
      // shot starts the weapon cooldown.

@@ -1413,6 +1413,12 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<344&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).simpleWorkTab344;
   // Schema 578: the campaign's automatic home area setting (absent: on).
   if(version<578&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoHomeOff578;
+  // Schema 653: the campaign's combat log, and what an interaction keeps of an animal or of a gender.
+  if(version<653&&value&&typeof value==='object'&&!Array.isArray(value)){
+    delete (value as Record<string,unknown>).battleLog653;
+    const log=(value as {history407?:{playLog?:Record<string,unknown>[]}}).history407?.playLog;
+    if(Array.isArray(log))for(const entry of log){delete entry.initiator653;delete entry.recipient653;}
+  }
   // Schema 656: the campaign's automatic rebuild setting (absent: off).
   if(version<656&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoRebuild656;
   // Schema 657: the names given by the player (absent: none).

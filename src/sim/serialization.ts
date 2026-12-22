@@ -1,6 +1,7 @@
 import {isSpecialBuilding641,validChemreactorField641} from './special-buildings-641.ts';
 import {validAutoHomeOff578} from './auto-home-578.ts';
 import {validAutoRebuild656} from './auto-rebuild-656.ts';
+import {validBattleLog653} from './battle-log-653.ts';
 import {validNames657} from './names-657.ts';
 import {validWorldFeaturesHidden607} from './world-features-607.ts';
 import {postHoldsId654} from './post-extras-state-654.ts';
@@ -593,6 +594,7 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(record(input)&&!validNames657(input,Number(version)))return ['Invalid or future player-given names.'];
     if(record(input)&&!validWorldFeaturesHidden607(input,Number(version)))return ['Invalid or future world feature display setting.'];
     if(record(input)&&!validHistory407(input,Number(version)))return ['Invalid or future historical narratives.'];
+    if(record(input)&&!validBattleLog653(input,Number(version)))return ['Invalid or future combat log.'];
     if(record(input)&&!validLetters352(input,Number(version)))return ['Invalid or future letters, letter stack or archive.'];
     if(!validWallDoorHistoricalTransport296(input,version))return ['Invalid or future wall-door successor data.'];
     if(!validNovelHistoricalTransport295(input,version))return ['Invalid or future Novel, reading task or policy.'];

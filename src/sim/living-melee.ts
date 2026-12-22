@@ -1,3 +1,4 @@
+import {BODY_TOOL_653,noteParts653,noteStun653,openBlow653} from './battle-log-653.ts';
 import {noteImpact652} from './pawn-records-652.ts';
 import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
@@ -6,6 +7,7 @@ import {toughDamage361} from './traits.ts';
 import {meleeDodgeOffset361,meleeHitOffset361} from './traits.ts';
 import {naturalArmor321,naturalArmorProtection321} from './natural-armor-321.ts';
 import {meleeStunCore318} from './stun.ts';
+import {equippedWeapon} from './equipment-rules.ts';
 import {combatTargetKey} from './combat-target.ts';
 import {applyToxicBite256} from './toxic-buildup-256.ts';
 import {animalBodySize} from './animal-life.ts';
@@ -67,6 +69,9 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     target.sleepUntilCore=Math.max(target.sleepUntilCore??0,core+1000);
     delete target.meal;delete target.flee;target.path=[];target.state=target.motion&&target.motion.end>w.tick?'moving':'idle';target.nextDecision=w.tick;
   }
+  // Verb_MeleeAttack.CreateCombatLog, before the damage.
+  const weapon653=isPawnTarget(attacker)&&!BODY_TOOL_653.test(tool.id)?equippedWeapon(w,attacker)?.item:undefined;
+  const blow653=openBlow653(w,{k:'melee',a:combatTargetKey(attacker),b:combatTargetKey(target),x:tool.kind,q:tool.id,...weapon653?{w:weapon653}:{},...outcome==='hit'?{}:{y:outcome}});
   let stun=false,injured=false,layers647:readonly {severity:number}[]=[];
   if(outcome==='hit'){
     const damage=Math.max(1,tool.damage*(.8+random()*.4));
@@ -89,7 +94,7 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     }
     if(w.schemaVersion>=256&&tool.kind==='toxic-bite'&&!isMechanoidTarget(target)){applyToxicBite256(impact.record,impact.totalDamageDealt,isAnimalTarget(target)?animalBodySize(target):1,toxicResistance256(target),random,!!options.huntingForFood);reconcileMedicalDeath(impact.record);}
     protection?.commit();harm?.();injured=impact.layers.length>0;layers647=impact.layers;stun=impact.stun;
-    noteImpact652(w,impact.layers,combatTargetKey(attacker),false,isPawnTarget(target)?target:undefined);
+    noteImpact652(w,impact.layers,combatTargetKey(attacker),false,isPawnTarget(target)?target:undefined);noteParts653(impact);
     if(isAnimalTarget(target)){
       commitAnimalImpact(w,target,impact.record,randomState,core,combatTargetKey(attacker));
       // Schema 348, Notify_DamageTaken: a landed blow (even deflected) may enrage a wild animal.
@@ -107,5 +112,8 @@ export function strikeLivingTarget(w:World,attacker:LivingTarget,target:LivingTa
     applyBulletStagger(w,target,core,1);if(stun)applyMeleeStun(w,target,core);
     if(target.shooting?.stance?.phase==='aim'&&(w.schemaVersion<198||!isStunned(target,core)))cancelShooting(target);
   }
+  // A stun without any wound leaves only the stun in the log.
+  blow653?.close(!stun||injured);
+  if(stun)noteStun653(w,target,combatTargetKey(attacker));
   if(isPawnTarget(attacker))attacker.lastAttack={targetId:target.id,atCore:core};
 }

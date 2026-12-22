@@ -1,3 +1,4 @@
+import {loggedDamage653,noteParts653} from './battle-log-653.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import {landedStartingPods256,damageStartingPod256} from './starting-pod-damage-256.ts';
@@ -57,6 +58,7 @@ function hitRecord(record:MedicalRecord,amount:number,random:()=>number,thick:bo
  const hp=remainingPartHealth(record,part);
  if(!thick&&severity>=hp){const excess=(severity-hp)/(model.byId[part].hp*HP_UNIT),chance=Math.max(0,Math.min(1,(excess-.4)/.6));if(random()>=chance)severity=Math.max(0,hp-HP_UNIT);}
  const traits=medicalPartInjuryRule(record,part);
+ noteParts653({layers:severity>0?[{part,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity}]:[],selected:part});
  if(severity>0)addResolvedInjuryBatch(record,[{part,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity:Math.round(severity)}],random);
  return severity>0;
 }
@@ -88,6 +90,9 @@ function hitMecha(world:World,mecha:Mechanoid,amount:number,thick:boolean):boole
  if(mecha.state!=='dead'&&!mecha.health?.death){const record=structuredClone(mecha.health??createMechaMedicalRecord(world.tick,mecha.mechKind)),random={rng:world.rng};record.tick=world.tick;hitRecord(record,amount,()=>healthRandom(random),thick);if(!commitMechanoidImpact(world,mecha,record,random,world.tick*10))return false;}
  return !thick||mecha.state==='dead'&&destroyRetainedMechanoidBody256(world,mecha);
 }
+/** RoofCollapserImmediate: one DamageEvent_Ceiling entry for each living person hit. */
+const underRoof653=(world:World,actor:{state:string},key:string,run:()=>boolean):boolean=>
+ actor.state==='dead'?run():loggedDamage653(world,{k:'harm',x:'ceiling',b:key},run);
 /** Two real passes for thick leaving rock, one for thin. Phase two (rubble and
  * vanished roof) is performed by roofing only after ALL phase-one cells. */
 export function damageNaturalRoofCell256(world:World,index:number,thick:boolean,atCore=world.tick*10):void {
@@ -98,9 +103,9 @@ export function damageNaturalRoofCell256(world:World,index:number,thick:boolean,
    case 'starting-pod':if(landedStartingPods256(world).includes(target.value))ok=damageStartingPod256(world,target.value,amount,atCore);break;
    case 'rock':if(world.tiles[target.index]===target.value)ok=damageRoofMineable256(world,target.index,target.value,amount,thick);break;
    case 'frame':if(world.jobs.includes(target.value))ok=damageFrameFromRoof256(world,target.value,amount,thick);break;
-   case 'human':ok=hitHuman(world,target.value,amount,thick);break;
-   case 'animal':ok=hitAnimal(world,target.value,amount,thick);break;
-   case 'mecha':ok=hitMecha(world,target.value,amount,thick);break;
+   case 'human':ok=underRoof653(world,target.value,`pawn:${target.value.id}`,()=>hitHuman(world,target.value,amount,thick));break;
+   case 'animal':ok=underRoof653(world,target.value,`animal:${target.value.id}`,()=>hitAnimal(world,target.value,amount,thick));break;
+   case 'mecha':ok=underRoof653(world,target.value,`mech:${target.value.id}`,()=>hitMecha(world,target.value,amount,thick));break;
    case 'pile':if(world.piles.includes(target.value)&&(thick||pileMaxHp(target.value,world.schemaVersion)>0))ok=damagePile(world,target.value,amount,thick?'roof-thick':'roof');break;
    case 'resource':if(world.resources.includes(target.value)&&resourceMaxHp(target.value)>0)ok=damageResource(world,target.value,amount,'roof');break;
    case 'structure':if(world.structures.includes(target.value)||world.packed.some(p=>p.building===target.value)){

@@ -1,3 +1,4 @@
+import {noteItemUsed653} from './battle-log-653.ts';
 import {startOrbitalBombardment421,startOrbitalPowerBeam421} from './fire.ts';
 import {startTornado421} from './tornado-421.ts';
 import {applyPsychicLance417,eligiblePsychicTarget417} from './psychic-lance-targets-417.ts';
@@ -292,6 +293,7 @@ export function processUtilityApparel416(w:World,p:Pawn,context:NeedContext):boo
     if(core>=task.endCore){
       const target=lanceTarget(w,p,task.targetId);
       if(target){
+        noteItemUsed653(w,p,target,pile.item);
         if(w.schemaVersion>=417){applyPsychicLance417(w,target,pile.item==='psychic-shock-lance');spendCharge(w,pile);}
         else if(isPawnTarget(target))applyLance(w,pile,target);
       }

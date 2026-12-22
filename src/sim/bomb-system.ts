@@ -1,3 +1,4 @@
+import {battleThing653,loggedDamage653,noteBlast653,noteStun653} from './battle-log-653.ts';
 import {spawnAntigrainCrater439} from './crater-439.ts';
 import {THUMP_EXPLOSION_612} from './mechanoid-ranged-profile.ts';
 import {ROCKET_SWARM_414} from './rocket-swarm-content-414.ts';
@@ -191,11 +192,15 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
   const baseAmount=wave.shipChunkDrop?SHIP_CHUNK_EXPLOSION_DAMAGE:thump?THUMP_EXPLOSION_612.damage:wave.crashedShip462||wave.inferno428?10:wave.rocketSwarm414?ROCKET_SWARM_414.damage:profile?.damage??mortar?.amount??special?.amount??BOMB_AMOUNT;
   // Each cell reads its own Things from the World after the previous cells' damage.
   const affected=new Set(wave.damagedThingKeys);let changed=false;
+  // Schema 653, DamageWorker.ExplosionDamageThing: one BattleLogEntry_ExplosionImpact for each person hit.
+  const author653=battleThing653(w,wave.instigatorKey),weapon653=ordnance?.weapon??(wave.emp?'emp-launcher':wave.inferno428?'inferno-gun':thump?'thump-cannon':wave.mortarShell404??(wave.rocketSwarm414?'rocket-swarm-turret-gun':special?.shell));
+  const log653={k:'blast' as const,...author653?{a:author653}:{},...weapon653?{w:weapon653}:{}};
   const invalidate=()=>{changed=true;afterImpact?.();};
   while(wave.nextCell<wave.cells.length&&bombCellCore(w,wave,wave.cells[wave.nextCell]!)<=core){
     const index=wave.cells[wave.nextCell]!,cell={x:index%w.width,z:Math.floor(index/w.width)};
     const amount=antigrain?Math.round(baseAmount*(1-.8*Math.sqrt(Math.hypot(cell.x-wave.center.x,cell.z-wave.center.z)/14.9))):baseAmount;
     if(damage==='smoke'){
+      for(const t of projectileThingsAt(w,cell))if(/^(?:pawn|animal|mech):/.test(t.key))noteBlast653(w,t.key,'smoke',wave.instigatorKey,weapon653);
       if(!projectileThingsAt(w,cell).some(target=>target.fill>=1)&&saturateBlindSmoke402(w,index))changed=true;
       wave.nextCell++;continue;
     }
@@ -227,12 +232,12 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
         const id=idOf(t.key);
         if(w.schemaVersion>=396&&t.key.startsWith('pawn:')){
           const pawn=w.pawns.find(p=>p.id===id);
-          if(pawn&&receiveShieldHit396(w,pawn,empAmount,'emp',core)){affected.add(t.key);invalidate();}
+          if(pawn&&receiveShieldHit396(w,pawn,empAmount,'emp',core)){affected.add(t.key);noteBlast653(w,t.key,'emp',wave.instigatorKey,weapon653);invalidate();}
           continue;
         }
         const target=t.key.startsWith('mech:')?w.mechanoids?.find(m=>m.id===id)
           :t.key.startsWith('structure:')?structureById(w,id):undefined;
-        if(target&&applyEmpEffect(w,target,empAmount,core)){affected.add(t.key);invalidate();}
+        if(target&&applyEmpEffect(w,target,empAmount,core)){affected.add(t.key);if('mechKind'in target){noteBlast653(w,t.key,'emp',wave.instigatorKey,weapon653);noteStun653(w,target,wave.instigatorKey);}invalidate();}
       }
       wave.nextCell++;continue;
     }
@@ -241,7 +246,7 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
       if(wave.fuelNode630&&fuelNodePuddleDraw630(wave.sourceId,wave.startedAtCore,index)<FUEL_NODE_PUDDLE_CHANCE_630&&filthWalkable(w,cell)&&addFilth(w,cell,'fuel-puddle'))invalidate();
       const ignored=new Set(wave.casketExplosion?.ignoredThingKeys??[]);
       const allowed=new Set(snapshot.filter(t=>altitude(t.key)>=full&&!ignored.has(t.key)).map(t=>t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key));
-      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.inferno428||wave.casketExplosion||wave.ied357||wave.fuelNode630||ordnance?wave.instigatorKey:undefined,wave.inferno428||ordnance||mortar?amount:undefined))invalidate();
+      if(applyFlameWaveCell(w,cell,core,affected,allowed,wave.inferno428||wave.casketExplosion||wave.ied357||wave.fuelNode630||ordnance?wave.instigatorKey:undefined,wave.inferno428||ordnance||mortar?amount:undefined,log653))invalidate();
       wave.nextCell++;continue;
     }
     const fireIds=(w.fires?.items??[]).filter(f=>{const p=firePosition(w,f);return p?.x===cell.x&&p.z===cell.z;}).map(f=>f.id);
@@ -249,9 +254,9 @@ export function advanceBombWave(w:World,wave:MiniTurretBombWave,core:number,afte
       const key=t.key.startsWith('packed:')?`structure:${idOf(t.key)}`:t.key;
       if(affected.has(key)||altitude(t.key)<full)continue;
       const id=idOf(t.key);let attempted=false;
-      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,penetration,soft);attempted=true;}}
-      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey,soft);attempted=true;}}
-      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){damageMechanoidWithBomb(w,m,core,amount,penetration,m.temple?.sleepThenAssault446?wave.instigatorKey:undefined);attempted=true;}}
+      if(t.key.startsWith('pawn:')){const p=w.pawns.find(p=>p.id===id);if(p&&p.state!=='dead'){loggedDamage653(w,{...log653,x:thump?'thump':'bomb',b:`pawn:${id}`},()=>damagePawnWithBomb(w,p,core,amount,wave.instigatorKey,penetration,soft));attempted=true;}}
+      else if(t.key.startsWith('animal:')){const a=w.wildlife?.animals.find(a=>a.id===id);if(a&&a.state!=='dead'){loggedDamage653(w,{...log653,x:thump?'thump':'bomb',b:`animal:${id}`},()=>damageAnimalWithBomb(w,a,core,wave.center,amount,wave.instigatorKey,soft));attempted=true;}}
+      else if(t.key.startsWith('mech:')){const m=w.mechanoids?.find(m=>m.id===id);if(m&&m.state!=='dead'){loggedDamage653(w,{...log653,x:thump?'thump':'bomb',b:`mech:${id}`},()=>damageMechanoidWithBomb(w,m,core,amount,penetration,m.temple?.sleepThenAssault446?wave.instigatorKey:undefined));attempted=true;}}
       else if(t.key.startsWith('structure:')||t.key.startsWith('packed:')){
         const packed=t.key.startsWith('packed:')?w.packed.find(p=>p.building.id===id&&p.owner.type==='ground'):undefined;
         const s=packed?.building??(t.key.startsWith('structure:')?structureById(w,id):undefined);

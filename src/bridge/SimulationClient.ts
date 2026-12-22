@@ -20,6 +20,8 @@ import { DEFAULT_MAP_SIZE } from '../sim/map-config';
 import { SnapshotDecoder } from './snapshots';
 import type { AudioCue } from './audio-cues';
 import type {BillWorkerOption283,BillWorkerOptions283} from '../sim/bill-worker-state-283';
+import {validPawnLogReply653,type PawnLogReply653} from './pawn-log-wire-653';
+import type {PawnLogQuery653} from '../sim/pawn-log-653';
 import {createShipFramePump298,type ShipClientCountdownState298,type ShipLaunchResult298} from './ship-frame-pump-298.ts';
 import type {ShipLightRequest298} from './ship-countdown-wire-298.ts';
 import type {NativeSnapshotDispatch379} from './native-snapshot-dispatch-379';
@@ -507,6 +509,13 @@ export class SimulationClient {
     let options:unknown;try{options=JSON.parse(raw??'null');}catch{throw new SimulationRequestError('La liste des personnes pour cette facture est illisible.','refused');}
     if(!validBillWorkerOptions283(options,structureId,billId))throw new SimulationRequestError('La liste des personnes pour cette facture est illisible ou périmée.','refused');
     return options;
+  }
+  /** Schema 653: the lines of a Log or Social tab, worked out in the Worker. */
+  async pawnLog(query:PawnLogQuery653,mark?:string):Promise<PawnLogReply653> {
+    const raw=await this.request({type:'pawn-log',query,...mark===undefined?{}:{mark}});
+    let reply:unknown;try{reply=JSON.parse(raw??'null');}catch{throw new SimulationRequestError('Le journal est illisible.','refused');}
+    if(!validPawnLogReply653(reply))throw new SimulationRequestError('Le journal est illisible.','refused');
+    return reply;
   }
   getThreatPauseToken(): ThreatPauseToken { return this.urgentThreats.token(); }
   setSpeed(speed: number, options?: ThreatSpeedOptions) {

@@ -1,4 +1,4 @@
-export type ColonistInspectorTab = 'journal' | 'gear' | 'social' | 'bio' | 'needs' | 'health' | 'prisoner';
+export type ColonistInspectorTab = 'gear' | 'social' | 'bio' | 'needs' | 'health' | 'prisoner';
 
 export interface ColonistInspectorState {
   pawnId: number;
@@ -20,7 +20,6 @@ interface InspectorTabDefinition {
 }
 
 const TAB_DEFINITIONS: readonly InspectorTabDefinition[] = Object.freeze([
-  { id: 'journal', label: 'Journal', selectors: ['#pawn-journal'] },
   { id: 'gear', label: 'Matériel', selectors: ['#equipment-details'] },
   { id: 'prisoner', label: 'Prisonnier', selectors: ['#prisoner-inspection'] },
   { id: 'social', label: 'Social', selectors: ['#social-inspection'] },
@@ -175,7 +174,6 @@ export function mountColonistInspector(root: HTMLElement, options: ColonistInspe
       health:'Capacités, blessures, maladies et politiques de soins. Les opérations se demandent dans leur sous-onglet.',
       gear:'Arme, vêtements et objets réellement possédés ou transportés.',
       social:'Opinions réciproques et interactions consignées avec les autres personnes.',
-      journal:'Échanges et combats consignés pour cette personne.',
       prisoner:'Mode de détention, résistance, régime et recrutement.',
     };
     setTooltip(button, { title, body: descriptions[button.dataset.colonistTab as ColonistInspectorTab] });

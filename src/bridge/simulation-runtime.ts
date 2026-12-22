@@ -69,6 +69,7 @@ import {WorkerTaskScheduler} from './worker-task-scheduler';
 import { PresentationChanges } from './presentation-changes';
 import { queryOrderOptions } from '../sim/player-orders';
 import {queryBillWorkerOptions283} from '../sim/bill-worker-owners-283';
+import {pawnLogReply653} from './pawn-log-reply-653';
 import { setDevSession,takeDevAdvance,devModeEnabled } from '../sim/dev-session';
 import { applyCommand, deserializeWorld, serializeWorld, stepWorld } from '../sim/index';
 import type { World } from '../sim/types';
@@ -636,6 +637,9 @@ scope.onmessage = ({ data: request }: MessageEvent<Request|ShipRuntimeRequest298
         // Metadata replies never publish/capture a snapshot, change revision,
         // advance the clock or start a deferred map preparation.
         send({type:'reply',id:request.id,ok:true,data:JSON.stringify(options)});return;
+      } else if(request.type==='pawn-log') {
+        // A read like the one above: nothing is published nor changed.
+        send({type:'reply',id:request.id,ok:true,data:JSON.stringify(pawnLogReply653(selectedMap(world as World),request.query,request.mark))});return;
       } else if (request.type === 'command') {
         mutating = true;
         const retry=validCaravanCommand261(request.command)&&request.command.type==='caravan-encounter-choice'&&request.command.choice==='retry'?pendingCaravan261(world)?.pending261:undefined;

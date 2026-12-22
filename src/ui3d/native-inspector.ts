@@ -26,7 +26,8 @@ import {MORTAR_SHELLS_404,isMortarShell404} from '../sim/mortar-shells-404';
 import {withCoreGizmoHotKeys} from './native-gizmo-hotkeys';
 import {mainKeyLabel} from '../ui/key-bindings';
 import {canFollowPawn} from '../render/pawn-camera-follow';
-import {personalJournalEvents} from '../ui/journal-events';
+import {heldPawnLog653,INTERACTION_ICONS_653,INTERACTION_LABELS_653,resetPawnLogs653} from './native-pawn-log-653';
+import {periodLabel} from '../ui/stats/record-view';
 import {composeThingPane, objectPaneParts, lineOfRow, type PaneGauge, type PaneSpec, type PaneTab} from './native-thing-pane';
 import { stripInspectorAction351 } from '../sim/strip-351';
 import { PLAN_COLORS_369, PLAN_COLOR_DEFS_369, isPlanColor369, planById369, planLabel369, totalPlanArea369 } from '../sim/plans-369';
@@ -92,7 +93,7 @@ import { captureHumanOwners } from '../sim/human-owners';
 import { relationshipIndex } from '../sim/relationship-runtime';
 import { IMPLIED_RELATION_LABELS_580 } from '../sim/relationship-labels-580';
 import { DERIVED_RELATION_LABELS_617, relationLabel617, relationSexLookup617 } from '../sim/relationship-labels-617';
-import { opinionOf, opinionCauses, SOCIAL_LABELS } from '../sim/social-state';
+import { opinionOf, opinionCauses } from '../sim/social-state';
 import { pawnBody } from '../sim/health-rules';
 import { BODY_PARTS } from '../sim/body-definition';
 import { BLOOD_UNIT, HP_UNIT, PAIN_UNIT, INJURY_RULES } from '../sim/injury-rules';
@@ -120,7 +121,8 @@ import {nativePageContext} from './native-page-refresh';
 import { needsSpec, healthEntries, capacitySpecs, painLabel } from './native-inspector-tabs';
 import type { HealthSettingSpec, HealthOperationsSpec, HealthSpec } from './native-tab-health';
 import type { GearRowSpec, GearSpec } from './native-tab-gear';
-import type { SocialRowSpec, InteractionSpec, LogLineSpec } from './native-tab-social';
+import { LOG_SIZE, SOCIAL_SIZE, type SocialRowSpec, type InteractionSpec, type LogLineSpec } from './native-tab-social';
+import type { PawnLogLine653 } from '../sim/pawn-log-653';
 import type { PrisonerLineSpec } from './native-tab-prisoner';
 import { commercialMass } from '../sim/commercial-mass';
 import { physicalTravelUnitMass } from '../sim/tree-transfer-mass';
@@ -229,10 +231,37 @@ const signed = (value: number) => `${value > 0 ? '+' : ''}${Number(value.toFixed
 let activeTab: string | null = null, feedback = '', latest: NativeUiState, owner: NativeUiActions;
 let identityDialog378:((state:NativeUiState)=>NativePage)|undefined;
 let healthPane: 'overview' | 'operations' = 'overview';
-/** Core `ITab_Pawn_Log`: « Tout » off, « Social » and « Combat » on at first. */
+/** Core `ITab_Pawn_Log`: showAll off, showSocial and showCombat on at first,
+ * then as the player left them, whoever is selected. */
 const logFilter = { all: false, social: true, combat: true };
 let portraitClothed = true;
 let inspectorInteractionRevision=0;
+
+/** Schema 653, `LogEntry.GetTipString`: the interaction's label, how long ago. */
+const logAge = (world: World, at: number): number => Math.max(0, world.tick * 10 + (world.phaseCore297 ?? 0) - at);
+const logHint = (world: World, line: PawnLogLine653 & { k: 'entry' }): string => `${line.def ? `${INTERACTION_LABELS_653[line.def]}\n` : ''}Il y a ${periodLabel(logAge(world, line.at))}.`;
+/** `CameraJumper.TryJumpAndSelect` of the other one, when still on this map. */
+function logSelect(world: World, line: PawnLogLine653 & { k: 'entry' }): NativeControl | undefined {
+  const other = line.other; if (!other) return undefined;
+  const id = Number(other.slice(other.indexOf(':') + 1)), on = world.pawns.some(person => person.id === id) || world.wildlife?.animals.some(animal => animal.id === id) || world.mechanoids?.some(machine => machine.id === id);
+  return on ? control(`log-entry-${line.id}`, 'Voir', () => owner.selectPawn(id), false, false, logHint(world, line)) : undefined;
+}
+const heldLog = (world: World, key: string, all: boolean, combat: boolean, social: boolean, max: number) => heldPawnLog653({ read: owner.readPawnLog, scope: `${latest.epoch ?? ''}:${world.seed}:${registeredMapId(world) ?? ''}`, tick: world.tick, repaint: () => owner.refresh() }, { key, all, combat, social, max });
+/** `InteractionCardUtility.DrawInteractionsLog`: the last twelve, half faded
+ * after 7 500 Core ticks. */
+function interactionSpecs(world: World, key: string): InteractionSpec[] {
+  return (heldLog(world, key, true, false, true, SOCIAL_SIZE.maxEntries) ?? []).flatMap(line => line.k !== 'entry' ? [] : [{ id: line.id, text: line.text, faded: logAge(world, line.at) > 7500, hint: logHint(world, line), icon: line.def && INTERACTION_ICONS_653[line.def], select: logSelect(world, line) }]);
+}
+/** `ITab_Pawn_Log`, for a person, an animal or a machine. */
+function logCard(world: World, key: string): NonNullable<NativeRow['card']> {
+  const held = heldLog(world, key, logFilter.all, logFilter.combat, logFilter.social, LOG_SIZE.maxLines);
+  const lines = (held ?? []).map((line): LogLineSpec => line.k === 'gap' ? { kind: 'gap', height: line.height } : line.k === 'battle' ? { kind: 'header', text: line.text }
+    : { kind: 'entry', id: line.id, text: line.text, icon: line.icon ?? (line.def && INTERACTION_ICONS_653[line.def]), hint: logHint(world, line), select: logSelect(world, line) });
+  const toggle = (id: 'all' | 'social' | 'combat', label: string, x: number, width: number, hint: string) => ({ id, label, x, width, on: logFilter[id], control: control(`log-toggle-${id}`, label, () => { logFilter[id] = !logFilter[id]; resetCardScroll(); }, false, logFilter[id], hint) });
+  return { type: 'log', lines, emptyText: held ? '(Aucune entrée récente)' : '',
+    toggles: [toggle('all', 'Tout afficher', 60, 140, 'Afficher aussi les tirs, les balles perdues, les esquives et les coups manqués que le journal abrège.'), toggle('social', 'Interactions', 330, 110, 'Afficher les interactions sociales.'), toggle('combat', 'Combats', 445, 115, 'Afficher les combats.')],
+    copy: control('log-copy', 'Copier', () => { void navigator.clipboard?.writeText(lines.flatMap(line => line.kind === 'header' ? [`--    ${line.text}`] : line.kind === 'gap' ? [''] : [line.text]).join('\n')); }, !lines.length, false, 'Copier le journal affiché dans le presse-papiers.') };
+}
 
 /** ITab_Art: title, author and description of a building's or weapon's art. */
 function pushArtTab(tabs:PaneTab[],world:World,art:import('../sim/art-provenance-391.ts').ArtProvenance|undefined):void {
@@ -268,8 +297,8 @@ const lightCache = new LightEnvironmentCache();
  * people still retains the applicable primary tab, as Core's inspect pane. */
 function resetInspectorDetails():void{
   inspectorInteractionRevision++;identityDialog378=undefined;healthPane='overview';
-  logFilter.all=false;logFilter.social=logFilter.combat=true;portraitClothed=true;
-  subpage=undefined;infoSession=undefined;billWorkers.clear();storageNavigation=undefined;feedback='';resetCardScroll();
+  portraitClothed=true;
+  subpage=undefined;infoSession=undefined;billWorkers.clear();resetPawnLogs653();storageNavigation=undefined;feedback='';resetCardScroll();
 }
 export function resetNativeInspectorSession():void{resetInspectorDetails();activeTab=null;selectionKey='';}
 
@@ -283,7 +312,7 @@ const tabHints: Record<Tab, string> = {
   health: 'Capacités, blessures, maladies et politiques de soins. Les opérations se demandent dans leur sous-onglet.',
   gear: 'Arme, vêtements et objets réellement possédés ou transportés.',
   social: 'Opinions réciproques et interactions consignées avec les autres personnes.',
-  journal: 'Échanges et combats consignés pour cette personne.',
+  journal: 'Combats et interactions, racontés un à un.',
   prisoner: 'Mode de détention, résistance, régime et recrutement.',
 };
 const needHelp = {
@@ -447,7 +476,6 @@ function bioCard(world: World, pawn: Pawn, sex: 'male' | 'female', colonist: boo
   if(pawn.identity378?.title&&stories.length){const at=stories.length-1;stories[at]={...stories[at]!,chip:{...stories[at]!.chip,label:pawn.identity378.title,hint:`${pawn.identity378.title}\n\n${stories[at]!.chip.hint}`}};}
   return { name: pawn.name,buttons, description, faction, stories, traits, traitsHint, incapable, skills };
 }
-const personalEvents=personalJournalEvents;
 /** Core `ITab_Pawn_Gear.TryDrawOverallArmor`: the worn pieces' ratings (halved
  * and capped at 1) weighted by each part's coverage, doubled, at most 200 %. */
 function overallArmor(pieces: readonly MaterialPile[]): Record<'sharp' | 'blunt' | 'heat', number> {
@@ -656,28 +684,10 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
         select: other ? control(`select-person-${person.id}`, 'Inspecter', () => owner.selectPawn(person.id), false, false, `Sélectionner ${person.name}`) : undefined });
     }
     listed.sort((a, b) => Number(b.linked) - Number(a.linked) || (b.mine ?? 0) - (a.mine ?? 0) || Number(a.id) - Number(b.id));
-    const interactions: InteractionSpec[] = personalEvents(world, pawn).filter(entry => entry.kind === 'social').slice(0, 12).map(entry => ({ id: String(entry.index), text: entry.event.message, faded: world.tick - entry.event.tick > 7500, hint: `Il y a ${((world.tick - entry.event.tick) / 250).toFixed(1)} h` }));
-    if (!interactions.length && pawn.social?.last) {
-      const last = pawn.social.last, name = people.get(last.otherId)?.name ?? 'une personne non renseignée';
-      const text = last.kind === 'slight' ? `${last.initiated ? 'A vexé' : 'A été vexé par'} ${name}` : last.kind === 'insult' ? `${last.initiated ? 'A insulté' : 'A été insulté par'} ${name}` : last.kind === 'kind-words' ? `${last.initiated ? 'A adressé des mots gentils à' : 'A reçu des mots gentils de'} ${name}` : last.kind === 'romance-attempt' ? `${last.initiated ? 'A tenté un rapprochement amoureux avec' : 'A reçu une tentative de rapprochement amoureux de'} ${name}` : last.kind === 'breakup' ? `${last.initiated ? 'A rompu avec' : 'A subi une rupture avec'} ${name}` : `${SOCIAL_LABELS[last.kind]} ${last.initiated ? 'engagé' : 'reçu'} avec ${name}`;
-      interactions.push({ id: 'last', text, faded: world.tick - last.tick > 7500, hint: `Il y a ${((world.tick - last.tick) / 250).toFixed(1)} h` });
-    }
+    const interactions = interactionSpecs(world, `pawn:${pawn.id}`);
     rows.push({ id: 'tab-card', label: '', card: { type: 'social', rows: listed.map(({ linked: _linked, ...entry }) => entry), interactions } });
   } else if (pawnTab === 'journal') {
-    const entries = personalEvents(world, pawn).filter(entry => entry.kind === 'social' ? logFilter.social : entry.kind === 'combat' ? logFilter.combat : logFilter.all).slice(0, 300);
-    const lines: LogLineSpec[] = [];
-    let previous: 'combat' | 'other' | undefined;
-    for (const entry of entries) {
-      const combat = entry.kind === 'combat';
-      if (combat && previous !== 'combat') { if (previous) lines.push({ kind: 'gap', height: 20 }); lines.push({ kind: 'header', text: `Combat · il y a ${((world.tick - entry.event.tick) / 250).toFixed(0)} h` }); }
-      else if (!combat && previous === 'combat') lines.push({ kind: 'gap', height: 20 });
-      lines.push({ kind: 'entry', id: String(entry.index), text: entry.event.message, icon:entry.icon, hint: `${({ social: 'Social', combat: 'Combat', mental: 'Crise mentale' })[entry.kind]} · Il y a ${((world.tick - entry.event.tick) / 250).toFixed(1)} h` });
-      previous = combat ? 'combat' : 'other';
-    }
-    const toggle = (id: 'all' | 'social' | 'combat', label: string, x: number, width: number, hint: string) => ({ id, label, x, width, on: logFilter[id], control: control(`log-toggle-${id}`, label, () => { logFilter[id] = !logFilter[id]; resetCardScroll(); }, false, logFilter[id], hint) });
-    rows.push({ id: 'tab-card', label: '', card: { type: 'log', lines, emptyText: '(Aucune entrée récente)',
-      toggles: [toggle('all', 'Tout', 60, 100, 'Afficher aussi les crises mentales et les autres entrées moins importantes.'), toggle('social', 'Social', 330, 105, 'Afficher les échanges sociaux.'), toggle('combat', 'Combat', 445, 115, 'Afficher les combats.')],
-      copy: control('log-copy', 'Copier', () => { void navigator.clipboard?.writeText(lines.flatMap(line => line.kind === 'header' ? [`--    ${line.text}`] : line.kind === 'gap' ? [''] : [line.text]).join('\n')); }, false, false, 'Copier le journal affiché dans le presse-papiers.') } });
+    rows.push({ id: 'tab-card', label: '', card: logCard(world, `pawn:${pawn.id}`) });
   } else if (pawnTab === 'prisoner' && pawn.prisoner) {
     const prisoner = pawn.prisoner, lines: PrisonerLineSpec[] = [];
     if (prisoner.breakout?.active) lines.push({ id: 'break', label: 'Évasion en cours', value: `initiateur ${world.pawns.find(person => person.id === prisoner.breakout?.active?.initiatorId)?.name ?? 'personne absente'}`, hint: `Commencée il y a ${((world.tick - prisoner.breakout.active.startedAt) / 250).toFixed(1)} h` });
@@ -1352,10 +1362,6 @@ function animalGear(world:World,animal:WildAnimalView):GearRowSpec[]{
   for(const pack of world.packed)if(pack.owner.type==='inventory'&&pack.owner.pawnId===animal.id)gear.push({id:`packed-${pack.building.id}`,icon:pack.building.kind,label:`${buildingTitle(pack.building.kind,buildingLabels[pack.building.kind])} (emballé)`,grams:groupPackedMassGrams258(pack,world.schemaVersion),hint:'Meuble original emballé, déjà chargé sur cet animal.'});
   return gear;
 }
-function noActorLog():NonNullable<NativeRow['card']>{
-  const unavailable='Aucun journal individuel n’est enregistré pour cet acteur.';
-  return{type:'log',lines:[],emptyText:unavailable,toggles:[],copy:control('log-copy','Copier',()=>undefined,true,false,unavailable)};
-}
 /** Core `InspectPaneFiller` and the `ITab`s of an animal (`Races_Animal_Base`
  * inspectorTabs: health, needs, training, social, log; its needs tab is hidden
  * for a wild animal, its training tab for one that is not the colony's). */
@@ -1371,8 +1377,7 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
   const activity = find('animal-activity'); if (activity?.value) lines.push({ id: 'activity', text: activity.value });
   for (const id of ['animal-master', 'animal-product']) { const entry = find(id); const text = entry && lineOfRow(entry); if (entry && text) lines.push({ id, text: entry.meter ? `${entry.label} : ${entry.value}` : text, hint: entry.hint }); }
   const tabs: PaneTab[] = [], cardRows = (card: NativeRow['card']): (() => NativeRow[]) => () => [{ id: 'tab-card', label: '', card }];
-  // Journal (ITab_Pawn_Log): an animal keeps no personal log in Elsewhere.
-  tabs.push({ id: 'journal', label: 'Journal', hint: tabHints.journal, width: 630, height: 510, margin: 0, rows: cardRows(noActorLog()) });
+  tabs.push({ id: 'journal', label: 'Journal', hint: tabHints.journal, width: 630, height: 510, margin: 0, rows: () => cardRows(logCard(world, `animal:${animal.id}`))() });
   const inventory=animalGear(world,animal);
   if(inventory.length){
     const total=inventory.every(entry=>entry.grams!==undefined)?inventory.reduce((sum,entry)=>sum+entry.grams!,0):undefined;
@@ -1380,7 +1385,7 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
     for(const entry of inventory)rows.push({...row(`animal-${entry.id}`,entry.label,entry.grams===undefined?'Masse non renseignée':gearMassLabel(entry.grams),entry.hint),infoCategory:'Équipement et possessions'});
     tabs.push({id:'gear',label:'Matériel',hint:tabHints.gear,width:460,height:450,margin:0,rows:cardRows({type:'gear',mass:total===undefined?undefined:{text:`Masse portée : ${gearMassLabel(total)}`,hint:'Masse des possessions actuelles ; pas une estimation de chargement futur.'},sections:[{id:'inventory',label:'Inventaire',rows:inventory}],extras:[],maxHeight:4000})});
   }
-  // Social (ITab_Pawn_Social): only the preserved animal kinship and master.
+  // Social (ITab_Pawn_Social): kinship, bond, master and the interactions.
   const masterId = animal.training?.masterId ?? animal.startingPet?.masterId, master = masterId === undefined ? undefined : world.pawns.find(pawn => pawn.id === masterId);
   tabs.push({id:'social',label:'Social',hint:tabHints.social,width:540,height:510,margin:0,rows:()=>{
     const social:SocialRowSpec[]=[],known=new Map((world.wildlife?.animals??[]).filter(other=>knownPosition256(world,other)).map(other=>[other.id,other]));
@@ -1396,7 +1401,7 @@ function animalPane(world: World, animal: WildAnimalView, rows: NativeRow[], dea
     const bondId=animal.startingPet?.bondedPawnId,bonded=bondId===undefined?undefined:world.pawns.find(pawn=>pawn.id===bondId);
     if(bondId!==undefined)social.push({id:`bond-${bondId}`,relations:'Lien',name:bonded?.name??world.campaignPeople?.find(person=>person.id===bondId)?.name??'Personne hors carte',situation:bonded?.state==='dead'?'Décédé':bonded?'Présent':'Absent',hint:'Personne à laquelle cet animal est lié : il lui obéit mieux et sa mort l’affecte.',select:bonded?control(`select-bond-${bonded.id}`,'Inspecter',()=>owner.selectPawn(bonded.id),false,false,`Sélectionner ${bonded.name}`):undefined});
     if(masterId!==undefined)social.push({id:`master-${masterId}`,relations:'Maître',name:master?.name??world.campaignPeople?.find(person=>person.id===masterId)?.name??'Personne hors carte',situation:master?.state==='dead'?'Décédé':master?'Présent':'Absent',hint:'Maître enregistré dans le dossier de dressage de cet animal.',select:master?control(`select-person-${master.id}`,'Inspecter',()=>owner.selectPawn(master.id),false,false,`Sélectionner ${master.name}`):undefined});
-    return cardRows({type:'social',rows:social,interactions:[]})();
+    return cardRows({type:'social',rows:social,interactions:interactionSpecs(world,`animal:${animal.id}`)})();
   }});
   if (animal.domestic) {
     const trainability=animalTrainability593(animal.species);
@@ -1464,7 +1469,7 @@ function mechPage(world: World, actorId: number): NativePage | null {
   const mechEntries = view.parts.filter(part => part.absent || part.injuries.length).map(part => ({ id: part.id, part: { label: part.label, ink: part.absent ? NATIVE_INK.red : NATIVE_INK.text, hint: `${part.label} : ${part.absent ? 'absente' : `${part.health.toFixed(2)} / ${part.maximum} PV`}` }, items: part.absent ? [{ id: `${part.id}-absent`, label: 'Absente', count: 1, ink: NATIVE_INK.red, bleeding: false, tended: false, hint: 'Partie détruite' }] : part.injuries.map((injury, index) => ({ id: `${part.id}-${index}`, label: `${injury.label} · −${injury.severity.toFixed(2)} PV`, count: 1, bleeding: false, tended: false, hint: `${injury.label} · −${injury.severity.toFixed(2)} PV` })) }));
   paneSpec = { gauges: [{ id: 'health', label: `${Math.round(fraction * 100)} %`, fill: fraction, color: '#bdb39c', hint: `Intégrité : ${pct(fraction)}. Le détail est dans l’onglet Santé.` }],
     lines: mechLines, consumed: [], tabs: [
-      { id: 'journal', label: 'Journal', hint: tabHints.journal, width: 630, height: 510, margin: 0, rows: () => [{ id: 'tab-card', label: '', card:noActorLog() }] },
+      { id: 'journal', label: 'Journal', hint: tabHints.journal, width: 630, height: 510, margin: 0, rows: () => [{ id: 'tab-card', label: '', card: logCard(world, `mech:${actorId}`) }] },
       { id: 'health', label: 'Santé', hint: tabHints.health, width: 630, height: 430, margin: 0, rows: () => [{ id: 'tab-card', label: '', card: { type: 'health', tab: 'overview', tabs: { overview: control('health-overview', 'Vue d’ensemble', () => undefined, false, true, 'Capacités et parties.'), operationsLabel: 'Opérations' }, settings: [], capacities: capacitySpecs(Object.entries(view.capacities), key => capacityLabels[key] ?? key, key => capacityHelp[key] ?? ''), entries: mechEntries, emptyText: '(Aucun problème de santé)' } }] }] };
   return { id: `inspect-mech-${actorId}`, title: view.label, rows, layout: 'inspector' };
 }

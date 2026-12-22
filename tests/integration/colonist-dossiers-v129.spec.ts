@@ -31,14 +31,13 @@ test('V129: colonist dossiers stay above the compact summary and expose recorded
     expect(geometry.summaryTop - geometry.tabsBottom).toBeGreaterThanOrEqual(7);
     expect([geometry.pageRadius, geometry.tabRadius, geometry.summaryRadius]).toEqual(['10px', '6px', '10px']);
     expect(geometry.pageWidth).toBe(514);
-    await pawnTab(page, 'journal');
-    await expect(page.locator('#pawn-journal-rows')).toContainText('Bavardage entre');
+    await pawnTab(page, 'social');
     for (const viewport of [{ width: 1366, height: 768 }, { width: 1522, height: 1195 }]) {
       await page.setViewportSize(viewport);
       const layout = await page.evaluate(() => {
         const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
         const inspector = box('#inspector'), pages = box('.colonist-inspector-pages');
-        const card = box('#pawn-journal'), actions = box('.colonist-inspector-actions');
+        const card = box('#social-inspection'), actions = box('.colonist-inspector-actions');
         const policy = box('#inspector-hostility'), navigation = document.querySelector<HTMLElement>('.main-tabs')!;
         return {
           inspector: { left: inspector.left, right: inspector.right, top: inspector.top, bottom: inspector.bottom },
@@ -60,8 +59,6 @@ test('V129: colonist dossiers stay above the compact summary and expose recorded
       expect(layout.navigationScrollWidth).toBeLessThanOrEqual(layout.navigationWidth + 1);
       await page.screenshot({ path:testOutputPath(`artifacts/colonist-dossiers-v131-${viewport.width}.png`) });
     }
-    await page.locator('[data-journal-filter="social"]').click();
-    await expect(page.locator('#pawn-journal-empty')).toBeVisible();
     await pawnTab(page, 'health');
     await expect(page.locator('.health-capacities')).toContainText('Conscience');
     await page.screenshot({ path:testOutputPath('artifacts/colonist-dossiers-v131-health.png') });

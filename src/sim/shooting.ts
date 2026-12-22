@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {blindSmokeOnLine402} from './blind-smoke-402.ts';
 import {assistMayFight482} from './assist-colony-state-482.ts';
@@ -158,6 +159,8 @@ export function advanceShooter(world:World,pawn:Pawn,core:number,queries:Queries
   // The current18/102/210-Core warmups exceed Core lean saturation (14Core).
   // Capture the warmup offset, not the newly queried line. Legacy aims stay base.
   emitShot(world,pawn,core,queries,plan,world.schemaVersion>=238?shot.stance.lean:undefined);
+  // Verb_LaunchProjectile.WarmupComplete: one entry for the whole burst.
+  addBattleEntry653(world,{k:'fire',a:`pawn:${pawn.id}`,b:combatTargetKey(target),w:weapon.item,...(profile.burst?.shots??1)>1?{u:1}:{}});
   // Same projectile rules; only the documented hostile learning rate differs.
   // Core Verb_Shoot.WarmupComplete: one learning per burst, over its full cycle.
   if(target.state!=='downed')learnSkill(pawn.skills.shooting,(hostileTarget(pawn,target,world)?170:20)*rangedTimings(profile).learningCycleSeconds*XP_SCALE,pawn);

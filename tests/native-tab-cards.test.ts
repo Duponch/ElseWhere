@@ -331,9 +331,10 @@ describe('the inspector builds each tab as one card at its RimWorld size', () =>
     expect(Array.isArray(spec.rows)).toBe(true);
     for (const row of spec.rows) { expect(row.hint).toMatch(/Avis de/); expect(['Présent', 'En voyage', 'Absent', 'Décédé']).toContain(row.situation); }
   });
+  // Core's places; the first two are wider for their French labels.
   it('keeps the Log filters and the copy button', () => {
     const spec = cardOf(inspector(world, 'journal').page) as Extract<ReturnType<typeof cardOf>, { type: 'log' }>;
-    expect(spec.toggles.map(toggle => [toggle.id, toggle.x, toggle.width])).toEqual([['all', 60, 100], ['social', 330, 105], ['combat', 445, 115]]);
+    expect(spec.toggles.map(toggle => [toggle.id, toggle.x, toggle.width])).toEqual([['all', 60, 140], ['social', 330, 110], ['combat', 445, 115]]);
     expect(spec.toggles.map(toggle => toggle.on)).toEqual([false, true, true]); expect(spec.copy.id).toBe('log-copy');
   });
   it('shows the Prisoner tab for a captive: resistance, the medical row and the detention modes as radio rows', () => {

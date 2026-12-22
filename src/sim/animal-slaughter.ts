@@ -119,7 +119,7 @@ export function processSlaughter(world:World,pawn:Pawn,task:SlaughterTask,contex
   if(!record.death)record.death={tick:world.tick,cause:'execution'};
   const death=planAnimalDeathExplosion256(world,animal,record);death.commit();
   animal.health=record;world.rng=random.rng;delete animal.domestic!.slaughter;
-  silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal));
+  silenceSlaughterDeath584(world,animal,()=>reconcileAnimalHealth(world,animal,`pawn:${pawn.id}`));
   // Schema 592: ExecutionUtility keeps the slaughterer as the instigator.
   if(animal.state==='dead'){notifyAnimalKilledBy592(world,animal,`pawn:${pawn.id}`);noteKill652(world,'animal',`pawn:${pawn.id}`);}
   incrementRecord652(world,pawn,'AnimalsSlaughtered');

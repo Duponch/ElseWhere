@@ -57,12 +57,6 @@ async function crisisInspection(page:Page,id:number,kind:AggressiveCrisisKind):P
   await pawnTab(page,'needs');await expect(page.locator('#mood-target')).toContainText(label);
   const crisis=page.locator('#mood-crisis');await expect(crisis).toBeVisible();await expect(crisis).toContainText('Refuse les ordres');
   await crisis.focus();await expect(page.locator('#game-tooltip')).toContainText(label);await page.keyboard.press('Escape');
-  await pawnTab(page,'journal');const row=page.locator('#pawn-journal-rows [data-kind="mental"]').first();
-  await expect(row).toContainText('<b>Colère</b> & retour');await expect(row).toContainText(label.toLowerCase());await expect(row.locator('b')).toHaveCount(0);
-  const filter=page.locator('[data-journal-filter="mental"]');await filter.focus();await page.keyboard.press('Enter');
-  await expect(filter).toHaveAttribute('aria-checked','false');await expect(row).toBeHidden();
-  await page.keyboard.press('Enter');await expect(filter).toHaveAttribute('aria-checked','true');await expect(row).toBeVisible();
-  await row.focus();await expect(page.locator('#game-tooltip')).toContainText('<b>Colère</b> & retour');await page.keyboard.press('Escape');
 }
 
 /** Friendly Murder never supplies an ordinary hostile context attack. This is

@@ -1,4 +1,4 @@
-import type {Pawn,World,WorldEvent} from '../sim/types';
+import type {WorldEvent} from '../sim/types';
 import {SOCIAL_LABELS} from '../sim/social-state';
 import {MENTAL_CRISIS_CATALOG} from '../sim/mental-catalog';
 
@@ -9,8 +9,9 @@ const fold=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').t
 const socialLabels=Object.values(SOCIAL_LABELS).map(fold);
 const mentalLabels=Object.values(MENTAL_CRISIS_CATALOG).map(crisis=>fold(crisis.label));
 
-/** Only confirmed, actually recorded lines; no dialogue reconstructed from
- * opinions, thoughts or a pawn's current activity. Shared by both journals. */
+/** What a confirmed message of the colony is about, for the bubbles above the
+ * colonists and the icons of the colony's journal. The Log tab of a person has
+ * its own record since schema 653 (sim/pawn-log-653.ts). */
 export function personalJournalKind(event:WorldEvent):PersonalJournalKind|undefined {
   const text=fold(event.message);
   if(event.type==='need'&&mentalLabels.some(word=>text.includes(word)))return 'mental';
@@ -28,11 +29,6 @@ export function journalPictogram(event:WorldEvent):JournalPictogram {
 export function pawnNamePattern(name:string):RegExp {
   const escaped=name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
   return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`,'iu');
-}
-export function personalJournalEvents(world:Pick<World,'events'>,pawn:Pick<Pawn,'name'>):{index:number;event:WorldEvent;kind:PersonalJournalKind;icon:JournalPictogram}[]{
-  const named=pawnNamePattern(pawn.name),result:ReturnType<typeof personalJournalEvents>=[];
-  for(let index=world.events.length-1;index>=0;index--){const event=world.events[index]!,kind=personalJournalKind(event);if(kind&&named.test(event.message))result.push({index,event,kind,icon:journalPictogram(event)});}
-  return result;
 }
 export const journalEventKey=(event:WorldEvent):string=>JSON.stringify([event.tick,event.type,event.message]);
 

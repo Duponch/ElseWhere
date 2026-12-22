@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {mechBreachDuty614,mechBreachStep614,mechFightsFirst614,mechHarmedBreach635} from './raid-breach-behavior-614.ts';
 import {MECH_STAGE_REACHED_657,mechStagePoint657} from './mech-arrival-657.ts';
 import {withinCrashedShipDuty462} from './crashed-ship-mechs-462.ts';
@@ -302,6 +303,7 @@ export function advanceMechanoidCombat(w:World,m:Mechanoid,core:number,batch=mec
     const raw=Math.max(1,tool.damage*(.8+draw()*.4)),floor=Math.floor(raw),amount=floor+Number(draw()<raw-floor);
     const order=melee.order;
     if(!damageStructure(w,target,amount,'melee',draft.rng,{core,rawAmount:amount,instigatorKey:`mech:${m.id}`}))return false;
+    addBattleEntry653(w,{k:'melee',a:`mech:${m.id}`,b:`b:${target.kind}`,x:tool.kind,q:tool.id});
     if(['dead','downed'].includes(m.state))return true;
     m.melee={order:w.structures.includes(target)?order:null,strike:{targetId:target.id,structure:{...cell},atCore:core,untilCore:core+tool.cooldownCore,tool:tool.id,outcome:'hit'}};
     m.path=[];m.state='idle';batch.afterImpact?.();return true;

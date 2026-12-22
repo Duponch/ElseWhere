@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {reservedServiceCells} from './service-reservations.ts';
@@ -124,7 +125,7 @@ export function reconcileWarden(world:World):void {
 function rapport(world:World,actor:Pawn,p:Pawn):void {
   const impact=socialImpact(actor,wornSocialImpactOffset353(world,actor.id));expireSocialMemories(p,world.tick);
   p.social??={rng:socialSeed(world.seed,p.id),memories:[]};addSocialMemory(p.social,actor.id,'rapport',world.tick,impact,{pawn:p,world});
-  actor.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(actor.skills.social,45*XP_SCALE,actor);incrementRecord652(world,actor,'PrisonersChatted');
+  actor.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(actor.skills.social,45*XP_SCALE,actor);incrementRecord652(world,actor,'PrisonersChatted');appendInteraction407(world,'BuildRapport',actor,p);
 }
 function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):boolean {
   const prisoner=p.prisoner;if(!prisoner||!prisonerChatReady(world,p))return false;
@@ -137,6 +138,7 @@ function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):b
   actor.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(actor.skills.social,230*XP_SCALE,actor);
   if(prisoner.resistance>0&&!inspired360){
     const reduction=Math.min(prisoner.resistance,prisonerResistanceReduction(world,actor,p));prisoner.resistance=Math.max(0,prisoner.resistance-reduction);
+    appendInteraction407(world,'RecruitAttempt',actor,p);
     context.event(`${actor.name} réduit la résistance de ${p.name} de ${reduction.toFixed(2)} (${prisoner.resistance.toFixed(2)} restante).`);
   }else if(prisoner.mode==='recruit'){
     const raidGroup=p.raid?.group;p.recruitment={capturedAt:prisoner.capturedAt,recruitedAt:world.tick,fromFaction:world.schemaVersion>=384&&p.faction==='outlanders'?'outlanders':'outlaws',...(raidGroup===undefined?{}:{raidGroup}),...prisoner.rwsCapture547?{rwsCapture547:true}:{}};
@@ -149,6 +151,7 @@ function finishConversation(world:World,actor:Pawn,p:Pawn,context:NeedContext):b
     // Core DoRecruit: the new colonist remembers who recruited them (319).
     if(world.schemaVersion>=319){const state=p.social??={rng:socialSeed(world.seed,p.id),memories:[]};expireSocialMemories(p,world.tick);addSocialMemory(state,actor.id,'recruited-me',world.tick,1,{pawn:p,world});}
     incrementRecord652(world,actor,'PrisonersRecruited');
+    appendInteraction407(world,'RecruitAttempt',actor,p,['Sentence_RecruitAttemptAccepted']);
     clearQueuedOrders(world,p);context.event(`${p.name} rejoint la colonie après les conversations avec ${actor.name}.`);
     if(inspired360)useInspiration360(world,actor,'recruitment');
     // Core InteractionWorker_RecruitAttempt.DoRecruit: a PositiveEvent letter.

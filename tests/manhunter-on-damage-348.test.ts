@@ -77,7 +77,7 @@ test('a hunted muffalo turns manhunter at 0.1 x 3 = 30 % per hit; a deer never d
   const deer=camp('Deer');
   for(const rng of seeds(200)){
     const now=shoot(deer.w,deer.a.id,rng),old=shoot(deer.w,deer.a.id,rng,347);
-    expect(enraged(now,deer.a.id)).toBe(false);old.schemaVersion=now.schemaVersion;expect(old).toEqual(now);
+    expect(enraged(now,deer.a.id)).toBe(false);old.schemaVersion=now.schemaVersion;delete now.history407;delete now.battleLog653;expect(old).toEqual(now);
   }
 });
 
@@ -100,6 +100,7 @@ test('below 348 a hit never enrages; at 348 an unlucky hit differs only by the o
     // The 348 run spent exactly one Rand.Chance from the impact stream,
     // none after a killing shot (Core: no Notify_DamageTaken once dead).
     const advanced={rng:old.rng};if(now.wildlife!.animals.find(v=>v.id===a.id)?.state!=='dead')healthRandom(advanced);old.rng=advanced.rng;old.schemaVersion=now.schemaVersion;
+    delete now.history407;delete now.battleLog653; // the damage dealt and the combat, told only from 407 and 653 on
     expect(old).toEqual(now);compared++;
   }
   expect(compared).toBeGreaterThan(100);

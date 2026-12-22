@@ -9,7 +9,7 @@ import { finishMentalBreak } from '../src/sim/mental-state.ts';
 import { queryOrderOptions } from '../src/sim/player-orders.ts';
 import type { Pawn, World } from '../src/sim/types.ts';
 import { updateDraftControls } from '../src/ui/drafting-controls.ts';
-import { pawnJournalRows } from '../src/ui/journal-inspection.ts';
+import { journalPictogram,personalJournalKind } from '../src/ui/journal-events.ts';
 import { createMoodInspection, updateMoodInspection } from '../src/ui/mood-inspection.ts';
 import { crisisBuildings, mentalCrisesCamp } from './helpers/mental-crises-v211.ts';
 import { isTantrumVariant,type TantrumVariantKind } from '../src/sim/tantrum-variants.ts';
@@ -64,7 +64,7 @@ afterEach(()=>vi.unstubAllGlobals());
 
 test.each(kinds)('%s shares its actual label, refuses direct orders and preserves its journal rules',kind=>{
   const world=camp(),pawn=world.pawns[0]!;pawn.name='<b>Élan</b> & rêve';
-  const initialJournal=pawnJournalRows(world,pawn);
+  const events=world.events.length;
   expect(starters[kind](world,pawn)).toBe(true);
   const before=JSON.stringify(world),view=mentalCrisisView(world,pawn);
   expect(view?.label).toBe(mentalCrisisLabel(kind));expect(mentalCrisisStatus(world,pawn)).toContain(view!.label);
@@ -76,10 +76,10 @@ test.each(kinds)('%s shares its actual label, refuses direct orders and preserve
   const options=queryOrderOptions(world,pawn.id,{x:12,z:15},false);
   expect(options).toHaveLength(1);expect(options[0]).toMatchObject({label:view!.label,enabled:false});
   expect(options[0]!.reason).toContain(view!.label);
-  if(kind==='confused-wander')expect(pawnJournalRows(world,pawn)).toEqual(initialJournal);
+  if(kind==='confused-wander')expect(world.events).toHaveLength(events);
   else{
     const event=world.events.at(-1)!;
-    expect(pawnJournalRows(world,pawn)[0]).toEqual({tick:event.tick,kind:'mental',text:event.message});
+    expect(event.message).toContain(pawn.name);expect(personalJournalKind(event)).toBe('mental');expect(journalPictogram(event)).toBe('mental');
   }
   expect(JSON.stringify(world)).toBe(before);
 });

@@ -247,7 +247,6 @@ input[type=radio]{border-radius:50%}input:checked{background:var(--leaf);border-
 #app .colonist-inspector-actions button{border:2px solid var(--ink);background:var(--paper-white);color:var(--ink);border-radius:10px;box-shadow:none}
 #app .colonist-inspector-actions #toggle-draft{background:var(--coral-soft)}
 #app .colonist-inspector-actions #toggle-draft[aria-pressed=true]{background:var(--coral)}
-#app #pawn-journal .pawn-journal-filters button[aria-pressed=true]{background:var(--hud-sky);border-color:var(--ink);color:var(--ink)}
 #app #inspector .bio-skills .skill-entry-heading{border-radius:7px;background:var(--track)}
 #app #inspector .bio-skills .skill-level-bar{border-radius:7px;background:#bde6d5}
 #app #inspector .pawn-needs-list meter,#app #inspector .pawn-thoughts-list #mood-gauge{border:2px solid var(--ink);border-radius:99px;background:var(--track)}

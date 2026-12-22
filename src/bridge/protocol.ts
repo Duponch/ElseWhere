@@ -26,6 +26,8 @@ export type Request =
   | { id: number; type: 'command'; command: Command }
   | { id: number; type: 'order-options'; pawnId: number; x: number; z: number; queue: boolean }
   | { id: number; type: 'bill-worker-options'; structureId:number; billId:number }
+  /** Schema 653: the sentences of one person's log, for an open tab. */
+  | { id: number; type: 'pawn-log'; query:import('../sim/pawn-log-653').PawnLogQuery653; mark?:string }
   | { id: number; type: 'speed'; speed: number; options?: ThreatSpeedOptions; pauseIntent?: {origin:number;at:number} }
   | { id: number; type: 'threat-pause-mode'; mode: ThreatPauseMode }
   /** Developer-mode session flags (sim/dev-session.ts): never saved, never part of a World. */

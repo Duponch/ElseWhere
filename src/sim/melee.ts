@@ -1,3 +1,5 @@
+import {equippedWeapon} from './equipment-rules.ts';
+import {addBattleEntry653,BODY_TOOL_653} from './battle-log-653.ts';
 import {isBreachAxeTool402} from './breach-axe-402.ts';
 import {chooseSocialFightTool,crisisBashesDoors} from './tantrum-variants.ts';
 import {STRUCTURE_DEFINITIONS} from './definitions.ts';
@@ -141,6 +143,7 @@ export function advanceMelee(world:World,pawn:Pawn,core:number,contactGrid:()=>U
     const applied=demolish?Math.round(damage*10*(STRUCTURE_DEFINITIONS[target.kind].blocksMovement?.75:1)):damage;
     const order=m.order;
     if(!(world.schemaVersion<193&&isBarrier(target)?damageBarrier(world,target,damage,state.rng):damageStructure(world,target,applied,'melee',state.rng,{core,rawAmount:damage,instigatorKey:`pawn:${pawn.id}`})))return false;
+    {const item=BODY_TOOL_653.test(tool.id)?undefined:equippedWeapon(world,pawn)?.item;addBattleEntry653(world,{k:'melee',a:`pawn:${pawn.id}`,b:`b:${target.kind}`,x:tool.kind,q:tool.id,...item?{w:item}:{}});}
     if(medicallyStopped(pawn))return true;
     pawn.melee={order:world.structures.includes(target)?order:null,strike:{targetId:target.id,structure:{...cell},atCore:core,untilCore:core+tool.cooldownCore,tool:tool.id,outcome:'hit'}};
     // CastVerbOnce: the demolish job ends with its one strike.

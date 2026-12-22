@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {isColonist} from './affiliation.ts';
 import {freePresentColonist} from './aggressive-crisis-admission.ts';
 import {processSlaughter,slaughterProposal,slaughterTargetAvailable,startSlaughter,type SlaughterTask} from './animal-slaughter.ts';
@@ -163,7 +164,7 @@ function processJailbreaker(w:World,p:Pawn,c:Extract<MentalCrisis,{kind:'jailbre
 /** InteractionWorker_SparkJailbreak, then Notify_InducedPrisonerToEscape. */
 function sparkJailbreak(w:World,p:Pawn,prisoner:Pawn):void {
   const c=p.mental?.crisis;if(c?.kind!=='jailbreaker')return;
-  c.prisonerId=null;c.target=null;p.path=[];
+  c.prisonerId=null;c.target=null;p.path=[];appendInteraction407(w,'SparkJailbreak',p,prisoner);
   p.skills.social??={level:0,xp:0,dailyXp:0,passion:0};learnSkill(p.skills.social,230*XP_SCALE,p);
   w.events.push({tick:w.tick,type:'need',message:`${p.name} pousse ${prisoner.name} à s’évader.`});
   if(w.events.length>80)w.events.splice(0,w.events.length-80);

@@ -1,3 +1,4 @@
+import {appendInteraction407} from './history-407.ts';
 import {incrementRecord652} from './pawn-records-652.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {formingCaravanAnimalIds566} from './forming-caravan-566.ts';
@@ -268,14 +269,17 @@ function finish(w:World,p:Pawn,a:WildAnimal,task:AnimalHandlingTask,ctx:NeedCont
       const named=Object.hasOwn(a,'startingPet'),before=animalMessageLabel606(a);
       adoptAsColonyAnimal(w,a);incrementRecord652(w,p,'AnimalsTamed');
       const name=named?undefined:actualAnimalName256(a);
+      appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptAccepted']);
       ctx.event(name?`${p.name} a apprivoisé ${before}. Nom donné : ${name}.`:`${p.name} a apprivoisé ${before}.`);
       tryDevelopBondRelation606(w,p,a,BOND_CHANCES_606.tame,message=>ctx.event(message));
     } else {
+      appendInteraction407(w,'TameAttempt',p,a,['Sentence_RecruitAttemptRejected']);
       ctx.event(`${p.name} n’a pas réussi à apprivoiser ${animalSpecies(a.species).label} ${a.id}.`);
       // Schema 348: a failed attempt may enrage the wild animal (Core recruit attempt).
       rollManhunterOnTameFail348(w,a,p);
     }
   } else if(a.domestic) {
+    appendInteraction407(w,'TrainAttempt',p,a);
     if(success)a.domestic.tameness=Math.min(MAX_TAMENESS,a.domestic.tameness+1);
     ctx.event(`${p.name} ${success?'a entretenu':'n’a pas amélioré'} la familiarité de ${animalMessageLabel606(a)}.`);
     // Toils_Interpersonal.TryTrain: a successful lesson, Tameness included (0.007).
@@ -340,7 +344,11 @@ export function processHandling(w:World,p:Pawn,ctx:HandlingContext):void {
     a.food=Math.min(animalNutritionMax(a),a.food+units*ITEM_DEFINITIONS[consumed.item].nutrition/100);
     ingestFoodRisk(w,a,foodRisk,false);
     if(a.state==='dead'||a.state==='downed'){interruptWork(w,p);return;}
-  } else if(!final&&p.skills.animals)learnSkill(p.skills.animals,70_000,p);
+  } else if(!final){
+    // JobDriver_InteractAnimal.TalkToAnimal, told once it is complete.
+    appendInteraction407(w,'AnimalChat',p,a);
+    if(p.skills.animals)learnSkill(p.skills.animals,70_000,p);
+  }
   task.step++;
   if(task.step===6)finish(w,p,a,task,ctx);
 }

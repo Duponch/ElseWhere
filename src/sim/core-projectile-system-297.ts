@@ -1,3 +1,4 @@
+import {bulletImpact653} from './battle-log-653.ts';
 import {autoSmokeAtImpact417} from './utility-apparel-416.ts';
 import {advanceOrbitalBombardments421} from './fire.ts';
 import {advanceTornadoes421} from './tornado-421.ts';
@@ -162,6 +163,7 @@ export function createCoreProjectileStepper297(world:World) {
       continue;
     }
     if(a.kind!=='exit'&&autoSmokeAtImpact417(world,p.flight.launcherKey,{x:Math.floor(a.point.x),z:Math.floor(a.point.z)},core,pawn))impact();
+    const blow653=a.kind==='exit'?undefined:bulletImpact653(world,p.flight,a.targetKey??undefined,p.weaponItem??'revolver');
     if(pod){if(!damageStartingPod256(world,pod,profile.damage,core))throw new RangeError('Cannot commit Bullet active transporter impact');impact();}
     if(animal){
       const launcher=world.pawns.find(pawn=>`pawn:${pawn.id}`===p.flight.launcherKey);
@@ -190,6 +192,7 @@ export function createCoreProjectileStepper297(world:World) {
       // Do not reuse a capture across the medical reconciliation.
       impact();
     }
+    blow653?.close();
 
     }
     lastCore=core;

@@ -139,7 +139,7 @@ describe('information sheet — real selected entities',()=>{
     expect(card.rows.map(entry=>[entry.id,entry.learned,entry.wanted])).toEqual([
       ['training-obedience',true,false],['training-release',false,false],['training-rescue',false,false],['training-haul',false,false],
     ]);expect(ui.page.inspectTab?.height).toBe(112+28*card.rows.length);expect(card.lines.find(entry=>entry.id==='wildness')?.value).toBe(`${Math.round(animalWildness315(animal.species)*100)} %`);
-    await ui.click('pane-tab-journal');const log=row(ui.page,'tab-card').card;if(log?.type!=='log')throw Error('Log card missing');expect(log.lines).toEqual([]);expect(log.copy.disabled).toBe(true);expect(log.emptyText).toMatch(/Aucun journal individuel/);
+    await ui.click('pane-tab-journal');const log=row(ui.page,'tab-card').card;if(log?.type!=='log')throw Error('Log card missing');expect(log.lines).toEqual([]);expect(log.copy.disabled).toBe(true);expect(log.emptyText).toBe('');// Schema 653: the Worker writes the lines (pawn-log-653.test.ts); nothing is said before it answers.
     const other=animalRescueCamp(),restricted=inspect(other.world,{selectedAnimalId:other.sleeperId},'training');const limited=row(restricted.page,'tab-card').card;if(limited?.type!=='training')throw Error('Training card missing');expect(limited.rows).toEqual([]);expect(restricted.page.inspectTab?.height).toBe(112);
     expect(ui.actions.command).not.toHaveBeenCalled();
   });

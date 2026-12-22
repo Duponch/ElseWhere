@@ -242,7 +242,7 @@ describe('AteRawHumanlikeMeat (Cannibalism_Classic)',()=>{
   expect(rawOpinion(other)).toHaveLength(1);
   valid(w);const saved=serializeWorld(w);expect(serializeWorld(deserializeWorld(saved))).toBe(saved);
   // A new saved value: refused as a number alone, removed by the old writer.
-  const renumbered=JSON.parse(saved) as {schemaVersion:number};renumbered.schemaVersion=633;
+  const renumbered=JSON.parse(saved) as {schemaVersion:number;battleLog653?:unknown};renumbered.schemaVersion=633;delete renumbered.battleLog653;
   expect(()=>deserializeWorld(JSON.stringify(renumbered))).toThrow(/social memory/);
   const old=JSON.parse(asOldSchema(saved,633)) as World;
   expect(JSON.stringify(old)).not.toContain('ate-raw-human-opinion');

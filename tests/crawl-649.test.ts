@@ -121,7 +121,8 @@ test('a carrier reserving the crawler stops its crawl; old schemas refuse the fi
   expect(p.crawl649?.job).toBe('wait');
   // A break holds no route: only the crawl field itself is refused below 649.
   let refusal='';
-  try{deserializeWorld(withHistoricalVersion(JSON.parse(serializeWorld(w)) as Record<string,unknown>,648));}catch(error){refusal=String(error);}
+  const crawling=JSON.parse(serializeWorld(w)) as Record<string,unknown>;delete crawling.battleLog653;
+  try{deserializeWorld(withHistoricalVersion(crawling,648));}catch(error){refusal=String(error);}
   expect(refusal).toContain('Invalid or future crawl');
   until(w,()=>p.crawl649?.job==='bed');
   const save=serializeWorld(w);

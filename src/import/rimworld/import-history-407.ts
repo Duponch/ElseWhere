@@ -1,4 +1,6 @@
 import type {ImportContext} from './convert.ts';
+import {pawnFemale653} from '../../sim/battle-log-653.ts';
+import {actualAnimalName256} from '../../sim/starting-pet-state-256.ts';
 import {savedBytes} from './bytes.ts';
 import {child,items,num,text,type XmlNode} from './xml.ts';
 import {CORE_RECORD_DEFS_407,isCoreInteraction407,isCoreTale407,isHistorySeriesKind407} from '../../sim/history-core-defs-407.ts';
@@ -54,9 +56,20 @@ function recorder(n:XmlNode):HistorySeries407|undefined {
 export function importCoreHistory407(ctx:ImportContext):void {
   const {save,w,notes}=ctx;if(w.schemaVersion<407)return;
   const history:History407={startAbsCore:Math.max(0,save.gameStartAbsTick),tales:[],playLog:[],series:[]};
-  const names=new Map(w.pawns.map(p=>[p.id,p.name]));
-  for(const own of w.worldPawns?.owners??[])if(own.kind==='human')names.set(own.actor.id,own.actor.name);
-  const nameFor=(ref:string)=>{const id=ctx.thingIds.get(ref.replace(/^Thing_/,''));return id===undefined?undefined:names.get(id);};
+  // Who took part in an interaction: the person or the animal of this game when
+  // the import kept it, otherwise the name and gender that the save gives.
+  const nodes=new Map<string,XmlNode>(),people=new Map(w.pawns.map(p=>[p.id,p])),animals=new Map((w.wildlife?.animals??[]).map(a=>[a.id,a]));
+  for(const own of w.worldPawns?.owners??[])if(own.kind==='human')people.set(own.actor.id,own.actor);
+  for(const thing of ctx.map.things)if(thing.cls==='Pawn'&&thing.id)nodes.set(thing.id,thing.node);
+  for(const key of ['pawnsAlive','pawnsMothballed','pawnsDead'])for(const node of items(save.game,'world/worldPawns/'+key)){const id=text(node,'id');if(id)nodes.set(id,node);}
+  const party=(ref:string):{reference:string;name?:string|undefined;facts?:string|undefined}=>{
+    const source=ref.replace(/^Thing_/,''),id=ctx.thingIds.get(source),facts=(value:string)=>w.schemaVersion>=653?value:undefined;
+    const person=id===undefined?undefined:people.get(id),animal=id===undefined?undefined:animals.get(id);
+    if(person)return {reference:`Pawn_${person.id}`,name:person.name,facts:facts(pawnFemale653(person,w.seed)?'f':'m')};
+    if(animal)return {reference:`Pawn_${animal.id}`,name:actualAnimalName256(animal),facts:facts(`${animal.species}:${animal.sex==='female'?'f':'m'}`)};
+    const node=nodes.get(source);if(!node)return {reference:ref};
+    return {reference:ref,name:savedIdentity(node).name,...text(node,'def')==='Human'?{facts:facts(text(node,'gender')==='Female'?'f':'m')}:{}};
+  };
   const gather=<T extends {date:number}>(rows:XmlNode[],read:(n:XmlNode)=>T|undefined,limit:number,kind:string):Array<T&{id:number}>=>{
     const accepted:T[]=[];
     for(const row of rows){
@@ -71,10 +84,11 @@ export function importCoreHistory407(ctx:ImportContext):void {
   const interaction=(n:XmlNode):Omit<PlayLog407,'id'>|undefined=>{
     const def=text(n,'intDef'),date=num(n,'ticksAbs'),source=num(n,'logID'),initiator=scalar(n,'initiator'),recipient=scalar(n,'recipient');
     if(n.attrs?.Class!=='PlayLogEntry_Interaction'||!isCoreInteraction407(def)||!number(date)||!initiator||!recipient)return undefined;
-    const initiatorName=nameFor(initiator),recipientName=nameFor(recipient),faction=scalar(n,'initiatorFaction');
+    const from=party(initiator),to=party(recipient),initiatorName=from.name,recipientName=to.name,faction=scalar(n,'initiatorFaction');
     const extras=items(n,'extras').map(x=>label(x.text)).filter((v):v is string=>!!v).slice(0,32);
-    return {def,date,initiator,recipient,extras,...number(source)?{sourceId:source}:{},
-      ...initiatorName?{initiatorName}:{},...recipientName?{recipientName}:{},...faction?{faction}:{}};
+    return {def,date,initiator:from.reference,recipient:to.reference,extras,...number(source)?{sourceId:source}:{},
+      ...initiatorName?{initiatorName}:{},...recipientName?{recipientName}:{},...faction?{faction}:{},
+      ...from.facts?{initiator653:from.facts}:{},...to.facts?{recipient653:to.facts}:{}};
   };
   history.playLog=gather(items(save.game,'playLog/entries'),interaction,PLAY_LOG_LIMIT_407,'Interaction du journal');
   for(const e of history.playLog)notes.def('history',`Interaction : ${e.def}`,'adapted','interaction datée','Historique et références d’acteurs conservés, avec un résumé Elsewhere.');

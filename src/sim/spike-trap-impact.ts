@@ -1,3 +1,5 @@
+import {isExplosiveAnimal256} from './animal-death-explosion-v256.ts';
+import {noteParts653,noteTransition653,openBlow653,silenceBattleLog653} from './battle-log-653.ts';
 import {noteImpact652} from './pawn-records-652.ts';
 import {toughDamage361} from './traits.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
@@ -55,7 +57,7 @@ export function planSpikeTrapImpact(world:World,key:LivingTargetKey,material:Con
   if(target.health&&invalidRecord(world,target,target.health))return;
   try {
     const projection=spikeTrapImpactProjection(world),draft=projection.view,actor=combatTargetByKey(draft,key)!;
-    draft.rng=rngStart;
+    draft.rng=rngStart;silenceBattleLog653(draft);
     const factor=.8+.4*healthRandom(draft),damage=melee/5*factor,penetration=damage*.015;
     // Match the existing projectile/melee owner preparation on this isolated
     // view, including infection timing, medical rest and coupled release.
@@ -102,9 +104,16 @@ export function planSpikeTrapImpact(world:World,key:LivingTargetKey,material:Con
 /** Adopt exactly once. The contact owner immediately composes structure loss
  * and rebuilding in the same synchronous transaction after this guarded step. */
 export function commitSpikeTrapImpact(world:World,plan:SpikeTrapImpactPlan):boolean {
-  const p=prepared.get(plan);
+  const p=prepared.get(plan),before=combatTargetByKey(world,plan.key)?.state;
   if(!p||p.world!==world||p.tick!==world.tick||isCorePhysicalSchema297(Number(world.schemaVersion))&&p.core297!==effectiveCore297(world)||world.rng!==plan.rngBefore||!p.adopt())return false;
   world.rng=plan.rngAfter;prepared.delete(plan);
   if(plan.key.startsWith('pawn:'))for(const impact of plan.impacts)noteImpact652(world,impact.layers,undefined,false,{id:Number(plan.key.slice(5))});
+  // Building_TrapDamager.SpringSub: one DamageEvent_TrapSpike entry, with the
+  // parts and the state of the body after the first of its hits.
+  const blow=openBlow653(world,{k:'harm',x:'spike-trap',b:plan.key}),first=plan.impacts[0];
+  if(first)noteParts653(first);
+  const target=combatTargetByKey(world,plan.key);
+  if(target&&target.state!==before&&(target.state==='downed'||target.state==='dead'))noteTransition653(world,target,target.state==='downed'?'downed':isAnimalTarget(target)&&isExplosiveAnimal256(target.species)?'exploded':'died');
+  blow?.close(true,first?.record);
   return true;
 }

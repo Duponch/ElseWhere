@@ -1,6 +1,7 @@
 import type {NativeControl} from './native-contract';
 import {CardBuilder,wrapCardText,type CardMeasure,type NativeTabCard} from './native-tab-card';
 import {NATIVE_INK,NATIVE_LINE} from './native-ui-scale';
+import type {LogPictogram} from '../ui/journal-pictograms';
 
 /** The Social tab (RimWorld `ITab_Pawn_Social`, `SocialCardUtility`,
  * `InteractionCardUtility`) and the Log tab (`ITab_Pawn_Log`,
@@ -11,12 +12,12 @@ import {NATIVE_INK,NATIVE_LINE} from './native-ui-scale';
  * rows share the width as 23 % relations (grey), 41 % name, 7.5 % opinion of
  * the other (minimum 25), 8.5 % the other's opinion in brackets (minimum 35,
  * dimmed) and 20 % situation (grey), after 5 at the left, a top padding of 3.
- * Log: 630 × 510; three checkboxes at y = 2 (« Tout » x 60, « Social » x 330,
- * « Combat » x 445), a copy button of 18 × 24 at x = width − 60, the list under
+ * Log: 630 × 510; three checkboxes at y = 2 (show all x 60, social x 330,
+ * combat x 445), a copy button of 18 × 24 at x = width − 60, the list under
  * 24, contracted by 10, entries with a gap of 20 around battles, alternating
  * bands at 3 %, headings in Medium. */
 export interface SocialRowSpec {id:string;relations:string;name:string;mine?:number;his?:number;situation:string;hint:string;select?:NativeControl}
-export interface InteractionSpec {id:string;text:string;faded:boolean;hint:string}
+export interface InteractionSpec {id:string;text:string;faded:boolean;hint:string;icon?:LogPictogram;/** The other person (ClickedFromPOV). */select?:NativeControl}
 export interface SocialSpec {type:'social';rows:readonly SocialRowSpec[];interactions:readonly InteractionSpec[]}
 export const SOCIAL_SIZE={width:540,height:510,top:15,pad:10,listRatio:.63,gap:17,textX:29,imageHeight:26,rowTop:3,maxEntries:12} as const;
 /** `SocialCardUtility.CalculateColumnsWidths`. */
@@ -70,7 +71,8 @@ export function layoutSocialTab(spec:SocialSpec,measure:CardMeasure):NativeTabCa
   let logY=0;
   for(const {entry,lines,height} of entries){
     lines.forEach((line,i)=>builder.label(S.textX,logY+i*NATIVE_LINE.small,textWidth,line,{region:'interactions',ink:entry.faded?NATIVE_INK.relation:NATIVE_INK.text,h:Math.max(NATIVE_LINE.small,height/lines.length)}));
-    builder.target({id:'interaction:'+entry.id,x:S.textX,y:logY,w:textWidth,h:height,hint:entry.hint,region:'interactions',highlight:true});
+    if(entry.icon)builder.glyph('journal',1,logY+1,24,24,{region:'interactions',journalIcon:entry.icon});
+    builder.target({id:'interaction:'+entry.id,x:S.textX,y:logY,w:textWidth,h:height,hint:entry.hint,...entry.select?{control:entry.select}:{},region:'interactions',highlight:true});
     logY+=height;
   }
   // Preserve the two independent lists and their Core maximums, but remove
@@ -86,11 +88,11 @@ export function layoutSocialTab(spec:SocialSpec,measure:CardMeasure):NativeTabCa
   return builder.card();
 }
 
-export type LogLineSpec={kind:'header';text:string}|{kind:'gap';height:number}|{kind:'entry';id:string;text:string;hint:string;icon?:import('../ui/journal-events').JournalPictogram};
+export type LogLineSpec={kind:'header';text:string}|{kind:'gap';height:number}|{kind:'entry';id:string;text:string;hint:string;icon?:LogPictogram;select?:NativeControl};
 export interface LogSpec {
   type:'log';toggles:readonly {id:string;label:string;x:number;width:number;on:boolean;control:NativeControl}[];copy:NativeControl;lines:readonly LogLineSpec[];emptyText:string;
 }
-export const LOG_SIZE={width:630,height:510,toolbarY:2,toolbarHeight:24,pad:10,textX:29,imageHeight:26,battleGap:20,alternate:.03} as const;
+export const LOG_SIZE={width:630,height:510,toolbarY:2,toolbarHeight:24,pad:10,textX:29,imageHeight:26,battleGap:20,alternate:.03,maxLines:300} as const;
 export function layoutLogTab(spec:LogSpec,measure:CardMeasure):NativeTabCard{
   const L=LOG_SIZE,builder=new CardBuilder(L.width,L.height,measure);
   // Core's toggles start at its x; the box follows its label at a fixed gap
@@ -117,9 +119,9 @@ export function layoutLogTab(spec:LogSpec,measure:CardMeasure):NativeTabCard{
     else if(item.spec.kind==='entry'){
       if(alternate)builder.fill(0,item.y,width,item.h,NATIVE_INK.rowAlt,'log');
       alternate=!alternate;
-      builder.glyph('journal',0,item.y+2,24,24,{region:'log',journalIcon:item.spec.icon??'command'});
+      if(item.spec.icon)builder.glyph('journal',1,item.y+(item.h-24)/2,24,24,{region:'log',journalIcon:item.spec.icon});
       item.lines.forEach((line,i)=>builder.label(L.textX,item.y+2+i*NATIVE_LINE.small,width-L.textX,line,{region:'log'}));
-      builder.target({id:'log:'+item.spec.id,x:0,y:item.y,w:width,h:item.h,hint:item.spec.hint,region:'log',highlight:true});
+      builder.target({id:'log:'+item.spec.id,x:0,y:item.y,w:width,h:item.h,hint:item.spec.hint,...item.spec.select?{control:item.spec.select}:{},region:'log',highlight:true});
     }
   }
   return builder.card();

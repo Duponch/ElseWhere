@@ -286,6 +286,8 @@ export interface NativeUiActions {
   placeFurniture?:(structureId:number)=>void;
   replant?:(pileId:number)=>void;
   readBillWorkers?:(structureId:number,billId:number)=>Promise<BillWorkerOptions283>;
+  /** Schema 653: the sentences of a Log or Social tab. */
+  readPawnLog?:import('./native-pawn-log-653').ReadPawnLog653;
   cancelCampEntry?:(id:number,groupId:number)=>Promise<unknown>;
   readState?:()=>NativeUiState;
   /** Exact currently displayed custom page, used by long-lived native drafts. */

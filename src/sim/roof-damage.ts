@@ -1,3 +1,4 @@
+import {noteParts653,openBlow653} from './battle-log-653.ts';
 import {noteDamage652} from './pawn-records-652.ts';
 import {incomingDamageFactor361} from './traits.ts';
 import {medicalModel} from './body-model.ts';
@@ -36,8 +37,11 @@ export function damageFromRoofCollapse(world:World,cells:ReadonlySet<number>):vo
     const traits=medicalPartInjuryRule(health,part.id);
     const wasLying=isLying(pawn);
     noteDamage652(world,pawn,amount/HP_UNIT);
+    // RoofCollapserImmediate: DamageEvent_Ceiling.
+    const blow653=openBlow653(world,{k:'harm',x:'ceiling',b:`pawn:${pawn.id}`});
+    noteParts653({layers:amount>0?[{part:part.id,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity:amount}]:[],selected:part.id});
     if(amount>0)addResolvedInjuryBatch(health,[{part:part.id,kind:traits.solid?'crack':traits.skin?'cut':'crush',severity:amount}],()=>healthRandom(randomState));
-    protection.commit();harm();world.rng=randomState.rng;pawn.health=health;reconcilePawnHealth(world,pawn,undefined,true,false,'collapse');
+    protection.commit();harm();world.rng=randomState.rng;pawn.health=health;reconcilePawnHealth(world,pawn,undefined,true,false,'collapse');blow653?.close();
     if(amount>0)disturbance.damage(pawn,world.tick*10,wasLying);
   }
 }

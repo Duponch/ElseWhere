@@ -24,6 +24,8 @@ import { rangedWeaponProfile, shootingAccuracy } from '../../sim/ranged-statisti
 import { meleeDodgeChance, meleeHitChance } from '../../sim/melee-statistics.ts';
 import { meleeStunCore318 } from '../../sim/stun.ts';
 import { BULLET_STAGGER_CORE_TICKS } from '../../sim/stagger.ts';
+import { BATTLE_ENTRY_LIMIT_653, BATTLE_EXIT_CORE_653, BATTLE_KEEP_CORE_653, BATTLE_LIMIT_653 } from '../../sim/battle-log-653.ts';
+import { COMPACT_BULLET_MISS_653, COMPACT_FIRE_653, COMPACT_MELEE_MISS_653 } from '../../sim/pawn-log-653.ts';
 import { MACE_DEFINITIONS_269 } from '../../sim/mace-content-269.ts';
 import { LONGSWORD_DEFINITIONS_270 } from '../../sim/longsword-content-270.ts';
 import { APPAREL_MATERIAL_DEFINITIONS } from '../../sim/apparel-definitions.ts';
@@ -299,6 +301,23 @@ export const COMBAT_DOMAIN: RuleDomain = {
       tables: [table('armure-tissus', 'Matières des vêtements', ['Matière', 'Tranchant', 'Contondant', 'Chaleur', 'Isolation au froid'],
         Object.values(APPAREL_MATERIAL_DEFINITIONS).map(m => [m.label, m.armor.sharp, m.armor.blunt, m.armor.heat, m.coldInsulation]), sim('apparel-definitions.ts', 'APPAREL_MATERIAL_DEFINITIONS'))],
       fidelity: 'core', notes: ['docs/development/armor.md', 'docs/gameplay/natural-armor-v321.md'], related: ['tir', 'melee', 'sante.blessures'],
+    }),
+    rule(K, {
+      id: 'journal-combats', title: 'Journal des combats',
+      text: 'Chaque tir, balle arrivée, coup, explosion, brûlure, chute et mort laisse une entrée qui nomme l’arme, la partie touchée et ce qu’elle devient, pour les personnes, les animaux et les mécanoïdes. Un échange qui touche quelqu’un déjà engagé rejoint son combat ; deux combats qui se rencontrent n’en font plus qu’un ; un combat cesse d’en accueillir après {quiet} tics de RimWorld sans nouvelle de cette personne. Au-delà de {battles} combats, les plus anciens disparaissent s’ils ont plus de {keep} tics, soit {keepDays} jours ; le journal entier garde au plus {entries} entrées. L’onglet Journal abrège : il montre tous les coups qui portent, un tir sur {fire}, une balle perdue sur {miss} (divisée par la longueur de la rafale) et un coup manqué, esquivé ou dévié sur {melee}, à moins de cocher « Tout afficher ». Les phrases sont composées à l’affichage, toujours les mêmes pour une entrée.',
+      values: [
+        code('quiet', 'Fin d’un combat', BATTLE_EXIT_CORE_653, sim('battle-log-653.ts', 'BATTLE_EXIT_CORE_653'), 'tics'),
+        code('battles', 'Combats gardés', BATTLE_LIMIT_653, sim('battle-log-653.ts', 'BATTLE_LIMIT_653')),
+        code('keep', 'Âge d’un combat oublié', BATTLE_KEEP_CORE_653, sim('battle-log-653.ts', 'BATTLE_KEEP_CORE_653'), 'tics'),
+        code('keepDays', 'Âge d’un combat oublié', BATTLE_KEEP_CORE_653 / 60000, sim('battle-log-653.ts', 'BATTLE_KEEP_CORE_653'), 'jours'),
+        code('fire', 'Tirs montrés, un sur', 1 / COMPACT_FIRE_653, sim('pawn-log-653.ts', 'COMPACT_FIRE_653')),
+        code('miss', 'Balles perdues montrées, une sur', 1 / COMPACT_BULLET_MISS_653, sim('pawn-log-653.ts', 'COMPACT_BULLET_MISS_653')),
+        code('melee', 'Coups manqués montrés, un sur', 1 / COMPACT_MELEE_MISS_653, sim('pawn-log-653.ts', 'COMPACT_MELEE_MISS_653')),
+        code('entries', 'Entrées gardées au plus', BATTLE_ENTRY_LIMIT_653, sim('battle-log-653.ts', 'BATTLE_ENTRY_LIMIT_653')),
+      ],
+      sources: [sim('battle-log-653.ts', 'addBattleEntry653'), sim('log-phrases-653.ts', 'battlePhrase653'), sim('pawn-log-653.ts', 'pawnLog653')],
+      fidelity: 'core', fidelityNote: 'BattleLog, Battle, BattleLogEntry_*, LogEntry_DamageResult et ITab_Pawn_Log_Utility du jeu de base ; phrases écrites pour Elsewhere, depuis le schéma 653. Adaptation : le nombre total d’entrées est borné, les plus anciennes partent d’abord.',
+      notes: ['docs/development/journaux-interactions-653-20261222.md'], related: ['tir', 'melee', 'armure', 'humeur.journal-interactions'],
     }),
     rule(K, {
       id: 'saccage', title: 'Saccage de la colonie',

@@ -1,3 +1,4 @@
+import {noteParts653,openBlow653} from './battle-log-653.ts';
 import {apparelProtection} from './apparel-protection.ts';
 import {prepareColonistExternalHarm486} from './colonist-harm-486.ts';
 import {createAnimalMedicalRecord256} from './animal-clinical-age-v256.ts';
@@ -22,7 +23,7 @@ import {TORNADO_FADE_CORE_421,TORNADO_MAX_CORE_421,TORNADO_MIN_CORE_421,type Tor
 import type {Cell,World} from './types.ts';
 import {Perlin,QualityMode} from './verse-noise.ts';
 import {advanceAnimalHealth,commitAnimalImpact} from './wildlife-health.ts';
-import type {LivingTarget} from './combat-target.ts';
+import {combatTargetKey,type LivingTarget} from './combat-target.ts';
 
 let directionNoise:Perlin|undefined;
 const closeRadius=4.2;
@@ -68,9 +69,11 @@ function scratch(w:World,a:LivingTarget,amount:number,core:number):void {
   const resist=natural?naturalArmorProtection321(natural,'sharp',0,random):machine?mechanoidProtection('sharp',0,random,a.mechKind):garments?.protect;
   const hit=resolveUnarmoredMelee(machine?{...current,tick:w.tick}:current,{damage:amount,kind:'scratch'},random,resist,true,true);
   garments?.commit();harm?.();
+  const blow653=openBlow653(w,{k:'harm',x:'tornado',b:combatTargetKey(a)});noteParts653(hit);
   if(animal)commitAnimalImpact(w,a,hit.record,rng,core);
   else if(machine)commitMechanoidImpact(w,a,hit.record,rng,core);
   else{w.rng=rng.rng;a.health=hit.record;reconcilePawnHealth(w,a,undefined,true);}
+  blow653?.close();
 }
 
 function damageCells(w:World,center:Cell,cells:Cell[],core:number,draw:()=>number,far:boolean):boolean {

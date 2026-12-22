@@ -188,7 +188,6 @@ import './ui/zone-controls.css';
 import './ui/storage-item-controls.css';
 import { updateUnfinishedInspection } from './ui/unfinished-inspection';
 import { createSocialInspection,updateSocialInspection } from './ui/social-inspection';
-import { createJournalInspection,updateJournalInspection } from './ui/journal-inspection';
 import { createRaidUI } from './ui/raids';
 import { createStatusAlerts } from './ui/status-alerts';
 import type { NotificationTarget } from './ui/notification-focus';
@@ -266,7 +265,6 @@ import './style.css';
 import './ui/colonist-inspector.css';
 import './ui/cell-inspector.css';
 import './ui/inspection-dossiers.css';
-import './ui/journal-inspection.css';
 import { presentCellDescription, type CellHealth } from './ui/cell-inspector';
 import { clickedMapObject,mapObjectExists,nextMapObject,type MapObjectSelection } from './ui/map-object-selection';
 import { DEFAULT_PLAN_COLOR_369,planById369,planLabel369,type PlanColor369 } from './sim/plans-369';
@@ -524,6 +522,7 @@ const client = (() => {
     get hasPendingPresentationRequests(){return native.hasPendingPresentationRequests;},
     orderOptions: (...args: Parameters<SimulationClient['orderOptions']>) => native.orderOptions(...args),
     billWorkerOptions: (...args: Parameters<SimulationClient['billWorkerOptions']>) => native.billWorkerOptions(...args),
+    pawnLog: (...args: Parameters<SimulationClient['pawnLog']>) => native.pawnLog(...args),
     setSpeed: (...args: Parameters<SimulationClient['setSpeed']>) => native.setSpeed(...args),
     setThreatPauseMode: (mode:ThreatPauseMode) => native.setThreatPauseMode(mode),
     setDevMode: (enabled:boolean,god:boolean) => native.setDevMode(enabled,god),
@@ -1648,6 +1647,7 @@ function nativeActions():NativeUiActions {
     },
     selectObject:object=>selectObjects([object]),
     readBillWorkers:(structureId,billId)=>client.billWorkerOptions(structureId,billId),
+    readPawnLog:(query,mark)=>client.pawnLog(query,mark),
     cancelCampEntry:(id,groupId)=>client.cancelCampEntry256(id,groupId),
     placeFurniture:structureId=>{const object=snapshot&&furnitureObject(snapshot,structureId);if(!object)return;
       installationId=structureId;placementOrientation=object.orientation;applyTool('install');renderer?.setFurniturePlacement(object);setPanel(null,true);},
@@ -2491,7 +2491,6 @@ function rebuildInspector() {
     setTooltip(el('selected-information'),{title:'Informations',body:'Afficher les statistiques disponibles du personnage.'});
     createMoodInspection(panel);
     createSocialInspection(panel,renderState);
-    createJournalInspection(panel);
     createSkillsInspection(panel);
     createEquipmentInspection(panel,current,send);
     createHealthInspection(panel,()=>current()?.pawn,send,managed,healthSurgeryActionsAvailable280(inspected,snapshot.schemaVersion)?{version:()=>current()?.world.schemaVersion,request:(pawnId,part)=>send({type:'surgery-request',pawnId,part}),cancel:pawnId=>send({type:'surgery-cancel',pawnId}),install:(pawnId,part,implant)=>send({type:'surgery-install',pawnId,part,implant}),remove:(pawnId,part)=>send({type:'surgery-remove-prosthetic',pawnId,part}),removePart:(pawnId,part)=>send({type:'surgery-remove-part',pawnId,part}),exciseCarcinoma:(pawnId,part,conditionId)=>send({type:'surgery-excise-carcinoma',pawnId,part,conditionId}),common:(pawnId,operation)=>send({type:'surgery-common',pawnId,part:'torso',operation})}:undefined);
@@ -2856,7 +2855,6 @@ function renderState() {
       roomInspection.update(el('inspector'), world, pawn);
       updateMoodInspection(el('inspector'),world,pawn);
       updateSocialInspection(el('inspector'),world,pawn);
-      updateJournalInspection(el('inspector'),world,pawn);
       setTooltip(el('selected-action'),{title:'Activité',body:coupleActivity285(world,pawn)?.description??queryPawnStatus(world,pawn,food).reason});
     }
   } else if (selectedCell) {

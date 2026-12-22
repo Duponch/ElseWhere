@@ -1,3 +1,4 @@
+import {noteParts653} from './battle-log-653.ts';
 import {noteImpact652} from './pawn-records-652.ts';
 import {noteColonyPawnDamage647} from './raid-assault-647.ts';
 import {noteHarm574} from './raider-gear-574.ts';
@@ -39,7 +40,7 @@ export function damagePawnWithBomb(w:World,p:Pawn,core:number,amount=BOMB_AMOUNT
   const impact=resolveBombImpact(p.health??createMedicalRecord(w.tick),{damage:toughDamage361(p,amount)},()=>healthRandom(random),guard.protect,soft);
   guard.commit();harm();w.rng=random.rng;p.health=impact.record;
   noteHarm574(w,p,core);
-  noteColonyPawnDamage647(w,p,impact.layers);noteImpact652(w,impact.layers,instigator,false,p);
+  noteColonyPawnDamage647(w,p,impact.layers);noteImpact652(w,impact.layers,instigator,false,p);noteParts653(impact);
   const deathSource=p.visitor?notifyVisitorImpact389(w,p,toughDamage361(p,amount),core,instigator):undefined;
   reconcilePawnHealth(w,p,undefined,true,false,deathSource,instigator);
   if(amount>0)notifyHarmedMe(w,p,instigator);
@@ -54,7 +55,7 @@ export function damageAnimalWithBomb(w:World,a:WildAnimal,core:number,center:Cel
   requireAnimalDeathCapacity256(w,a);advanceAnimalHealth(w,a);if(a.health?.death)return null;
   const random={rng:w.rng},record=a.health??createAnimalMedicalRecord256(w,a);
   const impact=resolveBombImpact(record,{damage:amount},()=>healthRandom(random),undefined,soft);
-  noteImpact652(w,impact.layers,instigator);commitAnimalImpact(w,a,impact.record,random,core,instigator);
+  noteImpact652(w,impact.layers,instigator);noteParts653(impact);commitAnimalImpact(w,a,impact.record,random,core,instigator);
   // Schema 348: the explosion's instigator may enrage the animal before its flight.
   if(isManhunterRevengeSchema348(w.schemaVersion)){const draw={rng:w.rng};rollManhunterOnHarm348(w,a,instigator,draw,core);w.rng=draw.rng;}
   if(impact.layers.some(l=>l.severity>0)){scareAnimal(w,a,center,core);delayAnimalImpact(a,core);}

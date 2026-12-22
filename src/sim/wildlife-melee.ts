@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {animalDefenseTarget415} from './animal-defense-415.ts';
 import {isCorePhysicalSchema297} from './physical-schema-297.ts';
 import {hiveAttackTarget256,advanceHiveStructureMelee256} from './cave-hive-lord-256.ts';
@@ -102,6 +103,7 @@ export function advanceAnimalMelee(w:World,a:WildAnimal,core:number,blocked:()=>
     const raw=Math.max(1,tool.damage*(.8+healthRandom(state)*.4)),damage=Math.floor(raw)+Number(healthRandom(state)<raw%1);
     a.strike={targetId:door.id,structure:{x:door.x,z:door.z},atCore:core,untilCore:core+tool.cooldownCore,tool:tool.id,outcome:'hit'};
     if(!damageBarrier(w,door,damage,state.rng)){delete a.strike;return false;}
+    addBattleEntry653(w,{k:'melee',a:`animal:${a.id}`,b:`b:${door.kind}`,x:tool.kind,q:tool.id});
     a.path=[];a.state='idle';bash.remaining--;
     if(!w.structures.includes(door)||bash.remaining===0)delete m.door;
     return true;

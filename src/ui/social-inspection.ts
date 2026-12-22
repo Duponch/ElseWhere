@@ -1,7 +1,6 @@
 import { opinionCauses,opinionOf,SOCIAL_LABELS } from '../sim/social-state';
 import { isColonist } from '../sim/affiliation';
 import { TICKS_PER_DAY,type Pawn,type World } from '../sim/types';
-import { pawnJournalRows } from './journal-inspection';
 import { setTooltip } from './tooltip';
 import { captureHumanOwners } from '../sim/human-owners';
 import { captureRelationshipPeople } from '../sim/relationship-namespace';
@@ -63,16 +62,12 @@ export function createSocialInspection(panel:HTMLElement,onOpen:()=>void):void {
   table.innerHTML='<thead><tr><th scope="col">Personne</th><th scope="col">Opinion</th><th scope="col">Avis réciproque</th></tr></thead><tbody></tbody>';
   const lastTitle=document.createElement('h4');lastTitle.textContent='Dernier échange';
   const last=document.createElement('p');last.id='social-last';
-  const history=document.createElement('ol');history.id='social-history';
-  details.append(title,table,lastTitle,last,history);const anchor=panel.querySelector('#manage-work');if(anchor)anchor.before(details);else panel.append(details);
+  details.append(title,table,lastTitle,last);const anchor=panel.querySelector('#manage-work');if(anchor)anchor.before(details);else panel.append(details);
 }
 
 export function updateSocialInspection(panel:HTMLElement,world:World,pawn:Pawn):void {
   if(!panel.querySelector<HTMLDetailsElement>('#social-inspection')?.open)return;
   panel.querySelector('#social-last')!.textContent=socialLastText(world,pawn);
-  const history=panel.querySelector<HTMLElement>('#social-history')!,events=pawnJournalRows(world,pawn).filter(row=>row.kind==='social').slice(0,12),historySignature=JSON.stringify(events);
-  if(history.dataset.signature!==historySignature){history.dataset.signature=historySignature;history.replaceChildren(...events.map(event=>{const li=document.createElement('li');li.textContent=event.text;li.tabIndex=0;return li;}));}
-  events.forEach((event,index)=>setTooltip(history.children[index] as HTMLElement,{title:'Interaction sociale',body:`Il y a ${((world.tick-event.tick)/(TICKS_PER_DAY/24)).toFixed(1)} h.\n${event.text}`}));
   const rows=socialOpinionRows(world,pawn),body=panel.querySelector<HTMLElement>('#social-opinions tbody')!,signature=JSON.stringify(rows);
   if(body.dataset.signature===signature)return;body.dataset.signature=signature;
   const focused=document.activeElement instanceof HTMLElement&&body.contains(document.activeElement)?document.activeElement:null;

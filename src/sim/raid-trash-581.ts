@@ -1,3 +1,4 @@
+import {addBattleEntry653} from './battle-log-653.ts';
 import {isConduitKind} from './conduit-kinds-382.ts';
 import {isIedTrapKind357} from './ied-traps-357.ts';
 import {structureFlammability,structureMaxHp} from './thing-damage-rules.ts';
@@ -508,6 +509,7 @@ function advanceThrow582(w:World,p:Pawn,job:RaidTrash581,getBlocked:NavigationGr
   }
   if(now<job.stanceCore)return true;
   emitStructureThrow582(w,p,s,plan,noFriendlyFire);
+  if(!bursting)addBattleEntry653(w,{k:'fire',a:`pawn:${p.id}`,b:'kind'in s?`b:${s.kind}`:'r:rock',w:plan.weapon.item,...(plan.profile.burst?.shots??1)>1?{u:1}:{}});
   // Verb.WarmupComplete/TryCastNextBurstShot: the next shot of a burst follows
   // after its gap, the last one the weapon cooldown.
   const burst=any&&plan.profile.burst&&plan.profile.burst.shots>1?plan.profile.burst:undefined;

@@ -63,14 +63,7 @@ test('V199 native prepared UI: real policies, independent filters, anatomical/it
     await page.locator('[data-health-tab="operations"]').click();await expect(clinical).toBeVisible();await expect(page.locator('.health-overview')).toBeHidden();
     await expect(page.locator('.health-operations')).toContainText('Aucune opération disponible.');
     await page.screenshot({path:testOutputPath('artifacts/ui-v199-operations.png')});
-    await pawnTab(page,'journal');
-    await expect(page.locator('#pawn-journal-rows>li:visible')).toHaveCount(2);
-    await page.locator('[data-journal-filter="social"]').click();await expect(page.locator('[data-journal-filter="combat"]')).toHaveAttribute('aria-checked','true');
-    await expect(page.locator('#pawn-journal-rows>li:visible')).toHaveCount(1);await expect(page.locator('#pawn-journal-rows>li:visible')).toContainText('combat');
-    await page.locator('[data-journal-filter="combat"]').click();await expect(page.locator('#pawn-journal-empty')).toBeVisible();
-    await page.locator('[data-journal-filter="all"]').click();await expect(page.locator('#pawn-journal-rows>li:visible')).toHaveCount(2);
-    await page.screenshot({path:testOutputPath('artifacts/ui-v199-journal.png')});
-    await pawnTab(page,'social');await expect(page.locator('#social-history')).toContainText('Bavardage');
+    await pawnTab(page,'social');
     await page.screenshot({path:testOutputPath('artifacts/ui-v199-social.png')});
     await pawnTab(page,'gear');await expect(page.locator('#equipment-details')).toContainText('Chemise en tissu');
     await page.screenshot({path:testOutputPath('artifacts/ui-v199-gear.png')});

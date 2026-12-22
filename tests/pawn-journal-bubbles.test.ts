@@ -1,7 +1,7 @@
 import {afterEach,expect,test,vi} from 'vitest';
 import * as THREE from 'three/webgpu';
 import type {Pawn,World,WorldEvent} from '../src/sim/types';
-import {ConfirmedJournalCursor,personalJournalEvents,journalPictogram} from '../src/ui/journal-events';
+import {ConfirmedJournalCursor,personalJournalKind,journalPictogram} from '../src/ui/journal-events';
 import {PawnJournalFeedback,JOURNAL_BUBBLE_LIMITS} from '../src/render/pawn-journal-feedback';
 import {MapLabelBatch} from '../src/render/MapLabelBatch';
 import {PawnJournalBubbles} from '../src/render/PawnJournalBubbles';
@@ -74,10 +74,10 @@ test('text events never choose a homonym or a substring as an actor; renaming, d
   }finally{queue.dispose();}
 });
 
-test('personal journal and history share semantic pictograms; unrelated jobs do not become invented social dialogue',()=>{
+test('bubbles and history share semantic pictograms; unrelated jobs do not become invented social dialogue',()=>{
   const events:WorldEvent[]=[event(1),{tick:11,type:'need',message:'Ada a insulté Noé.'},{tick:12,type:'need',message:'Ada et Noé deviennent partenaires.'},{tick:13,type:'need',message:'Frénésie incendiaire : Ada.'},{tick:14,type:'job',message:'Ada a retiré un meuble.'}];
-  const rows=personalJournalEvents(world(events,14),pawn());expect(rows.map(r=>r.icon)).toEqual(['mental','romance','insult','chat']);
-  for(const row of rows)expect(row.icon).toBe(journalPictogram(row.event));expect(journalPictogram(events[4]!)).toBe('work');
+  const rows=events.map((event,index)=>({event,index,icon:journalPictogram(event)})).filter(row=>personalJournalKind(row.event)).reverse();expect(rows.map(r=>r.icon)).toEqual(['mental','romance','insult','chat']);
+  expect(journalPictogram(events[4]!)).toBe('work');
   const card=layoutLogTab({type:'log',toggles:[],copy:{id:'copy',label:'Copier',onActivate:()=>{}},emptyText:'',lines:rows.map(row=>({kind:'entry',id:String(row.index),text:row.event.message,hint:'',icon:row.icon}))},(text)=>text.length*7);
   expect(card.items.filter(item=>item.k==='glyph'&&item.glyph==='journal').map(item=>item.k==='glyph'&&item.journalIcon)).toEqual(rows.map(row=>row.icon));
 });
