@@ -27,6 +27,7 @@ test('numeric columns, literal changed subtrees, retained suffixes, -0 and own u
  h.human[0]!.hunger=.125;h.human[0]!.rest=0;h.human[0]!.path.shift();h.human[0]!.skills.mining.xp=3;h.animal[0]!.age++;
  const second=h.capture();expect(second.wire.world.pawns).toBe(0);const changed=second.columns.pawns;
  expect(changed.mode).toBe('rows');if(changed.mode!=='rows')throw Error('No columns');expect(changed.full).toHaveLength(0);expect(changed.numbers).toHaveLength(6);expect(changed.tails).toHaveLength(3);
+ expect(changed.values).toEqual([]);expect(changed.nested).toEqual([1,4,1,2,0,1,3]);
  const view=h.adopt(second);expect(Object.is(view.pawns[0]!.rest,0)).toBe(true);expect(Object.hasOwn(view.pawns[0]!,'optional')).toBe(true);
  expect(view.pawns[0]!.path[0]).toBe(oldPath[1]);expect(view.pawns[1]).toBe(first.pawns[1]);expect(first).toStrictEqual(firstHash);
  expect(isOwnedResidentActorListInternal(view.pawns)).toBe(true);expect(isOwnedResidentActorListInternal(Object.freeze([...view.pawns]))).toBe(false);
@@ -45,7 +46,7 @@ test('shape change, key order, membership and reorder are explicit full rows; ch
 });
 
 test('malformed columns, duplicate/unknown fields, bad markers, accessors and depth refuse without advancing',()=>{
- const h=harness(),first=h.adopt(h.capture());h.human[0]!.hunger=.25;h.human[0]!.skills.mining.level=4;const good=h.capture();
+ const h=harness(),first=h.adopt(h.capture());h.human[0]!.hunger=.25;h.human[0]!.skills={mining:{level:4,xp:0},cooking:{level:1,xp:0}};const good=h.capture();
  const corruptions:((row:any)=>void)[]=[
   r=>{r.columns.pawns.numbers=new Float64Array([1,1,NaN]);},
   r=>{r.columns.pawns.numbers=new Float64Array([1,0,7]);},
@@ -60,6 +61,30 @@ test('malformed columns, duplicate/unknown fields, bad markers, accessors and de
  for(const corrupt of corruptions){const row=structuredClone(good);corrupt(row);expect(h.reader.prepare(row.wire,row.columns)).toBeUndefined();}
  const get=structuredClone(good) as any;let reads=0;Object.defineProperty(get.columns.pawns.values[0][2],'bad',{enumerable:true,get(){reads++;return true;}});
  expect(h.reader.prepare(get.wire,get.columns)).toBeUndefined();expect(reads).toBe(0);expect(first.pawns[0]!.hunger).toBe(1);expect(h.adopt(good).pawns[0]!.hunger).toBe(.25);
+});
+
+test('changed leaves of deep records and arrays share the untouched branches and keep every distinction',()=>{
+ const h=harness(),social={rng:7,opinions:{2:{base:5,memories:[{kind:'chat',at:1},{kind:'insult',at:2}]},9:{base:-0,memories:[]}},last:undefined as unknown,flags:[true,false,null]};
+ h.human[0]!.social=social;const first=h.adopt(h.capture()),before=structuredClone(first);
+ social.rng=8;social.opinions[2].memories[1]!.at=3;social.opinions[9].base=0;social.last=null;social.flags[2]=undefined as unknown as null;
+ const wire=h.capture();if(wire.columns.pawns.mode!=='rows')throw Error('No rows');
+ expect(wire.columns.pawns.values).toEqual([]);
+ const at=Object.keys(h.human[0]!).indexOf('social');
+ expect(wire.columns.pawns.nested).toStrictEqual([1,at,5, 1,0,8, 5,1,0,1,1,1,3, 3,1,1,0,0, 1,2,null, 2,3,2,undefined]);
+ const next=h.adopt(wire),was=(first.pawns[0] as Row).social,is=(next.pawns[0] as Row).social;
+ expect(Object.is(is.opinions[9].base,0)).toBe(true);expect(is.opinions[2].memories[0]).toBe(was.opinions[2].memories[0]);expect(is.opinions[9].memories).toBe(was.opinions[9].memories);
+ expect(first).toStrictEqual(before);expect(Object.isFrozen(is.opinions[2].memories)&&Object.isFrozen(is.opinions[2].memories[1])).toBe(true);
+ // A branch that changes shape travels whole, inside an otherwise shared field.
+ social.opinions[2].memories.push({kind:'praise',at:4});social.rng=9;const grown=h.capture();if(grown.columns.pawns.mode!=='rows')throw Error('No rows');
+ expect(grown.columns.pawns.nested).toStrictEqual([1,at,2, 1,0,9, 3,1,0,1,social.opinions[2].memories]);
+ const corruptions:((nested:unknown[])=>void)[]=[
+  n=>{n[2]=1;},n=>{n[2]=3;},n=>{n[2]=0;},n=>{n[4]=40;},n=>{n[4]=-1;},n=>{n[4]='rng';},n=>{n[5]=8;},n=>{n[3]=0;},n=>{n[3]=500;},n=>{n.pop();},n=>{n.push(1);},n=>{n[0]=77;},n=>{n[1]=0;},
+  n=>{n[1]=1;},n=>{n.splice(6,0,1,0,10);n[2]=3;},n=>{n[7]=0;},n=>{n.push(1,at,1,1,0,11);},n=>{n[10]=NaN;},
+ ];
+ for(const corrupt of corruptions){const row=structuredClone(grown) as any;corrupt(row.columns.pawns.nested);expect(h.reader.prepare(row.wire,row.columns),String(corrupt)).toBeUndefined();}
+ let reads=0;const get=structuredClone(grown) as any;Object.defineProperty(get.columns.pawns.nested,5,{enumerable:true,configurable:true,get(){reads++;return 9;}});
+ expect(h.reader.prepare(get.wire,get.columns)).toBeUndefined();expect(reads).toBe(0);
+ const last=h.adopt(grown);expect((last.pawns[0] as Row).social.opinions[2].memories).toHaveLength(3);expect(first).toStrictEqual(before);
 });
 
 test('actual resident v3 admission keeps full public oracle and commits actors with auxiliary, natural and strict World',()=>{

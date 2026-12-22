@@ -73,7 +73,7 @@ test('prototype pollution after a successful cached adoption is reread, includin
 
 test('a frozen caller Proxy keeps its strict traps and receives no immutable graph proof',()=>{
  const v=validators(),reader=new ResidentActorsFrameOwner();let poisoned=false;
- const row=new Proxy({id:1,hunger:.5},{has(target,key){return key==='forbidden379'&&poisoned||Reflect.has(target,key);}}),rows={mode:'rows',reset:true,count:1,removed:[],full:[row],numbers:new Float64Array(),values:[],tails:new Float64Array()};
+ const row=new Proxy({id:1,hunger:.5},{has(target,key){return key==='forbidden379'&&poisoned||Reflect.has(target,key);}}),rows={mode:'rows',reset:true,count:1,removed:[],full:[row],numbers:new Float64Array(),values:[],nested:[],tails:new Float64Array()};
  const packet={type:'snapshot',kind:'checkpoint',epoch:1,revision:1,stepMs:0,speed:0,world:{nextId:10,tick:0,pawns:0}} as unknown as SnapshotMessage<true>;
  const draft=reader.prepare(packet,{pawns:rows,animals:{mode:'literal'}});expect(draft).toBeDefined();const pawns=draft!.packet.world.pawns;expect(pawns[0]).toBe(row);expect(Object.isFrozen(row)).toBe(true);
  expect(v.construction.transport({resources:pawns},379)).toBe(true);poisoned=true;expect(v.construction.transport({resources:pawns},379)).toBe(false);

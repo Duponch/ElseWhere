@@ -15,11 +15,13 @@ import {verifyTerrainWriteCaches} from '../sim/terrain-mutation-journal';
 export const RESIDENT_AUXILIARY_KEYS=['stockpiles','home','roofing'] as const;
 export type ResidentAuxiliaryKey=typeof RESIDENT_AUXILIARY_KEYS[number];
 type Presence={readonly present:false}|{readonly present:true;readonly value:unknown};
+/** Only the roof work cursor moved: the lists stay those of the predecessor. */
+interface RoofCursor {readonly present:true;readonly cursor:number}
 interface Held {readonly presence:Presence;readonly token:object}
 type Sections=Record<ResidentAuxiliaryKey,Held>;
 export interface ResidentAuxiliaryDelta {
  readonly epoch:number;readonly revision:number;readonly tick:number;readonly checkpoint:boolean;
- readonly baseRevision?:number;readonly sections:Partial<Record<ResidentAuxiliaryKey,Presence>>;
+ readonly baseRevision?:number;readonly sections:Partial<Record<ResidentAuxiliaryKey,Presence|RoofCursor>>;
  /** Omitted only by the legacy v3 lane, whose World.filth stays literal. */
  readonly filth?:ResidentFilthDelta;
  readonly motion?:ResidentMotionDelta;
@@ -97,6 +99,17 @@ function sameData(before:unknown,value:unknown):boolean {
 function samePresence(before:Presence|undefined,world:object,key:ResidentAuxiliaryKey):boolean {
  const present=own(world,key);return !!before&&before.present===present&&(!present||before.present&&sameData(before.value,(world as Record<string,unknown>)[key]));
 }
+/** The roof lists hold thousands of cells and change seldom; the work cursor
+ * beside them advances on most ticks. Returns the captured roofs with the new
+ * cursor when nothing else differs. */
+function roofCursorOnly(before:Presence|undefined,world:object):{readonly presence:Presence;readonly wire:RoofCursor}|undefined {
+ const value=own(world,'roofing')?(world as {roofing?:unknown}).roofing:undefined;
+ if(!before?.present||!dataRecord(value)||!integer(value.cursor))return;
+ const held=before.value as Record<string,unknown>,left=held&&typeof held==='object'?capturedKeys.get(held):undefined,keys=Object.keys(value);
+ if(!left||keys.length!==left.length||!integer(held.cursor)||keys.some((key,i)=>key!==left[i]||key!=='cursor'&&!sameData(held[key],value[key])))return;
+ const next={...held,cursor:value.cursor};capturedKeys.set(next,left);
+ return {presence:Object.freeze({present:true as const,value:Object.freeze(next)}),wire:Object.freeze({present:true as const,cursor:value.cursor})};
+}
 const capturedJobRows=new WeakMap<object,{readonly source:World['jobs'];readonly rows:World['jobs']}>();
 /** Synchronous handoff within the fixed publication. The retained encoder
  * already checked and froze this exact source for this exact wire packet. */
@@ -123,7 +136,7 @@ export class ResidentAuxiliaryEncoder {
   const checkpoint=packet.kind==='checkpoint';
   if(!integer(packet.epoch,1)||!integer(packet.revision,1)||!integer(packet.world.tick)
    ||!checkpoint&&(packet.epoch!==this.epoch||packet.baseRevision!==this.revision||packet.revision!==this.revision+1||packet.world.tick<this.tick))throw Error('Missing auxiliary producer predecessor');
-  const sections:Partial<Record<ResidentAuxiliaryKey,Presence>>={},next:Partial<Record<ResidentAuxiliaryKey,Presence>>={...this.previous};
+  const sections:Partial<Record<ResidentAuxiliaryKey,Presence|RoofCursor>>={},next:Partial<Record<ResidentAuxiliaryKey,Presence>>={...this.previous};
   const world={...packet.world} as Record<string,unknown>;
   // Only the closed producer supplies this exact source array. Public
   // snapshots still read mutable caller values on every capture.
@@ -135,6 +148,8 @@ export class ResidentAuxiliaryEncoder {
    if(!checkpoint&&sameStockpiles&&verifyTerrainWriteCaches&&!samePresence(this.previous[key],packet.world,key))
     throw Error('Owned stockpile rows differ from their publication revision');
    if(checkpoint||!sameStockpiles&&!samePresence(this.previous[key],packet.world,key)){
+    const moved=key==='roofing'&&!checkpoint?roofCursorOnly(this.previous.roofing,packet.world):undefined;
+    if(moved){sections[key]=moved.wire;next[key]=moved.presence;world[key]=0;continue;}
     // All captures stage before any producer state is committed. No getter or
     // mutable World is retained if a later section fails its copy.
     const presence:Presence=Object.freeze(own(packet.world,key)?{present:true as const,value:copyData((packet.world as unknown as Record<string,unknown>)[key])}:{present:false as const});
@@ -227,8 +242,14 @@ export class ResidentAuxiliaryFrameOwner {
   for(const key of RESIDENT_AUXILIARY_KEYS){
    let held:Held|undefined;
    if(own(raw.sections,key)){
-    const value=raw.sections[key];if(!dataRecord(value)||typeof value.present!=='boolean'||!exactKeys(value,value.present?['present','value']:['present'])||value.present&&!validData(value.value))return;
-    held={presence:value as unknown as Presence,token:{}};
+    const value=raw.sections[key],before=old?.sections[key];
+    if(key==='roofing'&&dataRecord(value)&&exactKeys(value,['present','cursor'])){
+     // The same lists, hence the same drawing token.
+     const roofs=before?.presence.present?before.presence.value:undefined;
+     if(checkpoint||!before||value.present!==true||!integer(value.cursor)||!dataRecord(roofs)||!integer(roofs.cursor))return;
+     held={presence:{present:true,value:{...roofs,cursor:value.cursor}},token:before.token};
+    }else if(!dataRecord(value)||typeof value.present!=='boolean'||!exactKeys(value,value.present?['present','value']:['present'])||value.present&&!validData(value.value))return;
+    else held={presence:value as unknown as Presence,token:{}};
    }else held=old?.sections[key];
    if(!held)return;
    const present=own(world,key);if(present!==held.presence.present||present&&world[key]!==0)return;

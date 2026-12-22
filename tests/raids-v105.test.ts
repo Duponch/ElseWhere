@@ -35,7 +35,9 @@ function afterIntro(world:World):void {
   expect(world.raids!.active!.composition).toBeUndefined();
   injurePawn(world,first,'brain','crush',99000);advanceRaids(world);
   expect(world.raids!.active).toBeUndefined();
-  const forged=structuredClone(world);forged.raids!.last!.composition={budget:40,roster:['drifter']};
+  // Since schema 646 the storyteller can change in play: only a composed raid
+  // older than Randy's first possible one (one day) is impossible.
+  const forged=structuredClone(world);forged.raids!.last!.composition={budget:40,roster:['drifter']};forged.raids!.last!.tick=5999;
   expect(validateRaids(forged,forged.schemaVersion,new Set())).toContain('Invalid raid outcome.');
 }
 

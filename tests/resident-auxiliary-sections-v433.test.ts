@@ -43,6 +43,27 @@ test('roof designation text follows the admitted section revision and rereads mu
  h.world.roofing!.build.push(4);expect(reader.read(h.world,true)).toBe('3,4;;;undefined;undefined');
 });
 
+test('a moved roof work cursor travels alone and keeps the lists and the drawing token',()=>{
+ const h=harness();h.world.roofing={constructed:[7,8],build:[1,2,3],remove:[],cursor:0,natural:{thin:[4],thick:[5]}};
+ const a=h.send(),token=readResidentAuxiliaryFrame(a.world)!.token('roofing');
+ h.world.roofing.cursor=2;const b=h.send();
+ expect(b.envelope.auxiliary.sections).toStrictEqual({roofing:{present:true,cursor:2}});
+ expect(b.world.roofing).toStrictEqual(h.world.roofing);expect(a.world.roofing!.cursor).toBe(0);
+ for(const key of ['constructed','build','remove','natural'] as const)expect(b.world.roofing![key]).toBe(a.world.roofing![key]);
+ expect(readResidentAuxiliaryFrame(b.world)!.token('roofing')).toBe(token);
+ // Still compared with the sent lists: a list that changes with the cursor is sent whole.
+ h.world.roofing.cursor=0;h.world.roofing.build=[2,3];const c=h.send();
+ expect(c.envelope.auxiliary.sections.roofing).toStrictEqual({present:true,value:h.world.roofing});
+ expect(readResidentAuxiliaryFrame(c.world)!.token('roofing')).not.toBe(token);
+ h.world.roofing.cursor=1;const good=h.capture();
+ for(const cursor of [-1,.5,'1',undefined]){
+  const bad=structuredClone(good.envelope);Object.assign(bad.auxiliary.sections.roofing!,{cursor});expect(h.reader.adopt(h.unwrap(bad)).status).toBe('resync');
+ }
+ const other=structuredClone(good.envelope);Object.assign(other.auxiliary.sections,{home:{present:true,cursor:1}});expect(h.reader.adopt(h.unwrap(other)).status).toBe('resync');
+ expect(h.reader.adopt(h.unwrap(good.envelope)).status).toBe('applied');
+ const fresh=h.send(true);expect(fresh.envelope.auxiliary.sections.roofing).toStrictEqual({present:true,value:h.world.roofing});
+});
+
 test('unchanged same-tick auxiliary fields borrow exact old identities after complete reconstruction and leave public snapshots literal',()=>{
  const h=harness(),a=h.send(),before=structuredClone(a.world),first=readResidentAuxiliaryFrame(a.world)!;
  const b=h.send();expect(b.envelope.version).toBe(3);expect(b.envelope.auxiliary.sections).toStrictEqual({});
@@ -74,7 +95,7 @@ test('owned stockpile captures follow admitted policy and membership writes',()=
 
 test('in-place nested edits at the same tick replace exact sections while filth uses exact independent rows',()=>{
  const h=harness(),a=h.send(),before=structuredClone(a.world),tokens=readResidentAuxiliaryFrame(a.world)!;
- h.world.stockpiles[0]!.filters.food=false;h.world.stockpiles[0]!.items!.wood=false;h.world.home!.push(3);h.world.roofing!.cursor=1;h.world.filth!.cleaned=1;
+ h.world.stockpiles[0]!.filters.food=false;h.world.stockpiles[0]!.items!.wood=false;h.world.home!.push(3);h.world.roofing!.cursor=1;h.world.roofing!.build.push(3);h.world.filth!.cleaned=1;
  const b=h.send();expect(Object.keys(b.envelope.auxiliary.sections).sort()).toEqual([...RESIDENT_AUXILIARY_KEYS].sort());
  for(const key of RESIDENT_AUXILIARY_KEYS){expect(b.world[key]).not.toBe(a.world[key]);expect(readResidentAuxiliaryFrame(b.world)!.token(key)).not.toBe(tokens.token(key));}
  expect(b.world.tick).toBe(a.world.tick);expect(a.world).toStrictEqual(before);

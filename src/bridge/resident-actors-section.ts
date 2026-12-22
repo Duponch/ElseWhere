@@ -4,7 +4,8 @@ import {isOrdinaryResidentOwnerRecord379,isOrdinaryResidentOwnerArray379,residen
 
 /** Fixed resident transport, not a save format. A row whose own field layout
  * changes is sent whole; otherwise its numeric edits share one Float64 column
- * of (id, field ordinal, value). Other changed fields are literal values;
+ * of (id, field ordinal, value). A field that keeps its shape sends only its
+ * changed leaves; other changed fields are literal values;
  * shrinking paths can name a retained suffix instead. Both sides preserve the
  * order and presence of every actor and property, including own undefined.
  * No live SIM object is used as the producer's comparison witness. */
@@ -13,6 +14,9 @@ type Edit=readonly [id:number,field:number,value:unknown];
 type Rows={readonly mode:'rows';readonly reset:boolean;readonly count:number;
  readonly removed:readonly number[];readonly full:readonly Data[];
  readonly numbers:Float64Array;readonly values:readonly Edit[];readonly tails:Float64Array;
+ /** Flat groups (id, field ordinal, count, then count times: path length,
+  * path of ordinals, value), paths in strictly increasing order. */
+ readonly nested:readonly unknown[];
  readonly order?:readonly number[]};
 type ListDelta={readonly mode:'literal'}|Rows;
 export interface ResidentActorsDelta {readonly pawns:ListDelta;readonly animals:ListDelta}
@@ -35,6 +39,10 @@ function sameKeys(a:readonly string[],b:readonly string[]):boolean {
 }
 function write(row:Data,key:string,value:unknown):void {
  if(key==='__proto__'&&!own(row,key))Object.defineProperty(row,key,{value,enumerable:true,writable:true,configurable:true});else row[key]=value;
+}
+/** Next path follows the previous one and neither contains the other. */
+function follows(before:readonly number[],path:readonly number[]):boolean {
+ for(let i=0;i<before.length&&i<path.length;i++)if(before[i]!==path[i])return path[i]!>before[i]!;return false;
 }
 const slots=(rows:readonly Data[])=>new Map(rows.map((row,i)=>[row.id as number,i]));
 const UNSUPPORTED=Symbol('not a plain actor graph');
@@ -72,6 +80,21 @@ class ActorValueCapture {
   }
   return copy?this.hold(copy,keys):before;
  }
+ /** Changed leaves between two captured values of one shape. `after` shares
+  * every unchanged subtree with `before`, so only changed branches are read. */
+ leaves(before:unknown,after:unknown,path:number[],out:unknown[]):number {
+  if(Object.is(before,after))return 0;
+  if(Array.isArray(before)&&Array.isArray(after)&&before.length===after.length){
+   let count=0;for(let i=0;i<after.length;i++){path.push(i);count+=this.leaves(before[i],after[i],path,out);path.pop();}return count;
+  }
+  if(plain(before)&&plain(after)){
+   const keys=this.fields(after);
+   if(sameKeys(this.fields(before),keys)){
+    let count=0;for(let i=0;i<keys.length;i++){path.push(i);count+=this.leaves(before[keys[i]!],after[keys[i]!],path,out);path.pop();}return count;
+   }
+  }
+  out.push(path.length,...path,after);return 1;
+ }
  /** Reuse a suffix of a confirmed array only after comparing every remaining
   * value. The general path below captures replacements/expansions literally. */
  suffix(v:unknown,before:unknown):number {
@@ -83,7 +106,7 @@ class ActorValueCapture {
  encode(live:unknown,previous:CapturedList|undefined,nextId:number):{section:ListDelta;held?:CapturedList} {
   if(!Array.isArray(live)||live.length>MAX_ROWS||Object.getPrototypeOf(live)!==Array.prototype||Object.keys(live).length!==live.length)return {section:LITERAL};
   try {
-   const rows:Data[]=[],full:Data[]=[],numbers:number[]=[],values:Edit[]=[],tails:number[]=[],seen=new Set<number>();
+   const rows:Data[]=[],full:Data[]=[],numbers:number[]=[],values:Edit[]=[],tails:number[]=[],nested:unknown[]=[],seen=new Set<number>();
    for(let at=0;at<live.length;at++){
     const row:unknown=live[at];if(!own(live,at)||!plain(row)||!integer(row.id,1,nextId-1)||seen.has(row.id))throw UNSUPPORTED;
     const id=row.id;seen.add(id);const old=previous?.rows[previous.slots.get(id)??-1],keys=Object.keys(row);
@@ -98,7 +121,12 @@ class ActorValueCapture {
      if(drop){captured=(a as unknown[]).slice(drop);tails.push(id,field,drop);}
      else {
       captured=this.read(b,a,2);if(Object.is(captured,a))continue;
-      if(typeof b==='number')numbers.push(id,field,b);else values.push([id,field,b]);
+      if(typeof b==='number')numbers.push(id,field,b);
+      else {
+       const from=nested.push(id,field,0),count=this.leaves(a,captured,[],nested);
+       // An empty path is the whole value: its shape changed.
+       if(!nested[from]){nested.length=from-3;values.push([id,field,b]);}else nested[from-1]=count;
+      }
      }
      next??={...old};write(next,key,captured);
     }
@@ -108,7 +136,7 @@ class ActorValueCapture {
    if(previous)for(const row of previous.rows){const id=row.id as number;if(seen.has(id))implicit.push(id);else removed.push(id);}
    if(previous)for(const row of full)if(!previous.slots.has(row.id as number))implicit.push(row.id as number);
    const order=previous&&implicit.some((id,i)=>id!==rows[i]?.id)?rows.map(row=>row.id as number):undefined;
-   return {section:{mode:'rows',reset:!previous,count:rows.length,removed,full,numbers:new Float64Array(numbers),values,tails:new Float64Array(tails),...order?{order}:{}},held:{rows,slots:slots(rows)}};
+   return {section:{mode:'rows',reset:!previous,count:rows.length,removed,full,numbers:new Float64Array(numbers),values,tails:new Float64Array(tails),nested,...order?{order}:{}},held:{rows,slots:slots(rows)}};
   }catch(e){if(e!==UNSUPPORTED)throw e;return {section:LITERAL};}
  }
 }
@@ -268,14 +296,38 @@ export function hasOwnedResidentActorShapeInternal(v:unknown,nextId:number):bool
  const max=v&&typeof v==='object'?admittedLists.get(v):undefined;
  return typeof max==='number'&&max<nextId;
 }
+/** Apply the changed leaves of one field to copies of its confirmed records.
+ * The copies are sealed afterwards like any replacement value. */
+function patched(before:unknown,raw:readonly unknown[],from:number,count:number):{readonly value:unknown;readonly end:number}|undefined {
+ const fresh=new Set<unknown>(),copy=(v:unknown)=>{
+  const next=Array.isArray(v)?residentOwnerArraySlice379(v):plain(v)?residentOwnerRecord379(v,{}):undefined;if(next)fresh.add(next);return next;
+ };
+ const root=copy(before);if(!root)return;
+ let at=from,previous:readonly number[]|undefined;
+ for(let edit=0;edit<count;edit++){
+  const length=raw[at++];if(!integer(length,1,MAX_DEPTH)||at+length>=raw.length)return;
+  const path=raw.slice(at,at+length) as number[];at+=length;const value=raw[at++];
+  if(previous&&!follows(previous,path))return;previous=path;
+  let target:unknown[]|Data=root;
+  for(let depth=0;depth<length;depth++){
+   const slot=path[depth],array=Array.isArray(target),keys=array?undefined:Object.keys(target);
+   if(!integer(slot,0,(keys??target as unknown[]).length-1))return;
+   const holder=target as Data,key=keys?keys[slot]!:String(slot),child=holder[key];
+   if(depth===length-1){if(Object.is(child,value))return;write(holder,key,value);break;}
+   if(fresh.has(child)){target=child as Data;continue;}
+   const next=copy(child);if(!next)return;write(holder,key,next);target=next;
+  }
+ }
+ return {value:root,end:at};
+}
 const column=(v:unknown):v is Float64Array=>v instanceof Float64Array&&Object.getPrototypeOf(v)===Float64Array.prototype&&v.buffer instanceof ArrayBuffer&&v.length%3===0&&v.length<=MAX_NODES*3;
 function decodeList(raw:unknown,old:HeldList|undefined,nextId:number,checkpoint:boolean):{literal:true}|{literal:false;held:HeldList}|undefined {
  if(!dataRecord(raw))return;
  if(raw.mode==='literal')return exactKeys(raw,['mode'])?{literal:true}:undefined;
- if(raw.mode!=='rows'||!exactKeys(raw,['mode','reset','count','removed','full','numbers','values','tails',...own(raw,'order')?['order']:[]])
-  ||raw.reset!==(checkpoint||!old)||!integer(raw.count,0,MAX_ROWS)||!dense(raw.removed)||!dense(raw.full)||!dense(raw.values)||!column(raw.numbers)||!column(raw.tails)||own(raw,'order')&&!dense(raw.order))return;
+ if(raw.mode!=='rows'||!exactKeys(raw,['mode','reset','count','removed','full','numbers','values','tails','nested',...own(raw,'order')?['order']:[]])
+  ||raw.reset!==(checkpoint||!old)||!integer(raw.count,0,MAX_ROWS)||!dense(raw.removed)||!dense(raw.full)||!dense(raw.values)||!dense(raw.nested)||!column(raw.numbers)||!column(raw.tails)||own(raw,'order')&&!dense(raw.order))return;
  const before=raw.reset?undefined:old;
- if(raw.removed.length>MAX_ROWS||raw.full.length>MAX_ROWS||raw.values.length>MAX_NODES||raw.reset&&(raw.removed.length||raw.numbers.length||raw.values.length||raw.tails.length||own(raw,'order')))return;
+ if(raw.removed.length>MAX_ROWS||raw.full.length>MAX_ROWS||raw.values.length>MAX_NODES||raw.nested.length>MAX_NODES||raw.reset&&(raw.nested.length||raw.removed.length||raw.numbers.length||raw.values.length||raw.tails.length||own(raw,'order')))return;
  const byId=new Map<number,Data>((before?.rows??[]).map(row=>[row.id as number,row])),replaced=new Set<number>();
  for(const id of raw.removed){if(!integer(id,1,nextId-1)||replaced.has(id)||!byId.delete(id))return;replaced.add(id);}
  for(const row of raw.full){if(!dataRecord(row)||!integer(row.id,1,nextId-1)||replaced.has(row.id))return;replaced.add(row.id);byId.set(row.id,row);}
@@ -289,6 +341,10 @@ function decodeList(raw:unknown,old:HeldList|undefined,nextId:number,checkpoint:
  };
  for(let i=0;i<raw.numbers.length;i+=3){const target=field(raw.numbers[i],raw.numbers[i+1]),value=raw.numbers[i+2];if(!target||!Number.isFinite(value)||Object.is(target.row[target.key],value))return;write(target.row,target.key,value);}
  for(const edit of raw.values){if(!dense(edit)||edit.length!==3||typeof edit[2]==='number')return;const target=field(edit[0],edit[1]);if(!target)return;write(target.row,target.key,edit[2]);}
+ for(let i=0;i<raw.nested.length;){
+  const target=field(raw.nested[i],raw.nested[i+1]),count=raw.nested[i+2];if(!target||!integer(count,1,MAX_NODES))return;
+  const result=patched(target.row[target.key],raw.nested,i+3,count);if(!result)return;write(target.row,target.key,result.value);i=result.end;
+ }
  for(let i=0;i<raw.tails.length;i+=3){const target=field(raw.tails[i],raw.tails[i+1]),drop=raw.tails[i+2];if(!target||target.key!=='path')return;const a=target.row[target.key];if(!Array.isArray(a)||!integer(drop,1,a.length))return;write(target.row,target.key,residentOwnerArraySlice379(a,drop));}
  for(const [id,change] of changes)byId.set(id,change.row);
  if(byId.size!==raw.count)return;
