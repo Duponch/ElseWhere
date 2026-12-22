@@ -426,6 +426,16 @@ function strip(value:unknown,version:number):void {
   // (the raider thinks its duty again), and the burst a breaching machine is
   // firing at the wall (the burst is lost; the machine warms up again).
   if(version<638)delete o.sap638;
+  // Schema 650 (sapeurs-butin-650): the goods of a raider still in its pod or
+  // of a raid machine; the sappers' Lord, a sapping job at a wall or struck in
+  // melee, a machine's one, and the grenade of JobGiver_AISapper.
+  if(version<650){
+    delete o.loot650;delete o.sapper650;delete o.sap650;
+    // A sapper's Goto lasts 500 Core ticks before it thinks again (20 local ticks before).
+    if(o.raid&&o.faction==='outlaws'&&typeof o.planCooldown==='number')o.planCooldown=Math.min(20,o.planCooldown);
+    if(o.sap638&&typeof o.sap638==='object'&&('structureId' in o.sap638||'melee' in o.sap638))delete o.sap638;
+    if(o.trash581&&typeof o.trash581==='object'&&(o.trash581 as {giver?:unknown}).giver==='sapper650')delete o.trash581;
+  }
   // Schema 651 (colonies-etrangeres-651): the Lords of a settlement's defence
   // and the faction of its new furniture (none carried one before).
   if(version<651){

@@ -40,6 +40,7 @@ import {chooseWaterRaid481,createWaterRaid481,waterRaidCenter481} from './mechan
 import {raidBreach614} from './raid-breach-614.ts';
 import {chooseMechBreachComposition614,chooseMechStrategy614} from './raid-breach-strategy-614.ts';
 import {updateHumanBreachLord614} from './raid-breach-behavior-614.ts';
+import {updateSapperLord650} from './raid-sappers-650.ts';
 import {advanceSiegeLord644,cleanupSiegeToil644,siegeActive644,siegeMemberLost644,startSiegeAssault644} from './raid-siege-644.ts';
 import {shipReactorBeacon275} from './ship-reactor-threats-275.ts';
 import {assaultFactionLabel647,assaultFactionPeaceful647,assaultToil647,colonySatisfied647} from './raid-assault-647.ts';
@@ -145,6 +146,8 @@ function advanceHumanRaidGroup(w:World,a:RaidGroup,independent=false):void {
  }
  // Schema 614: LordToil_AssaultColonyBreaching.UpdateAllDuties.
  if(a.breach614&&a.phase==='assault')updateHumanBreachLord614(w,a);
+ // Schema 650: LordToil_AssaultColonySappers.UpdateAllDuties.
+ if(a.sapper650)updateSapperLord650(w,a);
  // Schema 644: LordJob_Siege's travel and siege toils, then its assault.
  if(a.phase==='assault'&&siegeActive644(a)&&!nonHostile&&((a.lost.length>priorLosses&&siegeMemberLost644(w,a))||advanceSiegeLord644(w,a)==='assault')){
   startSiegeAssault644(w,a);
@@ -247,7 +250,7 @@ function launchHomeRaid(w:World,s:NonNullable<World['raids']>,points:number|unde
   const mech=points!==undefined&&mechRandom?chooseMechanoidOpportunity(w,points,mechRandom):undefined;
   if(mech!==undefined){
     if(mech===null){s.mechanoid!.rng=mechRandom!.rng;return;}
-    createMechanoidRaid(w,mech,mechRandom!,undefined,beside);return;
+    createMechanoidRaid(w,mech,mechRandom!,undefined,beside,undefined,points);return;
   }
   const composition=points!==undefined?chooseRaidComposition(points,random):undefined;
   const count=composition?.roster.length??(s.serial===0?1:2),sites=raidEntries(w,s.rng,count);
@@ -297,7 +300,7 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
     if(strategy==='breach'||strategy==='breach-smart'){
       const breach=chooseMechBreachComposition614(points,mechRandom!);
       if(!breach){s.mechanoid!.rng=mechRandom!.rng;return;}
-      if(createMechanoidRaid(w,breach,mechRandom!,undefined,beside,{smart:strategy==='breach-smart'}))s.lastFaction331=pick.factionId;
+      if(createMechanoidRaid(w,breach,mechRandom!,undefined,beside,{smart:strategy==='breach-smart'},points))s.lastFaction331=pick.factionId;
       return;
     }
     const water=strategy==='water';
@@ -306,11 +309,11 @@ function startFactionRaid331(w:World,points:number,random:{rng:number},mechRando
     const composition=chooseMechanoidComposition(water?Math.fround(Math.fround(points)*Math.fround(.8)):points,mechRandom!,w.schemaVersion>=197&&!!s.mechanoid!.ranged,Number(w.schemaVersion));
     if(!composition){s.mechanoid!.rng=mechRandom!.rng;return;}
     if(water){
-      if(createWaterRaid481(w,composition,mechRandom!,beside,waterEntry??undefined))s.lastFaction331=pick.factionId;
+      if(createWaterRaid481(w,composition,mechRandom!,beside,waterEntry??undefined,points))s.lastFaction331=pick.factionId;
       else s.mechanoid!.rng=mechRandom!.rng;
       return;
     }
-    if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside))s.lastFaction331=pick.factionId;
+    if(createMechanoidRaid(w,composition,mechRandom!,undefined,beside,undefined,points))s.lastFaction331=pick.factionId;
     return;
   }
   const composition=intro?undefined:pick.family==='pirate'?pirateComposition571(w.schemaVersion,points,random,chooseRaidComposition):chooseRaidComposition331(points,pick.family,random);

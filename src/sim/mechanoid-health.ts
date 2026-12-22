@@ -16,6 +16,7 @@ import { cancelMechanoidRanged } from './mechanoid-ranged-state.ts';
 import { stopMechanoidEmpStun } from './emp-effects.ts';
 import type { MedicalRecord } from './injury-types.ts';
 import { noteMechTrashHarm582 } from './mech-trash-582.ts';
+import { noteMechSapHarm650 } from './mech-sap-650.ts';
 import type { Mechanoid } from './mechanoid-state.ts';
 import type { World } from './types.ts';
 
@@ -98,6 +99,7 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
   if(harmed&&(context.externalViolence??true)&&context.instigatorKey)wakeCrashedShipMember462(w,m,atCore);
   // Schema 582: Pawn_JobTracker.Notify_DamageTaken may re-think a trash job.
   if(harmed&&(context.externalViolence??true)&&m.trash582)noteMechTrashHarm582(m,atCore);
+  if(harmed&&(context.externalViolence??true)&&m.sap650)noteMechSapHarm650(m,atCore);
   // Schema 635: Pawn_MindState.Notify_DamageTaken sets lastHarmTick, read by
   // the Breaching duty's ThinkNode_HarmedRecently (kept on the breach Lord),
   // for any external violence that leaves it alive, even a deflected hit.
@@ -107,7 +109,7 @@ export function commitMechanoidImpact(w:World,m:Mechanoid,record:MedicalRecord,r
   }
   if(status!=='mobile'){
     if(status==='dead'&&m.temple?.sleepThenAssault446)delete m.temple.sleepThenAssault446.layDownAtCore;
-    m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);delete m.trash582;stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;
+    m.state=status;m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;cancelMelee(m);cancelMechanoidRanged(m);delete m.trash582;delete m.sap650;stopMechanoidEmpStun(m,atCore,w.tick);delete m.stun;delete m.psychicBerserk417;
     const group=mechRaidGroup261(w,m.raid?.group);
     if(status==='dead'&&group?.members.includes(m.id)&&!group.lost.includes(m.id)){group.lost.push(m.id);group.lost.sort((a,b)=>a-b);}
     if(changed){w.events.push({tick:w.tick,type:'command',message:`${mechanoidDefinition(m.mechKind).label} ${m.id} ${status==='dead'?'est neutralisé':'est immobilisé'}.`});if(w.events.length>80)w.events.splice(0,w.events.length-80);}

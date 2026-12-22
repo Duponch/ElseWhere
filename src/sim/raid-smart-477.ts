@@ -8,8 +8,9 @@ export function smartRaid477(world:World,pawn:Pawn):RaidGroup|undefined {
  if(!mandate||pawn.prisoner||world.schemaVersion<477)return;
  const calendar=world.raids;
  const group=calendar?.active?.id===mandate.group?calendar.active:calendar?.extraActive261?.find(row=>row.id===mandate.group);
- // Schema 614: ImmediateAttackBreachingSmart's Lord uses the avoid grid too.
- if((group?.smart477||group?.rwsAssault480?.smart||group?.breach614?.smart)&&group.members.includes(pawn.id))return group;
+ // Schema 614: ImmediateAttackBreachingSmart's Lord uses the avoid grid too,
+ // and the sappers' (schema 650: useAvoidGridSmart true).
+ if((group?.smart477||group?.rwsAssault480?.smart||group?.breach614?.smart||group?.sapper650)&&group.members.includes(pawn.id))return group;
 }
 
 export function smartRaidWeight477(points:number):number {

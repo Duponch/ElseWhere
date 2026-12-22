@@ -139,7 +139,7 @@ export function trashJob581(next:()=>number,target:TrashTarget581,pawn:Trasher58
 
 /** Which JobGiver produced the job: AITrashColonyClose, AITrashBuildingsDistant,
  * or AITrashBuildingsDistant with attackAllInert. */
-export type TrashGiver581='close'|'distant'|'distant-inert'|'breach614';
+export type TrashGiver581='close'|'distant'|'distant-inert'|'breach614'|'sapper650';
 /** The trash job a raider holds. A melee or demolish job also holds the
  * structure melee order {auto:'trash581'}; an ignite job walks, warms up,
  * starts the fire and waits its cooldown here (JobDriver_Ignite); a throw job
@@ -176,6 +176,9 @@ export const TRASH_GIVERS_581:readonly TrashGiver581[]=['close','distant','dista
 /** Schema 614: JobGiver_AIBreaching's job, FinalizeTrashJob with the
  * TrashJobCheckOverrideInterval 120..300. */
 export const BREACH_GIVER_614='breach614' as const;
+/** Schema 650: JobGiver_AISapper's UseVerbOnThing, a grenade thrown at the wall
+ * or door on the sapper's path (450 to 550 ticks). */
+export const SAPPER_GIVER_650='sapper650' as const;
 export const TRASH_ACTS_581:readonly TrashAct581[]=['melee','demolish','ignite','throw','shoot'];
 /** JobGiver_AITrashColonyClose: CellRect.CenteredOn(pawn, 5), 35 random cells. */
 export const CLOSE_RADIUS=5,CLOSE_TRIES=35,DISTANT_TRIES=75;
@@ -364,7 +367,8 @@ export function trashOverrideDue581(w:World,p:Pawn,job:RaidTrash581,grid:()=>Uin
  const now=w.tick*10,harm=p.harmAt574;
  if(harm!==undefined&&harm>(job.damageCheckCore??job.startCore)&&(job.damageCheckCore===undefined||harm>=job.damageCheckCore+TRASH_DAMAGE_CHECK_CORE_581)){job.damageCheckCore=harm;return true;}
  if(now<job.startCore+job.interval||!groupPawnInterval256(p.id,now,job.interval,10))return false;
- return enemiesAreNearby581(w,p,grid());
+ // Schema 650: a sapper's job expires whether enemies are near or not.
+ return job.giver===SAPPER_GIVER_650||enemiesAreNearby581(w,p,grid());
 }
 /** A due think found while the raider cannot think: the job is marked and its
  * melee order dropped, so a melee recovery ends without a new strike; a walk

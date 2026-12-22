@@ -20,8 +20,9 @@ import type {SettlementTile} from '../src/sim/world-settlement-placement.ts';
 
 // Declared fixture as raider-route-review-570: a Cassandra colony with the real
 // default world faction registry, the intro raid played, then one armed
-// pirate created directly at the map edge and moved 22 cells from the
-// gathered colonists. The roster is not a drawn composition, so the save
+// pirate created directly at the map edge and moved 46 cells from the
+// gathered colonists (out of any rifle's range, within the 65 cells of the
+// assault's target search, so that it walks whatever its weapon). The roster is not a drawn composition, so the save
 // validator would refuse this world: the oracle is the raider's own state.
 // Before 592 the move review gave it a target while burning; the next panic
 // path then kept that target, which made Yes's siege save invalid.
@@ -43,9 +44,9 @@ function camp(){
   w.pawns.filter(isColonist).forEach((p,i)=>{p.x=8;p.z=34+i*2;p.path=[];p.state='idle';});
   const group=createRaidGroup(w,{count:1,sites:[{x:71,z:36}],random:{rng:91},composition:{budget:60,roster:['pirate']}});
   expect(group).not.toBeNull();
-  // Moved within 22 cells of the colonists, before its first decision.
+  // Moved 46 cells from the colonists, before its first decision.
   const raider=w.pawns.find(p=>p.id===group!.members[0])!;
-  Object.assign(raider,{x:30,z:36,path:[],moveCooldown:0});delete raider.motion;
+  Object.assign(raider,{x:54,z:36,path:[],moveCooldown:0});delete raider.motion;
   return {w,raider};
 }
 

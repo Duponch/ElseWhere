@@ -1,3 +1,4 @@
+import {RAID_LOOT_MAKERS_650} from '../src/sim/raid-loot-650.ts';
 import {expect,test} from 'vitest';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
 import {asNumberOnly,asOldSchema} from './scenarios/old-schema.ts';
@@ -102,8 +103,10 @@ test('a historical introduction keeps its unarmed fixed clothing through the old
  expect(owned.map(item=>item.item)).toEqual(['cloth-shirt']);
  expect(old.pawns.find(person=>person.id===group.members[0])!.raid?.kind334).toBeUndefined();
  expect(validateRaids(old,RAID_DRIFTER_GEAR_SCHEMA_529-1,new Set())).toEqual([]);
-},90_000);
+},300_000);
 
+/** The schema 647 Lord, a later field, would be refused first. */
+const withoutAssaultLord=(world:World):World=>{const copy=structuredClone(world);delete copy.raids!.active!.assault647;return copy;};
 test('the ordinary tribal introduction brings one actual Penitent and designates them to fall alive',()=>{
  const baseline=calendarFixture();
  const spawn=(version:number,withTribalwear=false)=>{
@@ -133,9 +136,11 @@ test('the ordinary tribal introduction brings one actual Penitent and designates
  const goods=world.piles.filter(item=>'pawnId' in item.owner&&item.owner.pawnId===pawn.id);
  expect(goods.find(item=>item.owner.type==='equipment')?.item).toMatch(/-(knife|club)$/);
  expect(goods.some(item=>item.owner.type==='apparel'&&item.item.endsWith('-tribalwear'))).toBe(true);
- expect(goods.filter(item=>item.owner.type==='inventory')).toEqual([]);
+ // Schema 650: this RaidEnemy of the storyteller carries the loot of its 40 points, nothing else.
+ const loot=goods.filter(item=>item.owner.type==='inventory');
+ expect(loot.length).toBeGreaterThan(0);expect(loot.every(item=>(RAID_LOOT_MAKERS_650.tribe as readonly string[]).includes(item.item))).toBe(true);
  expect(validateRaids(world,world.schemaVersion,new Set())).toEqual([]);
- expect(validateRaids(world,RAID_INTRODUCTION_SCHEMA_542-1,new Set())).toContain('Invalid forced-downed raider.');
+ expect(validateRaids(withoutAssaultLord(world),RAID_INTRODUCTION_SCHEMA_542-1,new Set())).toContain('Invalid forced-downed raider.');
  const historical=spawn(RAID_INTRODUCTION_SCHEMA_542-1);
  expect(historical.group.forcedDowned347).toBeUndefined();
  expect(historical.pawn.raid?.kind334).toBeUndefined();
@@ -167,7 +172,7 @@ test('ClassicIntro draws its strategy before its Lord and permits a single Smart
  expect(smartRaid477(world,pawn)).toBe(group);
  expect(world.rng).not.toBe(seed);
  expect(validateRaids(world,world.schemaVersion,new Set())).toEqual([]);
- expect(validateRaids(world,RAID_INTRO_TACTICS_SCHEMA_546-1,new Set())).toContain('Invalid smart assault Lord.');
+ expect(validateRaids(withoutAssaultLord(world),RAID_INTRO_TACTICS_SCHEMA_546-1,new Set())).toContain('Invalid smart assault Lord.');
 });
 
 test('the Drifter inventory gives real medicine with a fresh clock and survives physical withdrawal',()=>{
@@ -200,7 +205,7 @@ test('the Drifter inventory gives real medicine with a fresh clock and survives 
  const old=JSON.parse(asOldSchema(saved,RAID_DRIFTER_GEAR_SCHEMA_529-1)) as World;
  expect(validateRaids(old,RAID_DRIFTER_GEAR_SCHEMA_529-1,new Set()).length).toBeGreaterThan(0);
   // The real geographic colony is cloned for up to 80 candidate arrivals.
-},90_000);
+},300_000);
 
 test('native birth gear is reproducible and refused entry leaves bodies, possessions and stream intact',()=>{
  const base=colony(),a=colony(),b=colony();

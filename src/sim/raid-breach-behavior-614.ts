@@ -275,8 +275,8 @@ function reachedDest(m:BreachMap614,actor:Cell,dest:Cell):boolean {
  * within its radius: a random standable cell reachable within 8 cells of the
  * escortee (ten tries in the square, kept inside the disc). */
 const ESCORT_WANDER_RADIUS_614=8;
-function wanderCell614(w:World,actor:Cell,root:Cell,access:CandidateAccess):Cell|undefined {
- const stands=captureStandability(w),r=ESCORT_WANDER_RADIUS_614;
+export function wanderCell614(w:World,actor:Cell,root:Cell,access:CandidateAccess,r=ESCORT_WANDER_RADIUS_614):Cell|undefined {
+ const stands=captureStandability(w);
  for(let k=0;k<10;k++){
   const dx=Math.floor(healthRandom(w)*(2*r+1))-r,dz=Math.floor(healthRandom(w)*(2*r+1))-r,c={x:Math.round(root.x)+dx,z:Math.round(root.z)+dz};
   if(dx*dx+dz*dz>r*r||c.x<0||c.z<0||c.x>=w.width||c.z>=w.height||c.x===Math.round(actor.x)&&c.z===Math.round(actor.z))continue;

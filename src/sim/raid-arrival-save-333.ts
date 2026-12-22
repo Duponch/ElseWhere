@@ -1,5 +1,6 @@
 import {RAID_ARRIVAL_333,RAID_POD_FALL_CORE_333,RAID_POD_ROOF_CORE_333,isRaidArrivalMode333,raidArrivalAllowed333,raidMaxGroups333,raidPodOpenDelay333} from './raid-arrival-333.ts';
 import {RAID_MAKERS_331,raidFamilyOfFaction331} from './raid-factions-331.ts';
+import {raidLoot650,validLootLines650} from './raid-loot-650.ts';
 import type {RaidGroup} from './raid-state.ts';
 import type {World} from './types.ts';
 
@@ -22,7 +23,7 @@ export function raidArrivalErrors333(w:World,group:RaidGroup,version:number,cass
   const mode=a.mode,def=RAID_ARRIVAL_333[mode],n=group.members.length,centers=a.centers as {x:number;z:number}[];
   const family=group.composition?.group331?RAID_MAKERS_331[group.composition.group331].family:'pirate';
   // Without a roster the raid had no points: Core weighs only the walk-in.
-  if(!raidArrivalAllowed333(mode,family,group.stage330!==undefined)||!group.composition&&mode!=='edge-walk-in')return fail;
+  if(!raidArrivalAllowed333(mode,family,group.sapper650?'sapper':group.stage330!==undefined)||!group.composition&&mode!=='edge-walk-in')return fail;
   if(a.fallbackFrom!==undefined&&(a.fallbackFrom!=='center-drop'||mode!=='edge-drop'))return fail;
   if(def.groups?centers.length<(n>1?2:1)||centers.length>raidMaxGroups333(n):centers.length!==(mode==='random-drop'?0:1))return fail;
   if(!def.drop&&!centers.every(edge)||group.stage330&&(!centers[0]||centers[0].x!==group.stage330.point.x||centers[0].z!==group.stage330.point.z))return fail;
@@ -38,7 +39,8 @@ export function raidArrivalErrors333(w:World,group:RaidGroup,version:number,cass
   const delay=raidPodOpenDelay333({mode,...a.fallbackFrom==='center-drop'?{fallbackFrom:'center-drop' as const}:{}}),now=w.tick*10+9,cells=new Set<number>(),errors:string[]=[];
   for(let i=0;i<n;i++){
     const p:unknown=a.pods[i];
-    if(!object(p)||!keys(p,POD_KEYS)||p.pawnId!==group.members[i]||!cell(p.cell)||typeof p.roofHit!=='boolean'
+    // Schema 650: the loot of a raider still in its pod.
+    if(!object(p)||!keys(p,raidLoot650(version)?[...POD_KEYS,'loot650']:POD_KEYS)||Object.hasOwn(p,'loot650')&&(p.openedAtCore!==undefined||!validLootLines650(p.loot650,family))||p.pawnId!==group.members[i]||!cell(p.cell)||typeof p.roofHit!=='boolean'
       ||!integer(p.landAtCore,Number(a.atCore)+RAID_POD_FALL_CORE_333[0],Number(a.atCore)+RAID_POD_FALL_CORE_333[1])||p.openAtCore!==Number(p.landAtCore)+delay+1
       ||p.roofHit&&now<Number(p.landAtCore)-RAID_POD_ROOF_CORE_333
       ||p.openedAtCore!==undefined&&(!p.roofHit||!integer(p.openedAtCore,Number(p.openAtCore),now)))return fail;

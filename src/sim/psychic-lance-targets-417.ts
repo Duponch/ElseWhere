@@ -51,7 +51,7 @@ export function applyPsychicLance417(w:World,target:LivingTarget,shock:boolean):
     if(!shock&&target.psychicBerserk417===undefined){
       wakeTempleMechGroup256(w,target,core);
       // Schema 582: the berserk think tree replaces the duty; a held trash job ends.
-      target.psychicBerserk417=core;delete target.trash582;cancelMelee(target);cancelMechanoidRanged(target);target.path=[];target.planCooldown=0;
+      target.psychicBerserk417=core;delete target.trash582;delete target.sap650;cancelMelee(target);cancelMechanoidRanged(target);target.path=[];target.planCooldown=0;
     }
     const health=target.health?structuredClone(target.health):createMechaMedicalRecord(w.tick,target.mechKind);
     health.tick=w.tick;

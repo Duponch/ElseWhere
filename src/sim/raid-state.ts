@@ -50,6 +50,8 @@ export interface RaidGroup {shipReactor275?:import('./ship-reactor-threats-275.t
   siege644?:import('./raid-siege-644.ts').SiegeLord644;
   /** Schema 647: LordJob_AssaultColony's kidnap, steal, satisfied and peace exits (raid-assault-647.ts). */
   assault647?:import('./raid-assault-647.ts').AssaultLord647;
+  /** Schema 650: LordToil_AssaultColonySappers of the sappers' strategy (raid-sappers-650.ts) */
+  sapper650?:import('./raid-sappers-650.ts').SapperLord650;
   rwsAssault480?:RwsAssault480Source;
   stage330?:{point:Cell;untilCore:number;endedAtCore?:number};
   /** Schema 333 Cassandra home raid: its Core arrival mode, entry points and

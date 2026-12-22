@@ -90,13 +90,16 @@ function calculate(input:BodyAssessmentInput,model=HUMAN_MODEL):BodyAssessment {
   const pair=(a:BodyPartId,b:BodyPartId)=>(part(a)+part(b))/2;
   const bestPair=(a:BodyPartId,b:BodyPartId)=>.75*Math.max(part(a),part(b))+.25*Math.min(part(a),part(b));
   const round=capacityRounded;
-  const bloodPumping=round(part('heart')+(input.bloodPumpingOffset??0));
-  const bloodFiltration=round((pair('left-kidney','right-kidney')*part('liver')+(input.bloodFiltrationOffset??0))*(input.bloodFiltrationFactor??1));
-  const breathing=round(pair('left-lung','right-lung')*part('neck')*(human?pair('ribcage','sternum'):1)+(input.breathingOffset??0));
-  const digestion=round(pair('stomach','liver')+(input.digestionOffset??0));
+  // PawnCapacityUtility.CalculateCapacityLevel reads the hediffs' capMods only
+  // when the organs alone give more than zero: a drug never revives a brain.
+  const modified=(natural:number,offset:number|undefined,factor:number|undefined=1)=>natural>0?(natural+(offset??0))*factor:0;
+  const bloodPumping=round(modified(part('heart'),input.bloodPumpingOffset));
+  const bloodFiltration=round(modified(pair('left-kidney','right-kidney')*part('liver'),input.bloodFiltrationOffset,input.bloodFiltrationFactor));
+  const breathing=round(modified(pair('left-lung','right-lung')*part('neck')*(human?pair('ribcage','sternum'):1),input.breathingOffset));
+  const digestion=round(modified(pair('stomach','liver'),input.digestionOffset));
   const painOffset=Math.min(.4,Math.max(0,(input.pain-.1)*(.4/.9)));
   const naturalConsciousness=(part('brain')-(painOffset>=.01?painOffset:0))*(.8+.2*bloodPumping)*(.8+.2*breathing)*(.9+.1*bloodFiltration);
-  const consciousness=round(Math.min(input.consciousnessMax??Infinity,(naturalConsciousness+(input.consciousnessOffset??0))*(input.consciousnessFactor??1)));
+  const consciousness=round(Math.min(input.consciousnessMax??Infinity,modified(naturalConsciousness,input.consciousnessOffset,input.consciousnessFactor)));
   const canBeAwake=consciousness>=.3;
   let arms=0,legs=0,functionalLegs=0;
   if(human)for(const side of ['left','right'] as const) {

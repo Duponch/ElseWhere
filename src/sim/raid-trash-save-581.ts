@@ -1,4 +1,4 @@
-import {TRASH_ACTS_581,TRASH_GIVERS_581,trashableBuilding581} from './raid-trash-581.ts';
+import {SAPPER_GIVER_650,TRASH_ACTS_581,TRASH_GIVERS_581,trashableBuilding581} from './raid-trash-581.ts';
 import {isCrop} from './plants.ts';
 import type {Pawn,World} from './types.ts';
 
@@ -19,14 +19,16 @@ export function validTrash581(w:World,p:Pawn,value:unknown):boolean {
  // Schema 614: JobGiver_AIBreaching's job (TrashJobCheckOverrideInterval).
  const breach=version>=614&&value.giver==='breach614';
  if(r.exiting||r.kidnap261||p.prisoner||p.tactics?.targetId!=null||p.shooting?.order)return false;
+ // Schema 650: JobGiver_AISapper's grenade at a wall or a door.
+ const sapper=version>=650&&value.giver===SAPPER_GIVER_650;
  // Schema 635: a breach job aimed at natural rock (-(cell index + 1)); a
  // demolish strike there keeps its own stance and melee position.
  const rock=version>=635&&breach&&integer(value.targetId,-w.width*w.height,-1);
  if(rock&&(value.act!=='throw'&&value.act!=='shoot'&&value.act!=='demolish'||value.post===undefined&&value.act==='demolish'))return false;
  if(!rock&&!integer(value.targetId,1,w.nextId-1)||value.plant!==undefined&&value.plant!==true
-  ||!(TRASH_GIVERS_581.includes(value.giver as never)||breach&&value.act!=='ignite'&&value.plant===undefined)||!TRASH_ACTS_581.includes(value.act as never)
+  ||!(TRASH_GIVERS_581.includes(value.giver as never)||breach&&value.act!=='ignite'&&value.plant===undefined||sapper&&value.act==='throw'&&value.plant===undefined)||!TRASH_ACTS_581.includes(value.act as never)
   ||value.plant&&(value.act!=='ignite'||value.giver!=='close')
-  ||!integer(value.startCore,0,now)||!(breach?integer(value.interval,120,300):integer(value.interval,450,500))
+  ||!integer(value.startCore,0,now)||!(breach?integer(value.interval,120,300):integer(value.interval,450,sapper?550:500))
   ||value.damageCheckCore!==undefined&&!integer(value.damageCheckCore,Number(value.startCore)+1,now+10)
   ||value.cast!==undefined&&(value.cast!==true||value.stanceCore===undefined)
   ||value.due!==undefined&&value.due!==true

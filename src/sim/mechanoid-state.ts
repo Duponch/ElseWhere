@@ -30,4 +30,6 @@ export interface Mechanoid extends Cell { psychicBerserk417?:number; shipCryptos
   meleeThreat?:{attackerId:number;atCore:number};
   /** Schema 582: the AttackMelee trash job of an assaulting mechanoid */
   trash582?:import('./mech-trash-582.ts').MechTrash582;
+  /** Schema 650: the rock an assaulting mechanoid mines (mech-sap-650.ts) */
+  sap650?:import('./mech-sap-650.ts').MechSap650;
 }

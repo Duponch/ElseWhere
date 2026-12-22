@@ -15,6 +15,8 @@ export interface MechanoidRaidGroup {
   water481?:import('./raid-water-spawn-481.ts').WaterRaidArrival481;
   /** Schema 614: ImmediateAttackBreaching(Smart), its LordToil_AssaultColonyBreaching data. */
   breach614?:import('./raid-breach-614.ts').BreachLord614;
+  /** Schema 650: the goods each machine still carries (raid-loot-650.ts), dropped at its destruction. */
+  loot650?:import('./raid-loot-650.ts').MechLoot650[];
   shipReactor275?:import('./ship-reactor-threats-275.ts').ShipReactorRaidSource275;
   source260?:'camp-pressure';
   /** Schema 341: a Cassandra mechanoid raid born beside another raid group. */

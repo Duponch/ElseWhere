@@ -7,7 +7,7 @@ import { isColonist,distanceSquared } from './affiliation.ts';
 import { colonyReach638 } from './raid-colony-reach-638.ts';
 import { roofKindAt } from './roof-rules.ts';
 import { foggedCell256 } from './exploration-state-256.ts';
-import { sapper638,sapperBlocker638 } from './raid-sapper-638.ts';
+import { sapPost650,sapper638,sapperBlocker638 } from './raid-sapper-638.ts';
 import type { Cell,Structure,World } from './types.ts';
 import type { CandidateAccess } from './navigation-types.ts';
 
@@ -79,9 +79,8 @@ export function raidRoute(world:World,pawn:Cell&{id:number},exiting:boolean,bloc
       for(const place of places(found.structure))if(access.has(place.z*world.width+place.x)){const path=routeToCell(world,place,access);if(path)return {path,goal:place,barrier:found.structure};}
       return null;
     }
-    const rock=found.rock!,touch=[found.before,...[[0,1],[1,0],[0,-1],[-1,0]].map(([dx,dz])=>({x:rock.x+dx!,z:rock.z+dz!}))];
-    for(const c of touch)if(c.x>=0&&c.z>=0&&c.x<world.width&&c.z<world.height&&access.has(c.z*world.width+c.x)){const path=routeToCell(world,c,access);if(path)return {path,goal:c,rock:{...rock}};}
-    return null;
+    const post=sapPost650(world,found.at,found.before,access),path=post&&routeToCell(world,post,access);
+    return path?{path,goal:post!,rock:{...found.at}}:null;
   }
   for(const c of plan){const barrier=world.structures.find(s=>isBreachableBarrier(s)&&s.x===c.x&&s.z===c.z&&(s.kind==='wall'||!s.door?.open));if(!barrier)continue;
     for(const place of places(barrier))if(access.has(place.z*world.width+place.x)){const path=routeToCell(world,place,access);if(path)return {path,goal:place,barrier};}

@@ -1,4 +1,6 @@
 import {bornAssaultLord647,raidAssault647} from './raid-assault-647.ts';
+import {giveLoot650,raidLootShares650} from './raid-loot-650.ts';
+import {bornBuildingDestroyer650,SAP_GIVE_UP_MIN_650,SAP_GIVE_UP_SPAN_650,SAPPER_BIRTH_TRIES_650,chooseSapperComposition650,newSapperLord650,sapperAdjustedPoints650,sapperBirthAllowed650,sapperBirthSeed650,sapperNotice650,sapperSelectionWeight650} from './raid-sappers-650.ts';
 import {pirateRoleCost571} from './pirate-raids-571.ts';
 import {drawCoreImplant574} from './raider-gear-574.ts';
 import {smartRaidWeight477} from './raid-smart-477.ts';
@@ -136,6 +138,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   };
   let environment570:ReturnType<typeof combatApparelEnvironment490>|undefined;
   const raidEnvironment=()=>environment570??=combatApparelEnvironment490(w);
+  let sapperDrawn=false;
   // Every raider of the roster, at its site; nothing enters the world yet.
   const generate=(at:readonly Cell[],roster:readonly RaidRole[]|undefined):{generated:Pawn[];piles:MaterialPile[];next:number}|null=>{
     const generated:Pawn[]=[],piles:MaterialPile[]=[];let next=w.nextId;
@@ -155,8 +158,15 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
       const gearPlan=coreGear&&combatKind?combatGearPlan490(w,combatKind,true,raidEnvironment()):undefined;
       const roleWeapon=gearPlan?.closedWeapon?undefined:role?raidRoleWeapon(role,{world:w,pawnId:next}):undefined;
       const weapon=drifter||penitent?undefined:gearPlan?gearPlan.nativeApparel?undefined:roleWeapon:role?roleWeapon:id>1&&i===0?'revolver':undefined;
-      const made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...drifter||penitent||gearPlan?.nativeApparel?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
-      if(gearPlan&&combatKind)equipCombatPawn490(w,made,combatKind,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
+      let made:ReturnType<typeof makeRaider>=null;
+      // Schema 650: PawnGenerator draws a sappers' raider again while the
+      // strategy refuses it (RaidStrategyWorker_ImmediateAttackSappers.CanUsePawn).
+      for(let attempt=0;attempt<(sapperDrawn?SAPPER_BIRTH_TRIES_650:1);attempt++){
+        made=makeRaider(w,{groupId:id,index:i,pawnId:next,nextId:next+1,cell:at[i]!,factionId,tribe:chosen?.family==='tribe',weapon,exiting:false,...attempt?{birthSeed650:sapperBirthSeed650(w.seed,attempt)}:{},...drifter||penitent||gearPlan?.nativeApparel?{skipApparel:true}:{},...role?{kind:role}:{}});if(!made)return null;
+        if(gearPlan&&combatKind)equipCombatPawn490(w,made,combatKind,gearPlan,roleWeapon,()=>raidRandom(random),raidEnvironment());
+        if(!sapperDrawn||sapperBirthAllowed650(made.pawn,i,bornBuildingDestroyer650(made)))break;
+      }
+      if(!made)return null;
       // Schema 574: their Core tech hediffs (Poor: a wooden part) precede the gear.
       if(drifter){drawCoreImplant574(w,made.pawn,'Drifter',birthRandom);made.piles.push(...makeRaidDrifterGear529(w,made.pawn,birthRandom,()=>made.nextId++));}
       if(penitent){drawCoreImplant574(w,made.pawn,'Tribal_Penitent',birthRandom);made.piles.push(...makeIntroPenitentGear542(w,made.pawn,birthRandom,()=>made.nextId++));}
@@ -177,9 +187,8 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   const deadline=classicIntro?null:drawOrdinaryDeadline(),lossPermille=classicIntro?null:drawLoss();
   const group:RaidGroup={id,startedAt:w.tick,deadline,lossPermille,members:made.generated.map(p=>p.id),lost:[],phase:'assault'};
   // Core ResolveRaidStrategy (schema 330): ImmediateAttack 1, ImmediateAttackSmart
-  // (0,0)-(1000,0.5) on points, StageThenAttack 1; the breach (schema 614) and
-  // the siege (schema 644) join the draw; the sappers are still absent and
-  // leave it. Staging lasts Core 5000-15000 ticks; the give-up timer then
+  // (0,0)-(1000,0.5) on points, StageThenAttack 1; the breach (schema 614),
+  // the siege (schema 644) and the sappers (schema 650) join the draw. Staging lasts Core 5000-15000 ticks; the give-up timer then
   // starts with the assault.
   let siegeDrawn=false;
   if(introTactics){
@@ -193,9 +202,14 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     // Schema 644: Siege, for the pirates and the outlanders (canSiege), last in the draw.
     // The ship reactor's raids keep their own countdown Lord (no siege camp).
     const siege=options.recompose333&&!options.forceOneDowned347&&!options.shipReactor275&&chosen&&(composition?.group571||composition?.group331)?siegeSelectionWeight644(w.schemaVersion,chosen.family,composition.budget):0;
-    const strategy=raidRandom(random)*(2+smart+2*breach+siege);
+    // Schema 650: ImmediateAttackSappers, for a faction with a kind that can be a sapper, last in the draw.
+    const sapper=options.recompose333&&!options.forceOneDowned347&&!options.shipReactor275&&chosen&&(composition?.group571||composition?.group331)?sapperSelectionWeight650(w.schemaVersion,chosen.family,composition.budget):0;
+    const strategy=raidRandom(random)*(2+smart+2*breach+siege+sapper);
     const drawn=humanStrategyFromTicket614(strategy,smart,breach);
-    if(siege>0&&strategy>=2+smart+2*breach)siegeDrawn=true;
+    if(sapper>0&&strategy>=2+smart+2*breach+siege){
+      sapperDrawn=true;group.sapper650=newSapperLord650();
+      if(deadline!==null&&deadlineDraw!==undefined)group.deadline=w.tick+SAP_GIVE_UP_MIN_650+Math.floor(deadlineDraw*SAP_GIVE_UP_SPAN_650);
+    }else if(siege>0&&strategy>=2+smart+2*breach)siegeDrawn=true;
     else if(drawn==='breach'||drawn==='breach-smart'){
       group.breach614=newBreachLord614(drawn==='breach-smart');
       if(deadline!==null&&deadlineDraw!==undefined)group.deadline=w.tick+BREACH_GIVE_UP_MIN_614+Math.floor(deadlineDraw*BREACH_GIVE_UP_SPAN_614);
@@ -211,7 +225,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   let final=composition,arrival:RaidArrival333|undefined,finalSites=sites;
   if(options.walkInNow347)arrival={mode:'edge-walk-in',atCore:effectiveCore297(w),centers:[{x:sites[0]!.x,z:sites[0]!.z}]};
   else if(independent?ordinaryBeacon:w.schemaVersion>=333&&s.profile==='cassandra-raids-v1'){
-    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:group.breach614?(budget,r)=>chooseHumanBreach614(chosen?.family??'pirate',budget,r):siegeDrawn?(budget,r)=>chooseSiegeComposition644(chosen!.family,budget,r):options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:group.breach614?'edge-walk-in':introTactics?.mode,breach:!!group.breach614,siege:siegeDrawn});
+    const planned=planArrival333(w,{count,sites,composition,chosen,staged:!!group.stage330,smart:!!group.smart477,recompose:group.breach614?(budget,r)=>chooseHumanBreach614(chosen?.family??'pirate',budget,r):siegeDrawn?(budget,r)=>chooseSiegeComposition644(chosen!.family,budget,r):sapperDrawn?(budget,r)=>chooseSapperComposition650(chosen!.family,budget,r):options.recompose333,random,initial:made,generate:nativeGear?deferred:generate,introMode:group.breach614?'edge-walk-in':introTactics?.mode,breach:!!group.breach614,siege:siegeDrawn,sapper:sapperDrawn});
     if(!planned)return null;
     ({arrival,made,composition:final}=planned);
     if(planned.walkSites)finalSites=planned.walkSites;
@@ -224,6 +238,17 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
     // eligible roster entry itself consumes no draw.
     if(introTactics){raidRandom(random);if(chosen?.family==='tribe')raidRandom(random);}
     made=generate(finalSites,final?.roster);if(!made)return null;
+  }
+  // Schema 650: IncidentWorker_RaidEnemy.GenerateRaidLoot, from the incident's
+  // points before the strategy and the arrival reduce them. A raider in a pod
+  // receives its share when the pod opens.
+  const loot650=chosen?raidLootShares650(w,{raidId:id,family:chosen.family,points:composition?.budget??(classicIntro?40:0),siege:siegeDrawn,
+    raiders:(arrival?.pods??made.generated).map((_,i)=>{const role=final?.roster[i],cost=role?pirateRoleCost571(role):NaN;return {combatPower:Number.isFinite(cost)?cost:0,bodySize:1};})}):undefined;
+  if(loot650){
+    if(arrival?.pods)arrival.pods.forEach((pod,i)=>{if(loot650[i]?.length)pod.loot650=loot650[i]!;});
+    else made.generated.forEach((p,i)=>{made!.next=giveLoot650(made!.piles,p.id,loot650[i]??[],w.tick,made!.next);});
+  }
+  if(nativeGear&&!arrival?.pods){
     if(!Number.isSafeInteger(made.next)||!civilianAdmissionFits(w,made.generated.length,made.piles.length))return null;
     group.members=made.generated.map(pawn=>pawn.id);
   }
@@ -252,7 +277,7 @@ export function createRaidGroup(w:World,options:RaidSpawnOptions):RaidGroup|null
   if(independent||concurrent){s.extraActive261??=[];s.extraResults261??=s.last?[structuredClone(s.last)]:[];s.extraActive261.push(group);if(concurrent)s.nextCheck=null;}else{s.nextCheck=null;s.active=group;}
   const label=chosen?` (${w.worldFactions!.factions.find(f=>f.id===chosen.factionId)!.name})`:'';
   const notice=arrival?raidArrivalMessage333(arrival,label,group.members.length,!!group.stage330):group.stage330?`Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte et se regroupe(nt) avant d’attaquer. Préparez la défense.`:`Raid${label} : ${count} assaillant(s) arrive(nt) au bord de la carte et attaque(nt) immédiatement. Mobilisez la défense.`;
-  w.events.push({tick:w.tick,type:'command',message:introTactics?.strategy==='smart'?`${notice} L’assaillant cherchera à éviter les tourelles et peut repérer certains pièges.`:group.breach614?breachNotice614(notice,group.breach614.smart):group.siege644?siegeNotice644(notice):notice});if(w.events.length>80)w.events.splice(0,w.events.length-80);
+  w.events.push({tick:w.tick,type:'command',message:introTactics?.strategy==='smart'?`${notice} L’assaillant cherchera à éviter les tourelles et peut repérer certains pièges.`:group.breach614?breachNotice614(notice,group.breach614.smart):group.siege644?siegeNotice644(notice):group.sapper650?sapperNotice650(notice):notice});if(w.events.length>80)w.events.splice(0,w.events.length-80);
   // Core IncidentWorker_RaidEnemy: a ThreatBig letter (schema 352), Siege's own label.
   journalLetter352(w,'threat-big',`${group.siege644?'Siège':'Raid'}${label}`,arrival?.pods?arrival.pods.map(pod=>cell352(pod.cell)):actors352(group.members));
   return group;
@@ -262,14 +287,16 @@ const raiderFactionEra=(w:Pick<World,'schemaVersion'>):boolean=>Number(w.schemaV
 /** One raider with its clothes and weapon, born at `cell`: the walking
  * arrival and (schema 333) the opening of a drop pod. Null when its world
  * faction cannot be bound; nothing is written to the world. */
-export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;nextId:number;cell:Cell;factionId:number|undefined;tribe:boolean;weapon:WeaponItem|undefined;exiting:boolean;kind?:RaidRole;skipApparel?:boolean}):{pawn:Pawn;piles:MaterialPile[];nextId:number}|null {
-  let next=o.nextId;
-  const p=startingPawn(o.pawnId,`Assaillant ${o.groupId}.${o.index+1}`,o.cell.x,o.cell.z,0,55,w.seed,w.tick,w.schemaVersion);p.faction='outlaws';if(raiderFactionEra(w)&&w.worldFactions&&!bindBornHumanFaction259(w,p,o.factionId!))return null;p.raid={group:o.groupId,exiting:o.exiting,goal:null,...w.schemaVersion>=334&&o.kind?{kind334:o.kind}:{}};p.skills.shooting.level=4;p.skills.melee.level=4;p.foodPolicyId=w.foodPolicies[0]!.id;
+export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;nextId:number;cell:Cell;factionId:number|undefined;tribe:boolean;weapon:WeaponItem|undefined;exiting:boolean;kind?:RaidRole;skipApparel?:boolean;
+  /** Schema 650: the seed of a birth tried again (sapperBirthSeed650) */
+  birthSeed650?:number}):{pawn:Pawn;piles:MaterialPile[];nextId:number}|null {
+  let next=o.nextId;const seed=o.birthSeed650??w.seed;
+  const p=startingPawn(o.pawnId,`Assaillant ${o.groupId}.${o.index+1}`,o.cell.x,o.cell.z,0,55,seed,w.tick,w.schemaVersion);p.faction='outlaws';if(raiderFactionEra(w)&&w.worldFactions&&!bindBornHumanFaction259(w,p,o.factionId!))return null;p.raid={group:o.groupId,exiting:o.exiting,goal:null,...w.schemaVersion>=334&&o.kind?{kind334:o.kind}:{}};p.skills.shooting.level=4;p.skills.melee.level=4;p.foodPolicyId=w.foodPolicies[0]!.id;
   // Schema 370: Core's draw for the raider's kind and faction (a Combat group: violence required).
   const coreKind=o.kind?isRaidKind331(o.kind)?RAID_KINDS_331[o.kind].core:o.kind.charAt(0).toUpperCase()+o.kind.slice(1):undefined;
-  if(w.schemaVersion>=191)generateBornBackground(w,p,w.seed,true,false,{...coreKind!==undefined?{kind:coreKind}:{},violent:true,fallbackFaction:o.tribe?'TribeRough':'Pirate'});
+  if(w.schemaVersion>=191)generateBornBackground(w,p,seed,true,false,{...coreKind!==undefined?{kind:coreKind}:{},violent:true,fallbackFaction:o.tribe?'TribeRough':'Pirate'});
   // Schema 372: Core's skills read the kind's skill range (Mercenary_Gunner).
-  giveBornTraits361(w,p,true,w.seed,coreKind);
+  giveBornTraits361(w,p,true,seed,coreKind);
   // Schema 331: tribal raiders wear tribal wear (Core Neolithic apparel tag).
   const apparel=o.tribe?'cloth-tribalwear':'cloth-shirt',piles:MaterialPile[]=[];
   if(!o.skipApparel)piles.push({id:next++,kind:'apparel',item:apparel,quantity:1,owner:{type:'apparel',pawnId:p.id},apparel:newApparelState(apparel,undefined,w.schemaVersion)});
@@ -282,25 +309,26 @@ export function makeRaider(w:World,o:{groupId:number;index:number;pawnId:number;
  * layout. Walk-in raiders are generated at their edge cells; a drop only
  * reserves the members' IDs, the pods give them birth when they open. */
 function planArrival333(w:World,o:{count:number;sites:readonly Cell[];composition:RaidComposition|undefined;chosen:RaidSpawnOptions['faction331'];staged:boolean;smart:boolean;
-  recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null;introMode?:RaidArrivalMode333;breach?:boolean;siege?:boolean}):
+  recompose:RaidSpawnOptions['recompose333'];random:{rng:number};initial:{generated:Pawn[];piles:MaterialPile[];next:number};generate:(at:readonly Cell[],roster:readonly RaidRole[]|undefined)=>{generated:Pawn[];piles:MaterialPile[];next:number}|null;introMode?:RaidArrivalMode333;breach?:boolean;siege?:boolean;sapper?:boolean}):
   {arrival:RaidArrival333;made:{generated:Pawn[];piles:MaterialPile[];next:number};composition:RaidComposition|undefined;members:number[];walkSites?:readonly Cell[]}|null {
   const s=w.raids!,{random}=o,family:RaidFamily331=o.chosen?.family??(o.composition?.group331?RAID_MAKERS_331[o.composition.group331].family:'pirate');
   const points=o.composition?.budget??0,space=new RaidArrivalSpace333(w),atCore=effectiveCore297(w);
-  const resolved=resolveRaidArrivalCenter333(space,o.introMode??drawRaidArrivalMode333(points,family,o.siege?'siege':o.staged,()=>raidRandom(random)),random);
+  const resolved=resolveRaidArrivalCenter333(space,o.introMode??drawRaidArrivalMode333(points,family,o.siege?'siege':o.sapper?'sapper':o.staged,()=>raidRandom(random)),random);
   let composition=o.composition,count=o.count;
   const factor=raidArrivalPointsFactor333(resolved.mode,points);
-  if((factor!==1||o.smart||o.breach||o.siege)&&composition&&o.recompose){
+  if((factor!==1||o.smart||o.breach||o.siege||o.sapper)&&composition&&o.recompose){
     const adjusted=o.smart?Math.fround(Math.fround(points*factor)*Math.fround(.95)):points*factor;
     // Schema 614: BreachingBase's pointsFactorCurve, then 1.05 x MinimumPoints
     // (the cheapest good breacher).
     // Schema 644: Siege's pointsFactorCurve, then 1.05 x the faction's minimum.
-    composition=o.recompose(Math.min(10000,o.breach?breachAdjustedPoints614(adjusted,false,family):o.siege?siegeAdjustedPoints644(adjusted,family):Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
+    // Schema 650: the sappers' pointsFactorCurve, then 1.05 x MinimumPoints (the cheapest kind that can sap).
+    composition=o.recompose(Math.min(10000,o.sapper?sapperAdjustedPoints650(adjusted,family):o.breach?breachAdjustedPoints614(adjusted,false,family):o.siege?siegeAdjustedPoints644(adjusted,family):Math.max(adjusted,RAID_FAMILY_MIN_POINTS_331[family]*1.05)),random);count=composition.roster.length;
     const nativeGear=w.schemaVersion>=RAID_DRIFTER_GEAR_SCHEMA_529;
     if(count<1||w.nextId>Number.MAX_SAFE_INTEGER-count*(nativeGear?1:3)||!civilianAdmissionFits(w,count,nativeGear?0:count*2)||s.departed.length+count>w.width*w.height
       ||composition.roster.some(role=>!rosterRoleFits(composition!,role)))return null;
   }
   let walkSites=count===o.count?o.sites:[];
-  if((o.smart||o.breach||o.siege)&&resolved.mode==='edge-walk-in'&&count!==o.count){
+  if((o.smart||o.breach||o.siege||o.sapper)&&resolved.mode==='edge-walk-in'&&count!==o.count){
     // The points factor can change the number of people while keeping the
     // real entry already chosen for this raid.
     const adjusted=count<o.count?o.sites.slice(0,count):raidEntries(w,random.rng,count,o.sites[0]);

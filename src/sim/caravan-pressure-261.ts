@@ -5,6 +5,9 @@ import {draftForeignRoster261} from './caravan-foreign-roster-261.ts';
 import {chooseRaidComposition} from './raids.ts';
 import {raidEntries} from './raid-space.ts';
 import {healthRandom} from './health.ts';
+import {raidFamilyOfFaction331} from './raid-factions-331.ts';
+import {pirateRoleCost571} from './pirate-raids-571.ts';
+import {giveLoot650,raidLootShares650} from './raid-loot-650.ts';
 import type {World} from './types.ts';
 /** Forced actual foreign-parent pressure. Same current human producer, finite
  * ordinary raid controller and physical edges; no ambient Cassandra ticket. */
@@ -18,6 +21,10 @@ export function createBattlefieldPressureHumanRaid261(map:World,points:number,ra
  // Composition was consumed by the current producer; capture the same roster
  // budget freshly as role evidence without rerolling or selecting new people.
  const composition=roster.composition;if(!composition)return false;
+ // Schema 650: a forced RaidEnemy (TimedDetectionRaids) carries its loot too.
+ const family=raidFamilyOfFaction331(root,factionId),shares=family&&family!=='mechanoid'?raidLootShares650(map,{raidId:serial,family,points,raiders:composition.roster.map(role=>({combatPower:pirateRoleCost571(role),bodySize:1}))}):undefined;
+ if(shares)roster.people.forEach((p,i)=>{roster.nextId=giveLoot650(roster.items,p.id,shares[i]??[],map.tick,roster.nextId);});
+ if(!Number.isSafeInteger(roster.nextId)||map.piles.length+roster.items.length>32768)return false;
  for(let i=0;i<roster.people.length;i++){const p=roster.people[i]!,kind=roster.kinds572?.[i];Object.assign(p,entries[i]!);p.raid={group:serial,exiting:false,goal:null,...kind?{kind334:kind}:{}};}
  map.pawns.push(...roster.people);appendPileEntries(map.piles,...roster.items);root.nextId=roster.nextId;s.serial=serial;s.nextCheck=null;s.active={id:serial,startedAt:map.tick,deadline,lossPermille,members:roster.people.map(p=>p.id),lost:[],phase:'assault',composition,caravan261:{revision:1,kind:'pressure',sourceMapId:id!,bornAtCore:map.tick*10,factionId}};random.rng=draft.rng;return true;
 }

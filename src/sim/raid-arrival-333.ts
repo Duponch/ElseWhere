@@ -24,7 +24,9 @@ const arrivalDraw333=(random:RaidArrivalRandom333):number=>random.draw?random.dr
 export type RaidArrivalMode333='edge-walk-in'|'edge-walk-in-groups'|'edge-drop'|'edge-drop-groups'|'center-drop'|'random-drop';
 /** One drop pod, one raider. The raider is born when the pod opens: until
  * then only its reserved ID exists, listed in the raid's members. */
-export interface RaidPod333 {pawnId:number;cell:Cell;landAtCore:number;openAtCore:number;roofHit:boolean;openedAtCore?:number}
+export interface RaidPod333 {pawnId:number;cell:Cell;landAtCore:number;openAtCore:number;roofHit:boolean;openedAtCore?:number;
+  /** Schema 650: its raider's share of the raid's loot (raid-loot-650.ts), until the pod opens. */
+  loot650?:import('./raid-loot-650.ts').LootLine650[]}
 export interface RaidArrival333 {
   mode:RaidArrivalMode333;
   /** Core tick of the arrival (the launch of the pods). */
@@ -68,19 +70,24 @@ function evaluate(curve:Curve,x:number):number {
   for(let i=1;i<curve.length;i++){const [bx,by]=curve[i]!;if(x<=bx){const [ax,ay]=curve[i-1]!;return ay+(by-ay)*(x-ax)/(bx-ax);}}
   return curve.at(-1)![1];
 }
+/** The strategy as its arrive modes see it: staged or not, Siege, sappers. */
+export type RaidArrivalStaging333=boolean|'siege'|'sapper';
+const SAPPER_MODES_650:readonly RaidArrivalMode333[]=['edge-drop','edge-walk-in','edge-drop-groups','edge-walk-in-groups'];
 /** CanUseWith: the strategy's arrive modes and the faction's tech level
  * (EdgeDrop, CenterDrop, RandomDrop and EdgeDropGroups need Industrial:
  * pirates and outlanders, never tribes). */
-export function raidArrivalAllowed333(mode:RaidArrivalMode333,family:RaidFamily331,staged:boolean|'siege'):boolean {
+export function raidArrivalAllowed333(mode:RaidArrivalMode333,family:RaidFamily331,staged:RaidArrivalStaging333):boolean {
   // Schema 644: the Siege strategy's arriveModes are EdgeDrop and EdgeWalkIn.
   if(staged==='siege'&&mode!=='edge-drop'&&mode!=='edge-walk-in')return false;
-  const def=RAID_ARRIVAL_333[mode];return (!staged||def.stage)&&(!def.industrial||family!=='tribe');
+  // Schema 650: the sappers' are the four edge modes.
+  if(staged==='sapper'&&!SAPPER_MODES_650.includes(mode))return false;
+  const def=RAID_ARRIVAL_333[mode];return (!staged||staged==='sapper'||def.stage)&&(!def.industrial||family!=='tribe');
 }
-export function raidArrivalWeights333(points:number,family:RaidFamily331,staged:boolean|'siege'):{mode:RaidArrivalMode333;weight:number}[] {
+export function raidArrivalWeights333(points:number,family:RaidFamily331,staged:RaidArrivalStaging333):{mode:RaidArrivalMode333;weight:number}[] {
   return RAID_ARRIVAL_MODES_333.filter(m=>raidArrivalAllowed333(m,family,staged)).map(mode=>({mode,weight:evaluate(RAID_ARRIVAL_333[mode].weight,points)}));
 }
 /** TryRandomElementByWeight over the allowed modes, one draw. */
-export function drawRaidArrivalMode333(points:number,family:RaidFamily331,staged:boolean|'siege',draw:()=>number):RaidArrivalMode333 {
+export function drawRaidArrivalMode333(points:number,family:RaidFamily331,staged:RaidArrivalStaging333,draw:()=>number):RaidArrivalMode333 {
   const weights=raidArrivalWeights333(points,family,staged),total=weights.reduce((sum,w)=>sum+w.weight,0);
   let pick=draw()*total;
   for(const w of weights){if(w.weight<=0)continue;pick-=w.weight;if(pick<0)return w.mode;}

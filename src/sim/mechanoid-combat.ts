@@ -30,6 +30,7 @@ import { clearShotSegment,type ShotGrid } from './combat-space.ts';
 import { candidateAccess } from './candidate-access.ts';
 import { canStep,routeToCell,blockedCells } from './pathfinding.ts';
 import { raidRoute } from './raid-space.ts';
+import { advanceMechSap650,endMechSap650,mechSap650,startMechSap650,type MechSap650 } from './mech-sap-650.ts';
 import { damageStructure } from './thing-damage.ts';
 import { isBarrier } from './barriers.ts';
 import { checkMechTrash582,keepMechTrash582,mechTrash582,reviewMechRoute582,sameMechTrash582,startMechTrash582,type MechTrash582 } from './mech-trash-582.ts';
@@ -141,7 +142,7 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
   if(m.melee?.order&&!m.melee.order.structure&&w.tick*10>=m.melee.order.jobUntilCore!){cancelMelee(m);m.path=[];}
   if(m.ranged?.order&&w.tick*10>=m.ranged.order.jobUntilCore){cancelMechanoidRanged(m);m.path=[];if(mechanicalOrder256(m))mechanicalOrder256(m)!.goal=null;}
   // Schema 582: a mech walking its assault route reviews it (schema 570).
-  if(!m.trash582&&m.moveCooldown&&mechTrash582(w.schemaVersion)&&!mechBreachDuty614(w,m))reviewMechRoute582(w,m,getBlocked,budget,()=>[...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]
+  if(!m.trash582&&!m.sap650&&m.moveCooldown&&mechTrash582(w.schemaVersion)&&!mechBreachDuty614(w,m))reviewMechRoute582(w,m,getBlocked,budget,()=>[...w.pawns,...(w.wildlife?.animals??[]),...m.psychicBerserk417===undefined?[]:w.mechanoids??[]]
     .some(t=>mechanoidEnemy(w,m,t)&&withinCrashedShipDuty462(m,t)&&distanceSquared(m,t)<=65**2&&clearShotSegment(batch.grid(),m,t)));
   if(m.moveCooldown)return;
   if(m.state==='dead'||m.state==='downed')return;
@@ -160,6 +161,15 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
       const step=m.path[0];if(step&&!travel(w,m,step,getLight,getBlocked())){cancelMechanoidRanged(m);m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}
       else if(!step)m.state='idle';return;
     }
+  }
+  // Schema 650: the rock it mines (JobGiver_AISapper) until the job expires or
+  // a damage asks for a new think, which keeps the same job's hit under way.
+  let priorSap:MechSap650|undefined;
+  if(m.sap650){
+    const step=!group||group.phase!=='assault'||m.melee?.order?'end':advanceMechSap650(w,m,batch.blocked(),budget);
+    if(step==='busy'){m.state=m.sap650?.hitAt===undefined?'idle':'working';return;}
+    if(step==='walk'){if(!travel(w,m,m.path[0]!,getLight,getBlocked())){m.path=[];if(duty)duty.goal=null;m.planCooldown=0;m.state='idle';}return;}
+    if(m.sap650){if(!budget.remaining){m.state='idle';return;}priorSap=m.sap650;endMechSap650(m);m.planCooldown=0;}
   }
   // Schema 582: a due trash job thinks the duty again (fight, trash, goto),
   // keeping the job when the think gives the same one.
@@ -240,7 +250,13 @@ export function processMechanoidCombat(w:World,m:Mechanoid,getBlocked:Navigation
           const inert=thinkTrashFor582(w,m,MECH_TRASHER_582,'distant-inert',lazy);
           if(inert){if(take(inert))return;}
           else{
-            const breach=raidRoute(w,m,false,getBlocked(),reach,true,'breach');if(!breach){m.state='idle';duty.goal=null;return;}
+            const breach=raidRoute(w,m,false,getBlocked(),reach,true,'breach',mechSap650(w.schemaVersion));if(!breach){m.state='idle';duty.goal=null;return;}
+            if(breach.rock){
+              if(!startMechSap650(w,m,breach.rock,breach.goal,reach,priorSap)){m.state='idle';duty.goal=null;return;}
+              if(!m.path.length){m.state='idle';return;}
+              if(!travel(w,m,m.path[0]!,getLight,getBlocked())){m.path=[];duty.goal=null;m.planCooldown=0;m.state='idle';}
+              return;
+            }
             m.path=breach.path;duty.goal=breach.goal;
             if(breach.barrier)m.melee={order:{targetId:breach.barrier.id,startedDowned:false,structure:true},strike:null};
           }

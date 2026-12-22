@@ -19,8 +19,9 @@ import { cancelShooting } from './shooting-state.ts';
 import { newTactics } from './tactics-state.ts';
 import { processTactics,reviewRaiderRoute570 } from './tactics.ts';
 import { raidRoute } from './raid-space.ts';
-import {advanceSap638,endSap638,sapper638,startSap638} from './raid-sapper-638.ts';
-import {healthRandom} from './health.ts';
+import {advanceSap638,endSap638,sapper638,type RaidSap638} from './raid-sapper-638.ts';
+import {passBlocker650,processSapperRaider650} from './raid-sapper-behavior-650.ts';
+import {sapperDutyOf650,sappingToil650} from './raid-sappers-650.ts';
 import {distanceSquared} from './affiliation.ts';
 import {moveToward} from './travel.ts';
 import type { Pawn,World } from './types.ts';
@@ -82,6 +83,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
   // Schema 638: a breach duty given by the Lord ends a sapping job of the backup assault.
   if(r.sap638&&group?.breach614&&group.phase==='assault'&&(breachDutyOf614(group.breach614,p.id)?.kind??'assault')!=='assault')endSap638(p);
   if(!r.exiting&&group?.breach614&&group.phase==='assault'&&processBreachRaider614(w,p,group,getBlocked,budget,getLight))return;
+  // Schema 650: the Sapper and Escort duties of a sappers' raid.
+  if(!r.exiting&&group?.sapper650&&processSapperRaider650(w,p,group,getBlocked,budget,getLight))return;
   // AssaultColony: JobGiver_TakeCombatEnhancingDrug heads the duty.
   if(!r.exiting&&takeCombatDrug574(w,p,()=>true))return;
   // Schema 581: a trash job runs until it ends, expires with enemies nearby
@@ -101,7 +104,8 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
     else if(advanceTrash581(w,p,getBlocked,budget,getLight))return;
   }
   // Schema 638: JobGiver_AISapper's mining job runs until it ends or expires.
-  if(r.sap638){if(!trashing||!sapper638(w.schemaVersion))endSap638(p);else if(advanceSap638(w,p,getBlocked,budget,getLight))return;}
+  let prior:RaidSap638|undefined;
+  if(r.sap638){if(!trashing||!sapper638(w.schemaVersion))endSap638(p);else{prior=r.sap638;if(advanceSap638(w,p,getBlocked,budget,getLight))return;}}
   if(p.melee?.order?.structure){if(w.structures.some(s=>s.id===p.melee!.order!.targetId&&isBarrier(s))){processMelee(w,p,getBlocked,budget,getLight);return;}cancelMelee(p);p.path=[];r.goal=null;}
   let searched=false;
   if(!r.exiting){
@@ -144,7 +148,11 @@ export function processRaider(w:World,p:Pawn,getBlocked:NavigationGrid,budget:Se
         }
         const breach=raidRoute(w,p,false,getBlocked(),access(),!owner?.rwsAssault480,'breach',true);if(!breach){p.state='idle';r.goal=null;return;}
         p.path=breach.path;r.goal=breach.goal;
-        if(breach.rock){startSap638(w,p,breach.rock,breach.goal,()=>healthRandom(w));p.planCooldown=0;advanceSap638(w,p,getBlocked,budget,getLight);return;}
+        // DigUtility.PassBlockerJob: the rock is mined (or struck), a wall or a
+        // door receives a grenade; otherwise a wall is attacked in melee.
+        const blocker=breach.rock??breach.barrier;
+        if(blocker&&passBlocker650(w,p,{...breach.rock?{rock:breach.rock}:{structure:breach.barrier!},at:{x:blocker.x,z:blocker.z},before:breach.goal},false,access,getBlocked,budget,getLight,{override,prior}))return;
+        if(breach.rock){p.path=[];r.goal=null;p.state='idle';return;}
         if(breach.barrier){p.melee={order:{targetId:breach.barrier.id,startedDowned:false,structure:true},strike:null};r.goal=null;processMelee(w,p,getBlocked,budget,getLight);return;}
       }
     }else{
@@ -169,6 +177,8 @@ export function reviewRaiderOnTheMove570(w:World,p:Pawn,getBlocked:NavigationGri
   if(r.sap638)return;
   const owner=raidGroup261(w,r.group);
   if(owner?.caravan261?.kind==='defend-caravan'||raidStaging330(owner)||siegeActive644(owner))return;
+  // Schema 650: a sapper's or an escort's walk is its Goto or Follow job.
+  if(sappingToil650(owner)&&(sapperDutyOf650(owner.sapper650,p.id)?.kind??'assault')!=='assault')return;
   // Schema 614: a breacher's or an escort's walk is its Goto or Follow job.
   if(owner?.breach614&&owner.phase==='assault'){const duty=breachDutyOf614(owner.breach614,p.id);if(duty&&duty.kind!=='assault')return;}
   reviewRaiderRoute570(w,p,getBlocked,budget);
