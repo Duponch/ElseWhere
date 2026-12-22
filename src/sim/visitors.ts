@@ -95,6 +95,13 @@ export function visitorMayTrade(w:World,p:Pawn):boolean {
   return !!v&&v.role==='trader'&&v.phase!=='leaving'&&!!g&&!g.hostile&&g.phase!=='leaving'&&!g.lord389?.duty&&p.faction==='outlanders'
     &&p.state!=='dead'&&p.state!=='downed'&&p.state!=='sleeping'&&!p.need&&!p.burning&&!p.mental?.crisis&&!p.flee&&(p.stun?.untilCore??0)<=w.tick*10;
 }
+/** Core FloatMenuOptionProvider_Trade: only LordJob_TradeWithColony, a trader
+ * caravan, can be sent away; an ordinary visitor with goods cannot. */
+export const dismissibleTrader657=(w:World,p:Pawn):boolean=>Number(w.schemaVersion)>=657&&!!groupOf(w,p)?.caravan332&&visitorMayTrade(w,p);
+/** Core mindState.traderDismissed, read by the lord at its next tick. */
+export function dismissTraderCaravan657(w:World,p:Pawn):void {
+  const g=groupOf(w,p);if(g?.caravan332&&dismissibleTrader657(w,p))leaveGroup(w,g,'timeout',true);
+}
 /** An actor aggression closes the entire visit immediately. It does not invent
  * global diplomacy, a raid mandate, or a neutral automatic counterattack. */
 export function visitorGroupDanger(w:World,p:Pawn,reason:'danger'|'hostile'|'blocked'='danger'):void {
@@ -134,7 +141,7 @@ export function detachCapturedVisitor384(w:World,p:Pawn):void {
  }
  for(const q of w.pawns)if(q.trade?.traderId===p.id){delete q.trade;q.path=[];if(q.state==='moving'&&q.moveCooldown===0)q.state='idle';}
 }
-function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
+function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason'],dismissed=false):void {
   if(g.phase==='leaving'){if(reason==='hostile'){g.reason=reason;g.hostile=true;}return;}
   g.phase='leaving';g.reason=reason;
   if(w.schemaVersion>=389&&g.caravan332)(g.lord389??={}).escortStartedAtCore=w.tick*10;
@@ -150,7 +157,7 @@ function leaveGroup(w:World,g:VisitorGroup,reason:VisitorGroup['reason']):void {
   if(g.caravan332){
     // Core MessageTraderCaravanLeaving and the visitor danger exits.
     const label=caravanLabel332(w,g.caravan332);
-    log(w,reason==='timeout'?`La caravane commerciale (${label}) repart avec ses marchandises restantes.`:reason==='hostile'?`La caravane commerciale (${label}) interrompt les échanges après une agression et se retire.`:`La caravane commerciale (${label}) interrompt sa halte face au danger.`);
+    log(w,dismissed?`La caravane commerciale (${label}) a été congédiée et repart.`:reason==='timeout'?`La caravane commerciale (${label}) repart avec ses marchandises restantes.`:reason==='hostile'?`La caravane commerciale (${label}) interrompt les échanges après une agression et se retire.`:`La caravane commerciale (${label}) interrompt sa halte face au danger.`);
     return;
   }
   log(w,reason==='timeout'?'Les visiteurs terminent leur halte et cherchent la sortie.':reason==='hostile'?'Les visiteurs interrompent les échanges après une agression et se retirent.':g.lord389?.duty==='take-wounded'?'Les visiteurs emportent leurs blessés.':'Les visiteurs interrompent leur halte face au danger.');
@@ -653,7 +660,7 @@ function archiveVisitor(w:World,p:Pawn,carriedBy389?:number):boolean {
   // Schema 577: the weapon a downed visitor dropped stays on the map when it
   // is carried away (armed visitors since 575); the archive keeps no link to it.
   delete p.droppedWeaponId;
-  releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.stagger;delete p.stun;
+  releaseAllowedAreaReturn(p);p.path=[];p.state=carriedBy389?'downed':'idle';p.visitor!.goal=null;p.bedId=null;delete p.bedSlot;delete p.medicalSleep;delete p.flee;delete p.tactics;delete p.shooting;delete p.melee;delete p.motion;delete p.crawl649;delete p.stagger;delete p.stun;
   // Schema 583: a frozen departure never socializes again; its opinion
   // memories (KilledMy* about a killer) are not part of the archive.
   if(Number(w.schemaVersion)>=583)delete p.social;

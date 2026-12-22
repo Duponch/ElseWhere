@@ -129,7 +129,7 @@ const malformed:{name:string;change:(w:World)=>void}[]=[
   {name:'string marker',change:w=>{raw(w.pawns[0]!.tend!).drafted='true';}},
   {name:'missing marker on drafted field service',change:w=>{delete raw(w.pawns[0]!.tend!).drafted;}},
   {name:'pre233 marker',change:w=>{w.schemaVersion=232 as World['schemaVersion'];}},
-  {name:'medicine mandate',change:w=>{raw(w.pawns[0]!.tend!).useMedicine=true;}},
+  {name:'medicine mandate',change:w=>{raw(w.pawns[0]!.tend!).useMedicine='oui';}},
   {name:'medicine payload',change:w=>{raw(w.pawns[0]!.tend!).medicine={item:'medicine',sourcePileId:1,carryPileId:1,quantity:1};}},
   {name:'urgent collision',change:w=>{raw(w.pawns[0]!.tend!).urgent=true;}},
   {name:'absent draft owner',change:w=>{delete w.pawns[0]!.draft;}},
@@ -160,7 +160,7 @@ test.each(['absent draft owner','duplicate claim','medicine mandate'] as const)(
   if(first.status!=='applied')throw Error('Prepared initial snapshot was not adopted.');const frozen=structuredClone(first.world);
   accept(w);const good=structuredClone(encoder.encode(w,0,1)),bad=structuredClone(good),transport=bad.world as World;
   if(cause==='absent draft owner')delete transport.pawns[0]!.draft;
-  if(cause==='medicine mandate')raw(transport.pawns[0]!.tend!).useMedicine=true;
+  if(cause==='medicine mandate')raw(transport.pawns[0]!.tend!).useMedicine='oui';
   if(cause==='duplicate claim'){const b=transport.pawns[2]!,d=transport.pawns[0]!;b.draft=structuredClone(d.draft);b.tend=structuredClone(d.tend);b.orders.active='tend';b.state='moving';}
   expect(decoder.adopt(bad).status).toBe('resync');expect(first.world).toEqual(frozen);
   const retry=decoder.adopt(good);expect(retry.status).toBe('applied');if(retry.status==='applied')expect(retry.world).toEqual(campaignPresentation(w));

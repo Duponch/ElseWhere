@@ -67,6 +67,7 @@ export function actionProgress(world:World,pawn:Pawn,lookup?:ActionLookup):Actio
     const task=pawn.equipmentTask;
     if(task.action==='wear'||task.action==='remove')return measured('equipment',task.progress,task.duration!);
     if(task.action==='drop')return measured('equipment',task.progress,3);
+    if(task.action==='stock657'&&task.duration)return measured('equipment',task.progress,task.duration);
   }
   if(pawn.haul?.phase==='deliver'&&pawn.haul.serviceProgress!==undefined){
     if(pawn.haul.destination.type==='fuel')return measured('service',pawn.haul.serviceProgress,REFUEL_WORK_TICKS);

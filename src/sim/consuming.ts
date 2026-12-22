@@ -1,4 +1,5 @@
 import {coreDrugPile395} from './drug-intake-395.ts';
+import {refusesDrug657} from './drug-category-657.ts';
 import {isSchema265OrLater} from './schema-compatibility-257.ts';
 import { isColonist } from './affiliation.ts';
 import {alcoholDrinkReason265,beerPile265} from './alcohol-ingestion-265.ts';
@@ -29,7 +30,7 @@ export type ConsumeCommand=Extract<Command,{type:'order-consume'}>;
 export const isForcedConsuming=(pawn:Pick<Pawn,'need'>):boolean=>pawn.need?.kind==='eat'&&pawn.need.forced===true;
 
 /** Physical ability is independent of jobs, diet and hunger. No passive provider. */
-function actorReason(world:Pick<World,'schemaVersion'|'tick'>,pawn:Pawn):string|undefined {
+export function consumeActorReason657(world:Pick<World,'schemaVersion'|'tick'>,pawn:Pawn):string|undefined {
   if(world.schemaVersion<234)return 'La consommation directe nécessite une sauvegarde actuelle.';
   if(!isColonist(pawn)||pawn.prisoner||pawn.visitor||pawn.raid||pawn.podRescue)return 'Choisissez un colon humain libre.';
   if(medicallyStopped(pawn)||pawn.health?.death)return 'Ce colon à terre ou décédé ne peut pas consommer directement.';
@@ -45,7 +46,7 @@ function actorReason(world:Pick<World,'schemaVersion'|'tick'>,pawn:Pawn):string|
  * contact relationships belong to the indexed save/transport coordinator. */
 export function consumeActivityValid(world:Pick<World,'schemaVersion'|'tick'>,pawn:Pawn):boolean {
   const task=pawn.need;
-  return isForcedConsuming(pawn)&&!actorReason(world,pawn)&&task?.kind==='eat'&&task.paste===undefined&&task.phase!=='collect'
+  return isForcedConsuming(pawn)&&!consumeActorReason657(world,pawn)&&task?.kind==='eat'&&task.paste===undefined&&task.phase!=='collect'
     &&(task.alcoholReason===undefined||isSchema265OrLater(world.schemaVersion)&&task.alcoholReason==='ordered'&&task.quantity===1)
     &&(task.ambrosiaReason383===undefined||world.schemaVersion>=383&&task.ambrosiaReason383==='ordered'&&task.quantity===1&&task.alcoholReason===undefined&&task.drugReason337===undefined)
     &&(task.coreDrug395===undefined||world.schemaVersion>=395&&task.coreDrug395.reason==='ordered'&&task.quantity===1)
@@ -65,7 +66,7 @@ function available(world:World,pawn:Pawn,pile:MaterialPile):number {
 }
 export function consumeReason(world:World,pawn:Pawn,pile:MaterialPile|undefined):string|undefined {
   if(!world.pawns.includes(pawn))return 'Colon local introuvable.';
-  const reason=actorReason(world,pawn);if(reason)return reason;
+  const reason=consumeActorReason657(world,pawn);if(reason)return reason;
   if(carrierOf(world,pawn.id))return 'Ce colon est transporté.';
   if(patientClaimed(world,pawn.id,pawn))return 'Ce colon est encore réservé comme patient par un soignant.';
   if(pawn.collapsePending||world.restRules==='legacy'&&pawn.rest===0)return 'Ce colon doit récupérer de son épuisement.';
@@ -75,6 +76,8 @@ export function consumeReason(world:World,pawn:Pawn,pile:MaterialPile|undefined)
   if(carrying&&(pawn.moveCooldown>0||(pawn.motion?.end??0)>world.tick))return 'Attendez la fin du déplacement avant de déposer la cargaison.';
   if(!pile||!world.piles.includes(pile)||!(pile.kind==='food'&&FOOD_ITEMS.includes(pile.item as FoodItemId)||isSchema265OrLater(world.schemaVersion)&&beerPile265(pile)||world.schemaVersion>=383&&ambrosiaPile383(pile)||world.schemaVersion>=395&&coreDrugPile395(pile))||pile.owner.type!=='ground')return 'Choisissez une pile de nourriture ou de drogue consommable présente au sol.';
   if(beerPile265(pile)){const beerReason=alcoholDrinkReason265(world,pawn,pile);if(beerReason)return beerReason;}
+  // Core FloatMenuOptionProvider_Ingest: CanTakeDrug, whatever the order.
+  if(refusesDrug657(pawn,pile.item))return 'Ce colon est abstinent.';
   if((world.schemaVersion>=383&&ambrosiaPile383(pile)||world.schemaVersion>=395&&coreDrugPile395(pile))&&!materialAllowedForPlayer256(pile))return 'Cette drogue est interdite.';
   if(ticksUntilRot(pile,world.tick)<=0)return 'Cette nourriture a expiré.';
   const area=allowedAreaReason(world,pawn,pile.owner);if(area)return area;

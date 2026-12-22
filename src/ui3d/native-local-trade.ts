@@ -35,6 +35,8 @@ export interface NativeLocalTradeOptions {
   showInfo?: (pile: MaterialPile) => void;
   /** The same for a packed building (schema 654). */
   showBuilding?: (building: Structure) => void;
+  /** No other window waits for an answer (the contact may open the trade). */
+  mayOpen?: () => boolean;
   focusPawn: (id: number) => void;
   focusCell?: (cell: Cell) => void;
   /** Presentation: the trade window opens (Core Dialog_Trade CommsWindow_Open). */
@@ -371,14 +373,28 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
         actions:[...target?[button('gift-mode',gift?'Revenir au commerce':'Offrir des cadeaux',toggleGift,false,gift,gift?'Revenir aux achats et aux ventes.':`Offrir des biens à ${target.name} pour gagner sa bonne volonté. Rien n’est payé en retour.`)]:[],button('clear-basket','Vider le panier',resetBasket,!basket.length&&!giftSilver()),button('check-quote',gift?'Vérifier les cadeaux':'Vérifier le panier',confirmQuote,!checked.ok||!!checked.forgone&&!acceptShortfall,false,checked.ok?'Vérifie tous les lots, même masqués par un filtre. Une confirmation distincte reste nécessaire.':checked.reason),close],onClose:()=>{void closePage();},closeOwnsNavigation:true});
     }
   }
-  async function open(next: 'visitors' | 'orbital', preferredConsole?: number): Promise<void> {
+  /** Core JobDriver_TradeWithPawn opens Dialog_Trade at contact, whoever gave
+   * the order (the trader's right-click menu included). Once per contact. */
+  let answered: string | undefined;
+  function openAtContact(): void {
+    const state = options.readState(), world = state.world;
+    if (!world || state.busy || state.fault || pending || !options.mayOpen?.()) return;
+    const pawn = world.pawns.find(person => person.trade?.phase === 'ready' && !person.trade.dismiss657);
+    const trader = pawn && world.pawns.find(person => person.id === pawn.trade!.traderId);
+    if (!pawn || !trader || !tradingAtContact(world, pawn, trader)) return;
+    const stamp = `${state.epoch}:${pawn.id}:${trader.id}:${pawn.trade!.startedAt}`;
+    if (stamp === answered) return;
+    answered = stamp;
+    void open('visitors', undefined, pawn.id).catch(() => undefined);
+  }
+  async function open(next: 'visitors' | 'orbital', preferredConsole?: number, negotiator?: number): Promise<void> {
     if (disposed || pending) return;
     if (active && options.isCurrent()) { await finishClose(); if (active) return; }
     const state = options.readState(), world = state.world;
     if (!world) throw Error('Affichez une carte locale pour commercer avec ses habitants.');
     if (state.busy || state.fault) throw Error(state.fault ?? 'Une opération est encore en cours.');
     mode = next; active = true; generation++; scope = { epoch: state.epoch, seed: world.seed, mapId: registeredMapId(world) };
-    pawnId = peerId = undefined; consoleId = preferredConsole; error = ''; gift = false; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
+    pawnId = negotiator; peerId = undefined; consoleId = preferredConsole; error = ''; gift = false; search='';sort='catalogue';filter='all';observedStamp=undefined;resetBasket(); syncChoices(world);
     options.opened?.();
     // Establish the owned page before normal guarded renders may inspect it.
     options.show({ id: `${prefix}${mode}`, title: mode === 'visitors' ? 'Visiteurs et commerce' : 'Commerce orbital', modal: true, rows: [] });
@@ -386,7 +402,7 @@ export function createNativeLocalTrade(options: NativeLocalTradeOptions) {
   }
   return {
     openVisitors: () => open('visitors'), openOrbital: (consoleId?: number) => open('orbital', consoleId), ownsPage,
-    update(): void { if (!active || disposed || !options.isCurrent()) return; paint(); },
+    update(): void { if (disposed) return; if (!active) { openAtContact(); return; } if (options.isCurrent()) paint(); },
     dispose(): void { disposed = true; active = false; generation++; resetBasket(); },
   };
 }

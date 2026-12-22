@@ -65,6 +65,7 @@ import {nativeStorageTreeRows} from './native-storage-editor';
 import { readShelfInspection,storageFurnitureControlOptions } from '../ui/shelf-inspection';
 import {isBookcaseKind383} from '../sim/bookcase-383';
 import { ITEM_DEFINITIONS } from '../sim/items';
+import {willIngestCarried657} from '../sim/personal-stock-657';
 import { STRUCTURE_DEFINITIONS } from '../sim/definitions';
 import { stationRecipes, PRODUCTION_RECIPES } from '../sim/production-recipes';
 import { supportsBillReservePause289 } from '../sim/bill-pause-rules-289';
@@ -637,7 +638,15 @@ function pawnPage(world: World, pawn: Pawn): NativePage {
         hint: `${label}\n\n${piece.apparel!.hitPoints}/${apparelHitPointsMaximum525(piece)} PV${piece.apparel!.forced ? ' · Port imposé' : ''}\nTranchant ${pct(rating.sharp)} · Contondant ${pct(rating.blunt)} · Chaleur ${pct(rating.heat)}\nIsolation froid ${insulation.cold.toFixed(1)} °C / chaleur ${insulation.heat.toFixed(1)} °C`,
         drop: canOrder ? command(`remove-apparel-${piece.id}`, 'Retirer', { type: 'order-equipment', pawnId: pawn.id, itemId: piece.id, action: 'remove', queue: false }, false, false, 'Retirer ce vêtement') : undefined };
     });
-    const inventory: GearRowSpec[] = world.piles.filter(pile => ['pawn', 'inventory'].includes(pile.owner.type) && 'pawnId' in pile.owner && pile.owner.pawnId === pawn.id).map(pile => ({ id: `inventory-${pile.id}`, icon:`item-${pile.item}`, label: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label}${pile.quantity > 1 ? ` ×${pile.quantity}` : ''}`, grams: massOf(pile), hint: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label} × ${pile.quantity}`, info: info(pile.id) }));
+    // Core ITab_Pawn_Gear: a drop button on every inventory row of a colonist or
+    // prisoner, an ingest button when the colonist would eat or take the thing.
+    const carriedOrders657 = (pile: MaterialPile): Pick<GearRowSpec, 'drop' | 'ingest'> => {
+      if (Number(world.schemaVersion) < 657 || pile.owner.type !== 'inventory' || !alive || pawn.state === 'downed' || !(colonist || pawn.prisoner)) return {};
+      const name = ITEM_DEFINITIONS[pile.item].label;
+      return { drop: command(`drop-carried-${pile.id}`, 'Déposer', { type: 'carried-drop657', pawnId: pawn.id, pileId: pile.id }, false, false, `Déposer : ${name}`),
+        ...canOrder && !pawn.prisoner && willIngestCarried657(world, pawn, pile) ? { ingest: command(`ingest-carried-${pile.id}`, 'Consommer', { type: 'order-ingest-carried657', pawnId: pawn.id, pileId: pile.id }, false, false, `Consommer : ${name}`) } : {} };
+    };
+    const inventory: GearRowSpec[] = world.piles.filter(pile => ['pawn', 'inventory'].includes(pile.owner.type) && 'pawnId' in pile.owner && pile.owner.pawnId === pawn.id).map(pile => ({ id: `inventory-${pile.id}`, icon:`item-${pile.item}`, label: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label}${pile.quantity > 1 ? ` ×${pile.quantity}` : ''}`, grams: massOf(pile), hint: `${pile.book?.title ?? ITEM_DEFINITIONS[pile.item].label} × ${pile.quantity}`, info: info(pile.id), ...carriedOrders657(pile) }));
     for (const packed of world.packed) if (packed.owner.type === 'pawn' && packed.owner.pawnId === pawn.id) inventory.push({ id: `packed-${packed.building.id}`, icon:packed.building.kind, label: `${buildingLabels[packed.building.kind]} (transporté)`, hint: 'Meuble emballé transporté' });
     const carried = (id: string, label: string, value: string | undefined) => inventory.push({ id, icon:'people', label: value ? `${label} : ${value}` : label, hint: label });
     if (pawn.cryptosleepTask?.action === 'carry' && ['carry', 'closing'].includes(pawn.cryptosleepTask.phase)) carried('carried-cryptosleep-patient', 'Patient porté vers un caisson', world.pawns.find(patient => patient.id === pawn.cryptosleepTask?.patientId)?.name ?? 'Patient confirmé');

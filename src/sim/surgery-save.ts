@@ -178,7 +178,7 @@ export function validateSurgeries(w:World,version:number,onlyBedIds?:ReadonlySet
     }else if(t.ingredients){
       if(p.state!=='moving'||!patient||!placedSingleSurgicalMedicine485(w,p,patient,t))errors.push('Invalid deposited surgical dose or exclusive reservation.');
     }else{
-      if(p.state!=='moving'||!patient||!medicineTaskValid(w,p,patient,t))errors.push('Invalid surgery medicine permission or phase.');
+      if(p.state!=='moving'||!patient||!medicineTaskValid(w,p,patient,t,false))errors.push('Invalid surgery medicine permission or phase.');
       const m=t.medicine!,pile=w.piles.find(i=>i.id===(t.phase==='pickup'?m.sourcePileId:m.carryPileId));
       if(!patient||!medicineAllowed(patient,m.item)||!pile||pile.kind!=='medicine'||pile.item!==m.item||
         (t.phase==='pickup'?pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity||medicineClaims(w,pile.id)>10:

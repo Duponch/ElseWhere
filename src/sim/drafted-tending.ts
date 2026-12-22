@@ -3,7 +3,10 @@ import { isCarePatient,isColonist } from './affiliation.ts';
 import { backgroundWorkRefusal } from './colonist-backgrounds.ts';
 import { medicalWorkRefusal } from './health-rules.ts';
 import { lyingPatient,patientClaimed,bedsideAccess } from './care-access.ts';
-import { treatmentTarget,type TendTask } from './care-rules.ts';
+import { medicineCount,treatmentTarget,treatmentTargets,type TendTask } from './care-rules.ts';
+import { reserveMedicine } from './medicine-logistics.ts';
+import { medicineAllowed } from './medicine-rules.ts';
+import { healerMedicine657 } from './carried-medicine-657.ts';
 import { currentMedicalBed } from './hospital-medical-stats.ts';
 import { carrierOf } from './rescue-state.ts';
 import { prisonBreakActive } from './prison-break-state.ts';
@@ -17,7 +20,7 @@ import { cancelMelee } from './melee-state.ts';
 import type { Cell,Command,CommandResult,Pawn,World } from './types.ts';
 
 export type DraftedTendingCommand=Extract<Command,{type:'order-drafted-tend'}>;
-/** No passive provider: this marker belongs to one accepted, dry order. */
+/** No passive provider: this marker belongs to one accepted order. */
 export const isDraftedTending=(pawn:Pick<Pawn,'tend'>):boolean=>pawn.tend?.drafted===true;
 
 /** Local human care only. InBed remains mandatory for ordinary tending;
@@ -25,7 +28,7 @@ export const isDraftedTending=(pawn:Pick<Pawn,'tend'>):boolean=>pawn.tend?.draft
 export function draftedTendingReason(world:World,doctor:Pawn,patient:Pawn|undefined,accepted=false):string|undefined {
   if(world.schemaVersion<233)return 'Les soins mobilisés ne sont pas disponibles dans cette sauvegarde.';
   if(!world.pawns.includes(doctor)||!isColonist(doctor)||doctor.prisoner||!doctor.draft)
-    return 'Mobilisez un colon libre pour donner des soins sans médicament.';
+    return 'Mobilisez un colon libre pour donner ces soins.';
   const refusal=backgroundWorkRefusal(doctor,'doctor')??medicalWorkRefusal(doctor);
   if(refusal)return refusal;
   if(doctor.mental?.crisis||doctor.state==='sleeping'||doctor.need)return 'Ce colon doit être éveillé et disponible pour soigner.';
@@ -48,8 +51,8 @@ export function draftedTendingReason(world:World,doctor:Pawn,patient:Pawn|undefi
   if(patientClaimed(world,patient.id,doctor))return 'Ce patient est déjà réservé par un soignant ou un sauveteur.';
   if(accepted){
     const task=doctor.tend;
-    if(!task?.drafted||task.patientId!==patient.id||!['approach','tend'].includes(task.phase)
-      ||task.urgent!==undefined||task.useMedicine!==undefined||task.medicine!==undefined
+    if(!task?.drafted||task.patientId!==patient.id||!['approach','tend',...(Number(world.schemaVersion)>=657?['pickup','find-medicine']:[])].includes(task.phase)
+      ||task.urgent!==undefined||Number(world.schemaVersion)<657&&(task.useMedicine!==undefined||task.medicine!==undefined)
       ||doctor.orders.active!=='tend'||doctor.orders.queue.length||doctor.draft.target!==null||doctor.draft.queue.length
       ||doctor.jobId!==null||doctor.haul||doctor.cooking||doctor.feed||doctor.ward||doctor.rescue||doctor.surgery
       ||doctor.research||doctor.orbitalTrade||doctor.deepWork||doctor.animalHandling||doctor.animalCare||doctor.animalFeed||doctor.animalRescue
@@ -62,7 +65,11 @@ export function draftedTendingPlaceValid(world:World,_doctor:Pawn,patient:Pawn,t
   if(world.schemaVersion>=336){const cells=bedInteractionCells336(world,patient);if(cells)return canStandAt(world,task.spot)&&cells.some(c=>c.x===task.spot.x&&c.z===task.spot.z);}
   return canStandAt(world,task.spot)&&Math.abs(task.spot.x-patient.x)+Math.abs(task.spot.z-patient.z)===1;
 }
-export function draftedTendingProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reachability):{task:TendTask;path:Cell[]}|undefined {
+/** Core FloatMenuOptionProvider_DraftedTend offers the healer's own medicine
+ * (`FindBestMedicine` with onlyUseInventory); later doses of the same order
+ * are searched on the map. `dry` is its second line, « sans médicament ». */
+export const draftedMedicine657=(world:World,doctor:Pawn,patient:Pawn)=>medicineCount(treatmentTargets(patient))?healerMedicine657(world,doctor,item=>medicineAllowed(patient,item)):undefined;
+export function draftedTendingProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reachability,dry=false):{task:TendTask;path:Cell[]}|undefined {
   if(draftedTendingReason(world,doctor,patient))return;
   // An urgent leisure visit yields during its ordinary processor, but its
   // durable claim still exists before that happens. Do not create two owners
@@ -72,16 +79,18 @@ export function draftedTendingProposal(world:World,doctor:Pawn,patient:Pawn,reac
     const cell=serviceCell(actor,world);if(cell)additionalReserved.add(cell.z*world.width+cell.x);
   }
   const best=bedsideAccess(world,doctor,patient,reach,additionalReserved,true);
-  return best?{task:{drafted:true,patientId:patient.id,spot:best.spot,phase:'approach',progress:0},path:best.path}:undefined;
+  if(!best)return;
+  const task:TendTask={drafted:true,patientId:patient.id,spot:best.spot,phase:'approach',progress:0};
+  return {task,path:(dry?undefined:reserveMedicine(world,doctor,patient,task,reach,best.path,true))??best.path};
 }
 export function applyDraftedTending(world:World,command:DraftedTendingCommand):CommandResult {
   const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
-  if(!Number.isSafeInteger(command.pawnId)||!Number.isSafeInteger(command.patientId)||command.queue!==false)
+  if(!Number.isSafeInteger(command.pawnId)||!Number.isSafeInteger(command.patientId)||command.queue!==false||command.dry!==undefined&&(command.dry!==true||Number(world.schemaVersion)<657))
     return fail('Ordre direct de soins mobilisés invalide : aucune file.');
   const doctor=world.pawns.find(p=>p.id===command.pawnId),patient=world.pawns.find(p=>p.id===command.patientId);
   if(!doctor||!patient)return fail('Colon ou patient introuvable.');
   const reason=draftedTendingReason(world,doctor,patient);if(reason)return fail(reason);
-  const proposal=draftedTendingProposal(world,doctor,patient,reachableCells(world,doctor,blockedCells(world),new Set()));
+  const proposal=draftedTendingProposal(world,doctor,patient,reachableCells(world,doctor,blockedCells(world),new Set()),command.dry);
   if(!proposal)return fail('Aucune place accessible au contact du patient.');
   const drops=planCommandDrops(world,command);
   if(!drops||!releaseWork(world,doctor,drops))return fail('Pas de place pour déposer la cargaison avant les soins.');

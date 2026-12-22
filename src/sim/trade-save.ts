@@ -21,7 +21,7 @@ const int=(n:unknown,min=0,max=Number.MAX_SAFE_INTEGER):n is number=>typeof n===
 const keys=(x:Record<string,unknown>,ks:string[])=>Object.keys(x).every(k=>ks.includes(k));
 export function validTradeShape(p:Record<string,unknown>,version:number,w:World):boolean {
   const t=p.trade;if(t===undefined)return true;
-  return version>=88&&object(t)&&keys(t,['traderId','phase','startedAt'])&&int(t.traderId,1,w.nextId-1)&&int(t.startedAt,0,w.tick)&&['approach','ready'].includes(String(t.phase));
+  return version>=88&&object(t)&&keys(t,['traderId','phase','startedAt',...version>=657?['dismiss657']:[]])&&(t.dismiss657===undefined||t.dismiss657===true&&t.phase==='approach')&&int(t.traderId,1,w.nextId-1)&&int(t.startedAt,0,w.tick)&&['approach','ready'].includes(String(t.phase));
 }
 /** Same inventory custodian rule for RAW and a targeted prospective reader.
  * This never validates a ledger or grants source/merchant permission. */

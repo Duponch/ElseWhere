@@ -39,6 +39,7 @@ import { medicalWorkRefusal } from './health-rules.ts';
 import { ITEM_DEFINITIONS } from './items.ts';
 import { reservedSource } from './materials.ts';
 import { medicineClaims } from './medicine-logistics.ts';
+import {atMedicine657,healerMedicine657,medicinePlace657,medicinePotency657,packAnimalMedicine657} from './carried-medicine-657.ts';
 import { veterinaryCareSpeciesAllowed } from './veterinary-rules.ts';
 import { animalSpecies } from './animal-species.ts';
 import { MEDICAL_CARE,MEDICINES,isMedicine,tendQuality,tendXp,type MedicalCare,type MedicineItem } from './medicine-rules.ts';
@@ -96,7 +97,17 @@ function medicineAllowed(care:MedicalCare,item:MedicineItem):boolean {
   return care==='best'||care==='industrial'&&MEDICINES[item].potency<=1||care==='herbal'&&MEDICINES[item].potency<=.6;
 }
 /** A reservation changes only the proposed task. Source stock stays physical. */
-function reserveMedicine(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask,reach:Reachability):Cell[]|undefined {
+function reserveMedicine(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask,reach:Reachability,bedside:Cell[]):Cell[]|undefined {
+  const needed=animalConditionMedicineCount256(a.health!,animalCareTargets(a));if(!needed)return;
+  const allowed=(item:MedicineItem)=>medicineAllowed(a.domestic!.care,item),own=healerMedicine657(w,doctor,allowed);
+  const take=(pile:World['piles'][number])=>{task.medicine={item:pile.item as MedicineItem,sourcePileId:pile.id,carryPileId:null,quantity:Math.min(needed,pile.quantity-reservedSource(w,pile.id),25)};task.phase='pickup';};
+  const path=reserveGroundMedicine(w,doctor,a,task,reach);
+  if(own&&(!path||medicinePotency657(own)>=MEDICINES[task.medicine!.item].potency)){take(own);return bedside;}
+  if(path)return path;
+  const pack=packAnimalMedicine657(w,doctor,allowed,reach);if(pack)take(pack.pile);
+  return pack?.path;
+}
+function reserveGroundMedicine(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask,reach:Reachability):Cell[]|undefined {
   const needed=animalConditionMedicineCount256(a.health!,animalCareTargets(a));if(!needed)return;
   const care=a.domestic!.care;
   const sources=w.piles.filter(p=>materialAllowedForPlayer256(p)&&p.owner.type==='ground'&&allowedAreaAllows(w,doctor,p.owner)&&isMedicine(p.item)&&medicineAllowed(care,p.item)
@@ -132,7 +143,7 @@ export function animalCareProposal(w:World,doctor:Pawn,reach:Reachability):Anima
     const planned=planImplantIngredients(w,doctor,best.target,task.spot,reach);if(!planned)return;
     task.cureScaria425=true;task.workCore425=0;task.ingredients=planned.ingredients;task.phase='pickup';return {task,path:planned.path,target:best.target};
   }
-  return {task,path:reserveMedicine(w,doctor,best.target,task,reach)??best.path,target:best.target};
+  return {task,path:reserveMedicine(w,doctor,best.target,task,reach,best.path)??best.path,target:best.target};
 }
 export function startAnimalCare(doctor:Pawn,proposal:AnimalCareProposal):void {
   doctor.animalCare=proposal.task;doctor.path=proposal.path;doctor.state='moving';doctor.planCooldown=0;
@@ -153,7 +164,7 @@ function taskValid(w:World,doctor:Pawn,a:WildAnimal,task:AnimalCareTask):boolean
   const m=task.medicine;if(!m)return task.phase!=='pickup';
   if(!medicineAllowed(a.domestic!.care,m.item))return false;
   const pile=w.piles.find(p=>p.id===(task.phase==='pickup'?m.sourcePileId:m.carryPileId));
-  return !!pile&&materialAllowedForPlayer256(pile)&&pile.item===m.item&&(task.phase==='pickup'?pile.owner.type==='ground'&&reservedSource(w,pile.id)<=pile.quantity&&medicineClaims(w,pile.id)<=10:
+  return !!pile&&materialAllowedForPlayer256(pile)&&pile.item===m.item&&(task.phase==='pickup'?!!medicinePlace657(w,doctor,pile,task.spot)&&reservedSource(w,pile.id)<=pile.quantity&&medicineClaims(w,pile.id)<=10:
     pile.owner.type==='pawn'&&pile.owner.pawnId===doctor.id&&pile.quantity===m.quantity);
 }
 function releaseCare(w:World,doctor:Pawn):void {if(!releaseWork(w,doctor))interruptWork(w,doctor);}
@@ -182,9 +193,9 @@ function processVeterinaryCollection488(w:World,doctor:Pawn,animal:WildAnimal,ta
   return result.status!=='refused';
 }
 function pickup(w:World,doctor:Pawn,task:AnimalCareTask,ctx:NeedContext):void {
-  const m=task.medicine!,pile=pileById(w,m.sourcePileId);
-  if(!pile||!materialAllowedForPlayer256(pile)||pile.owner.type!=='ground'||reservedSource(w,pile.id)>pile.quantity){interruptWork(w,doctor);return;}
-  if(!adjacent(doctor,pile.owner)&&(doctor.x!==pile.owner.x||doctor.z!==pile.owner.z)){ctx.move(pile.owner,false);return;}
+  const m=task.medicine!,pile=pileById(w,m.sourcePileId),place=pile&&medicinePlace657(w,doctor,pile,task.spot);
+  if(!pile||!place||!materialAllowedForPlayer256(pile)||reservedSource(w,pile.id)>pile.quantity){interruptWork(w,doctor);return;}
+  if(!atMedicine657(doctor,place)){ctx.move(place.at,place.exact);return;}
   if(pile.quantity===m.quantity){assignPileOwner(pile,{type:'pawn',pawnId:doctor.id});m.carryPileId=pile.id;}
   else {
     if(w.piles.length>=32768||!Number.isSafeInteger(w.nextId+1)){interruptWork(w,doctor);return;}

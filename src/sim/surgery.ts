@@ -149,7 +149,7 @@ export function reconcileSurgery(world:World):void {
       ||(task.collection488?!!medicalCollectionReason488(world,doctor,task.collection488,task.ingredients!,task.implant?3:4,task.implant&&isProstheticItem273(task.implant)?collectionImplant494(patient,task.implant):collectionMedicine488(patient,true),false,task.implant&&isProstheticItem273(task.implant)?task.implant:undefined)
         :!isLocatedSurgery475(task)?!validSurgeryPickup475(world,doctor,patient,task)
           :task.implant||task.cureScaria425||task.exciseCarcinoma460?!validImplantTaskRelations(world,doctor,patient,task)
-            :!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task))))release(world,doctor);
+            :!task.consumedMedicine&&!(task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):medicineTaskValid(world,doctor,patient,task,false))))release(world,doctor);
   }
 }
 export function processSurgery(world:World,doctor:Pawn,context:NeedContext,doctorGlow:()=>number,patientGlow:(cell:Cell)=>number):void {
@@ -171,7 +171,7 @@ export function processSurgery(world:World,doctor:Pawn,context:NeedContext,docto
   if(surgeryReason(world,doctor,patient,true)||!patient){release(world,doctor);return;}
   const compound=task.cureScaria425||task.exciseCarcinoma460;
   const placedDose=!compound&&task.ingredients?placedSingleSurgicalMedicine485(world,doctor,patient,task):undefined;
-  if(!task.consumedMedicine&&!(compound?validImplantTaskRelations(world,doctor,patient,task):task.ingredients?placedDose:medicineTaskValid(world,doctor,patient,task))){release(world,doctor);return;}
+  if(!task.consumedMedicine&&!(compound?validImplantTaskRelations(world,doctor,patient,task):task.ingredients?placedDose:medicineTaskValid(world,doctor,patient,task,false))){release(world,doctor);return;}
   if(compound&&task.ingredients?.some(i=>i.stage!=='placed')){if(!gatherImplantIngredient(world,doctor,task,context))release(world,doctor);return;}
   if(task.phase==='pickup'){pickupMedicalMedicine(world,doctor,task,context);return;}
   if(doctor.moveCooldown>0||(task.common458||task.removePart459||task.exciseCarcinoma460)&&(doctor.motion?.end??0)>world.tick)return;

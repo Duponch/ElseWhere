@@ -92,7 +92,7 @@ export function leaveColonyFaction378(w:World,p:Pawn):void {
  forgetLocalActorBed256(w,p);delete p.draft;if(p.mapAreas)rememberCurrentMapArea(w,p,null);delete p.allowedAreaId;delete p.allowedAreaReturn;
  resetMentalBreakForArrest(p);if(p.mental?.wander)p.mental.wander.nextMoveOrderIsWait=true;cancelMelee(p);cancelShooting(p);delete p.tactics;delete p.flee;delete p.bombRefuge;delete p.hostilityResponse;delete p.surgeryRequest;delete p.meleeThreat;
  if(p.worldAffiliation259){clearActualGuest259(p);p.worldAffiliation259={...p.worldAffiliation259,factionId:null};}
- p.faction='outlanders';delete p.chemicalDesire392;
+ p.faction='outlanders';delete p.chemicalDesire392;delete p.personalStock657;
  for(const s of w.structures)if(s.grave?.assignedPawnId===p.id&&s.grave.corpseId===undefined)delete s.grave.assignedPawnId;
 }
 

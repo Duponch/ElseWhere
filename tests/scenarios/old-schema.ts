@@ -503,6 +503,12 @@ function strip(value:unknown,version:number):void {
     t.recent=t.recent.filter(r=>!sale(r));if(!t.recent.length)delete o.trade;
   }
   // Schema 613 (guilt-613, guilt-thoughts-613): the guilt, the justified executions and the innocent prisoner's death.
+  // Schema 657: the medicine to carry (personal-stock-657); tasks taking a count of a pile end.
+  if(version<657){
+    delete o.personalStock657;
+    if((o.trade as {dismiss657?:unknown}|undefined)?.dismiss657){delete o.trade;o.state='idle';o.path=[];}
+    if((o.equipmentTask as {action?:unknown}|undefined)?.action==='stock657'){delete o.equipmentTask;o.state='idle';o.path=[];o.planCooldown=0;if((o.orders as {active?:unknown}|undefined)?.active==='equipment')(o.orders as {active:unknown}).active=null;}
+  }
   if(version<613){
     delete o.guilt613;
     if(Array.isArray(o.deathThoughts)){o.deathThoughts=(o.deathThoughts as {kind?:unknown}[]).filter(m=>m?.kind!=='guest-executed-justified613'&&m?.kind!=='colonist-executed-justified613'&&m?.kind!=='prisoner-died-innocent613');if(!(o.deathThoughts as unknown[]).length)delete o.deathThoughts;}

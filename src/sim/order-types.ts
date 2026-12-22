@@ -22,7 +22,8 @@ export type OrderedCommand378 =
  | {type:'order-cook';pawnId:number;structureId:number;queue:false}
  | {type:'order-equipment';pawnId:number;itemId:number;action:import('./equipment-rules.ts').EquipmentAction;queue:false}
  | {type:'order-consume';pawnId:number;pileId:number;queue:false}
- | {type:'order-capture'|'order-arrest'|'order-feed'|'order-tend'|'order-drafted-tend'|'order-rescue';pawnId:number;patientId:number;queue:false}
+ | {type:'order-capture'|'order-arrest'|'order-feed'|'order-tend'|'order-rescue';pawnId:number;patientId:number;queue:false}
+ | {type:'order-drafted-tend';pawnId:number;patientId:number;queue:false;dry?:true}
  | {type:'order-strip';pawnId:number;targetId:number}
  | {type:'order-open-casket';pawnId:number;casketId:number}
  | {type:'order-animal-378';pawnId:number;animalId:number;action:'hunt'|'tame'|'slaughter';queue:false}
@@ -35,7 +36,7 @@ export type OrderedCommand378 =
  | Extract<import('./ship-casket-state-277.ts').ShipCasketCommand277,{pawnId:number}>
  | Extract<import('./firefoam-manual-290.ts').FirefoamTriggerCommand290,{pawnId:number}>
  | Extract<import('./faction-comms-state-298.ts').FactionCommsCommand298,{type:'order-faction-comms'}>
- | {type:'order-trade';pawnId:number;traderId:number}
+ | {type:'order-trade';pawnId:number;traderId:number;dismiss657?:true}
  | {type:'order-orbital-trade';pawnId:number;shipId:number;consoleId:number}
  | {type:'draft-move';pawnIds:number[];target:import('./types.ts').Cell;queue:false}
  | {type:'shoot';pawnIds:number[];targetId:number}

@@ -44,7 +44,7 @@ export function isOrderedCommand378(v:unknown):v is OrderedCommand378 {
   &&(c.type==='draft-move'?keys(c,['type','pawnIds','target','queue'])&&c.queue===false&&cell(c.target):keys(c,['type','pawnIds','targetId'],c.type==='melee'?['structure']:[])&&id(c.targetId)&&(c.structure===undefined||c.structure===true));
  if(!id(c.pawnId))return false;
  const simple:Record<string,string>={'order-job':'jobId','order-cook':'structureId','order-consume':'pileId','order-capture':'patientId','order-arrest':'patientId','order-feed':'patientId','order-tend':'patientId','order-drafted-tend':'patientId','order-rescue':'patientId'};
- if(simple[type])return keys(c,['type','pawnId',simple[type]!,'queue'])&&c.queue===false&&id(c[simple[type]!]);
+ if(simple[type])return keys(c,['type','pawnId',simple[type]!,'queue'],type==='order-drafted-tend'?['dry']:[])&&(c.dry===undefined||c.dry===true)&&c.queue===false&&id(c[simple[type]!]);
  if(c.type==='order-haul'){
   const t=c.target;if(!keys(c,['type','pawnId','target','queue'])||c.queue!==false||!plain(t))return false;
   const field=t.type==='pile'?'pileId':['job','clear','clear-sow'].includes(String(t.type))?'jobId':['fuel','turret','furniture'].includes(String(t.type))?'structureId':undefined;
@@ -55,7 +55,7 @@ export function isOrderedCommand378(v:unknown):v is OrderedCommand378 {
  if(c.type==='order-bury')return keys(c,['type','pawnId','bodyPawnId','queue'],['graveId'])&&id(c.bodyPawnId)&&c.queue===false&&(!Object.hasOwn(c,'graveId')||id(c.graveId));
  if(c.type==='clean-room')return keys(c,['type','pawnId','x','z'])&&Number.isSafeInteger(c.x)&&Number(c.x)>=0&&Number.isSafeInteger(c.z)&&Number(c.z)>=0;
  const direct:Record<string,string>={'order-strip':'targetId','order-open-casket':'casketId','order-animal-rescue':'animalId','order-extinguish':'fireId','read-book-295':'bookId','order-open-cryptosleep':'casketId','order-enter-ship-casket':'casketId','firefoam-trigger':'structureId','order-trade':'traderId'};
- if(direct[type])return keys(c,['type','pawnId',direct[type]!])&&id(c[direct[type]!]);
+ if(direct[type])return keys(c,['type','pawnId',direct[type]!],type==='order-trade'?['dismiss657']:[])&&id(c[direct[type]!])&&(!Object.hasOwn(c,'dismiss657')||c.dismiss657===true);
  if(c.type==='order-enter-cryptosleep')return keys(c,['type','pawnId','casketId'],['confirmLastColonist'])&&id(c.casketId)&&(!Object.hasOwn(c,'confirmLastColonist')||c.confirmLastColonist===true);
  if(c.type==='order-carry-cryptosleep')return keys(c,['type','pawnId','patientId','casketId'])&&id(c.patientId)&&id(c.casketId);
  if(c.type==='order-carry-ship-casket')return keys(c,['type','pawnId','patient','casketId'])&&id(c.casketId)&&plain(c.patient)&&keys(c.patient,['kind','id'])&&['human','animal','mechanical'].includes(String(c.patient.kind))&&id(c.patient.id);
@@ -119,7 +119,7 @@ export function orderedCommandReason378(w:World,c:OrderedCommand378):string|unde
  if(c.type==='order-enter-ship-casket'||c.type==='order-carry-ship-casket'){const i=shipCasketIntent277(w,c);return i.ok?undefined:i.reason;}
  if(c.type==='firefoam-trigger'){const i=firefoamUseIntent290(w,c);return i.ok?undefined:i.reason;}
  if(c.type==='order-faction-comms')return factionCommsReason298(w,p,c.factionId,c.consoleId);
- if(c.type==='order-trade'){const r=orderTrade(w,c.pawnId,c.traderId,true);return r.ok?undefined:r.reason;}
+ if(c.type==='order-trade'){const r=orderTrade(w,c.pawnId,c.traderId,true,c.dismiss657===true);return r.ok?undefined:r.reason;}
  if(c.type==='order-orbital-trade'){const r=orderOrbitalTrade(w,c.pawnId,c.shipId,c.consoleId,true);return r.ok?undefined:r.reason;}
  return playerOrderCommandReason378(w,c);
 }

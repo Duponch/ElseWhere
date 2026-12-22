@@ -379,6 +379,7 @@ import { expireStaggers } from './stagger.ts';
 import { collapseFromExhaustion,processDraftSleep } from './needs.ts';
 import { applyEquipment,processEquipment,reconcileEquipmentTasks,recoverDroppedWeapon } from './equipment.ts';
 import { applyApparelPolicyUpdate,applyApparelPolicyName } from './apparel-policy-edit.ts';
+import { applyPersonalStock657,considerPersonalStock657,isPersonalStockCommand657 } from './personal-stock-657.ts';
 import { advanceWorldApparelWear,applyApparelPolicyAssignment,applyClearForcedApparel,considerApparelPolicy } from './apparel-system.ts';
 import { dropIncapacitatedEquipment,reconcileWeaponMemory } from './equipment-state.ts';
 import { applyFeeding,processFeeding,reconcileFeeding } from './feeding.ts';
@@ -1203,6 +1204,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='order-carried-to-pod643')return applyCarriedToPod643(world,command);
   if(command.type==='order-dress633')return applyDress633(world,command);
   if(command.type==='order-administer640')return applyAdminister640(world,command);
+  if(isPersonalStockCommand657(command))return applyPersonalStock657(world,command);
   if(command.type==='order-animal-378')return applyPersonalAnimalOrder378(world,command);
   if(command.type==='service-order')return applyServiceOrder439(world,command);
   if(command.type==='surface-paint')return applySurfacePaint438(world,command);
@@ -2007,6 +2009,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
       if (!isForcedPersonalAnimalOrder378(pawn)&&!pawn.animalHandling&&!pawn.animalCare&&!pawn.animalFeed&&!pawn.animalRescue&&!pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery&&!pawn.rescue&&pawn.orders.active===null&&processRecreation(world, pawn, needsContext)) continue;
       if(!isForcedPersonalAnimalOrder378(pawn)&&!pawn.surgery&&pawn.planCooldown===0&&recoverDroppedWeapon(world,pawn,candidates))continue;
       if(!isForcedPersonalAnimalOrder378(pawn)&&!pawn.surgery&&pawn.planCooldown===0&&considerApparelPolicy(world,pawn,candidates))continue;
+      if(!isForcedPersonalAnimalOrder378(pawn)&&!pawn.surgery&&pawn.planCooldown===0&&considerPersonalStock657(world,pawn,candidates))continue;
       if(processReturnToAllowedArea(world,pawn,needsContext))continue;
       if (pawn.jobId === null && pawn.haul === null && !pawn.rescue && !pawn.animalHandling && !pawn.wildManTame470 && !pawn.animalCare && !pawn.animalFeed && !pawn.animalRescue && !pawn.ward&&!pawn.feed&&!pawn.tend&&!pawn.surgery && !pawn.cooking && !pawn.hunting && !pawn.orbitalTrade && !pawn.deepWork && !pawn.brewing && !pawn.research && !pawn.burial && !pawn.cleaning && !pawn.strip351 && !pawn.paintTask438 && !pawn.serviceTask439 && pawn.planCooldown === 0) {planWork(world, pawn, getBlocked, occupied, budget);idlePlanningResolved300=isSchema300OrLater(Number(world.schemaVersion))&&budget.remaining>0&&budget.pairs>0&&pawn.planCooldown>0;}
       }

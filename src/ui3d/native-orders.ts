@@ -3,6 +3,7 @@ import type {SimulationClient} from '../bridge/SimulationClient';
 import type {Cell, Command, Pawn, World} from '../sim/types';
 import {draftedOrdersActive346} from '../sim/drafted-orders-346';
 import {groundPilesAt} from '../sim/ground-placement';
+import {mayPickUp657} from '../sim/personal-stock-657';
 import {equippedWeapon} from '../sim/equipment-rules';
 import {canCapturePatient} from '../sim/capture';
 import {isHolding633} from '../sim/carry-state-633';
@@ -26,6 +27,7 @@ import {NATIVE_MESSAGE} from './native-dialog-metrics';
 import {FLOAT_MENU_PRIORITY as Priority} from './native-float-menu';
 import {personalOrderCommands378} from '../ui/order-queue-378';
 import {isSchema290OrLater} from '../sim/schema-compatibility-257';
+import {visitorMayTrade} from '../sim/visitors';
 import {combatTarget,hostileTarget} from '../sim/combat-target';
 
 /** Methods must be bound by the host. Optional readers preserve the current
@@ -55,7 +57,7 @@ function draftedCellContext346(world: World, actor: Pawn, at: Cell): boolean {
   // Schema 633: the held person's destinations, or a downed person to carry.
   const held633 = Number(world.schemaVersion) >= 633 && (isHolding633(actor) ? actor.x === at.x && actor.z === at.z || world.structures.some(structure => isBedKind(structure.kind) && footprintContains(structure, at))
     : world.pawns.some(person => person !== actor && person.state === 'downed' && person.x === at.x && person.z === at.z));
-  return held633 || groundPilesAt(world, at).some(pile => pile.kind === 'weapon' || pile.kind === 'apparel')
+  return held633 || groundPilesAt(world, at).some(pile => pile.kind === 'weapon' || pile.kind === 'apparel' || Number(world.schemaVersion) >= 657 && mayPickUp657(world, actor, pile))
     || stripTargetsAt351(world, at).some(target => target.pawn !== actor)
     || contextConsumesFood(world, new Set([actor.id]), at)
     || actor.x === at.x && actor.z === at.z && !!equippedWeapon(world, actor);
@@ -63,12 +65,12 @@ function draftedCellContext346(world: World, actor: Pawn, at: Cell): boolean {
 /** A downed outsider the actor may capture. */
 function draftedTarget346(world: World, targetId: number,actor:Pawn): Pawn | undefined {
   const target = world.pawns.find(pawn => pawn.id === targetId);
-  return target && (Number(world.schemaVersion)>=633&&target!==actor&&target.state==='downed'&&!isHolding633(actor)||canCapturePatient(target,world.schemaVersion)||arrestTarget384(world,actor,target) || stripTargetsAt351(world, target).some(strippable => strippable.pawn === target)) ? target : undefined;
+  return target && (Number(world.schemaVersion)>=657&&visitorMayTrade(world,target)||Number(world.schemaVersion)>=633&&target!==actor&&target.state==='downed'&&!isHolding633(actor)||canCapturePatient(target,world.schemaVersion)||arrestTarget384(world,actor,target) || stripTargetsAt351(world, target).some(strippable => strippable.pawn === target)) ? target : undefined;
 }
 /** The options of Core's drafted ordinary providers among the worker's menu. */
 export function draftedOption346(option: OrderOption, targetId: number | undefined): boolean {
   const gesture = option.gesture633;
-  if (gesture) return targetId === undefined || gesture.type === 'order-carry633' && gesture.patientId === targetId;
+  if (gesture) return targetId === undefined || gesture.type === 'order-carry633' && gesture.patientId === targetId || gesture.type === 'order-trade' && gesture.traderId === targetId;
   return targetId === undefined ? option.consumePileId !== undefined || option.equipmentItemId !== undefined || option.stripTargetId !== undefined : option.capturePatientId === targetId || option.arrestPatientId===targetId || option.stripTargetId === targetId;
 }
 
@@ -110,6 +112,7 @@ function optionCommand(option: OrderOption, pawnId: number, queue: boolean): Com
 /** FloatMenuOption Priority from Core providers; ordinary WorkGiver orders
  * are Default, not sorted by their translated names or work-table priority. */
 function optionPriority(option:OrderOption):number {
+  if(option.gesture633?.type==='order-trade')return Priority.InitiateSocial;
   if(option.gesture633)return option.gesture633.type==='order-carry633'||option.gesture633.type==='order-carried-to-bed633'||option.gesture633.type==='order-carried-to-casket643'||option.gesture633.type==='order-carried-to-pod643'?Priority.RescueOrCapture:Priority.High;
   if(option.offerHelpPatientId447!==undefined||option.rescuePatientId!==undefined||option.capturePatientId!==undefined||option.animalRescueId!==undefined)return Priority.RescueOrCapture;
   if(option.arrestPatientId!==undefined||option.openCasketId!==undefined||option.equipmentItemId!==undefined&&option.equipmentAction!=='drop')return Priority.High;
@@ -238,6 +241,16 @@ export async function nativeOrderPage(
         if (list) list.push(option); else patients.set(option.gesture633.patientId, [option]);
         continue;
       }
+      // Core PickUpSome: a slider from one to what the colonist may carry.
+      if (option.gesture633?.type === 'order-pick-up657' && option.pickUpTo657 && option.enabled) {
+        const gesture = option.gesture633, id = `order-pick-up-${gesture.pileId}`, most = option.pickUpTo657, page = (count: number): void => {
+          if (!current()) return;
+          present({id: 'native-orders', title: option.label, rows: [{id: `${id}-count`, label: 'Quantité', compact: true, controls: [{id: `${id}-slider`, label: 'Quantité', kind: 'slider', onActivate: () => undefined, slider: {min: 1, max: most, step: 1, value: count, format: String, update: value => page(value)}}]},
+            commandRow(`${id}-some`, `Ramasser ×${count}`, true, undefined, () => ({...gesture, count}), 'Ordre accepté.', undefined, Priority.High)], actions: [{id: `${id}-back`, label: 'Retour', onActivate: back}]});
+        };
+        rows.push({id: `${id}-partial`, label: option.label, controls: [{id: `${id}-partial-execute`, label: option.label, floatMenuPriority: Priority.High, onActivate: () => page(1)}]});
+        continue;
+      }
       if (option.gesture633?.type !== 'order-dress633') { rows.push(orderRow(option, pawnId, cell)); continue; }
       const list = garments.get(option.gesture633.itemId);
       if (list) list.push(option); else garments.set(option.gesture633.itemId, [option]);
@@ -312,6 +325,11 @@ export async function nativeOrderPage(
       const fresh = tacticalTendingPolicy(live, tacticalIds, targetId, shift());
       if (!fresh?.enabled || fresh.pawnId === undefined) throw new Error(fresh?.reason ?? 'Soins mobilisés indisponibles.');
       return personalOrderCommands378(live,{type: 'order-drafted-tend', pawnId: fresh.pawnId, patientId: fresh.patientId, queue:false},shift());
+    }, `Soins demandés pour ${policy.target}.`));
+    if (tending?.medicine) rows.push(commandRow('tactical-tend-dry', `Soigner ${policy.target} (sans médicament)`, true, undefined, live => {
+      const fresh = tacticalTendingPolicy(live, tacticalIds, targetId, shift());
+      if (!fresh?.enabled || fresh.pawnId === undefined) throw new Error(fresh?.reason ?? 'Soins mobilisés indisponibles.');
+      return personalOrderCommands378(live,{type: 'order-drafted-tend', pawnId: fresh.pawnId, patientId: fresh.patientId, queue:false, dry:true},shift());
     }, `Soins sans médicament demandés pour ${policy.target}.`));
     if (!policy.reason) {
       if (policy.drafted < policy.selected) rows.push({id: 'tactical-excluded', label: `${policy.selected - policy.drafted} membre(s) non mobilisé(s) ou indisponible(s) exclus.`});

@@ -7,20 +7,38 @@ import { MEDICINES,isMedicine,medicineAllowed,type TendMedicine } from './medici
 import { treatmentTargets,medicineCount,type TendTask } from './care-rules.ts';
 import { reservedSource } from './materials.ts';
 import { copyPileCondition } from './pile-condition.ts';
-import { adjacent,routeToJob,type Reachability } from './pathfinding.ts';
+import { routeToCell,routeToJob,type Reachability } from './pathfinding.ts';
 import { interruptWork } from './interrupted-cargo.ts';
+import {atMedicine657,healerMedicine657,medicinePlace657,medicinePotency657,packAnimalMedicine657} from './carried-medicine-657.ts';
 import type { NeedContext } from './needs.ts';
-import type { Cell,Pawn,World } from './types.ts';
+import type { Cell,MaterialPile,Pawn,World } from './types.ts';
 
 export const medicineClaims=(world:World,id:number):number=>world.pawns.reduce((n,p)=>n+Number(p.tend?.phase==='pickup'&&p.tend.medicine?.sourcePileId===id)+Number(p.animalCare?.phase==='pickup'&&p.animalCare.medicine?.sourcePileId===id)+Number(p.surgery?.phase==='pickup'&&p.surgery.medicine?.sourcePileId===id)+Number(!!p.animalCare?.ingredients?.some(i=>i.stage==='source'&&i.pileId===id&&isMedicine(i.item)))+Number(!!p.surgery?.ingredients?.some(i=>i.stage==='source'&&i.pileId===id&&isMedicine(i.item))),0);
 type MedicalMedicineTask={patientId:number;spot:Cell;phase:string;medicine?:TendMedicine};
 
 /** Best allowed potency, then distance to patient, with a real route from the
  * doctor. Exhausting one inaccessible candidate must not hide the next one. */
-export function reserveMedicine(world:World,doctor:Pawn,patient:Pawn,task:TendTask,reach:Reachability):Cell[]|undefined {
-  const path=reserveMedicalMedicine(world,doctor,patient,task,reach,medicineCount(treatmentTargets(patient)));
+export function reserveMedicine(world:World,doctor:Pawn,patient:Pawn,task:TendTask,reach:Reachability,bedside?:Cell[],onlyInventory=false):Cell[]|undefined {
+  const needed=medicineCount(treatmentTargets(patient)),allowed=(item:keyof typeof MEDICINES)=>medicineAllowed(patient,item);
+  if(!needed)return;
+  // Core FindBestMedicine: the healer's own medicine wins at equal potency, and
+  // a colony animal's pack is searched only when nothing else answers.
+  const own=healerMedicine657(world,doctor,allowed);
+  let path=onlyInventory?undefined:reserveMedicalMedicine(world,doctor,patient,task,reach,needed);
+  if(own&&(!path||medicinePotency657(own)>=MEDICINES[task.medicine!.item].potency)){
+    path=bedside??routeToCell(world,task.spot,reach)??undefined;
+    if(path)takeFrom(world,task,own,needed);else {delete task.medicine;if(task.phase==='pickup')task.phase='approach';}
+  }else if(!own&&!path&&!onlyInventory&&!doctor.prisoner){
+    const pack=packAnimalMedicine657(world,doctor,allowed,reach);
+    if(pack){path=pack.path;takeFrom(world,task,pack.pile,needed);}
+  }
   if(path)task.useMedicine=true;
   return path;
+}
+function takeFrom(world:World,task:MedicalMedicineTask,pile:MaterialPile,needed:number):void {
+  if(!isMedicine(pile.item))return;
+  task.medicine={item:pile.item,sourcePileId:pile.id,carryPileId:null,quantity:Math.min(needed,pile.quantity-reservedSource(world,pile.id),25)};
+  task.phase='pickup';
 }
 export function reserveMedicalMedicine(world:World,doctor:Pawn,patient:Pawn,task:MedicalMedicineTask,reach:Reachability,needed:number):Cell[]|undefined {
   if(world.schemaVersion<51)return;
@@ -35,20 +53,21 @@ export function reserveMedicalMedicine(world:World,doctor:Pawn,patient:Pawn,task
     task.phase='pickup';return path;
   }
 }
-export function medicineTaskValid(world:World,doctor:Pawn,patient:Pawn,task:MedicalMedicineTask):boolean {
+/** `carried`: a tend may take its dose from a pack; surgery takes the map's. */
+export function medicineTaskValid(world:World,doctor:Pawn,patient:Pawn,task:MedicalMedicineTask,carried=true):boolean {
   const m=task.medicine;if(!m)return task.phase!=='pickup';
   if(!medicineAllowed(patient,m.item))return false;
   const pile=world.piles.find(p=>p.id===(task.phase==='pickup'?m.sourcePileId:m.carryPileId));
-  return !!pile&&materialAllowedForPlayer256(pile)&&pile.item===m.item&&(task.phase==='pickup'?pile.owner.type==='ground'&&reservedSource(world,pile.id)<=pile.quantity&&medicineClaims(world,pile.id)<=10:
+  return !!pile&&materialAllowedForPlayer256(pile)&&pile.item===m.item&&(task.phase==='pickup'?(pile.owner.type==='ground'||carried&&!!medicinePlace657(world,doctor,pile,task.spot))&&reservedSource(world,pile.id)<=pile.quantity&&medicineClaims(world,pile.id)<=10:
     pile.owner.type==='pawn'&&pile.owner.pawnId===doctor.id&&pile.quantity===m.quantity);
 }
 export function pickupMedicine(world:World,doctor:Pawn,context:NeedContext):void {
   pickupMedicalMedicine(world,doctor,doctor.tend!,context);
 }
 export function pickupMedicalMedicine(world:World,doctor:Pawn,task:MedicalMedicineTask,context:NeedContext):void {
-  const m=task.medicine!,pile=pileById(world,m.sourcePileId);
-  if(!pile||!materialAllowedForPlayer256(pile)||pile.owner.type!=='ground'||!allowedAreaAllows(world,doctor,pile.owner)||reservedSource(world,pile.id)>pile.quantity){interruptWork(world,doctor);return;}
-  if((doctor.x!==pile.owner.x||doctor.z!==pile.owner.z)&&!adjacent(doctor,pile.owner)){context.move(pile.owner,false);return;}
+  const m=task.medicine!,pile=pileById(world,m.sourcePileId),place=pile&&medicinePlace657(world,doctor,pile,task.spot);
+  if(!pile||!place||!materialAllowedForPlayer256(pile)||!place.exact&&!allowedAreaAllows(world,doctor,place.at)||reservedSource(world,pile.id)>pile.quantity){interruptWork(world,doctor);return;}
+  if(!atMedicine657(doctor,place)){context.move(place.at,place.exact);return;}
   if(pile.quantity===m.quantity){assignPileOwner(pile,{type:'pawn',pawnId:doctor.id});m.carryPileId=pile.id;}
   else {
     if(world.piles.length>=32768||!Number.isSafeInteger(world.nextId+1)){interruptWork(world,doctor);return;}

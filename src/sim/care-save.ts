@@ -26,10 +26,10 @@ export function validTendShape(value:unknown,version:number,w:Pick<World,'width'
   if('drafted' in t){
     const flag=Object.getOwnPropertyDescriptor(t,'drafted');
     if(version<233||!flag||!Object.hasOwn(flag,'value')||!flag.enumerable||flag.value!==true
-      ||Reflect.ownKeys(t).some(k=>typeof k!=='string'||!['drafted','patientId','spot','phase','progress','duration'].includes(k))
+      ||Reflect.ownKeys(t).some(k=>typeof k!=='string'||!['drafted','patientId','spot','phase','progress','duration',...version>=657?['useMedicine','medicine']:[]].includes(k))
       ||Reflect.ownKeys(t).some(k=>!Object.hasOwn(Object.getOwnPropertyDescriptor(t,k)!,'value'))
       ||!['patientId','spot','phase','progress'].every(k=>Object.hasOwn(t,k))
-      ||!(t.phase==='approach'||t.phase==='tend')||!int(t.patientId,1,w.nextId-1)
+      ||!(t.phase==='approach'||t.phase==='tend'||version>=657&&(t.phase==='pickup'||t.phase==='find-medicine'))||!int(t.patientId,1,w.nextId-1)
       ||!s||Array.isArray(s)||Object.keys(s).length!==2)return false;
   }
   const m=t.medicine as Record<string,unknown>|undefined;
@@ -102,7 +102,7 @@ export function validDraftedTendingTransport(world:World):boolean {
     for(const pile of world.piles)if(pile.owner.type==='pawn')carried.add(pile.owner.pawnId);
     const records=new Set<Pawn>();
     for(const doctor of doctors){
-      if(carried.has(doctor.id)||!validTendShape(doctor.tend,world.schemaVersion,world))return false;
+      if(carried.has(doctor.id)&&!doctor.tend?.medicine?.carryPileId||!validTendShape(doctor.tend,world.schemaVersion,world))return false;
       const draft=doctor.draft;
       if(!draft||Object.keys(draft).some(k=>!['lastActiveTick','target','queue','holdFire'].includes(k))
         ||!Number.isSafeInteger(draft.lastActiveTick)||draft.lastActiveTick<0||draft.lastActiveTick>world.tick
@@ -110,7 +110,7 @@ export function validDraftedTendingTransport(world:World):boolean {
         ||!doctor.orders||Object.keys(doctor.orders).some(k=>!['active','queue'].includes(k))
         ||doctor.orders.active!=='tend'||!Array.isArray(doctor.orders.queue)||doctor.orders.queue.length)return false;
       const task=doctor.tend!,patient=byId.get(task.patientId);
-      if(!patient||draftedTendingReason(world,doctor,patient,true)||!draftedTendingPlaceValid(world,doctor,patient,task))return false;
+      if(!patient||draftedTendingReason(world,doctor,patient,true)||!draftedTendingPlaceValid(world,doctor,patient,task)||!medicineTaskValid(world,doctor,patient,task))return false;
       if(patients.get(patient.id)?.size!==1||!patients.get(patient.id)?.has(doctor.id))return false;
       const owners=spots.get(task.spot.z*world.width+task.spot.x);
       if(owners?.size!==1||!owners.has(doctor.id))return false;
@@ -122,8 +122,10 @@ export function validDraftedTendingTransport(world:World):boolean {
       if(task.phase==='tend'){
         if(doctor.state!=='working'||doctor.moveCooldown!==0||(doctor.motion?.end??0)>world.tick
           ||doctor.x!==task.spot.x||doctor.z!==task.spot.z||doctor.path.length)return false;
+      // Schema 657: fetching a dose leads elsewhere than the bedside.
+      }else if(task.phase!=='approach'){if(doctor.state!=='moving')return false;
       }else if(doctor.state!=='moving'||doctor.path.length&&(doctor.path.at(-1)!.x!==task.spot.x||doctor.path.at(-1)!.z!==task.spot.z)
-        ||!doctor.path.length&&(doctor.x!==task.spot.x||doctor.z!==task.spot.z)
+        ||!doctor.path.length&&!task.medicine&&(doctor.x!==task.spot.x||doctor.z!==task.spot.z)
           &&(!(doctor.motion&&(doctor.motion.end>world.tick||doctor.moveCooldown>0))||doctor.motion.to.x!==task.spot.x||doctor.motion.to.z!==task.spot.z))return false;
       records.add(doctor);records.add(patient);
     }

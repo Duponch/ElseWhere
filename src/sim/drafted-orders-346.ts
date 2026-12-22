@@ -20,7 +20,9 @@ export function draftedOrderAdmitted346(world:Pick<World,'schemaVersion'>,comman
   return draftedOrdersActive346(world.schemaVersion)&&(command.type==='order-equipment'||command.type==='order-capture'
     ||world.schemaVersion>=378&&command.type==='order-open-casket'||world.schemaVersion>=384&&command.type==='order-arrest')
     ||world.schemaVersion>=633&&(command.type==='order-carry633'||command.type==='order-carried-to-bed633'||command.type==='order-drop-carried633'||command.type==='order-dress633')
-    ||world.schemaVersion>=643&&(command.type==='order-carried-to-casket643'||command.type==='order-carried-to-pod643');
+    ||world.schemaVersion>=643&&(command.type==='order-carried-to-casket643'||command.type==='order-carried-to-pod643')
+    // Core FloatMenuOptionProvider_PickUpItem: Drafted = true; the gear tab orders a drafted pawn too.
+    ||world.schemaVersion>=657&&(command.type==='order-pick-up657'||command.type==='order-ingest-carried657');
 }
 
 /** An ordered (not automatic) equip, wear or drop of a drafted colonist. */

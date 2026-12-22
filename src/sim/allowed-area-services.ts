@@ -48,6 +48,12 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
     if(id===undefined||id===null||id===0)return true;
     const pile=pileById(world,id);return !!pile&&pile.owner.type==='ground'&&cell(pile.owner);
   };
+  // A dose in a pack (schema 657): the healer's own needs no place, an
+  // animal's follows the animal's cell.
+  const dose=(id:number|undefined)=>{
+    const owner=id===undefined?undefined:pileById(world,id)?.owner;
+    return owner?.type==='inventory'?owner.pawnId===pawn.id||animal(owner.pawnId):source(id);
+  };
   const paste=(request:{dispenserId:number;spot:Cell;producedAt?:number}|undefined)=>!request||request.producedAt!==undefined
     ||building(request.dispenserId)&&cell(request.spot);
   const need=pawn.need;
@@ -60,7 +66,7 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   if(pawn.heatRefuge&&!cell(pawn.heatRefuge.target))return false;
   if(pawn.research&&!building(pawn.research.stationId))return false;
   const tend=pawn.tend;
-  if(tend&&(!patient(tend.patientId)||tend.phase==='pickup'&&!source(tend.medicine?.sourcePileId)))return false;
+  if(tend&&(!patient(tend.patientId)||tend.phase==='pickup'&&!dose(tend.medicine?.sourcePileId)))return false;
   const feed=pawn.feed;
   if(feed&&(!patient(feed.patientId)||feed.phase==='pickup'&&(!source(feed.sourcePileId)||!paste(feed.paste))))return false;
   if(pawn.animalCare?.ingredients?.some(i=>!cell(i.cell)||i.stage==='source'&&!source(i.pileId)))return false;
@@ -83,7 +89,7 @@ export function allowedAreaServicesAllowed(world:World,pawn:Pawn):boolean {
   const ward=pawn.ward;
   if(ward&&(!patient(ward.patientId)||ward.kind==='food'&&(!cell(ward.spot)||ward.phase==='pickup'&&!source(ward.sourcePileId))))return false;
   const care=pawn.animalCare;
-  if(care&&(!animal(care.animalId)||care.phase==='pickup'&&!source(care.medicine?.sourcePileId)))return false;
+  if(care&&(!animal(care.animalId)||care.phase==='pickup'&&!dose(care.medicine?.sourcePileId)))return false;
   const animalFeed=pawn.animalFeed;
   if(animalFeed&&(!animal(animalFeed.animalId)||animalFeed.phase==='pickup'&&!source(animalFeed.sourcePileId)))return false;
   const animalRescue=pawn.animalRescue;

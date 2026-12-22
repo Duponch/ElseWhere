@@ -73,6 +73,8 @@ export interface PileIndex {
   /** Living references, in source order. Changes of quantity stay live. */
   readonly delivered?:ReadonlyMap<number,readonly MaterialPile[]>;
   readonly carried?:ReadonlyMap<number,readonly MaterialPile[]>;
+  /** Personal inventories, by integer owner id (schema 657 idle decisions). */
+  readonly inventory657?:ReadonlyMap<number,readonly MaterialPile[]>;
   /** Chemical source identity only. Quantity and accessibility stay live. */
   readonly beerPiles:readonly MaterialPile[];
   readonly ambrosiaPiles:readonly MaterialPile[];
@@ -85,7 +87,7 @@ interface Entry extends PileIndex {
   generation:number;epoch:number;length:number;first:MaterialPile|undefined;last:MaterialPile|undefined;groundOutside:number;
   readonly groundAt:Map<number,MaterialPile[]>;readonly groundChunks:MaterialPile[];readonly groundMaterialFloors:MaterialPile[];readonly groundSlag:MaterialPile[];readonly groundFood:MaterialPile[];
   readonly wornOffsets:Map<number,number>;readonly undefinedWorn:Set<number>;readonly worn:Map<number,MaterialPile[]>;readonly equipment:Map<number,MaterialPile>;
-  delivered?:Map<number,MaterialPile[]>;carried?:Map<number,MaterialPile[]>;
+  delivered?:Map<number,MaterialPile[]>;carried?:Map<number,MaterialPile[]>;inventory657?:Map<number,MaterialPile[]>;
   shieldBelts396?:Map<number,MaterialPile>;
   coreDrugPiles395?:MaterialPile[];
   readonly beerPiles:MaterialPile[];readonly ambrosiaPiles:MaterialPile[];
@@ -158,6 +160,9 @@ function add(e:Entry,piles:readonly MaterialPile[],from:number):void {
     }else if(owner.type==='pawn'){
       const carried=e.carried??=new Map();
       const list=carried.get(owner.pawnId);if(list)list.push(p);else carried.set(owner.pawnId,[p]);
+    }else if(owner.type==='inventory'){
+      const inventory=e.inventory657??=new Map();
+      const list=inventory.get(owner.pawnId);if(list)list.push(p);else inventory.set(owner.pawnId,[p]);
     }
   }
 }
@@ -219,6 +224,18 @@ export function indexedCarriedPiles(world:World,pawnId:number):readonly Material
   if(verifyPileIndex){
     const scanned=world.piles.filter(p=>p.owner.type==='pawn'&&p.owner.pawnId===pawnId);
     if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('carried piles');
+  }
+  return rows;
+}
+/** The person's own things, in pile order; a scan when no index applies. */
+export function inventoryPiles657(world:World,pawnId:number):readonly MaterialPile[] {
+  const index=Number.isSafeInteger(pawnId)?pileIndex(world):undefined;
+  const scan=()=>world.piles.filter(p=>p.owner.type==='inventory'&&p.owner.pawnId===pawnId);
+  if(!index)return scan();
+  const rows=index.inventory657?.get(pawnId)??NO_PILES;
+  if(verifyPileIndex){
+    const scanned=scan();
+    if(rows.length!==scanned.length||rows.some((p,i)=>p!==scanned[i]))pileIndexMismatch('inventory piles');
   }
   return rows;
 }

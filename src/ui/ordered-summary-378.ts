@@ -13,7 +13,7 @@ const labels:Readonly<Record<string,string>>={
  'order-enter-cryptosleep':'Entrer dans le caisson','order-carry-cryptosleep':'Porter au caisson',
  'order-enter-ship-casket':'Entrer dans le caisson du vaisseau','order-carry-ship-casket':'Porter au vaisseau',
  'firefoam-trigger':'Déclencher la mousse','draft-move':'Se déplacer','shoot':'Tirer','melee':'Attaquer au contact',
- 'order-trade':'Commercer','order-orbital-trade':'Commercer avec le vaisseau','order-faction-comms':'Contacter la faction',
+ 'order-trade':'Aller voir le marchand','order-orbital-trade':'Commercer avec le vaisseau','order-faction-comms':'Contacter la faction',
 };
 export function queuedOrderLabels378(w:World,p:Pawn):string[] {
  const legacy=p.orders.queue.map(order=>typeof order==='number'

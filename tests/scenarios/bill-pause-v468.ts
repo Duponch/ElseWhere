@@ -21,5 +21,9 @@ export function billPauseKitchen468(policy=true){
   command({type:'bill-add',structureId:station.id,recipe:'simple-meal'});const bill=station.bills![0]!;
   command({type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,mode:'until',target:4}});
   if(policy)command({type:'bill-pause-policy',structureId:station.id,billId:bill.id,policy:{enabled:true,resumeAt:2}});
+  // Schema 657: a fed cook would pack a meal of the counted stock for itself
+  // (JobGiver_PackFood); an empty food policy leaves only the ordered meals.
+  const none=w.foodPolicies.find(p=>!p.allowed.length);if(!none)throw Error('No empty food policy.');
+  pawn.foodPolicyId=none.id;
   refreshStock(w);return {w,pawn,station,bill,command,preparation:BILL_PAUSE_PREPARATION468};
 }

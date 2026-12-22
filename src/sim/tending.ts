@@ -47,7 +47,7 @@ export function tendingReason(world:World,doctor:Pawn,patient:Pawn|undefined,acc
 }
 export function tendingProposal(world:World,doctor:Pawn,patient:Pawn,reach:Reachability):{task:TendTask;path:Cell[]}|undefined {
   if(tendingReason(world,doctor,patient))return;
-  const prepare=(task:TendTask,path:Cell[])=>({task,path:reserveMedicine(world,doctor,patient,task,reach)??path});
+  const prepare=(task:TendTask,path:Cell[])=>({task,path:reserveMedicine(world,doctor,patient,task,reach,path)??path});
   if(patient===doctor){
     // Self-treatment needs no bed. If currently using furniture, leave its
     // service physically for an adjacent work cell under the 3D stop contract.

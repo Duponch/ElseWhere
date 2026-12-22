@@ -17,6 +17,7 @@ import { WEAPON_QUALITIES,equippedWeapon,isWeaponItem,weaponMaxHitPoints } from 
 import { equipmentReason } from './equipment.ts';
 import { dressReason633 } from './dress-633.ts';
 import { administerReason640,ADMINISTERED_DRUGS_640 } from './administer-drug-640.ts';
+import { PICK_UP_DELAY_657,stockTaskReason657 } from './personal-stock-657.ts';
 import { pawnBody } from './health-rules.ts';
 import { reservedSource } from './materials.ts';
 import type { World } from './types.ts';
@@ -32,6 +33,9 @@ export function validEquipmentShape(p:Record<string,unknown>,version:number):boo
   // Schema 640: a doctor making a person take a drug (administer-drug-640).
   if(record(t)&&t.action==='administer640')return version>=640&&Object.keys(t).length===6&&Object.keys(t).every(k=>['itemId','action','targetId','phase','progress','duration'].includes(k))&&id(t.itemId)&&id(t.targetId)
     &&(t.phase==='pickup'||t.phase==='carry'||t.phase==='administer')&&Object.values(ADMINISTERED_DRUGS_640).some(d=>d.workTicks===t.duration)&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<Number(t.duration)&&(t.phase==='administer'||t.progress===0);
+  // Schema 657: a count of a pile taken into the inventory (personal-stock-657).
+  if(record(t)&&t.action==='stock657')return version>=657&&Object.keys(t).every(k=>['itemId','action','count','progress','duration','automatic'].includes(k))&&id(t.itemId)&&id(t.count)
+    &&(t.automatic===true?t.duration===undefined&&t.progress===0:t.automatic===undefined&&t.duration===PICK_UP_DELAY_657&&typeof t.progress==='number'&&Number.isInteger(t.progress)&&t.progress>=0&&t.progress<PICK_UP_DELAY_657);
   // V267 can exchange two90-tick plates; a vest+duster replacement takes138.
   // Older envelopes retain their132/60 bounds. validateApparel still checks
   // the exact captured duration against the versioned compatible wardrobe.
@@ -74,6 +78,13 @@ export function validateEquipment(world:World):string[] {
       if(administerReason640(world,p,world.pawns.find(q=>q.id===t.targetId),pile,true)||reservedSource(world,t.itemId)>(pile?.quantity??0)||ADMINISTERED_DRUGS_640[item!]?.workTicks!==t.duration)errors.push('Invalid drug administration target or reservation.');
       if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null||p.orders.active!=='equipment')errors.push('Equipment conflicts with another activity.');
       if(t.phase==='administer'?p.state!=='working'||p.moveCooldown>0||p.path.length:p.state!=='moving')errors.push('Invalid equipment phase.');
+      continue;
+    }
+    if(t.action==='stock657'){
+      if(stockTaskReason657(world,p,pile)||reservedSource(world,t.itemId)>(pile?.quantity??0))errors.push('Invalid personal stock source or reservation.');
+      if(p.need||p.haul||p.cooking||p.rescue||p.tend||p.ward||p.feed||p.recreation.task||p.jobId!==null)errors.push('Equipment conflicts with another activity.');
+      if(t.automatic?p.orders.active!==null:p.orders.active!=='equipment')errors.push('Equipment order intent mismatch.');
+      if(t.progress>0?p.state!=='working'||p.moveCooldown>0||p.path.length:p.state!=='moving')errors.push('Invalid equipment phase.');
       continue;
     }
     if(t.action==='use-artifact411'&&isUltratechArtifact411(pile?.item)&&t.progress>=ULTRATECH_ARTIFACTS_411[pile.item].useCore)errors.push('Invalid artifact use progress.');

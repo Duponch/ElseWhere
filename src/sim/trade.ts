@@ -51,7 +51,7 @@ export function purchase(w:World,id:number,quantity:number,origin:{x:number;z:nu
 export function applyTrade(w:World,c:TradeCommand):CommandResult {
   const fail=(reason:string):CommandResult=>({ok:false,code:'invalid-command',reason});
   if(c.type==='enable-visitors'){enableVisitors(w);return {ok:true};}
-  if(c.type==='order-trade')return orderTrade(w,c.pawnId,c.traderId);
+  if(c.type==='order-trade')return c.dismiss657!==undefined&&(c.dismiss657!==true||Number(w.schemaVersion)<657)?{ok:false,code:'invalid-command',reason:'Ordre au marchand invalide.'}:orderTrade(w,c.pawnId,c.traderId,false,c.dismiss657===true);
   if(c.type==='trade-gift')return applyTradeGift645(w,c);
   if(c.type==='cancel-trade'){
     const p=w.pawns.find(p=>p.id===c.pawnId);if(!p)return fail('Négociateur introuvable.');

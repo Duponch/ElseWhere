@@ -517,6 +517,7 @@ export function actionParticleForPawn(pawn: Pawn, lookup: ActionParticleLookup):
     const action = pawn.equipmentTask.action;
     // Schema 640: making a person in bed take a drug reads as feeding a patient.
     if (action === 'administer640') { const patient = lookup.pawn(pawn.equipmentTask.targetId ?? -1); return patient ? { action: 'feed-patient', tx: patient.x, tz: patient.z, tint: itemTint(lookup.pile(pawn.equipmentTask.itemId), 0xd8b680) } : undefined; }
+    if (action === 'stock657') return undefined;
     return { action: action === 'wear' || action === 'remove' ? 'change-apparel' : 'change-weapon' };
   }
   if (pawn.hunting?.phase === 'finish') {

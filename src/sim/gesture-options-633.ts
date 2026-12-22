@@ -16,6 +16,9 @@ import {dressGoodwillWarning633} from './strip-351.ts';
 import {blockedCells,reachableCells,type Reachability} from './pathfinding.ts';
 import {visitorHostile384} from './visitor-hostility-384.ts';
 import {mortarManReason649} from './mortar-man-649.ts';
+import {pickUpOptions657} from './personal-stock-657.ts';
+import {orderTrade} from './trade-contact.ts';
+import {dismissibleTrader657,visitorMayTrade,visitorMerchantLabel} from './visitors.ts';
 import type {OrderOption} from './player-orders.ts';
 import type {Cell,Pawn,World} from './types.ts';
 
@@ -56,6 +59,15 @@ export function queryGestureOptions633(world:World,pawn:Pawn,cell:Cell,queue:boo
         carryReason633(world,pawn,patient)??(carryPath633(world,pawn,patient,reach())?undefined:'Aucun trajet praticable.'));
     }
   }
+  // Core FloatMenuOptionProvider_Trade: trade with the person, or send its
+  // trader caravan away.
+  if(!held&&Number(world.schemaVersion)>=657)for(const trader of world.pawns)if(trader.x===cell.x&&trader.z===cell.z&&visitorMayTrade(world,trader)){
+    for(const dismiss of dismissibleTrader657(world,trader)?[false,true]:[false]){
+      const result=orderTrade(world,pawn.id,trader.id,true,dismiss);
+      // Unlike the other gestures, this ordered job may wait in the queue.
+      options.push({jobId:0,gesture633:{type:'order-trade',pawnId:pawn.id,traderId:trader.id,...dismiss?{dismiss657:true as const}:{}},label:dismiss?'Congédier la caravane commerciale':`Commercer avec ${visitorMerchantLabel(world,trader)}`,enabled:result.ok,...result.ok?{}:{reason:result.reason}});
+    }
+  }
   // Schema 649: CompMannable.CompFloatMenuOptions, "Servir" on a player mortar.
   const mortar=Number(world.schemaVersion)>=649?world.structures.find(s=>s.kind==='mortar'&&!!s.mortar404&&footprintCells(s).some(c=>c.x===cell.x&&c.z===cell.z)):undefined;
   if(mortar){const reason=mortarManReason649(world,pawn,mortar);if(reason!==null)add({type:'mortar-man',pawnId:pawn.id,structureId:mortar.id},'Servir le mortier',reason);}
@@ -70,5 +82,8 @@ export function queryGestureOptions633(world:World,pawn:Pawn,cell:Cell,queue:boo
         warning?{warnings:[warning]}:{});
     }
   }
+  // Core PickUpItem: the piles of the cell that may go into the inventory.
+  if(!held)for(const pile of groundPilesAt(world,cell))for(const option of pickUpOptions657(world,pawn,pile,reach))
+    add(option.command??{type:'order-pick-up657',pawnId:pawn.id,pileId:pile.id,count:pile.quantity},option.label,option.reason,option.upTo?{pickUpTo657:option.upTo}:{});
   return options;
 }

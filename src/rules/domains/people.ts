@@ -57,6 +57,7 @@ import { CORE_INTERACTIONS_407 } from '../../sim/history-core-defs-407.ts';
 import { PLAY_LOG_LIMIT_407 } from '../../sim/history-407.ts';
 import { SOCIAL_LINES_653 } from '../../sim/pawn-log-653.ts';
 import { PERSON_STATS } from '../../ui/stats/person-stats.ts';
+import { MEDICINE_STOCK_MAX_657, PACK_FOOD_657, RAW_FOOD_DROP_TICK_657, STOCK_CHECK_657, TAKE_GROUP_MAX_657 } from '../../sim/personal-stock-657.ts';
 import { RECORD_TEXTS } from '../../ui/stats/record-view.ts';
 import { INTERACTION_LABELS_653 } from '../../ui3d/native-pawn-log-653.ts';
 import { CORPSE_CHECK_CORE, CORPSE_TABLE_CHANCE, GRAVE_OPEN_CORE, HUMAN_COMFY_MAX, HUMAN_COMFY_MIN, RUN_WILD_COMMONALITY, RUN_WILD_TEMPERATURE_MARGIN } from '../../sim/remaining-breaks-state.ts';
@@ -812,6 +813,22 @@ export const WORK_DOMAIN: RuleDomain = {
       sources: [sim('haul-merge-656.ts', 'mergeProposal656')],
       fidelity: 'core', fidelityNote: 'WorkGiver_Merge et ListerMergeables du jeu de base, dernier donneur du travail Transporter ; appliqué à toutes les parties depuis le lot 656.',
       notes: ['docs/development/gestion-colonie-656-20261222.md'], related: ['planificateur', 'types'],
+    }),
+    rule(W, {
+      id: 'inventaire-personnel', title: 'Ce qu’un colon garde sur lui',
+      text: 'Un colon sans tâche dont la faim dépasse {hunger} % emporte un repas préparé situé à {radius} cases au plus, tant que les réserves de la colonie contiennent au moins {stored} de nutrition par colon ; il n’en prend pas un second. La colonne « Réserve » d’Affectation lui fait garder jusqu’à {medicine} médicaments ; quand il n’en trouve pas, il cherche de nouveau après {checkMin} à {checkMax} heures. La politique de drogues peut lui faire garder des drogues. Dans la zone domestique, il pose les aliments crus à partir du jour {raw} et les drogues que rien ne lui demande de garder. « Ramasser » au clic droit prend, sur la carte de la colonie, au plus {group} médicaments et {group} drogues. Un médecin soigne d’abord avec les médicaments qu’il porte.',
+      values: [
+        code('hunger', 'Faim au-dessus de laquelle un repas est emporté', PACK_FOOD_657.hungerAbove, sim('personal-stock-657.ts', 'PACK_FOOD_657'), '%'),
+        code('radius', 'Distance du repas', PACK_FOOD_657.radius, sim('personal-stock-657.ts', 'PACK_FOOD_657'), 'cases'),
+        code('stored', 'Nutrition en réserve par colon', PACK_FOOD_657.storedPerColonist / 100, sim('personal-stock-657.ts', 'PACK_FOOD_657')),
+        code('medicine', 'Médicaments gardés au plus', MEDICINE_STOCK_MAX_657, sim('personal-stock-657.ts', 'MEDICINE_STOCK_MAX_657')),
+        code('checkMin', 'Nouvelle recherche au plus tôt', STOCK_CHECK_657.min / (TICKS_PER_DAY / 24), sim('personal-stock-657.ts', 'STOCK_CHECK_657'), 'heures'),
+        code('checkMax', 'Nouvelle recherche au plus tard', STOCK_CHECK_657.max / (TICKS_PER_DAY / 24), sim('personal-stock-657.ts', 'STOCK_CHECK_657'), 'heures'),
+        code('raw', 'Jour à partir duquel les aliments crus sont posés', RAW_FOOD_DROP_TICK_657 / TICKS_PER_DAY, sim('personal-stock-657.ts', 'RAW_FOOD_DROP_TICK_657')),
+        code('group', 'Objets d’un groupe ramassés sur la carte de la colonie', TAKE_GROUP_MAX_657, sim('personal-stock-657.ts', 'TAKE_GROUP_MAX_657')),
+      ],
+      fidelity: 'core', fidelityNote: 'JobGiver_PackFood, JobGiver_TakeForInventoryStock, JobGiver_MoveDrugsToInventory et JobGiver_DropUnusedInventory du jeu de base depuis le schéma 657. L’attente entre deux recherches de médicaments vient d’une graine privée.',
+      notes: ['docs/development/inventaire-personnel-657-20261222.md'], related: ['besoins.nourriture', 'fusion-piles'],
     }),
     rule(W, {
       id: 'reserve-facture', title: 'Réserve d’une facture',

@@ -492,7 +492,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | {type:'medical-policy';pawnId:number;enabled:boolean}
   | {type:'order-feed';pawnId:number;patientId:number;queue:boolean}
   | {type:'order-tend';pawnId:number;patientId:number;queue:boolean}
-  | {type:'order-drafted-tend';pawnId:number;patientId:number;queue:false}
+  | {type:'order-drafted-tend';pawnId:number;patientId:number;queue:false;dry?:true}
   | {type:'order-consume';pawnId:number;pileId:number;queue:false}
   | {type:'self-tend-policy';pawnId:number;enabled:boolean}
   | {type:'order-offer-help447';pawnId:number;patientId:number}
@@ -502,6 +502,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./carried-pod-643.ts').CarriedPodCommand643
   | import('./dress-633.ts').DressCommand633
   | import('./administer-drug-640.ts').AdministerCommand640
+  | import('./personal-stock-657.ts').PersonalStockCommand657
   | import('./doors.ts').DoorCommand
   | ({type:'install';structureId:number;orientation:Orientation} & Cell)
   | import('./player-orders.ts').OrderCommand

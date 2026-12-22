@@ -275,7 +275,7 @@ function physicalReservedSource(world: World, pileId: number, exceptPawn?: numbe
       if(pawn.recreation.task?.activity==='read'&&pawn.recreation.task.stage==='pickup'&&pawn.recreation.task.bookId===pileId)quantity++;
       if(pawn.burial?.phase==='pickup'&&pawn.burial.corpseId===pileId)quantity++;
       if(pawn.hunting?.animalId===pileId)quantity++;
-      if((pawn.equipmentTask&&pawn.equipmentTask.action!=='drop'&&pawn.equipmentTask.action!=='remove')&&pawn.equipmentTask.itemId===pileId)quantity++;
+      if((pawn.equipmentTask&&pawn.equipmentTask.action!=='drop'&&pawn.equipmentTask.action!=='remove')&&pawn.equipmentTask.itemId===pileId)quantity+=pawn.equipmentTask.count??1;
       for(const i of pawn.cooking?.ingredients??[])if(i.pileId===pileId&&i.stage!=='held')quantity+=i.quantity;
       if(pawn.animalHandling?.phase==='pickup'&&pawn.animalHandling.sourcePileId===pileId)quantity+=pawn.animalHandling.quantity;
       if(pawn.wildManTame470?.phase==='pickup'&&pawn.wildManTame470.sourcePileId===pileId)quantity+=pawn.wildManTame470.quantity;
@@ -388,7 +388,7 @@ export function createSourceReservationRead379(world:World,pileIds?:readonly num
     if(p.recreation.task?.activity==='read'&&p.recreation.task.stage==='pickup')add(p.recreation.task.bookId,1);
     if(p.burial?.phase==='pickup')add(p.burial.corpseId!,1);
     if(p.hunting)add(p.hunting.animalId,1);
-    if(p.equipmentTask&&p.equipmentTask.action!=='drop'&&p.equipmentTask.action!=='remove')add(p.equipmentTask.itemId,1);
+    if(p.equipmentTask&&p.equipmentTask.action!=='drop'&&p.equipmentTask.action!=='remove')add(p.equipmentTask.itemId,p.equipmentTask.count??1);
     for(const i of p.cooking?.ingredients??[])if(i.stage!=='held')add(i.pileId,i.quantity);
     if(p.animalHandling?.phase==='pickup')add(p.animalHandling.sourcePileId,p.animalHandling.quantity);
     if(p.wildManTame470?.phase==='pickup')add(p.wildManTame470.sourcePileId,p.wildManTame470.quantity);
@@ -473,7 +473,7 @@ export function reservedSourcesByPile(world: World, exceptPawn?: number): Readon
       if(pawn.recreation.task?.activity==='read'&&pawn.recreation.task.stage==='pickup')add(pawn.recreation.task.bookId,1);
       if (pawn.burial?.phase === 'pickup' && pawn.burial.corpseId !== undefined) add(pawn.burial.corpseId, 1);
       if (pawn.hunting) add(pawn.hunting.animalId, 1);
-      if (pawn.equipmentTask&&pawn.equipmentTask.action!=='drop'&&pawn.equipmentTask.action!=='remove') add(pawn.equipmentTask.itemId, 1);
+      if (pawn.equipmentTask&&pawn.equipmentTask.action!=='drop'&&pawn.equipmentTask.action!=='remove') add(pawn.equipmentTask.itemId, pawn.equipmentTask.count??1);
       for (const ingredient of pawn.cooking?.ingredients ?? [])
         if (ingredient.stage !== 'held') add(ingredient.pileId, ingredient.quantity);
       if (pawn.animalHandling?.phase === 'pickup') add(pawn.animalHandling.sourcePileId, pawn.animalHandling.quantity);

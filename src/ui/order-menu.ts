@@ -17,7 +17,7 @@ import { shotPlan, shootingQueries } from '../sim/shooting';
 import { meleeTools } from '../sim/melee-statistics';
 import { meleePlaces, meleeRoute } from '../sim/melee-space';
 import { blockedCells, reachableCells } from '../sim/pathfinding';
-import { draftedTendingReason, draftedTendingProposal } from '../sim/drafted-tending';
+import { draftedMedicine657, draftedTendingReason, draftedTendingProposal } from '../sim/drafted-tending';
 import { rescueReason,rescueProposal,wantsRescue } from '../sim/rescue';
 import { draftablePawns } from './drafting-controls';
 import { FOOD_ITEMS } from '../sim/food-policy';
@@ -91,6 +91,8 @@ export function tacticalAttackPolicy(world: World, ids: ReadonlySet<number>, tar
 }
 
 export interface TacticalTendingOption {
+  /** The healer carries a medicine the patient may receive (schema 657). */
+  medicine?:true;
   patientId:number; pawnId?:number; label:string; enabled:boolean; reason?:string;
 }
 /** Clinical eligibility is independent of the ability to attack. */
@@ -104,7 +106,10 @@ export function tacticalTendingPolicy(world:World,ids:ReadonlySet<number>,target
     :queue&&Number(world.schemaVersion)>=378?orderedIntentReason378(world,{type:'order-drafted-tend',pawnId:doctor.id,patientId:patient.id,queue:false})
     :draftedTendingReason(world,doctor,patient)
       ??(!draftedTendingProposal(world,doctor,patient,reachableCells(world,doctor,blockedCells(world),new Set()))?'Aucune place de soin accessible et libre.':undefined);
-  return {patientId:patient.id,...doctor?{pawnId:doctor.id}:{},label:`Soigner ${patient.name} (sans médicament)`,enabled:!reason,...reason?{reason}:{}};
+  // Core offers « sans médicament » as a second line when the healer carries a
+  // medicine the patient's care allows.
+  const medicine=!reason&&doctor&&!!draftedMedicine657(world,doctor,patient);
+  return {patientId:patient.id,...doctor?{pawnId:doctor.id}:{},...medicine?{medicine:true}:{},label:`Soigner ${patient.name}${medicine?'':' (sans médicament)'}`,enabled:!reason,...reason?{reason}:{}};
 }
 
 /** Explicit bed rescue is distinct from dry field tending. Availability uses

@@ -17,7 +17,9 @@ export const weaponMeleeQualityFactor=(quality:WeaponQuality):number=>MELEE_QUAL
 export const QUALITY_LABELS:Readonly<Record<WeaponQuality,string>>={awful:'déplorable',poor:'médiocre',normal:'normal',good:'bon',excellent:'excellent',masterwork:'chef-d’œuvre',legendary:'légendaire'};
 export interface WeaponState {quality:WeaponQuality;hitPoints:number;forbidden?:true;biocode495?:import('./weapon-biocoding-495.ts').WeaponBiocode495;/** Schema 561: Core CompArt of an Excellent or better weapon (weapon-art-561.ts). */art561?:import('./art-provenance-391.ts').ArtProvenance}
 export type EquipmentAction='equip'|'drop'|'wear'|'remove'|'use-neurotrainer'|'use-pulser'|'use-artifact411';
-export interface EquipmentTask {itemId:number;action:EquipmentAction|'dress'|'administer640';progress:number;duration?:number;automatic?:true;
+export interface EquipmentTask {itemId:number;action:EquipmentAction|'dress'|'administer640'|'stock657';progress:number;duration?:number;automatic?:true;
+  /** Schema 657, 'stock657' only: how many of the pile go into the inventory (personal-stock-657.ts). */
+  count?:number;
   /** Schema 633, 'dress' only: the person dressed and the stage (dress-633.ts).
    * Schema 640, 'administer640': the patient and the stage (administer-drug-640.ts). */
   targetId?:number;phase?:'pickup'|'carry'|'dress'|'administer'}

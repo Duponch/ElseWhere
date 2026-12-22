@@ -33,7 +33,8 @@ import { workPriority } from './work-types.ts';
 import { ITEM_DEFINITIONS,MAX_INGEST_COUNT } from './items.ts';
 import { SLAUGHTER_WORK_TICKS,slaughterContact,slaughterHandlerAvailable } from './animal-slaughter.ts';
 import { autoSlaughterTargets,slaughterIntent } from './auto-slaughter.ts';
-import type { Pawn,Structure,World } from './types.ts';
+import {medicinePlace657} from './carried-medicine-657.ts';
+import type { Cell,Pawn,Structure,World } from './types.ts';
 import type { WildAnimal } from './wildlife-state.ts';
 
 const obj=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -180,7 +181,7 @@ function validVeterinaryTask(w:World,p:Pawn,version:number):boolean {
   if(!obj(m)||!keys(m,['item','sourcePileId','carryPileId','quantity'])||!isMedicine(m.item as never)||!int(m.sourcePileId,1,w.nextId-1)
     ||!(m.carryPileId===null||int(m.carryPileId,1,w.nextId-1))||!int(m.quantity,1,25))return false;
   const pile=w.piles.find(i=>i.id===(c.phase==='pickup'?m.sourcePileId:m.carryPileId));
-  return !!pile&&pile.item===m.item&&(c.phase==='pickup'?m.carryPileId===null&&!held.length&&pile.owner.type==='ground'&&reservedSource(w,pile.id)<=pile.quantity
+  return !!pile&&pile.item===m.item&&(c.phase==='pickup'?m.carryPileId===null&&!held.length&&(pile.owner.type==='ground'||!!medicinePlace657(w as unknown as World,p as unknown as Pawn,pile,c.spot as Cell))&&reservedSource(w,pile.id)<=pile.quantity
     &&(version<212||medicineClaims(w,pile.id)<=10):held.length===1&&pile.owner.type==='pawn'&&pile.owner.pawnId===p.id&&pile.quantity===m.quantity);
   }catch{return false;}
 }
