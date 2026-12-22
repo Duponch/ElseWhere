@@ -19,13 +19,14 @@ export function validSmoothWallsHistoricalTransport367(value:unknown,version:num
  const walk=(v:unknown,tiles=false):boolean=>{
   if(v===null||typeof v!=='object')return true;
   if(active.has(v)||!Array.isArray(v)&&!plain(v))return false;
-  active.add(v);
   if(Array.isArray(v)){
+   active.add(v);
    if(tiles&&v.length>12&&typeof field(v,0)==='number'&&typeof field(v,1)==='string')return false;
-   for(let i=0;i<v.length;i++)if(!walk(field(v,String(i)),tiles))return false;
+   for(let i=0;i<v.length;i++)if(!walk(field(v,i),tiles))return false;
   }else{
-   if(field(v,'smoothedWall367')!==undefined||Object.hasOwn(v,'smoothedWall367')||field(v,'kind')==='smooth-wall')return false;
-   for(const key of branches){const d=Object.getOwnPropertyDescriptor(v,key);if(d&&!walk(field(v,key),key==='tiles')||!d&&key in v)return false;}
+   if(Object.hasOwn(v,'smoothedWall367')||'kind' in v&&field(v,'kind')==='smooth-wall')return false;
+   // A cell or a pile has none of these branches: nothing to enter or guard.
+   for(const key of branches)if(key in v){active.add(v);if(!Object.hasOwn(v,key)||!walk(field(v,key),key==='tiles'))return false;}
   }
   active.delete(v);return true;
  };

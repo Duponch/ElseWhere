@@ -2,8 +2,11 @@ import {isSchema256Or257} from './schema-compatibility-257.ts';
 /** Strict independent guards; ROOT owns RAW/Decoder insertion and ordering.
  * Header O(1), per-tile O(1); full wrapper is for full RAW/checkpoints only. */
 const record=(value:unknown):value is object=>!!value&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
-function data(value:object,key:string):{present:boolean;valid:boolean;value:unknown} {
- const d=Object.getOwnPropertyDescriptor(value,key);return d?{present:true,valid:Object.hasOwn(d,'value')&&d.enumerable===true,value:Object.hasOwn(d,'value')?d.value:undefined}:{present:key in value,valid:!(key in value),value:undefined};
+/** Most cells carry none of the fields read here: absence allocates nothing. */
+const ABSENT=Object.freeze({present:false,valid:true,value:undefined});
+function data(value:object,key:string|number):{present:boolean;valid:boolean;value:unknown} {
+ if(!(key in value))return ABSENT;
+ const d=Object.getOwnPropertyDescriptor(value,key);return d?{present:true,valid:Object.hasOwn(d,'value')&&d.enumerable===true,value:Object.hasOwn(d,'value')?d.value:undefined}:{present:true,valid:false,value:undefined};
 }
 export function validExplorationHeader256(raw:unknown,version:number):boolean {
  if(!record(raw))return false;const marker=data(raw,'exploration');if(!marker.valid)return false;
@@ -40,5 +43,11 @@ function validateExploration(raw:unknown,version:number,decodedSave:boolean):str
   return [];
  }
  const enabled=data(raw,'exploration').present;
- for(let i=0;i<tiles.value.length;i++){const item=data(tiles.value,String(i));if(!item.present||!item.valid||!validExplorationTile256(item.value,version,enabled))return ['Invalid prospective fog cell.'];}return [];
+ if(decodedSave){
+  // Same decoded array as above: its indices are enumerable values.
+  const cells:unknown[]=tiles.value;
+  for(let i=0;i<cells.length;i++)if(!Object.hasOwn(cells,i)||!validExplorationTile256(cells[i],version,enabled))return ['Invalid prospective fog cell.'];
+  return [];
+ }
+ for(let i=0;i<tiles.value.length;i++){const item=data(tiles.value,i);if(!item.present||!item.valid||!validExplorationTile256(item.value,version,enabled))return ['Invalid prospective fog cell.'];}return [];
 }

@@ -30,7 +30,7 @@ function opened() {const prepared=staged();stepWorld(prepared.w,10);const p=prep
 /** Explicit recovered checkpoint; injury recovery/admission are exercised by
  * pod-rescue-care. Here the ordinary planner must still walk and export. */
 function departure() {
-  const {w,p}=opened();p.health=createMedicalRecord(w.tick);p.state='idle';p.podRescue!.admittedAt=w.tick;
+  const {w,p}=opened();p.health=createMedicalRecord(w.tick);p.state='idle';delete p.crawl649;p.podRescue!.admittedAt=w.tick;
   expect(applyCommand(w,{type:'food-policy-assign',pawnId:p.id,policyId:2}).ok).toBe(true);
   valid(w);
   const pawnId=p.id,itemIds=w.piles.filter(q=>'pawnId' in q.owner&&q.owner.pawnId===p.id).map(q=>q.id),nextId=w.nextId;

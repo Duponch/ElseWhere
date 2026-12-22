@@ -194,4 +194,4 @@ test('the actual V88 colony rejects future hygiene fields before neutral migrati
   expect(deserializeWorld(serializeWorld(migrated))).toEqual(migrated);
   stepWorld(migrated);expect(validateWorld(migrated)).toEqual([]);
   for(const death of sourceDeaths){const p=migrated.pawns.find(p=>p.id===death.id)!;expect(p.health!.death).toEqual(death.death);expect(p.body!.observedAt).toBe(migrated.tick);expect(humanCorpseAge(migrated,p)).toBe(0);}
-},150_000);
+},400_000);

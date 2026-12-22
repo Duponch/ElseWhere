@@ -20,15 +20,16 @@ export function validSmoothFloorsHistoricalTransport281(value:unknown,version:nu
  const walk=(v:unknown,tiles=false):boolean=>{
   if(v===null||typeof v!=='object')return true;
   if(active.has(v)||!Array.isArray(v)&&!plain(v))return false;
-  active.add(v);
   if(Array.isArray(v)){
+   active.add(v);
    // A transport tuple is visited from its tiles lane only. Full tile objects
    // keep their named shape; no packed pawn/body fields are reclassified.
    if(tiles&&field(v,1)==='smoothed-stone')return false;
-   for(let i=0;i<v.length;i++)if(!walk(field(v,String(i)),tiles))return false;
+   for(let i=0;i<v.length;i++)if(!walk(field(v,i),tiles))return false;
   }else{
    if(field(v,'terrain')==='smoothed-stone'||field(v,'kind')==='smooth-floor')return false;
-   for(const key of branches){const d=Object.getOwnPropertyDescriptor(v,key);if(d&&!walk(field(v,key),key==='tiles')||!d&&key in v)return false;}
+   // An ordinary cell or pile has none of these branches: nothing to enter.
+   for(const key of branches)if(key in v){active.add(v);if(!Object.hasOwn(v,key)||!walk(field(v,key),key==='tiles'))return false;}
   }
   active.delete(v);return true;
  };

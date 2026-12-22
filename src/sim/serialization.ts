@@ -618,8 +618,8 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(!validGroupForageHistoricalTransport256(input,version))return ['Future local caravan foraged ownership.'];
     if(!validPlanetGeographyHistorical256(input,version))return ['Historical save contains future geographic owners.'];
     if(!validWorldMapHistorical(input,version))return ['Historical save contains future registry.'];
-    if(!validMineableCampaignRaw256(input,version))return ['Invalid original Mineable ownership.'];
-    if(!validExplorationCampaignRaw256(input,version))return ['Invalid original exploration namespace.'];
+    if(!validMineableCampaignRaw256(input,version,construction===decodedSaveConstruction379))return ['Invalid original Mineable ownership.'];
+    if(!validExplorationCampaignRaw256(input,version,construction===decodedSaveConstruction379))return ['Invalid original exploration namespace.'];
     if(!validRiverWaterCampaignRaw256(input,version))return ['Invalid original river water namespace.'];
     if(!validLocalRoadInfoCampaignRaw256(input,version))return ['Invalid original road namespace.'];
     if(!validLocalGeyserCampaignRaw256(input,version))return ['Invalid original geyser namespace.'];
