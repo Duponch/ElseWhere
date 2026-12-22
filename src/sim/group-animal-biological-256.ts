@@ -1,3 +1,4 @@
+import {animalCare660} from './medical-defaults-660.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {markPileWrite} from './pile-index.ts';
 import {medicalCivilTick271,medicalElapsedTicks271} from './suspended-human-clock-271.ts';
@@ -96,7 +97,7 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   const pregnancy=a.pregnancy;if(pregnancy){
    if(checkAnimalMiscarriage407(w,a,w))continue;
    if(advanceAnimalGestation(a,w.tick,w.schemaVersion)){const randomState={rng:w.rng},random=()=>healthRandom(randomState);const count=isAnimalSpecies256(a.species)?drawAnimalLitter256(a.species,random):a.species==='hare'||a.species==='snow-hare'?1+(random()<(w.schemaVersion>=SCHEMA_593?.75:.5)?1:0):w.schemaVersion>=SCHEMA_593?drawLegacyLitter593(a.species,random):1;
-    const babies=prepareNewborns(w,g,a.species,o,count,randomState,a,{motherId:a.id,fatherId:pregnancy.fatherId},a.domestic);commitNewborns(w,g,o,babies,randomState);delete a.pregnancy;
+    const babies=prepareNewborns(w,g,a.species,o,count,randomState,a,{motherId:a.id,fatherId:pregnancy.fatherId},a.domestic&&{...a.domestic,care:animalCare660(w)});commitNewborns(w,g,o,babies,randomState);delete a.pregnancy;
    }
   }
  }
@@ -105,7 +106,7 @@ export function advanceCaravanAnimalBiology256(w:World,g:Group,c:AnimalBiologica
   if(result.action==='ruin'){const item=ANIMAL_EGG_CONTENT_256[species].unfertilizedItem;recordCaravanInventoryEffect256(g,p.item,-p.quantity);recordCaravanInventoryEffect256(g,item,p.quantity);markPileContentWrite379(p).item=item;markPileWrite();delete markPileContentWrite379(p).egg;Object.assign(p,freshRot(item,w.tick));}
   else if(result.action==='hatch'){if(!animalMechanicalReadiness256(species).ok)throw Error('Unimplemented real hatcher species');
    const egg=result.state,randomState={rng:w.rng},holder=[...g.members,...g.animalOwners?.members??[]].find(a=>a.id===(p.owner as {pawnId:number}).pawnId);if(!holder)throw Error('Actual egg inventory holder absent');
-   const babies=prepareNewborns(w,g,species,o,p.quantity,randomState,holder,egg.motherId!==undefined&&egg.fatherId!==undefined?{motherId:egg.motherId,fatherId:egg.fatherId}:undefined,egg.faction==='player'?{since:w.tick,care:'herbal',tameness:5,nextDecay:w.tick+6000}:undefined);
+   const babies=prepareNewborns(w,g,species,o,p.quantity,randomState,holder,egg.motherId!==undefined&&egg.fatherId!==undefined?{motherId:egg.motherId,fatherId:egg.fatherId}:undefined,egg.faction==='player'?{since:w.tick,care:animalCare660(w),tameness:5,nextDecay:w.tick+6000}:undefined);
    recordCaravanInventoryEffect256(g,p.item,-p.quantity);commitNewborns(w,g,o,babies,randomState);g.items.splice(g.items.indexOf(p),1);
   }else markPileContentWrite379(p).egg=result.state;
  }

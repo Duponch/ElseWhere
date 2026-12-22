@@ -5,6 +5,7 @@
  * source clocks and owners are installed by their importers afterwards. */
 import type {ImportContext} from './convert.ts';
 import {newCorePathBudget297} from '../../sim/core-path-budget-297.ts';
+import {CARE_GROUPS_660,CORE_CARE_660,type MedicalDefaults660} from '../../sim/medical-defaults-660.ts';
 import {createDeteriorationState} from '../../sim/deterioration-content.ts';
 import {createApparelWearCalendar} from '../../sim/apparel-renewal.ts';
 import {newBreakdownCalendar} from '../../sim/breakdowns.ts';
@@ -91,6 +92,11 @@ export function adoptRwsClock(ctx:ImportContext):void {
  const autoRebuild=text(save.game,'playSettings/autoRebuild')==='True';
  if(autoRebuild)w.autoRebuild656=true;else delete w.autoRebuild656;
  notes.def('pawn-state','Reconstruction automatique','exact',autoRebuild?'activée':'désactivée');
+ // PlaySettings.defaultCareFor* (schema 660): saved only when it leaves Core's default.
+ const care:MedicalDefaults660={};
+ for(const group of CARE_GROUPS_660){const value=CORE_CARE_660[text(save.game,`playSettings/${group.setting}`)??''];if(value&&value!==group.care)care[group.id]=value;}
+ if(Object.keys(care).length)w.medicalDefaults660=care;else delete w.medicalDefaults660;
+ notes.def('policies','Soins par défaut de chaque groupe','exact',Object.keys(care).length?`${Object.keys(care).length} modifiés`:'ceux de RimWorld');
  // Schema 657: the faction's name, and the settlement's once the player chose it.
  const player=save.factions.find(f=>f.loadId===(save.playerFaction??''))??save.factions.find(f=>f.def==='PlayerColony'||f.def==='PlayerTribe');
  const home=save.worldObjects.find(o=>o.cls==='Settlement'&&o.named&&o.faction===player?.loadId&&o.name);

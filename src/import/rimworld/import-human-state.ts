@@ -12,7 +12,7 @@ import {validPawnNameInput378} from '../../sim/pawn-identity-state-378.ts';
 import {validatePawnHealthRecord} from '../../sim/health-save.ts';
 import {HUMAN_YEAR_TICKS} from '../../sim/human-age.ts';
 import {resolveStartingName490} from '../../sim/starting-solid-name-490.ts';
-import type {MedicalCare} from '../../sim/medicine-rules.ts';
+import {CORE_CARE_660} from '../../sim/medical-defaults-660.ts';
 import {validSchedule,type ScheduleAssignment} from '../../sim/schedule.ts';
 import {outdoorsNeedApplies359} from '../../sim/outdoors-need-359.ts';
 import {indoorsNeedApplies362} from '../../sim/indoors-need-362.ts';
@@ -20,7 +20,7 @@ import {chemicalDesireDegree392} from '../../sim/chemical-desire-392.ts';
 import {spacePerceptibleNow345} from '../../sim/room-size-need-345.ts';
 import {RoomTopologyCache,type RoomTopology} from '../../sim/room-topology.ts';
 
-const careMap:Readonly<Record<string,MedicalCare>>={NoCare:'none',NoMeds:'dry',HerbalOrWorse:'herbal',NormalOrWorse:'industrial',Best:'best'};
+const careMap=CORE_CARE_660;
 const scheduleMap:Readonly<Record<string,ScheduleAssignment>>={Anything:'anything',Work:'work',Sleep:'sleep',Joy:'recreation'};
 const meter=(n:number)=>Math.max(0,Math.min(1,n));
 const marriageChoices:Readonly<Partial<Record<string,MarriageName506>>>=Object.freeze({MansName:'mans',WomansName:'womans',NoChange:'keep'});

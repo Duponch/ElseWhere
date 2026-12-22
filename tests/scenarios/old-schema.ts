@@ -1471,6 +1471,8 @@ export function stripFutureContent(value:unknown,version:number):void {
   if(version<656&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).autoRebuild656;
   // Schema 657: the names given by the player (absent: none).
   if(version<657&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).names657;
+  // Schema 660: the default care of each group (absent: Core's own).
+  if(version<660&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).medicalDefaults660;
   if(version<659&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).notices659;
   // Schema 607: the campaign's region names display setting (absent: shown).
   if(version<607&&value&&typeof value==='object'&&!Array.isArray(value))delete (value as Record<string,unknown>).worldFeaturesHidden607;

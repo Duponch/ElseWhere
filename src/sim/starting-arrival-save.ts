@@ -98,7 +98,7 @@ function freshPawn(p:Record<string,unknown>,world:World,version:number):boolean 
     ||p.faction!==undefined&&p.faction!=='colony'||p.jobId!==null||p.haul!==null||p.cooking!==null||p.need!==null||p.bedId!==null
     ||p.moveCooldown!==0||p.planCooldown!==0||p.needCooldown!==0||p.restZeroTicks!==0||p.collapsePending!==false
     ||!empty(p.path)||!empty(p.memories)||!object(p.orders)||!keys(p.orders,['active','queue'])||p.orders.active!==null||!empty(p.orders.queue)
-    ||p.medicalCare!=='industrial'||p.foodPolicyId!==1||p.apparelPolicyId!==1||p.apparelAutomation!==true||p.nextApparelCheckAt!==0
+    ||p.medicalCare!=='industrial'&&(version<660||p.medicalCare!==undefined)||p.foodPolicyId!==1||p.apparelPolicyId!==1||p.apparelAutomation!==true||p.nextApparelCheckAt!==0
     ||!validSchedule(p.schedule)||!world.foodPolicies.some(policy=>policy.id===p.foodPolicyId)
     ||!world.apparelPolicies?.some(policy=>policy.id===p.apparelPolicyId)||!object(p.recreation))return false;
   if(Object.hasOwn(p,'mental')){

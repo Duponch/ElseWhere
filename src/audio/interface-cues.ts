@@ -131,7 +131,7 @@ export function commandCue(command: { type: string } & Record<string, unknown>, 
     case 'install': return 'ui.place-building';
     case 'cancel': case 'delete-zone': case 'allowed-area-delete': return 'ui.designate-cancel';
     case 'hunt': case 'tame': case 'slaughter': return 'ui.designate';
-    case 'allowed-area-paint': return 'ui.designate-zone';
+    case 'allowed-area-paint': case 'allowed-area-invert': return 'ui.designate-zone';
     case 'draft': return command.enabled ? 'ui.draft-on' : 'ui.draft-off';
     case 'draft-move': case 'job': case 'shoot': case 'melee': return 'ui.order';
     case 'trade-execute': case 'orbital-trade-execute': return 'ui.trade-execute';

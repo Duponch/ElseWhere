@@ -1,3 +1,4 @@
+import {enteredEnemyBase659,enteredSite659} from './expedition-notices-659.ts';
 import {appendPileEntries,filterPileEntries} from './pile-identity-directory.ts';
 import {releaseHumanCorpses595} from './caravan-human-corpses-595.ts';
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
@@ -113,6 +114,8 @@ export function* prepareWorldTargetEntry263(input:CampaignState,groupId:number):
   if(groups.selectedGroupId===groupId)groups.selectedGroupId=null;maps.selectedMapId=mapId;
   const actual=generated?registeredMap(root,mapId)!:map;for(const p of [...members,...animals])notifyActualExplorationSpawn256(actual,p);ensureFilth(actual);refreshStock(actual);flushRegisteredMap(actual);if(maps.rootMapId===null)promoteRootMap(root,mapId);
   for(const cell of drop658?.pods??[])if(roofKindAt(actual,cell.z*actual.width+cell.x))hitSkyfallerRoof256(actual,cell,effectiveCore297(actual));
+  if(access.source.kind==='foreign-settlement')enteredEnemyBase659(actual,members,g.id,access.source.settlement.name,!!generated);
+  else if(!escape)enteredSite659(actual,members,g.id,!!generated);
   if(escape&&generated){
    const {storage}=generated.result.worldTarget263!;
    sendLetter352(actual,{cls:'positive',title:'Vaisseau retrouvé',text:'Le vaisseau est en hibernation. Mettez son réacteur en marche puis préparez les caissons pour le départ.',

@@ -47,6 +47,8 @@ test('capture carries the same hostile before admission; doctor treats and warde
   until(w,()=>a.rescue?.phase==='carry');expect(p.prisoner).toBeUndefined();expect(p.motion).toEqual(a.motion);replay(w,4);
   expect(a.motion?.speedFactor).toBeLessThanOrEqual(.6);expect(p.x).toBe(a.x);expect(p.z).toBe(a.z);
   until(w,()=>!!p.prisoner);expect(w.pawns.map(p=>p.id)).toEqual(ids);expect(p.need).toMatchObject({kind:'sleep',phase:'sleep',bedId});expect(p.bedId).toBeNull();expect(hostileTo(a,p)).toBe(false);
+  // A captive starts at herbal medicine (Core defaultCareForPrisoner); this infirmary only holds the industrial one.
+  expect(p.medicalCare).toBeUndefined();command(w,{type:'medical-care',pawnId:p.id,care:'best'});
   expect(feedingReason(w,d,p)).toContain('Geôlier');
   command(w,{type:'priority',pawnId:actorId,work:'warden',value:1});command(w,{type:'priority',pawnId:d.id,work:'doctor',value:1});
   until(w,()=>!!a.feed);replay(w,2);expect(a.priorities.doctor).toBe(0);

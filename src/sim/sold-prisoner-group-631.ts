@@ -1,3 +1,4 @@
+import {resetMedicalCare660} from './medicine-rules.ts';
 import {clearActualGuest259} from './world-affiliation-259.ts';
 import {forgetLocalActorBed256} from './actor-bed-local-256.ts';
 import type {VisitorGroup} from './visitor-state.ts';
@@ -28,7 +29,7 @@ export function joinSoldPrisonerToGroup631(w:World,p:Pawn,group:VisitorGroup,tra
   }else delete p.prisoner;
   p.faction='outlanders';
   // A visitor is cared for at the default policy: the colony's care setting for its prisoner is left behind.
-  p.medicalCare='industrial';
+  if(Number(w.schemaVersion)>=660)resetMedicalCare660(p);else p.medicalCare='industrial';
   if(w.foodPolicies[0])p.foodPolicyId=w.foodPolicies[0].id;
   delete p.apparelPolicyId;delete p.apparelAutomation;delete p.nextApparelCheckAt;
   for(const key of Object.keys(p.priorities) as (keyof Pawn['priorities'])[])p.priorities[key]=0;

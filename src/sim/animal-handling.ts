@@ -51,6 +51,7 @@ import type { UnropeTask643 } from './hitching-643.ts';
 import { processProduct, productHandlerAvailable, productKind, type ProductTask } from './animal-products.ts';
 import { processSlaughter,slaughterHolding,type SlaughterTask } from './animal-slaughter.ts';
 import { animalClaimed } from './animal-rest-state.ts';
+import {animalCare660} from './medical-defaults-660.ts';
 import {advanceAnimalTraining282,ANIMAL_TRAINING_LABELS_282} from './animal-training-282.ts';
 import {interruptAnimalHaul282} from './animal-hauling-282.ts';
 import {animalTrainingLesson282,animalTrainingFood282,animalTrainingFeedUnits282,processAnimalTraining282,type AnimalTrainingTask282} from './animal-training-service-282.ts';
@@ -249,7 +250,7 @@ function carried(w:World,p:Pawn,task:AnimalHandlingTask) {
 export function adoptAsColonyAnimal(w:World,a:WildAnimal):void {
   delete a.exitAtCore382;
   delete a.herdMigration463;
-  if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}tameHiveInsect256(w,a);a.domestic={since:w.tick,care:'herbal',tameness:MAX_TAMENESS,nextDecay:w.tick+tamenessPeriod593(a.species,w.schemaVersion),lastTraining:w.tick,...(productKind(a)?{productFullness:0}:{})};
+  if(isSchema287OrLater(w.schemaVersion)){delete a.animalThermalRefuge288;delete a.animalMapAreas287;delete a.animalAreaReturn287;}tameHiveInsect256(w,a);a.domestic={since:w.tick,care:animalCare660(w),tameness:MAX_TAMENESS,nextDecay:w.tick+tamenessPeriod593(a.species,w.schemaVersion),lastTraining:w.tick,...(productKind(a)?{productFullness:0}:{})};
   delete a.taming;delete a.flee;delete a.threat;delete a.retaliation;
   if(w.hunting)w.hunting.targets=w.hunting.targets.filter(id=>id!==a.id);
   for(const hunter of w.pawns)if(hunter.hunting?.animalId===a.id){cancelHunting(hunter);hunter.path=[];hunter.state='idle';hunter.planCooldown=0;}

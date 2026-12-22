@@ -439,6 +439,7 @@ export function materializeStartingCandidate(seed:number,descriptor:StartingCand
   // Without a version: the current traits of the preview, and no 256 mind (the historical default 255).
   const pawn=previewStartingCandidate(seed,descriptor,version??SCHEMA_VERSION,scenario);
   pawn.id=id;pawn.x=x;pawn.z=z;if(version!==undefined&&isSchema256Or257(version))constructHumanConditionMind256(pawn,version);
+  if(Number(version)>=660)delete pawn.medicalCare;// Schema 660: the default of a colonist.
   return pawn;
 }
 function requirePreviewSelection(seed:number,selected:readonly StartingCandidateDescriptor[],scenario:ClassicScenarioSelection436):void {

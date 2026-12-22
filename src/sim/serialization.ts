@@ -5,6 +5,7 @@ import {validAutoHomeOff578} from './auto-home-578.ts';
 import {validAutoRebuild656} from './auto-rebuild-656.ts';
 import {validBattleLog653} from './battle-log-653.ts';
 import {validNames657} from './names-657.ts';
+import {validMedicalDefaults660} from './medical-defaults-660.ts';
 import {validMessageMark659} from './messages-659.ts';
 import {validWorldFeaturesHidden607} from './world-features-607.ts';
 import {postHoldsId654} from './post-extras-state-654.ts';
@@ -599,6 +600,7 @@ function validateCampaignSchema(input:unknown,version:Parameters<typeof validate
     if(record(input)&&!validAutoHomeOff578(input,Number(version)))return ['Invalid or future automatic home area setting.'];
     if(record(input)&&!validAutoRebuild656(input,Number(version)))return ['Invalid or future automatic rebuild setting.'];
     if(record(input)&&!validNames657(input,Number(version)))return ['Invalid or future player-given names.'];
+    if(record(input)&&!validMedicalDefaults660(input,Number(version)))return ['Invalid or future default medical care.'];
     if(record(input)&&!validNotices659(input,Number(version)))return ['Invalid or future notice memory.'];
     if(record(input)&&!validWorldFeaturesHidden607(input,Number(version)))return ['Invalid or future world feature display setting.'];
     if(record(input)&&!validHistory407(input,Number(version)))return ['Invalid or future historical narratives.'];

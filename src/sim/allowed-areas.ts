@@ -22,7 +22,7 @@ const int=(v:unknown,lo=1,hi=Number.MAX_SAFE_INTEGER):v is number=>Number.isSafe
 const keys=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>required.every(k=>Object.hasOwn(v,k))&&Reflect.ownKeys(v).every(k=>typeof k==='string'&&(required.includes(k)||optional.includes(k)));
 const label=(v:unknown):string|undefined=>typeof v==='string'&&validAllowedAreaLabel(v.trim().normalize('NFC'))?v.trim().normalize('NFC'):undefined;
 const refusal=(reason:string,code:CommandResult['code']='invalid-command'):CommandResult=>({ok:false,code,reason});
-const TYPES=['allowed-area-create','allowed-area-settings','allowed-area-paint','allowed-area-delete','assign-allowed-area'];
+const TYPES=['allowed-area-create','allowed-area-settings','allowed-area-paint','allowed-area-invert','allowed-area-delete','assign-allowed-area'];
 
 /** Only definitions and assignments are committed here. Runtime releases use
  * the caller's physical drop preflight, without importing engine or navigation. */
@@ -61,6 +61,12 @@ export function applyAllowedAreaCommand(world:World,input:unknown,hooks:AllowedA
     world.allowedAreas=areas.map(a=>a===area?{...a,...Object.hasOwn(c,'label')?{label:label(c.label)!}:{},...Object.hasOwn(c,'color')?{color:Number(c.color)}:{}}:a);
     return {ok:true,affected:1};
   }
+  if(command.type==='allowed-area-invert'){
+    // Area.Invert (Dialog_ManageAreas): every cell of the map changes side.
+    if(!keys(c,['type','areaId']))return refusal('Inversion de zone invalide.');
+    const inside=new Set(area.cells),cells:number[]=[];for(let n=0;n<world.width*world.height;n++)if(!inside.has(n))cells.push(n);
+    return replaceCells(cells);
+  }
   if(command.type==='allowed-area-paint'){
     if(!keys(c,['type','areaId','enabled','from','to'],['cells'])||typeof c.enabled!=='boolean'||!validAllowedAreaCell(c.from,world)||!validAllowedAreaCell(c.to,world)||!validStrokeCells(world,command))return refusal('Rectangle de zone invalide.');
     const cells=new Set(area.cells),from=command.from,to=command.to;
@@ -68,9 +74,12 @@ export function applyAllowedAreaCommand(world:World,input:unknown,hooks:AllowedA
     else for(let z=Math.min(from.z,to.z);z<=Math.max(from.z,to.z);z++)for(let x=Math.min(from.x,to.x);x<=Math.max(from.x,to.x);x++){
       const n=z*world.width+x;if(command.enabled)cells.add(n);else cells.delete(n);
     }
-    const replacement={...area,cells:[...cells].sort((a,b)=>a-b)},nextAreas=areas.map(a=>a===area?replacement:a);
-    if(isSchema287OrLater(world.schemaVersion)&&replacement.cells.length===area.cells.length&&replacement.cells.every((n,i)=>n===area.cells[i]))return {ok:true,affected:0};
-    const affected=world.pawns.filter(p=>p.allowedAreaId===area.id),next={...world,allowedAreas:nextAreas,pawns:world.pawns.map(p=>affected.includes(p)?withoutReturn(p):p)};
+    return replaceCells([...cells].sort((a,b)=>a-b));
+  }
+  function replaceCells(cells:number[]):CommandResult {
+    const replacement={...area!,cells},nextAreas=areas.map(a=>a===area?replacement:a);
+    if(isSchema287OrLater(world.schemaVersion)&&replacement.cells.length===area!.cells.length&&replacement.cells.every((n,i)=>n===area!.cells[i]))return {ok:true,affected:0};
+    const affected=world.pawns.filter(p=>p.allowedAreaId===area!.id),next={...world,allowedAreas:nextAreas,pawns:world.pawns.map(p=>affected.includes(p)?withoutReturn(p):p)};
     const plan=hooks.preflight?.(next,affected);if(plan===false)return refusal('Pas de place pour conserver le chargement interrompu.','occupied');
     world.allowedAreas=nextAreas;for(const p of affected)clearReturn(p);hooks.reconcile?.(world,affected,plan);return {ok:true,affected:replacement.cells.length};
   }

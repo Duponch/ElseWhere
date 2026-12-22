@@ -9,6 +9,7 @@ import {corpseForbidActive579} from './corpse-forbid-579.ts';
 import {expandHomeAroundBuilding578,expandHomeAroundFrame578,expandHomeAroundZoneCells578} from './auto-home-578.ts';
 import {applyAutoHomeMode578} from './auto-home-578.ts';
 import {applyAutoRebuildMode656,registerBlueprintPlacer656} from './auto-rebuild-656.ts';
+import {applyMedicalDefaults660,applyMedicalDefaultsCommand660} from './medical-defaults-660.ts';
 import {applyNameCommand657,isNameCommand657,nameDumpingZones657} from './names-657.ts';
 import {validateBillStores656} from './bill-stores-656.ts';
 import {applyWorldFeaturesMode607} from './world-features-607.ts';
@@ -991,7 +992,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command?.type==='reading-policy-295')return applyReadingPolicy295(world,command.pawnId,command.policyId);
   if(isReadingPolicyCommand560(command))return applyReadingPolicyCommand560(world,command);
   if(isSchema287OrLater(Number(world.schemaVersion))&&command?.type==='animal-area-assign')return applyAnimalAreaAssignmentCommand287(world,command);
-  if(isSchema287OrLater(Number(world.schemaVersion))&&(command?.type==='allowed-area-create'||command?.type==='allowed-area-settings'||command?.type==='allowed-area-paint'||command?.type==='allowed-area-delete'||command?.type==='assign-allowed-area')){const result=applyAnimalAwareAreaCommand287(world,command);if(result.ok){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);}return result;}
+  if(isSchema287OrLater(Number(world.schemaVersion))&&(command?.type==='allowed-area-create'||command?.type==='allowed-area-settings'||command?.type==='allowed-area-paint'||command?.type==='allowed-area-invert'||command?.type==='allowed-area-delete'||command?.type==='assign-allowed-area')){const result=applyAnimalAwareAreaCommand287(world,command);if(result.ok){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);}return result;}
   if(command&&typeof command==='object'&&hiddenExplorationCommandTarget256(world,command))return refusal('missing-target','Cette cible n’est pas connue sur la carte actuelle.');
   if(command.type==='material-forbid'){const result=applyMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);if(command.forbidden&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
   if(command.type==='area'&&(command.action==='allow'||command.action==='forbid')){const result=applyAreaMaterialPermission256(world,command);if(result.ok&&Number(world.schemaVersion)>=379){reconcileConstructionBatches379(world);reconcileHaulOpportunities379(world);if(command.action==='forbid'&&world.schemaVersion>=449)reconcileBillCargoPermissions449(world);reconcileOrders(world);wakePlanners(world);}return result;}
@@ -1014,6 +1015,7 @@ function applyLocalCommand(world: World, command: LocalCommand): CommandResult {
   if(command.type==='auto-home-mode')return applyAutoHomeMode578(campaignAuthority(world),command);
   if(command.type==='auto-rebuild-mode')return applyAutoRebuildMode656(campaignAuthority(world),command);
   // Names only: no task, zone or work changes.
+  if(command.type==='medical-defaults-660')return applyMedicalDefaultsCommand660(world,command);
   if(isNameCommand657(command))return applyNameCommand657(world,campaignAuthority(world),command);
   // Core PlaySettings.showWorldFeatures toggle: the campaign setting only.
   if(command.type==='world-features-mode')return applyWorldFeaturesMode607(campaignAuthority(world),command);
@@ -1100,7 +1102,7 @@ function applyCommandInternal(world: World, command: Exclude<LocalCommand,import
   if(command.type==='extract-tree'||command.type==='replant-tree')return applyTreeCommand(world,command)!;
   if(command.type==='designate'&&(command.kind==='extract-tree'||command.kind==='replant-tree'))return command.kind==='extract-tree'?applyTreeCommand(world,{type:'extract-tree',resourceId:command.targetId??-1})!:applyTreeCommand(world,{type:'replant-tree',pileId:command.targetId??-1,x:command.x,z:command.z})!;
   if(command.type==='spike-trap-auto-rebuild')return validSpikeTrapCommand(command)?applySpikeTrapSwitch(world,command):refusal('invalid-command','Réglage de piège invalide.');
-  if(command.type==='allowed-area-create'||command.type==='allowed-area-settings'||command.type==='allowed-area-paint'||command.type==='allowed-area-delete'||command.type==='assign-allowed-area')
+  if(command.type==='allowed-area-create'||command.type==='allowed-area-settings'||command.type==='allowed-area-paint'||command.type==='allowed-area-invert'||command.type==='allowed-area-delete'||command.type==='assign-allowed-area')
     return applyAllowedAreaCommand(world,command,{preflight:(next,affected)=>preflightAllowedAreaChange(world,next,affected),reconcile:commitAllowedAreaChange})!;
   if(command.type==='delete-zone'){
     if(!['stockpile','growing'].includes(command.kind)||!Number.isSafeInteger(command.zoneId))return refusal('invalid-command','Suppression de zone invalide.');
@@ -1726,7 +1728,7 @@ function stepLocalWorld(world: World, ticks = 1, diagnostics?:import('./work-pla
     tickPlayerMortars649(world);
     scheduleGrowing(world);
     if(world.podLoadOrders410)reconcilePodLoadOrders410(world);
-    scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
+    applyMedicalDefaults660(world);scheduleRoofs(world);stopForbiddenConstructionExecutions379(world);advanceWorldApparelWear(world);reconcilePrisoners(world);reconcileRescues(world);reconcileWarden(world);reconcilePatientRest(world);reconcileTending(world);reconcileSurgery(world);reconcilePasteRequests(world);reconcileFeeding(world);reconcileEquipmentTasks(world);for(const pawn of world.pawns){if(factionCommsTask298(pawn))reconcileFactionComms298(world,pawn);if(pawn.orbitalTrade)reconcileOrbitalTrade(world,pawn);if(pawn.deepWork)reconcileDeepWork(world,pawn);reconcileWeaponMemory(world,pawn);}
     // A shelf or a zone lost by any other way than the command below.
     validateBillStores656(world,message=>event(world,'command',message));reconcileBillReservePauses289(world);
     // Build only if this tick actually plans or moves. No cross-tick cache can hide

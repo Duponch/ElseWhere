@@ -299,7 +299,7 @@ describe('tales of a sale, a butchery and an animal',()=>{
   expect(applyCommand(w,{type:'designate',kind:'butcher-spot',x:8,z:8}).ok).toBe(true);
   const station=w.structures.find(s=>s.kind==='butcher-spot')!;
   expect(applyCommand(w,{type:'bill-add',structureId:station.id}).ok).toBe(true);
-  const bill=station.bills![0]!;
+  const {refused660:_colonists,...bill}=station.bills![0]!; // Core refuses colonists and strangers until the player allows them.
   expect(applyCommand(w,{type:'bill-update',structureId:station.id,billId:bill.id,settings:{...bill,filters:{...bill.filters,'human-corpse':true},destination:'drop'}}).ok).toBe(true);
   expect(hasOwnTale634(w,cook,'ButcheredHumanlikeCorpse')).toBe(false);
   until(w,()=>!!w.butchery&&!cook.cooking,600,'the butchery');

@@ -17,7 +17,8 @@ export function startingPawn(id:number,name:string,x:number,z:number,index:numbe
   const pawn:Pawn={
     ...(seed===undefined?{}:{appearance:createPawnAppearance(seed,id,name)}),
     age,...(ailments.length?{health:{...createMedicalRecord(currentTick),ageAilments:ailments}}:{}),
-    medicalCare:'industrial',skills:startingSkills(index),recreation:initialRecreation(recreation),foodPolicyId:1,apparelPolicyId:1,apparelAutomation:true,nextApparelCheckAt:0,
+    // Schema 660: absent, the default of the person's group (medicine-rules).
+    ...(version>=660?{}:{medicalCare:'industrial' as const}),skills:startingSkills(index),recreation:initialRecreation(recreation),foodPolicyId:1,apparelPolicyId:1,apparelAutomation:true,nextApparelCheckAt:0,
     schedule:defaultSchedule(),restZeroTicks:0,collapsePending:false,id,name,x,z,
     hunger:90-index*5,rest:90-index*3,mood:80,comfort:50,beauty:40,memories:[],
     orders:{active:null,queue:[]},jobId:null,haul:null,cooking:null,need:null,bedId:null,

@@ -12,6 +12,7 @@ import {generateForeignWorldFactions256,completeWorldFactionRegistry256} from '.
 import {defaultWorldGenerationSettings} from '../src/sim/world-generation-settings.ts';
 import {WorldGenerationRandom} from '../src/sim/world-generation-random.ts';
 import {deconstructionCamp} from './scenarios/deconstruction.ts';
+import {medicalCare} from '../src/sim/medicine-rules.ts';
 import {asOldSchema} from './scenarios/old-schema.ts';
 import {visitorTradeFixture} from './scenarios/visitors.ts';
 import type {SettlementTile} from '../src/sim/world-settlement-placement.ts';
@@ -58,7 +59,7 @@ test('a sold prisoner joins the trader\'s group as one of its members, takes its
   expect(prisoner.prisoner).toBeUndefined();expect(prisoner.faction).toBe('outlanders');
   expect(prisoner.visitor).toMatchObject({group:g.id,role:'visitor',phase:g.phase,goal:null,personalFoodIds:[]});
   expect(g.members).toContain(prisoner.id);expect(g.soldIds631).toEqual([prisoner.id]);
-  expect(g.slaveIds626??[]).not.toContain(prisoner.id);expect(prisoner.medicalCare).toBe('industrial');
+  expect(g.slaveIds626??[]).not.toContain(prisoner.id);expect(medicalCare(prisoner)).toBe('herbal'); // The default of a visitor.
   expect(w.prisonDepartures?.some(d=>d.pawnId===prisoner.id)??false).toBe(false);
   // His apparel stays on him; the caravan does not offer him back (soldPrisoners are not goods).
   expect(w.piles.filter(i=>i.owner.type==='apparel'&&i.owner.pawnId===prisoner.id).map(i=>i.id).sort()).toEqual(apparel.sort());

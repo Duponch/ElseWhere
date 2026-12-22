@@ -22,6 +22,7 @@ export type AllowedAreaCommand =
   | {type:'allowed-area-create';label?:string}
   | {type:'allowed-area-settings';areaId:number;label?:string;color?:number}
   | ({type:'allowed-area-paint';areaId:number;enabled:boolean}&import('./designation-stroke.ts').DesignationStroke)
+  | {type:'allowed-area-invert';areaId:number}
   | {type:'allowed-area-delete';areaId:number}
   | {type:'assign-allowed-area';pawnId:number;areaId:number|null};
 export interface Tile { paint438?:import('./surface-paint-state-438.ts').PaintColor438; /** Schema 367: a natural rock wall smoothed (smooth-wall-367.ts). */ smoothedWall367?:true; mineable?:import('./local-mineable-owner-256.ts').LocalMineableOwner256; fogged?:true; collapsedRock?:import('./collapsed-rocks-256.ts').CollapsedRock256; /** Finished foundation only; the original wet terrain below remains literal. */ bridge?:true; snowDepth?:number; floor?:import('./flooring.ts').FloorKind; ore?: 'jade' | 'steel' | 'machinery' | 'gold' | 'silver' | 'uranium' | 'plasteel'; miningDamage?: number; /** Prospective yield weighted by the fraction of ore HP actually mined. */ miningYield?: number; terrain: Terrain; stone?: import('./geology.ts').StoneKind }
@@ -408,6 +409,8 @@ export interface World {
   autoRebuild656?: true;
   /** Schema 657: names given by the player to the faction, settlements, zones and bills. */
   names657?: import('./names-657.ts').Names657;
+  /** Schema 660: PlaySettings.defaultCareFor*, the groups that leave Core's default. */
+  medicalDefaults660?: import('./medical-defaults-660.ts').MedicalDefaults660;
   /** Schema 659: what the notices already said (notices-state-659). */
   notices659?: import('./notices-state-659.ts').Notices659;
   /** Schema 607: Core PlaySettings.showWorldFeatures switched off (absent =
@@ -552,6 +555,7 @@ export type Command = import('./reading-policy-560.ts').ReadingPolicyCommand560 
   | import('./auto-home-578.ts').AutoHomeCommand578
   | import('./auto-rebuild-656.ts').AutoRebuildCommand656
   | import('./names-657.ts').NameCommand657
+  | import('./medical-defaults-660.ts').MedicalDefaultsCommand660
   | import('./world-features-607.ts').WorldFeaturesCommand607
   | import('./letters-352.ts').LetterCommand352
   | import('./tutorial-347.ts').TutorialCommand347

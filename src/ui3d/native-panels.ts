@@ -66,6 +66,7 @@ import {MEDICAL_CARE,medicalCare,MEDICINES,type MedicineItem} from '../sim/medic
 import {MEDICINE_STOCK_MAX_657,medicineStockOf657} from '../sim/personal-stock-657';
 import {animalColumns657,type AnimalCells657,type AnimalColumn657} from './native-animal-columns-657';
 import {nativeMedicalCare} from './native-medical-care';
+import {CARE_GROUPS_660,defaultCare660} from '../sim/medical-defaults-660';
 import {productKind,productFullness} from '../sim/animal-products';
 import {animalPenStatus} from '../ui/pen-status';
 import {supportsAnimalAreas287,currentAnimalAreaChoice287} from '../sim/animal-area-policy-287';
@@ -887,6 +888,7 @@ function areaEditorPage(onBack:()=>void):NativePage {
    button(`area-${area.id}-rename`,'Renommer',()=>renameAllowedArea(area.id,returnToList)),
    button(`area-${area.id}-color`,'Couleur',()=>colorAllowedArea(area.id,returnToList),{color:`#${area.color.toString(16).padStart(6,'0')}`,hint:`Couleur de ${area.label}`} ),
    ...(host?.paintAllowedArea?[button(`area-${area.id}-expand`,'Agrandir',()=>host?.paintAllowedArea?.(area.id,true)),button(`area-${area.id}-shrink`,'Réduire',()=>host?.paintAllowedArea?.(area.id,false))]:[]),
+   button(`area-${area.id}-invert`,'Inverser',async()=>{await send({type:'allowed-area-invert',areaId:area.id});returnToList();},{hint:`${area.label} : les cases dans la zone en sortent, toutes les autres y entrent.`}),
    button(`area-${area.id}-paint`,'Coordonnées',()=>paintAreaCoordinates(area.id,returnToList)),
    button(`area-${area.id}-delete`,'Supprimer',()=>open(pausedDetail(detailPage(`area-delete-${area.id}`,'Supprimer cette zone ?',[row('area-delete-name',area.label)],
     [button(`area-delete-${area.id}-confirm`,'Confirmer',async()=>{await send({type:'allowed-area-delete',areaId:area.id});returnToList();})],returnToList),`area-delete-${area.id}-confirm`))),
@@ -903,7 +905,18 @@ function areaEditorPage(onBack:()=>void):NativePage {
  }
  page.layout='table';page.width=1280;page.forcePause=true;
  for(const entry of page.rows){entry.compact=true;entry.presentation='plain';}
- page.rows.splice(1,0,{id:'areas-headings',label:'Zone',value:'Cases · couleur',compact:true,presentation:'plain',columns:['Renommer','Couleur',...(host?.paintAllowedArea?['Agrandir','Réduire']:[]),'Coordonnées','Supprimer'].map(label=>({label}))});
+ page.rows.splice(1,0,{id:'areas-headings',label:'Zone',value:'Cases · couleur',compact:true,presentation:'plain',columns:['Renommer','Couleur',...(host?.paintAllowedArea?['Agrandir','Réduire']:[]),'Inverser','Coordonnées','Supprimer'].map(label=>({label}))});
+ return page;
+}
+/** Core Dialog_MedicalDefaults: the care a newcomer of each group receives. */
+function medicalDefaultsEditor():void {openLive(medicalDefaultsPage);}
+function medicalDefaultsPage():NativePage {
+ const world=currentWorld();
+ const page=detailPage('medical-defaults','Soins par défaut',[
+  row('medical-defaults-help','Règles',undefined,'Ces réglages valent pour les nouveaux venus. Les personnes et les animaux déjà présents gardent leurs soins.'),
+  ...CARE_GROUPS_660.map(group=>({...row(`medical-default-${group.id}`,group.label,undefined,undefined,[nativeMedicalCare(`medical-default-${group.id}`,defaultCare660(world,group.id),async care=>{await send({type:'medical-defaults-660',group:group.id,care});medicalDefaultsEditor();},false,'medical-defaults')]),hint:group.hint})),
+ ]);
+ page.width=720;for(const entry of page.rows){entry.compact=true;entry.presentation='plain';}
  return page;
 }
 function renameAllowedArea(areaId:number,onBack:()=>void):void {
@@ -977,7 +990,7 @@ function assignPanel(world:World):NativePage {
   controls[2]={...controls[2]!,select:undefined,cells:[{id:0,label:'Sans restriction',color:0xe9d2a9},...(world.allowedAreas??[])].map(a=>colonistTableControl(`assign-area-${pawn.id}-${a.id}`,a.id===0?'—':Array.from(a.label)[0]??'…',()=>applyArea(a.id),{hint:`${pawn.name} · ${a.label}`,color:`#${a.color.toString(16).padStart(6,'0')}`,active:(pawn.allowedAreaId??0)===a.id,disabled:dead,paint:{group:'assign-area',target:pawn.id,value:a.id,apply:applyArea}}))};
   rows.push({...row(`assign-${pawn.id}`,pawn.name,queryPawnStatus(world,pawn).reason,undefined,assignOrder(controls)),labelControl:colonistName('assign',pawn),compact:true,hint:[pawn.name,`Régime : ${values.food}`,`Hostilité : ${response}`,`Zone : ${area}`,`Tenue : ${values.apparel}`,`Auto : ${values.auto}`,`Drogues : ${values.drug}`].join('\n')});
  }
- const actions=[colonistTableControl('areas-manage','Zones',()=>areaEditor())];
+ const actions=[colonistTableControl('areas-manage','Zones',()=>areaEditor()),...(Number(world.schemaVersion)>=660?[colonistTableControl('medical-defaults-open','Soins par défaut…',medicalDefaultsEditor,{hint:'Choisir les soins que reçoit un nouveau venu : colon, prisonnier, animal, visiteur ou ennemi.'})]:[])];
  return {id:'assign',title:'Assignations',layout:'table',tableProfile:'colonists',contentKey:`assign:${colonistTableKey(latest!)}:${search}`,rows,actions,width:1480,onClose:()=>void host?.panel(null)};
 }
 

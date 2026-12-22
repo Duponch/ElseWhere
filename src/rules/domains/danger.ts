@@ -20,7 +20,8 @@ import { INJURY_RULES, HEAL_INTERVAL } from '../../sim/injury-rules.ts';
 import { HUMAN_BODY } from '../../sim/body-definition.ts';
 import { PAIN_SHOCK_THRESHOLD_362, WIMP_PAIN_SHOCK_THRESHOLD_362 } from '../../sim/trait-links-362.ts';
 import { IMMUNE_DISEASE_DEFINITIONS } from '../../sim/immune-diseases-rules.ts';
-import { MEDICINES } from '../../sim/medicine-rules.ts';
+import { MEDICAL_CARE, MEDICINES } from '../../sim/medicine-rules.ts';
+import { CARE_GROUPS_660 } from '../../sim/medical-defaults-660.ts';
 import { SURGERY_WORK } from '../../sim/surgery-rules.ts';
 import { INFECTION_DELAY_MIN_CORE, INFECTION_DELAY_MAX_CORE } from '../../sim/infection-rules.ts';
 import { ARTIFICIAL_PARTS } from '../../sim/artificial-parts-rules.ts';
@@ -126,7 +127,14 @@ export const HEALTH_DOMAIN: RuleDomain = {
       ],
       tables: [table('medicaments', 'Médicaments', ['Médicament', 'Puissance', 'Qualité maximale'],
         [['Sans médicament', 0.3, 0.7], ...Object.entries(MEDICINES).map(([id, m]) => [itemLabel(id), m.potency, m.maxQuality])], sim('medicine-rules.ts', 'MEDICINES'))],
-      fidelity: 'core', notes: ['docs/development/tending.md', 'docs/development/medicines.md'], related: ['guerison', 'maladies', 'repos-patient'],
+      fidelity: 'core', notes: ['docs/development/tending.md', 'docs/development/medicines.md'], related: ['guerison', 'maladies', 'repos-patient', 'soins-defaut'],
+    }),
+    rule(H, {
+      id: 'soins-defaut', title: 'Soins par défaut',
+      text: 'Chaque nouveau venu reçoit les soins par défaut de son groupe, réglables dans Affectation. Changer un défaut ne touche ni les personnes ni les animaux déjà présents. Une personne capturée ou recrutée perd le réglage de son ancien statut et prend le défaut du nouveau.',
+      values: [],
+      tables: [table('groupes', 'Soins par défaut de RimWorld', ['Groupe', 'Soins'], CARE_GROUPS_660.map(group => [group.label, MEDICAL_CARE[group.care]]), sim('medical-defaults-660.ts', 'CARE_GROUPS_660'))],
+      fidelity: 'core', notes: ['docs/development/soins-defaut-zones-20261222.md'], related: ['soins'],
     }),
     rule(H, {
       id: 'repos-patient', title: 'Repos d’un patient',

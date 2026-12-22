@@ -14,6 +14,10 @@ export const isMedicine=(item:ItemId):item is MedicineItem=>typeof item==='strin
  * a player colonist gets Best, a prisoner or anyone of another faction
  * HerbalOrWorse. An explicit choice is stored; absence means the default. */
 export const medicalCare=(pawn:Pawn):MedicalCare=>pawn.careDisabled?'none':pawn.medicalCare??(pawn.prisoner||pawn.visitor||pawn.raid||pawn.faction!==undefined&&pawn.faction!=='colony'?'herbal':'best');
+/** Core ResetMedicalCare (Notify_FactionChanged, SetGuestStatus(Prisoner)): the
+ * choice made for the former status is forgotten, the default of the new one
+ * applies again. */
+export function resetMedicalCare660(pawn:Pawn):void {delete pawn.careDisabled;delete pawn.medicalCare;}
 export function medicineAllowed(pawn:Pawn,item:MedicineItem):boolean {
   const care=medicalCare(pawn);
   return care==='best'||care==='industrial'&&MEDICINES[item].potency<=1||care==='herbal'&&MEDICINES[item].potency<=.6;

@@ -29,6 +29,8 @@ import type {Structure,StructureKind,World} from '../src/sim/types.ts';
 import {personStats} from '../src/ui/stats/person-stats.ts';
 import {itemStats,sampleItem} from '../src/ui/stats/item-stats.ts';
 import {structureStats} from '../src/ui/stats/structure-stats.ts';
+import {isAncientMonumentKind256} from '../src/sim/ancient-monument-props-256.ts';
+import {constructionToolObject} from '../src/ui/construction-material-presentation.ts';
 import {animalStats} from '../src/ui/stats/creature-stats.ts';
 import {plantStats,terrainStats} from '../src/ui/stats/nature-stats.ts';
 import {STAT_CATEGORIES,formatStat,sortStats,type StatEntry} from '../src/ui/stats/stat-model.ts';
@@ -93,7 +95,7 @@ it('gives weapons, garments, goods and materials the values of the fight, the we
 });
 
 it('gives buildings, animals, plants and ground the values applied on the map',()=>{
-  for(const kind of toolDefinitions.map(tool=>tool.id as string).filter(hasBuildingCard))sane(structureStats(undefined,building(kind)),kind);
+  for(const kind of toolDefinitions.map(tool=>tool.id as string).filter(hasBuildingCard)){expect(buildingCard({kind}).facts?.length,kind).toBeGreaterThan(0);const {material}=constructionToolObject(kind);sane(structureStats(undefined,building(kind,isAncientMonumentKind256(kind)?{material}:{})),kind);}
   const bed=building('bed',{material:'wood',quality:'excellent'}),stats=structureStats(undefined,bed);
   expect(raw(stats,'BedRestEffectiveness')).toBe(bedRestEffectiveness(bed));expect(raw(stats,'Comfort')).toBe(comfortForStructure({schemaVersion:652,structures:[bed]} as never,bed));expect(raw(stats,'Flammability')).toBe(structureFlammability(bed));
   const wall=building('wall',{material:'granite-blocks'});expect(raw(structureStats(undefined,wall),'HitPoints')).toBe(structureMaxHp(wall));expect(structureMaxHp(wall)).toBe(510);

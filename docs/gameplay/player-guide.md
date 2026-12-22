@@ -99,6 +99,28 @@ Dans la palette **Ordres**, **Chasser** (O), **Abattre un animal** (M), **Appriv
 - **Filtres étoilés** : dans les réglages d'une réserve ou d'une étagère, ouvrez une catégorie : les premières lignes, marquées d'une étoile, trient selon l'état des objets. Vêtements de mort à part, armes à fondre près de la fonderie, corps d'étrangers dans une autre zone que ceux de vos colons.
 - **Fonte** : **Fondre une arme** et **Fondre une armure** acceptent tout objet contenant du métal, gilets pare-balles, armures de marine et armes à charge comprises. **Attention** : comme dans RimWorld, une nouvelle facture de fonte ou « Brûler des vêtements » a tout coché au départ. Suspendez-la ou réglez ses filtres avant que quelqu'un s'en occupe. [Portée et limites](../development/reserves-filtres-20261222.md)
 
+## Donner des ordres plus vite — schéma 660
+
+- **« Prioriser »** : choisissez un colon, puis clic droit sur une bête, un prisonnier, un bâtiment ou une saleté. Le menu propose le travail à faire tout de suite ; s'il est impossible, il dit pourquoi. Une cible déjà prise par un autre colon reste possible : votre ordre la lui retire.
+- **Plusieurs bâtiments à la fois** : choisissez plusieurs lits, portes, chauffages, tourelles ou pièges ; un clic sur un bouton commun agit sur tous. Si leurs états diffèrent, le premier clic n'active que ceux qui sont inactifs.
+- **Lits doubles** : ils peuvent devenir médicaux ou de prison et accueillir deux personnes. Le changement retire leurs propriétaires. [Portée et limites](../development/ordres-boutons-660-20261222.md).
+- **Soins par défaut** : dans **Affectation**, **Soins par défaut…** choisit les soins de chaque nouveau venu, colon, prisonnier, animal ou visiteur. **Attention** : comme dans RimWorld, un captif ne reçoit que des herbes médicinales au plus ; changez ses soins sur sa fiche si vous voulez utiliser vos médicaments industriels.
+- **Zones autorisées** : **Inverser** échange les cases de la zone et tout le reste de la carte. [Portée et limites](../development/soins-defaut-zones-20261222.md).
+
+## Voyager en capsules et corriger une caravane — schéma 658
+
+- **Capsules groupées** : les capsules libres posées sur des lanceurs voisins se chargent dans une seule fenêtre et partent ensemble. Le lanceur le moins rempli limite la distance. Avant le tir, choisissez où elles se posent : une case précise de votre carte, le bord ou le centre d'une colonie, ou une caravane.
+- **Caravane qui se forme** : vous pouvez ajouter ou retirer quelqu'un, voir ce qui reste à charger et forcer le départ.
+- **Caravane en route** : abandonnez une partie d'une pile, échangez armes et vêtements, et lisez pourquoi la caravane se fait remarquer.
+- **Ne vous attardez pas** : une colonie attaquée ou un site de quête finit par être repéré. Une alerte donne le temps qui reste, puis des renforts arrivent chaque jour. [Portée et limites](../development/voyages-658-20261222.md).
+
+## Lire les avis et surveiller la santé — schéma 659
+
+- **Messages en haut à gauche** : saison, filon découvert, récolte perdue, rupture… Un clic mène au sujet.
+- **Personnes âgées** : elles peuvent faire une crise cardiaque ; gardez un médecin et des médicaments.
+- **Animal lié** : à la mort de son maître, il peut errer, fuir la raison ou attaquer. Éloignez les plus dangereux.
+- **Incendie** : une personne en flammes court d'abord vers l'eau la plus proche ; les animaux sauvages fuient les grands feux. [Portée et limites](../development/avis-recits-sante-659-20261222.md).
+
 ## Bien placer un bâtiment
 
 - **Avant de cliquer**, le bâtiment tenu montre ce qu'il fera : portée d'une tourelle et zone trop proche, pièce qu'un chauffage va chauffer, cercle éclairé d'une lampe, terrain que fermera la clôture autour d'un marqueur d'enclos, cases vendables d'une balise orbitale, case où se tiendra la personne qui travaille.

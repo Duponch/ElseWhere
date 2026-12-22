@@ -115,7 +115,7 @@ export const MOVEMENT_DOMAIN: RuleDomain = {
     }),
     rule(D, {
       id: 'zones', title: 'Zones autorisées',
-      text: 'Le joueur peut définir jusqu’à {limit} zones autorisées par carte. Un colon limité à une zone n’en sort pas : la recherche de chemin pénalise de {cost} chaque case extérieure.',
+      text: 'Le joueur peut définir jusqu’à {limit} zones autorisées par carte. Un colon limité à une zone n’en sort pas : la recherche de chemin pénalise de {cost} chaque case extérieure. « Inverser » échange les cases de la zone et toutes les autres.',
       values: [
         code('limit', 'Zones par carte', ALLOWED_AREA_LIMIT, sim('allowed-area-state.ts', 'ALLOWED_AREA_LIMIT')),
         code('cost', 'Pénalité d’une case hors zone', OUTSIDE_ALLOWED_AREA_SEARCH_COST, sim('allowed-area-state.ts', 'OUTSIDE_ALLOWED_AREA_SEARCH_COST')),

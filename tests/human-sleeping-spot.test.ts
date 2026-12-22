@@ -52,8 +52,8 @@ function roundTrip(w:World){
   expect(deserializeWorld(serializeWorld(w))).toStrictEqual(w);
   const adoption=new SnapshotDecoder().adopt(structuredClone(new SnapshotEncoder().encode(w,0,1)));
   if(adoption.status!=='applied')throw Error(JSON.stringify(adoption));
-  // The selected-map projection leaves the two campaign authorities private.
-  const {worldMaps:_maps,worldGroups:_groups,...expected}=w;
+  // The selected-map projection leaves the two campaign authorities and the combat log private.
+  const {worldMaps:_maps,worldGroups:_groups,battleLog653:_log,...expected}=w;
   expect(adoption.world.worldMaps).toBeUndefined();
   expect(adoption.world.worldGroups).toBeUndefined();
   const sourceFields=Object.fromEntries(Object.entries(adoption.world).filter(([key])=>Object.hasOwn(expected,key)));

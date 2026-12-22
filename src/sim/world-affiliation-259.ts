@@ -1,4 +1,5 @@
 import {isSchema263OrLater} from '../sim/schema-compatibility-257.ts';
+import {resetMedicalCare660} from './medicine-rules.ts';
 import type {Pawn,World} from './types.ts';
 import type {WorldFactionRegistry256} from './world-faction-state.ts';
 /** Actual instances, on the same original. Absence is literal old authority. */
@@ -19,6 +20,7 @@ export function bindBornHumanFaction259(w:Pick<World,'worldFactions'>&{schemaVer
 /** Only the actual capture commit may call this, after creating its real
  * PrisonerState. Loading/reorganisation never recaptures or rolls resistance. */
 export function commitCapturedGuest259(w:Pick<World,'schemaVersion'|'worldFactions'>,p:Pawn):void {
+ resetMedicalCare660(p);
  if((Number(w.schemaVersion)!==259&&Number(w.schemaVersion)!==260&&(Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion)))))||!p.worldAffiliation259)return;
  if(!w.worldFactions||!p.prisoner||!validWorldAffiliationForeignKeys259(p,w.worldFactions))throw Error('Actual prisoner instance authority absent');
  p.worldAffiliation259={...p.worldAffiliation259,hostFactionId:w.worldFactions.playerFactionId,guestStatus:'Prisoner'};delete p.prisonerHistory259;
@@ -46,6 +48,7 @@ export function validWorldAffiliationFields259(raw:Record<string,unknown>,versio
  * Missing intended Def is not a fabricated factionless Pawn. */
 export function bornFactionForDef259(w:Pick<World,'schemaVersion'|'worldFactions'>,def:import('./world-faction-catalog.ts').WorldFactionDef256):number|undefined {return w.worldFactions?.factions.find(f=>f.def===def)?.id;}
 export function commitJoinedPlayer259(w:Pick<World,'schemaVersion'|'worldFactions'>,p:Pawn):void {
+ resetMedicalCare660(p);
  if((Number(w.schemaVersion)!==259&&Number(w.schemaVersion)!==260&&(Number(w.schemaVersion)!==261&&(Number(w.schemaVersion)!==262&&!isSchema263OrLater(Number(w.schemaVersion)))))||!p.worldAffiliation259)return;
  if(!w.worldFactions)throw Error('Actual player faction absent');
  if(p.prisoner){p.prisonerHistory259=p.prisoner;delete p.prisoner;}

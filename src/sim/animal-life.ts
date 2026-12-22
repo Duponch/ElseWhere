@@ -1,3 +1,4 @@
+import {animalCare660} from './medical-defaults-660.ts';
 import {checkAnimalMiscarriage407} from './animal-miscarriage-407.ts';
 import {insectColdModifiers534} from './insect-cold-534.ts';
 import {keepCoreGestation399} from './animal-gestation-399.ts';
@@ -181,7 +182,7 @@ function birth(world:World,mother:WildAnimal):void {
     if(world.schemaVersion>=256)attachNewbornAnimalGrowth256(child,world.tick*10,world.schemaVersion);
     // PawnGenerator: a newborn of the player is fully tame, its first decay one
     // period after its birth (Pawn_TrainingTracker.countDecayFrom), and named.
-    if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:5,
+    if(mother.domestic)child.domestic={since:world.tick,care:animalCare660(world),tameness:5,
       nextDecay:world.tick+tamenessPeriod593(mother.species,world.schemaVersion),...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
     s.animals.push(child);generateNecessaryName606(world,child);
   }
@@ -208,7 +209,7 @@ function birth256(world:World,mother:WildAnimal):void {
    parents:{motherId:mother.id,fatherId:pregnancy.fatherId},...place,food:0,rest:1,state:'idle',path:[],nextDecision:world.tick+1};
   attachNewbornAnimalGrowth256(child,world.tick*10,world.schemaVersion);child.food=animalNutritionMax(child)*.45;
   // PawnGenerator: fully tame from birth, then named (see the legacy birth).
-  if(mother.domestic)child.domestic={since:world.tick,care:mother.domestic.care,tameness:5,nextDecay:world.tick+tamenessPeriod593(mother.species,world.schemaVersion),...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
+  if(mother.domestic)child.domestic={since:world.tick,care:animalCare660(world),tameness:5,nextDecay:world.tick+tamenessPeriod593(mother.species,world.schemaVersion),...mother.domestic.penMarkerId!==undefined?{penMarkerId:mother.domestic.penMarkerId}:{}};
   s.animals.push(child);generateNecessaryName606(world,child);
  }
  s.rng=randomOwner.rng;delete mother.pregnancy;

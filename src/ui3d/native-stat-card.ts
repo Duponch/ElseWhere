@@ -1,3 +1,4 @@
+import {isAncientMonumentKind256} from '../sim/ancient-monument-props-256';
 import {isApparelItem} from '../sim/apparel-rules';
 import {isRangedWeaponItem,isWeaponItem} from '../sim/equipment-rules';
 import {STRUCTURE_DEFINITIONS} from '../sim/definitions';
@@ -5,6 +6,7 @@ import {ITEM_DEFINITIONS,type ItemId} from '../sim/items';
 import {PRODUCTION_RECIPES,isRecipeProduct,recipeHasProducts,type ProductionRecipe} from '../sim/production-recipes';
 import {SCHEMA_VERSION,type MaterialPile,type Structure,type World} from '../sim/types';
 import {buildingLabels} from '../ui/building-labels';
+import {constructionToolObject} from '../ui/construction-material-presentation';
 import {itemInformation} from '../ui/item-information';
 import {factsWithStats,statFacts} from '../ui/stats/info-facts';
 import {RECOVERY,itemStats,sampleItem} from '../ui/stats/item-stats';
@@ -26,7 +28,9 @@ export function itemCard(item:ItemId,world?:World,actual?:Partial<MaterialPile>)
 }
 export const hasBuildingCard=(kind:string):kind is Structure['kind']=>Object.hasOwn(STRUCTURE_DEFINITIONS,kind);
 export function buildingCard(object:{kind:Structure['kind'];material?:Structure['material']},world?:World):NativeInfoSource {
-  const sample={id:-1,x:0,z:0,...object} as Structure;
+  // GenStuff.DefaultStuffFor: a monument has no value without its material.
+  const material=object.material??(isAncientMonumentKind256(object.kind)?constructionToolObject(object.kind).material:undefined);
+  const sample={id:-1,x:0,z:0,...object,...material?{material}:{}} as Structure;
   return {id:`inspect-stat-${object.kind}-info`,title:buildingTitle(object.kind,buildingLabels[object.kind]),description:buildingDescription(object.kind),icon:object.kind,facts:statFacts(structureStats(undefined,sample,world?.schemaVersion??SCHEMA_VERSION))};
 }
 /** GenStuff.DefaultStuffFor: the material shown for a thing made of a chosen one. */

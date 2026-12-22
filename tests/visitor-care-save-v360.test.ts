@@ -195,5 +195,6 @@ test('V360 a real healed guest departure freezes its changed care ceiling and po
   for(const care of ['none','dry','herbal','industrial','best'] as const){const copy=structuredClone(w),p=copy.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;p.medicalCare=care;exact(copy);}
   for(const disabled of [false,true]){const copy=structuredClone(w),p=copy.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;delete p.medicalCare;if(disabled)p.careDisabled=true;exact(copy);}
   const ordinary=structuredClone(w),p=ordinary.visitors!.departed.find(d=>d.pawn.id===patient.id)!.pawn;delete p.visitor!.medicalGuestAt;
-  expect(()=>deserializeWorld(JSON.stringify(ordinary))).toThrow(); // Unadmitted and historical visitors retain their industrial ceiling.
+  // Schema 660: an unadmitted visitor follows the default care of its group; before, only the industrial ceiling.
+  exact(ordinary);(p as {medicalCare:string}).medicalCare='magic';expect(()=>deserializeWorld(JSON.stringify(ordinary))).toThrow();
 });

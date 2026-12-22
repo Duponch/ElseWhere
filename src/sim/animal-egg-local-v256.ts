@@ -1,3 +1,4 @@
+import {animalCare660} from './medical-defaults-660.ts';
 import {markPileContentWrite379} from './ordinary-pile-source-379.ts';
 import {splicePileEntries} from './pile-identity-directory.ts';
 import {markPileWrite} from './pile-index.ts';
@@ -137,7 +138,7 @@ function hatch(world:World,pile:MaterialPile,species:EggSpecies256,cell:Cell):bo
   attachNewbornAnimalGrowth256(a,world.tick*10,world.schemaVersion);a.food=animalNutritionMax(a)*.45;initializeAnimalEggLayer256(a);
   // CompHatcher -> PawnGenerator: the first decay comes one full period after
   // hatching (Pawn_TrainingTracker.countDecayFrom), not one day.
-  if(egg.faction==='player')a.domestic={since:world.tick,care:world.wildlife?.animals.find(m=>m.id===egg.motherId)?.domestic?.care??'herbal',tameness:5,nextDecay:world.tick+tamenessPeriod593(species,world.schemaVersion)};
+  if(egg.faction==='player')a.domestic={since:world.tick,care:animalCare660(world),tameness:5,nextDecay:world.tick+tamenessPeriod593(species,world.schemaVersion)};
   return a;
  });
  wildlife.animals.push(...newborns);for(const a of newborns)generateNecessaryName606(world,a);splicePileEntries(world.piles,world.piles.indexOf(pile),1);return true;
